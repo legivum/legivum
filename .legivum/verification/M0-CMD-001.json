@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M0-CMD-001",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "test-fast"
+  ],
+  "allowSkippedCommands": []
+}

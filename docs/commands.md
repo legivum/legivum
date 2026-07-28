@@ -1,0 +1,153 @@
+# Repository commands
+
+Legivum exposes one provider-neutral command contract for contributors, agents,
+and CI. Platform wrappers are intentionally thin; command behavior lives in
+`scripts/legivum.mjs`.
+
+## Invocation
+
+Unix:
+
+```bash
+./scripts/legivum COMMAND
+```
+
+PowerShell:
+
+```powershell
+./scripts/legivum.ps1 COMMAND
+```
+
+Through the package workspace:
+
+```bash
+corepack pnpm legivum COMMAND
+```
+
+The pinned Node.js version in `.node-version` is required. `bootstrap` also
+checks the pinned .NET SDK and pnpm versions before restoring dependencies.
+On Windows, the fixed Corepack `.cmd` shim is launched through `cmd.exe`
+without enabling the general-purpose shell option. Manifest data cannot alter
+that executable or its arguments.
+
+## Command surface
+
+| Command | Responsibility |
+| --- | --- |
+| `bootstrap` | Validate tool versions, restore .NET, and perform a frozen pnpm install without lifecycle scripts |
+| `format` | Apply every formatter currently configured by a real project |
+| `format-check` | Check tracked HEAD, staged and worktree whitespace plus every configured formatter |
+| `lint` | Parse-check repository tooling and run configured lint targets |
+| `typecheck` | Compile/type-check configured .NET and TypeScript targets |
+| `test-fast` | Run tooling tests plus configured fast product tests |
+| `test-integration` | Run configured real-infrastructure integration tests |
+| `test-architecture` | Run configured module-boundary tests |
+| `test-contract` | Run configured public contract compatibility tests |
+| `test-e2e` | Run configured browser/user-journey tests |
+| `test-migration` | Run configured fresh and upgrade migration tests |
+| `test-security` | Run configured security checks |
+| `test-performance-smoke` | Run configured bounded performance smoke tests |
+| `build-production` | Build configured production artifacts |
+| `verify` | Run the repository's currently applicable fast quality gate |
+| `verify-work-item ID` | Run the required semantic commands declared by a public verification manifest |
+
+CI must invoke this surface instead of reimplementing hidden command sequences.
+Feature packages may add real targets behind these names; they must not create
+agent-specific alternatives.
+
+## Skipped commands
+
+A command with no applicable project target reports `skipped` with a reason.
+If at least one applicable step passes, the command passes while every
+inapplicable step remains visibly `skipped` in the artifact.
+
+`verify` may complete successfully when an inapplicable command is skipped,
+because the summary preserves that fact. `verify-work-item` is stricter:
+
+- a required command that fails makes verification fail;
+- a required command that is skipped also fails;
+- a manifest may explicitly list a command in `allowSkippedCommands` while a
+  milestone has no applicable target.
+
+The exception is visible in source control and in the artifact. It must be
+removed when the target is introduced.
+
+## Work-item manifest
+
+Public verification manifests live at:
+
+```text
+.legivum/verification/WORK-ITEM-ID.json
+```
+
+Schema version `1`:
+
+```json
+{
+  "schemaVersion": 1,
+  "workItemId": "M0-CMD-001",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "test-fast"
+  ],
+  "allowSkippedCommands": []
+}
+```
+
+The manifest selects semantic command names only. It cannot provide an
+executable, arguments, environment variables, shell fragments, or artifact
+paths. Work-item IDs must match `^[A-Z][A-Z0-9-]{2,63}$`; path traversal and
+unknown commands are rejected.
+
+## Artifact schema
+
+Every successfully parsed command that reaches execution writes:
+
+```text
+artifacts/verification/RUN-ID/summary.json
+```
+
+Schema version `1` contains:
+
+```json
+{
+  "schemaVersion": 1,
+  "command": "verify",
+  "workItemId": null,
+  "status": "passed",
+  "repositoryRevision": "full Git commit SHA",
+  "repositoryDirty": false,
+  "startedAt": "RFC 3339 timestamp",
+  "finishedAt": "RFC 3339 timestamp",
+  "durationMs": 123,
+  "steps": [
+    {
+      "name": "tooling-tests",
+      "status": "passed",
+      "exitCode": 0,
+      "durationMs": 42,
+      "reason": null
+    }
+  ]
+}
+```
+
+Allowed statuses are `passed`, `failed`, and `skipped`. The artifact does not
+contain environment dumps, credentials, child-process output, user-authored
+content, or local absolute paths. Human-readable child output remains on the
+terminal. Usage errors and failures before repository state is available
+report only to the terminal because a trustworthy artifact cannot yet be
+created.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Command completed without a failed step and work-item skip policy passed |
+| `1` | Verification or a child step failed |
+| `2` | Invalid command, arguments, work-item ID, or manifest |
+| `3` | Required runtime/tooling is unavailable or the artifact cannot be written |
+
+Interrupt and operating-system termination behavior may use the platform's
+standard non-zero exit code.

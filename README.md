@@ -62,16 +62,15 @@ Required toolchain:
 - Node.js `24.18.0` LTS
 - pnpm `11.17.0` through Corepack
 
-Validate the current workspace with:
+Bootstrap and validate the current workspace on Unix with:
 
 ```bash
-dotnet --version
-dotnet sln Legivum.slnx list
-node --version
-corepack pnpm --version
-corepack pnpm install --frozen-lockfile --ignore-scripts
-corepack pnpm run check:workspace
+./scripts/legivum bootstrap
+./scripts/legivum verify
 ```
 
-The install command disables dependency lifecycle scripts by design. There are
-no workspace packages or application dependencies at this stage.
+On PowerShell, replace `./scripts/legivum` with `./scripts/legivum.ps1`.
+The bootstrap command validates all pinned tool versions and disables
+dependency lifecycle scripts by design. There are no workspace packages or
+application dependencies at this stage. The complete provider-neutral command
+contract is documented in [docs/commands.md](docs/commands.md).

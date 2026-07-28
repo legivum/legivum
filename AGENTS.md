@@ -56,8 +56,15 @@ expand-migrate-contract changes.
 
 ## Validation
 
-Use repository-documented commands once they exist; CI must call the same
-commands. A successful compile alone is not completion.
+Use the canonical commands documented in [docs/commands.md](docs/commands.md).
+Unix callers use `./scripts/legivum`; PowerShell callers use
+`./scripts/legivum.ps1`. CI must call the same semantic command surface and
+must not reimplement hidden alternatives. A successful compile alone is not
+completion.
+
+Run the work item's exact checkpoint after every bounded implementation step.
+Before handoff, run `verify-work-item WORK-ITEM-ID` when the corresponding
+public manifest exists and record the generated artifact path.
 
 Match evidence to risk:
 
