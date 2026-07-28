@@ -7,6 +7,7 @@ import {
   readFile,
   readdir,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,6 +25,7 @@ import {
   exitCodeForExecution,
   isValidWorkItemId,
   parseCliArguments,
+  processInvocation,
   validateManifest,
 } from "../legivum.mjs";
 
@@ -195,6 +197,36 @@ test("exitCodeForExecution distinguishes verification and tooling failures", () 
   );
 });
 
+test("processInvocation uses a fixed Windows host for the Corepack shim", () => {
+  assert.deepEqual(
+    processInvocation("corepack", ["pnpm", "--version"], "win32"),
+    {
+      executable: "cmd.exe",
+      arguments: [
+        "/d",
+        "/c",
+        "corepack.cmd",
+        "pnpm",
+        "--version",
+      ],
+    },
+  );
+  assert.deepEqual(
+    processInvocation("corepack", ["pnpm", "--version"], "linux"),
+    {
+      executable: "corepack",
+      arguments: ["pnpm", "--version"],
+    },
+  );
+  assert.deepEqual(
+    processInvocation("git", ["status", "--porcelain"], "win32"),
+    {
+      executable: "git",
+      arguments: ["status", "--porcelain"],
+    },
+  );
+});
+
 test("createSummary returns schema-safe low-risk metadata", () => {
   const summary = createSummary({
     command: "lint",
@@ -279,6 +311,37 @@ test("Unix wrapper forwards arguments to the canonical engine", () => {
   assert.match(result.stderr, /Unknown command: unknown-command/);
 });
 
+test(
+  "Unix wrapper reports a tooling error when Node is unavailable",
+  { skip: process.platform === "win32" },
+  async () => {
+    const fixturePath = await mkdtemp(
+      path.join(tmpdir(), "legivum-wrapper-path-"),
+    );
+
+    try {
+      await symlink("/bin/sh", path.join(fixturePath, "sh"));
+      const result = spawnSync(
+        path.join(repositoryRoot, "scripts", "legivum"),
+        ["lint"],
+        {
+          cwd: repositoryRoot,
+          encoding: "utf8",
+          env: { ...process.env, PATH: fixturePath },
+        },
+      );
+
+      assert.equal(result.status, EXIT_CODES.tooling);
+      assert.match(
+        result.stderr,
+        /Required executable is unavailable: node/,
+      );
+    } finally {
+      await rm(fixturePath, { recursive: true, force: true });
+    }
+  },
+);
+
 test("PowerShell wrapper delegates to the canonical engine with all arguments", async () => {
   const wrapper = await readFile(
     path.join(repositoryRoot, "scripts", "legivum.ps1"),
@@ -287,6 +350,8 @@ test("PowerShell wrapper delegates to the canonical engine with all arguments", 
 
   assert.match(wrapper, /Join-Path \$PSScriptRoot "legivum\.mjs"/);
   assert.match(wrapper, /@args/);
+  assert.match(wrapper, /Get-Command node/);
+  assert.match(wrapper, /exit 3/);
   assert.match(wrapper, /exit \$LASTEXITCODE/);
 });
 

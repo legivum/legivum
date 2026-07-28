@@ -26,6 +26,9 @@ corepack pnpm legivum COMMAND
 
 The pinned Node.js version in `.node-version` is required. `bootstrap` also
 checks the pinned .NET SDK and pnpm versions before restoring dependencies.
+On Windows, the fixed Corepack `.cmd` shim is launched through `cmd.exe`
+without enabling the general-purpose shell option. Manifest data cannot alter
+that executable or its arguments.
 
 ## Command surface
 
@@ -99,7 +102,7 @@ unknown commands are rejected.
 
 ## Artifact schema
 
-Every command writes:
+Every successfully parsed command that reaches execution writes:
 
 ```text
 artifacts/verification/RUN-ID/summary.json
@@ -133,7 +136,9 @@ Schema version `1` contains:
 Allowed statuses are `passed`, `failed`, and `skipped`. The artifact does not
 contain environment dumps, credentials, child-process output, user-authored
 content, or local absolute paths. Human-readable child output remains on the
-terminal.
+terminal. Usage errors and failures before repository state is available
+report only to the terminal because a trustworthy artifact cannot yet be
+created.
 
 ## Exit codes
 

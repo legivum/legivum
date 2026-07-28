@@ -232,11 +232,18 @@ export function createRunId(date, processId, sequence) {
   return `${timestamp}-p${processId}-${sequence}`;
 }
 
-function platformExecutable(command) {
-  if (process.platform === "win32" && command === "corepack") {
-    return "corepack.cmd";
+export function processInvocation(
+  executable,
+  arguments_,
+  platform = process.platform,
+) {
+  if (platform === "win32" && executable === "corepack") {
+    return {
+      executable: "cmd.exe",
+      arguments: ["/d", "/c", "corepack.cmd", ...arguments_],
+    };
   }
-  return command;
+  return { executable, arguments: [...arguments_] };
 }
 
 function passedStep(name, durationMs = 0) {
@@ -278,11 +285,11 @@ function skippedStep(name, reason) {
 
 async function runProcessStep(name, executable, arguments_, options = {}) {
   const startedAt = Date.now();
-  const command = platformExecutable(executable);
+  const invocation = processInvocation(executable, arguments_);
 
   return new Promise((resolve) => {
     let settled = false;
-    const child = spawn(command, arguments_, {
+    const child = spawn(invocation.executable, invocation.arguments, {
       cwd: options.cwd ?? repositoryRoot,
       env: process.env,
       shell: false,
@@ -332,12 +339,12 @@ async function runProcessStep(name, executable, arguments_, options = {}) {
 }
 
 async function captureProcess(executable, arguments_) {
-  const command = platformExecutable(executable);
+  const invocation = processInvocation(executable, arguments_);
 
   return new Promise((resolve, reject) => {
     let settled = false;
     const chunks = [];
-    const child = spawn(command, arguments_, {
+    const child = spawn(invocation.executable, invocation.arguments, {
       cwd: repositoryRoot,
       env: process.env,
       shell: false,
