@@ -36,7 +36,7 @@ that executable or its arguments.
 | --- | --- |
 | `bootstrap` | Validate tool versions, restore .NET, and perform a frozen pnpm install without lifecycle scripts |
 | `format` | Apply every formatter currently configured by a real project |
-| `format-check` | Check repository whitespace and every configured formatter |
+| `format-check` | Check tracked HEAD, staged and worktree whitespace plus every configured formatter |
 | `lint` | Parse-check repository tooling and run configured lint targets |
 | `typecheck` | Compile/type-check configured .NET and TypeScript targets |
 | `test-fast` | Run tooling tests plus configured fast product tests |

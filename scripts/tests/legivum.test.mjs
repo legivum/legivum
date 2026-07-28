@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmod,
   cp,
   mkdir,
   mkdtemp,
@@ -20,6 +21,7 @@ import {
   ContractError,
   EXIT_CODES,
   aggregateStatus,
+  corepackAvailabilityInvocation,
   createRunId,
   createSummary,
   exitCodeForExecution,
@@ -42,6 +44,71 @@ function runFixtureCommand(executable, arguments_, cwd) {
     0,
     `${executable} ${arguments_.join(" ")} failed:\n${result.stderr}`,
   );
+}
+
+async function createCliFixture(prefix) {
+  const fixtureRoot = await mkdtemp(path.join(tmpdir(), prefix));
+  await mkdir(path.join(fixtureRoot, "scripts"), { recursive: true });
+  await cp(
+    path.join(repositoryRoot, "scripts", "legivum.mjs"),
+    path.join(fixtureRoot, "scripts", "legivum.mjs"),
+  );
+  await writeFile(
+    path.join(fixtureRoot, "package.json"),
+    `${JSON.stringify(
+      {
+        engines: {
+          node: process.versions.node,
+          pnpm: "11.17.0",
+        },
+        scripts: {},
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  await writeFile(
+    path.join(fixtureRoot, "Legivum.slnx"),
+    "<Solution></Solution>\n",
+  );
+  runFixtureCommand("git", ["init", "--quiet"], fixtureRoot);
+  return fixtureRoot;
+}
+
+function commitFixture(fixtureRoot, message) {
+  runFixtureCommand("git", ["add", "--all"], fixtureRoot);
+  runFixtureCommand(
+    "git",
+    [
+      "-c",
+      "user.name=Legivum Tests",
+      "-c",
+      "user.email=tests@example.invalid",
+      "commit",
+      "--quiet",
+      `--message=${message}`,
+    ],
+    fixtureRoot,
+  );
+}
+
+async function readSingleArtifact(fixtureRoot) {
+  const artifactRoot = path.join(
+    fixtureRoot,
+    "artifacts",
+    "verification",
+  );
+  const artifactDirectories = await readdir(artifactRoot);
+  assert.equal(artifactDirectories.length, 1);
+  const artifactPath = path.join(
+    artifactRoot,
+    artifactDirectories[0],
+    "summary.json",
+  );
+  return {
+    path: artifactPath,
+    raw: await readFile(artifactPath, "utf8"),
+  };
 }
 
 test("command surface contains every canonical command", () => {
@@ -225,6 +292,11 @@ test("processInvocation uses a fixed Windows host for the Corepack shim", () => 
       arguments: ["status", "--porcelain"],
     },
   );
+  assert.deepEqual(corepackAvailabilityInvocation("win32"), {
+    executable: "where.exe",
+    arguments: ["corepack.cmd"],
+  });
+  assert.equal(corepackAvailabilityInvocation("linux"), null);
 });
 
 test("createSummary returns schema-safe low-risk metadata", () => {
@@ -465,5 +537,153 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
     );
   } finally {
     await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("format-check rejects whitespace already committed to a clean tree", async () => {
+  const fixtureRoot = await createCliFixture(
+    "legivum-committed-whitespace-",
+  );
+
+  try {
+    await writeFile(
+      path.join(fixtureRoot, "committed-whitespace.md"),
+      "trailing whitespace \n",
+    );
+    commitFixture(fixtureRoot, "Commit whitespace fixture");
+
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/legivum.mjs", "format-check"],
+      {
+        cwd: fixtureRoot,
+        encoding: "utf8",
+      },
+    );
+
+    assert.equal(result.status, EXIT_CODES.verification);
+    assert.match(result.stdout, /Verification status: failed/);
+    const artifact = await readSingleArtifact(fixtureRoot);
+    const summary = JSON.parse(artifact.raw);
+    assert.equal(summary.status, "failed");
+    assert.equal(
+      summary.steps.some(
+        (step) =>
+          step.name === "git-full-tree-diff-check" &&
+          step.status === "failed",
+      ),
+      true,
+    );
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("format-check rejects whitespace staged in the index", async () => {
+  const fixtureRoot = await createCliFixture(
+    "legivum-staged-whitespace-",
+  );
+
+  try {
+    commitFixture(fixtureRoot, "Commit clean fixture");
+    await writeFile(
+      path.join(fixtureRoot, "staged-whitespace.md"),
+      "staged trailing whitespace \n",
+    );
+    runFixtureCommand(
+      "git",
+      ["add", "staged-whitespace.md"],
+      fixtureRoot,
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/legivum.mjs", "format-check"],
+      {
+        cwd: fixtureRoot,
+        encoding: "utf8",
+      },
+    );
+
+    assert.equal(result.status, EXIT_CODES.verification);
+    const artifact = await readSingleArtifact(fixtureRoot);
+    const summary = JSON.parse(artifact.raw);
+    assert.equal(
+      summary.steps.some(
+        (step) =>
+          step.name === "git-index-diff-check" &&
+          step.status === "failed",
+      ),
+      true,
+    );
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("version mismatch artifacts do not contain captured command output", async () => {
+  const fixtureRoot = await createCliFixture(
+    "legivum-version-output-",
+  );
+  const toolRoot = await mkdtemp(
+    path.join(tmpdir(), "legivum-version-tools-"),
+  );
+  const sensitiveOutput = "sensitive-shim-output /private/local/path";
+
+  try {
+    await writeFile(
+      path.join(fixtureRoot, "global.json"),
+      `${JSON.stringify(
+        {
+          sdk: {
+            version: "10.0.110",
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    commitFixture(fixtureRoot, "Commit version fixture");
+
+    const dotnetPath = path.join(toolRoot, "dotnet");
+    const corepackPath = path.join(toolRoot, "corepack");
+    await writeFile(
+      dotnetPath,
+      `#!/bin/sh\nprintf '%s\\n' '${sensitiveOutput}'\n`,
+    );
+    await writeFile(
+      corepackPath,
+      "#!/bin/sh\nprintf '%s\\n' '11.17.0'\n",
+    );
+    await chmod(dotnetPath, 0o755);
+    await chmod(corepackPath, 0o755);
+
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/legivum.mjs", "bootstrap"],
+      {
+        cwd: fixtureRoot,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${toolRoot}${path.delimiter}${process.env.PATH}`,
+        },
+      },
+    );
+
+    assert.equal(result.status, EXIT_CODES.tooling);
+    const artifact = await readSingleArtifact(fixtureRoot);
+    assert.equal(artifact.raw.includes(sensitiveOutput), false);
+    assert.equal(artifact.raw.includes("/private/local/path"), false);
+    const summary = JSON.parse(artifact.raw);
+    assert.equal(summary.status, "failed");
+    assert.equal(
+      summary.steps.find((step) => step.name === "dotnet-version")
+        ?.reason,
+      "Required dotnet version does not match the repository pin.",
+    );
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+    await rm(toolRoot, { recursive: true, force: true });
   }
 });

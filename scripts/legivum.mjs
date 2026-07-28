@@ -246,6 +246,12 @@ export function processInvocation(
   return { executable, arguments: [...arguments_] };
 }
 
+export function corepackAvailabilityInvocation(platform = process.platform) {
+  return platform === "win32"
+    ? { executable: "where.exe", arguments: ["corepack.cmd"] }
+    : null;
+}
+
 function passedStep(name, durationMs = 0) {
   return {
     name,
@@ -285,6 +291,34 @@ function skippedStep(name, reason) {
 
 async function runProcessStep(name, executable, arguments_, options = {}) {
   const startedAt = Date.now();
+  if (executable === "corepack") {
+    const availabilityInvocation = corepackAvailabilityInvocation();
+    if (availabilityInvocation !== null) {
+      try {
+        const availability = await captureProcess(
+          availabilityInvocation.executable,
+          availabilityInvocation.arguments,
+        );
+        if (availability.code !== 0) {
+          return failedStep(
+            name,
+            "Required executable is unavailable: corepack",
+            EXIT_CODES.tooling,
+            Date.now() - startedAt,
+            "tooling",
+          );
+        }
+      } catch {
+        return failedStep(
+          name,
+          "Required executable is unavailable: corepack",
+          EXIT_CODES.tooling,
+          Date.now() - startedAt,
+          "tooling",
+        );
+      }
+    }
+  }
   const invocation = processInvocation(executable, arguments_);
 
   return new Promise((resolve) => {
@@ -338,7 +372,7 @@ async function runProcessStep(name, executable, arguments_, options = {}) {
   });
 }
 
-async function captureProcess(executable, arguments_) {
+async function captureProcess(executable, arguments_, options = {}) {
   const invocation = processInvocation(executable, arguments_);
 
   return new Promise((resolve, reject) => {
@@ -348,7 +382,11 @@ async function captureProcess(executable, arguments_) {
       cwd: repositoryRoot,
       env: process.env,
       shell: false,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [
+        options.input === undefined ? "ignore" : "pipe",
+        "pipe",
+        "pipe",
+      ],
     });
 
     child.stdout.on("data", (chunk) => chunks.push(chunk));
@@ -370,6 +408,16 @@ async function captureProcess(executable, arguments_) {
         output: Buffer.concat(chunks).toString("utf8").trim(),
       });
     });
+    if (child.stdin !== null) {
+      child.stdin.once("error", (error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        reject(error);
+      });
+      child.stdin.end(options.input);
+    }
   });
 }
 
@@ -427,7 +475,7 @@ async function runVersionCheck(name, executable, arguments_, expected) {
     if (actual !== expected) {
       return failedStep(
         name,
-        `Expected ${expected}; received ${actual || "empty output"}.`,
+        `Required ${executable} version does not match the repository pin.`,
         EXIT_CODES.tooling,
         Date.now() - startedAt,
         "tooling",
@@ -445,6 +493,49 @@ async function runVersionCheck(name, executable, arguments_, expected) {
       "tooling",
     );
   }
+}
+
+async function runFullTreeWhitespaceCheck() {
+  const startedAt = Date.now();
+  let emptyTree;
+  try {
+    emptyTree = await captureProcess(
+      "git",
+      ["hash-object", "-t", "tree", "--stdin"],
+      { input: "" },
+    );
+  } catch {
+    return failedStep(
+      "git-full-tree-diff-check",
+      "Git could not compute an empty tree for the whitespace check.",
+      EXIT_CODES.tooling,
+      Date.now() - startedAt,
+      "tooling",
+    );
+  }
+
+  if (
+    emptyTree.code !== 0 ||
+    !/^[0-9a-f]{40,64}$/.test(emptyTree.output)
+  ) {
+    return failedStep(
+      "git-full-tree-diff-check",
+      "Git could not compute an empty tree for the whitespace check.",
+      EXIT_CODES.tooling,
+      Date.now() - startedAt,
+      "tooling",
+    );
+  }
+
+  const step = await runProcessStep(
+    "git-full-tree-diff-check",
+    "git",
+    ["diff", "--check", emptyTree.output, "HEAD"],
+  );
+  return {
+    ...step,
+    durationMs: Date.now() - startedAt,
+  };
 }
 
 export function exitCodeForExecution(status, steps) {
@@ -529,7 +620,16 @@ async function executeLeafCommand(command) {
 
     case "format-check": {
       return [
-        await runProcessStep("git-diff-check", "git", ["diff", "--check"]),
+        await runFullTreeWhitespaceCheck(),
+        await runProcessStep("git-index-diff-check", "git", [
+          "diff",
+          "--cached",
+          "--check",
+        ]),
+        await runProcessStep("git-worktree-diff-check", "git", [
+          "diff",
+          "--check",
+        ]),
         solutionHasProjects
           ? await runProcessStep("dotnet-format-check", "dotnet", [
               "format",
