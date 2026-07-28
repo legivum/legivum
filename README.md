@@ -49,3 +49,29 @@ The Legivum name and marks are governed separately by
 
 Public project material is maintained in English. The product UI will be
 localized, including English and Turkish.
+
+## Development foundation
+
+The repository currently contains only the pinned monorepo foundation. Product
+projects and dependencies are added by later, independently verifiable
+changes.
+
+Required toolchain:
+
+- .NET SDK `10.0.110`
+- Node.js `24.18.0` LTS
+- pnpm `11.17.0` through Corepack
+
+Validate the current workspace with:
+
+```bash
+dotnet --version
+dotnet sln Legivum.slnx list
+node --version
+corepack pnpm --version
+corepack pnpm install --frozen-lockfile --ignore-scripts
+corepack pnpm run check:workspace
+```
+
+The install command disables dependency lifecycle scripts by design. There are
+no workspace packages or application dependencies at this stage.

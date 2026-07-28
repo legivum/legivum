@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - integrations/*
+  - packages/*
+
+verifyDepsBeforeRun: false
