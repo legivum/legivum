@@ -1,6 +1,34 @@
 .DS_Store
+.vs/
 .idea/
 .vscode/
 *.swp
 *.tmp
+*.user
+*.suo
 
+# Local worktrees and environment
+.worktrees/
+.env
+.env.*
+!.env.example
+
+# .NET
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# Node and frontend tooling
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local logs and caches
+*.log
+.cache/
