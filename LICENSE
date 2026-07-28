@@ -1,0 +1,44 @@
+Legivum license matrix
+======================
+
+Legivum is a multi-license repository. A component's directory, package
+metadata, and SPDX header take precedence when they state a more specific
+license.
+
+AGPL-3.0-only
+-------------
+
+The following server-side components are licensed under the GNU Affero General
+Public License version 3 only:
+
+- ASP.NET Core server, backend modules, and workers under `src/`;
+- database migrations and server administration tools;
+- server-side operational code under `infra/` and `scripts/server/`.
+
+The canonical text is in `LICENSES/AGPL-3.0-only.txt`.
+
+Apache-2.0
+----------
+
+The following components are licensed under the Apache License, Version 2.0:
+
+- React web, PWA, and Capacitor client applications under `apps/`;
+- OpenAPI contracts, generated or hand-written client SDKs;
+- official MCP and other out-of-process integration components;
+- integration examples, public documentation, and repository build metadata.
+
+The canonical text is in `LICENSES/Apache-2.0.txt`.
+
+Contributions and notices
+-------------------------
+
+Contributions are accepted under the license of the component they modify.
+Contributors retain their copyright and certify contributions using Developer
+Certificate of Origin 1.1 sign-offs. See `CONTRIBUTING.md`.
+
+The Legivum name, logos, and distinctive brand assets are not licensed by the
+software licenses above. See `TRADEMARKS.md`.
+
+This matrix is project policy, not legal advice. Published packages and
+distribution artifacts must carry an explicit SPDX identifier and all required
+license and third-party notices.
