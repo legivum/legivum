@@ -9,6 +9,8 @@
   },
   "packageManager": "pnpm@11.17.0+sha512.cca3cea332ad254bb84145f966d19f4879615210346fc92c79a047f23a0d7b3cca3c3792f0076ba1f1831d277efbcf0a9119b31a9a60eca7fb3d6231f331ef72",
   "scripts": {
-    "check:workspace": "node --eval \"const expected = '24.18.0'; if (process.versions.node !== expected) { console.error('Expected Node.js ' + expected + ', received ' + process.versions.node + '.'); process.exit(1); } console.log('Workspace toolchain is pinned to Node.js ' + expected + '.');\""
+    "check:workspace": "node --eval \"const expected = '24.18.0'; if (process.versions.node !== expected) { console.error('Expected Node.js ' + expected + ', received ' + process.versions.node + '.'); process.exit(1); } console.log('Workspace toolchain is pinned to Node.js ' + expected + '.');\"",
+    "legivum": "node ./scripts/legivum.mjs",
+    "test:tooling": "node --test ./scripts/tests/*.test.mjs"
   }
 }

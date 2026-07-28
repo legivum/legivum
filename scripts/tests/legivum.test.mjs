@@ -1,0 +1,404 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  COMMANDS,
+  ContractError,
+  EXIT_CODES,
+  aggregateStatus,
+  createRunId,
+  createSummary,
+  exitCodeForExecution,
+  isValidWorkItemId,
+  parseCliArguments,
+  validateManifest,
+} from "../legivum.mjs";
+
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
+const repositoryRoot = path.resolve(testDirectory, "../..");
+
+function runFixtureCommand(executable, arguments_, cwd) {
+  const result = spawnSync(executable, arguments_, {
+    cwd,
+    encoding: "utf8",
+  });
+  assert.equal(
+    result.status,
+    0,
+    `${executable} ${arguments_.join(" ")} failed:\n${result.stderr}`,
+  );
+}
+
+test("command surface contains every canonical command", () => {
+  assert.deepEqual(
+    [...COMMANDS],
+    [
+      "bootstrap",
+      "format",
+      "format-check",
+      "lint",
+      "typecheck",
+      "test-fast",
+      "test-integration",
+      "test-architecture",
+      "test-contract",
+      "test-e2e",
+      "test-migration",
+      "test-security",
+      "test-performance-smoke",
+      "build-production",
+      "verify",
+      "verify-work-item",
+    ],
+  );
+});
+
+test("parseCliArguments accepts a leaf command", () => {
+  assert.deepEqual(parseCliArguments(["lint"]), {
+    command: "lint",
+    workItemId: null,
+  });
+});
+
+test("parseCliArguments requires exactly one work-item ID", () => {
+  assert.deepEqual(parseCliArguments(["verify-work-item", "M0-CMD-001"]), {
+    command: "verify-work-item",
+    workItemId: "M0-CMD-001",
+  });
+
+  assert.throws(
+    () => parseCliArguments(["verify-work-item"]),
+    (error) =>
+      error instanceof ContractError &&
+      error.exitCode === EXIT_CODES.usage,
+  );
+  assert.throws(
+    () => parseCliArguments(["verify-work-item", "M0-CMD-001", "extra"]),
+    ContractError,
+  );
+});
+
+test("parseCliArguments rejects unknown commands and extra arguments", () => {
+  assert.throws(() => parseCliArguments(["unknown-command"]), ContractError);
+  assert.throws(() => parseCliArguments(["lint", "extra"]), ContractError);
+});
+
+test("work-item IDs reject path traversal and ambiguous values", () => {
+  assert.equal(isValidWorkItemId("M0-CMD-001"), true);
+  assert.equal(isValidWorkItemId("../M0-CMD-001"), false);
+  assert.equal(isValidWorkItemId("m0-cmd-001"), false);
+  assert.equal(isValidWorkItemId("M0/CMD"), false);
+  assert.equal(isValidWorkItemId("A"), false);
+});
+
+test("validateManifest accepts semantic verification commands", () => {
+  assert.deepEqual(
+    validateManifest(
+      {
+        schemaVersion: 1,
+        workItemId: "M0-CMD-001",
+        requiredCommands: ["format-check", "lint", "test-fast"],
+        allowSkippedCommands: ["format-check"],
+      },
+      "M0-CMD-001",
+    ),
+    {
+      schemaVersion: 1,
+      workItemId: "M0-CMD-001",
+      requiredCommands: ["format-check", "lint", "test-fast"],
+      allowSkippedCommands: ["format-check"],
+    },
+  );
+});
+
+test("validateManifest rejects executable injection and invalid policy", () => {
+  const valid = {
+    schemaVersion: 1,
+    workItemId: "M0-CMD-001",
+    requiredCommands: ["lint"],
+    allowSkippedCommands: [],
+  };
+
+  assert.throws(
+    () => validateManifest({ ...valid, executable: "sh" }, "M0-CMD-001"),
+    ContractError,
+  );
+  assert.throws(
+    () =>
+      validateManifest(
+        { ...valid, requiredCommands: ["verify"] },
+        "M0-CMD-001",
+      ),
+    ContractError,
+  );
+  assert.throws(
+    () =>
+      validateManifest(
+        { ...valid, requiredCommands: ["lint", "lint"] },
+        "M0-CMD-001",
+      ),
+    ContractError,
+  );
+  assert.throws(
+    () =>
+      validateManifest(
+        { ...valid, allowSkippedCommands: ["test-e2e"] },
+        "M0-CMD-001",
+      ),
+    ContractError,
+  );
+  assert.throws(
+    () => validateManifest(valid, "M0-OTHER-001"),
+    ContractError,
+  );
+});
+
+test("aggregateStatus fails on failure and skips only without passed work", () => {
+  assert.equal(aggregateStatus([{ status: "passed" }]), "passed");
+  assert.equal(aggregateStatus([{ status: "skipped" }]), "skipped");
+  assert.equal(
+    aggregateStatus([{ status: "passed" }, { status: "skipped" }]),
+    "passed",
+  );
+  assert.equal(
+    aggregateStatus([{ status: "skipped" }, { status: "failed" }]),
+    "failed",
+  );
+});
+
+test("exitCodeForExecution distinguishes verification and tooling failures", () => {
+  assert.equal(exitCodeForExecution("passed", []), EXIT_CODES.success);
+  assert.equal(
+    exitCodeForExecution("failed", [
+      { status: "failed", failureKind: "verification" },
+    ]),
+    EXIT_CODES.verification,
+  );
+  assert.equal(
+    exitCodeForExecution("failed", [
+      { status: "failed", failureKind: "tooling" },
+    ]),
+    EXIT_CODES.tooling,
+  );
+});
+
+test("createSummary returns schema-safe low-risk metadata", () => {
+  const summary = createSummary({
+    command: "lint",
+    workItemId: null,
+    repositoryRevision: "a".repeat(40),
+    repositoryDirty: false,
+    startedAt: new Date("2026-07-28T10:00:00.000Z"),
+    finishedAt: new Date("2026-07-28T10:00:00.125Z"),
+    steps: [
+      {
+        name: "node-check",
+        status: "passed",
+        exitCode: 0,
+        durationMs: 125,
+        reason: null,
+        output: "must not leak",
+        cwd: "/must/not/leak",
+      },
+    ],
+  });
+
+  assert.deepEqual(summary, {
+    schemaVersion: 1,
+    command: "lint",
+    workItemId: null,
+    status: "passed",
+    repositoryRevision: "a".repeat(40),
+    repositoryDirty: false,
+    startedAt: "2026-07-28T10:00:00.000Z",
+    finishedAt: "2026-07-28T10:00:00.125Z",
+    durationMs: 125,
+    steps: [
+      {
+        name: "node-check",
+        status: "passed",
+        exitCode: 0,
+        durationMs: 125,
+        reason: null,
+      },
+    ],
+  });
+});
+
+test("createRunId is path-safe and collision-resistant within a process", () => {
+  const first = createRunId(new Date("2026-07-28T10:11:12.345Z"), 42, 1);
+  const second = createRunId(new Date("2026-07-28T10:11:12.345Z"), 42, 2);
+
+  assert.match(first, /^[0-9TZ-]+-p42-1$/);
+  assert.notEqual(first, second);
+  assert.equal(first.includes("/"), false);
+  assert.equal(first.includes("\\"), false);
+});
+
+test("CLI rejects unknown commands and traversal before execution", () => {
+  for (const arguments_ of [
+    ["scripts/legivum.mjs", "unknown-command"],
+    ["scripts/legivum.mjs", "verify-work-item", "../invalid"],
+  ]) {
+    const result = spawnSync(process.execPath, arguments_, {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+    });
+
+    assert.equal(result.status, EXIT_CODES.usage);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Unknown command|safe work-item ID/);
+  }
+});
+
+test("Unix wrapper forwards arguments to the canonical engine", () => {
+  const result = spawnSync(
+    path.join(repositoryRoot, "scripts", "legivum"),
+    ["unknown-command"],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+    },
+  );
+
+  assert.equal(result.status, EXIT_CODES.usage);
+  assert.match(result.stderr, /Unknown command: unknown-command/);
+});
+
+test("PowerShell wrapper delegates to the canonical engine with all arguments", async () => {
+  const wrapper = await readFile(
+    path.join(repositoryRoot, "scripts", "legivum.ps1"),
+    "utf8",
+  );
+
+  assert.match(wrapper, /Join-Path \$PSScriptRoot "legivum\.mjs"/);
+  assert.match(wrapper, /@args/);
+  assert.match(wrapper, /exit \$LASTEXITCODE/);
+});
+
+test("work-item CLI fails when a required command is entirely skipped", async () => {
+  const fixtureRoot = await mkdtemp(
+    path.join(tmpdir(), "legivum-skipped-command-"),
+  );
+
+  try {
+    await mkdir(
+      path.join(fixtureRoot, ".legivum", "verification"),
+      { recursive: true },
+    );
+    await mkdir(path.join(fixtureRoot, "scripts"), { recursive: true });
+    await cp(
+      path.join(repositoryRoot, "scripts", "legivum.mjs"),
+      path.join(fixtureRoot, "scripts", "legivum.mjs"),
+    );
+    await writeFile(
+      path.join(fixtureRoot, "package.json"),
+      `${JSON.stringify(
+        {
+          engines: {
+            node: process.versions.node,
+            pnpm: "11.17.0",
+          },
+          scripts: {},
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    await writeFile(
+      path.join(fixtureRoot, "Legivum.slnx"),
+      "<Solution></Solution>\n",
+    );
+    await writeFile(
+      path.join(
+        fixtureRoot,
+        ".legivum",
+        "verification",
+        "TEST-SKIP-001.json",
+      ),
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          workItemId: "TEST-SKIP-001",
+          requiredCommands: ["test-integration"],
+          allowSkippedCommands: [],
+        },
+        null,
+        2,
+      )}\n`,
+    );
+
+    runFixtureCommand("git", ["init", "--quiet"], fixtureRoot);
+    runFixtureCommand(
+      "git",
+      [
+        "-c",
+        "user.name=Legivum Tests",
+        "-c",
+        "user.email=tests@example.invalid",
+        "commit",
+        "--allow-empty",
+        "--quiet",
+        "--message=Initialize fixture",
+      ],
+      fixtureRoot,
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [
+        "scripts/legivum.mjs",
+        "verify-work-item",
+        "TEST-SKIP-001",
+      ],
+      {
+        cwd: fixtureRoot,
+        encoding: "utf8",
+      },
+    );
+
+    assert.equal(result.status, EXIT_CODES.verification);
+    assert.match(result.stdout, /Verification status: failed/);
+    const artifactDirectories = await readdir(
+      path.join(fixtureRoot, "artifacts", "verification"),
+    );
+    assert.equal(artifactDirectories.length, 1);
+    const summary = JSON.parse(
+      await readFile(
+        path.join(
+          fixtureRoot,
+          "artifacts",
+          "verification",
+          artifactDirectories[0],
+          "summary.json",
+        ),
+        "utf8",
+      ),
+    );
+    assert.equal(summary.status, "failed");
+    assert.equal(
+      summary.steps.some(
+        (step) =>
+          step.name === "policy:test-integration" &&
+          step.status === "failed",
+      ),
+      true,
+    );
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
