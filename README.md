@@ -1,15 +1,51 @@
 # Legivum
 
-Legivum is an open-source, self-hostable platform for managing personal and
-shared libraries, book editions and copies, reading progress, and reading
-activity.
+Legivum is an open-source, self-hostable platform for personal and shared
+libraries. It is designed to keep bibliographic works, editions, physical or
+digital copies, reading progress, and reading activity distinct while still
+making the collection easy to search and use.
 
 ## Status
 
-Legivum is in private pre-development. There is no installable release yet.
-The repository will become public only after its foundation, security,
-licensing, and public documentation are ready.
+Legivum is in private foundation development. There is no installable release,
+hosted service, stable API, or supported upgrade path yet. The repository will
+remain private until a separate public-readiness review is complete.
 
-Public documentation will be maintained in English. The application itself
-will support localized user interfaces, including English and Turkish.
+The current work establishes a clean, testable monorepo before product
+features are added. Planned capabilities are summarized in the
+[public roadmap](ROADMAP.md); it is intentionally not a release commitment.
 
+## Project principles
+
+- Self-hosting must remain a first-class, low-friction path.
+- The same codebase must support a multi-user hosted deployment.
+- Web and mobile clients must be responsive, accessible, and offline-capable.
+- Public APIs and integrations must make user data portable and automation
+  practical.
+- Privacy and authorization are enforced at query and data boundaries, not
+  added as UI-only checks.
+- Features are delivered as usable vertical slices with automated evidence.
+
+## Contributing
+
+The repository is not accepting public contributions while it is private.
+The contribution contract is already documented so the project can open
+without changing engineering expectations. See [CONTRIBUTING.md](CONTRIBUTING.md)
+and [AGENTS.md](AGENTS.md).
+
+Security issues must follow [SECURITY.md](SECURITY.md), not a public issue.
+
+## Licensing
+
+Legivum uses a component-based license model:
+
+- server-side components are licensed under `AGPL-3.0-only`;
+- client applications, public contracts, SDKs, MCP integrations, and
+  integration examples are licensed under `Apache-2.0`.
+
+The exact path matrix and canonical license texts are in [LICENSE](LICENSE).
+The Legivum name and marks are governed separately by
+[TRADEMARKS.md](TRADEMARKS.md).
+
+Public project material is maintained in English. The product UI will be
+localized, including English and Turkish.

@@ -1,0 +1,96 @@
+# Legivum contributor and agent contract
+
+This file is the canonical starting point for humans and AI agents working in
+this repository. Provider-specific files may point here, but they do not
+override or duplicate these rules.
+
+## Before making changes
+
+1. Read the issue or work item and identify one verifiable outcome.
+2. Read the closest README, architecture note, and existing implementation.
+3. Confirm dependencies, allowed paths, shared/generated files, and risk.
+4. Do not invent product behavior to fill an unresolved requirement.
+5. Inspect the working tree and preserve unrelated user or agent changes.
+
+If a task is not executable without a product or security decision, report the
+exact blocker. Do not hide the gap behind a generic abstraction or placeholder
+implementation.
+
+## Architecture invariants
+
+- The backend is a pragmatic modular monolith.
+- Module internals follow clean dependency direction and vertical slices.
+- Commands and queries are distinct where their behavior differs; this is
+  lightweight CQRS, not separate databases or event sourcing by default.
+- PostgreSQL is the source of truth. Modules own their schemas while one
+  ordered migration chain and one application DbContext are used.
+- A module must not access another module's entities, repositories, DbSets, or
+  infrastructure types.
+- Cross-module writes use an explicit contract or a durable integration event.
+- Reliable asynchronous side effects require a transactional outbox.
+- Generic repositories and generic CRUD services are prohibited.
+- The host is a composition root and contains no business rules.
+- Unused future modules, projects, and compatibility shims are not created.
+
+## Engineering expectations
+
+- Prefer the smallest correct vertical slice and domain language over
+  framework-oriented folders.
+- Keep public contracts separate from domain and persistence models.
+- Use default-deny authorization. Search, list, count, and aggregate queries
+  must include authorization in the query itself.
+- Use bounded pagination and projection-first, no-tracking reads.
+- Carry cancellation through all I/O and make retries, concurrency, and
+  idempotency explicit.
+- Enforce durable invariants in PostgreSQL as well as application code.
+- Do not log secrets, credentials, request bodies, or user-authored content.
+- Keep frontend state ownership explicit and TypeScript strict.
+- Build responsive, keyboard-accessible interfaces targeting WCAG 2.2 AA.
+- Add a dependency only for a concrete need and pin it through the repository's
+  package management.
+
+Before the first usable Base release, remove unused legacy paths instead of
+preserving hypothetical compatibility. After real persistent data or a
+supported public contract exists, use migrations, versioning, deprecation, and
+expand-migrate-contract changes.
+
+## Validation
+
+Use repository-documented commands once they exist; CI must call the same
+commands. A successful compile alone is not completion.
+
+Match evidence to risk:
+
+- pure invariant: unit test;
+- PostgreSQL, EF Core, constraint, or transaction: real PostgreSQL integration;
+- HTTP authorization and serialization: API integration;
+- frontend behavior: browser component test;
+- critical user journey: Playwright;
+- module boundary: architecture test;
+- public API or event: compatibility/contract test;
+- latency or throughput: measured benchmark or k6 scenario.
+
+Test negative authorization, validation, conflict/concurrency, and
+retry/idempotency behavior when relevant. Do not conceal flaky tests with
+blind retries.
+
+For visual changes, provide deterministic states for narrow and wide
+viewports, light and dark themes, loading, empty, error, offline, and
+permission states as applicable. Automated screenshots are evidence; they do
+not replace required product approval.
+
+## Git and handoff
+
+- Keep branches short-lived and commits focused.
+- Use English imperative commit and pull request titles.
+- Do not mix unrelated refactors, dependency upgrades, or formatter churn.
+- Do not hand-edit generated files.
+- Call out API, schema, migration, security, privacy, and performance impact in
+  the pull request.
+- Record checks that were actually run and any remaining risk.
+- Never commit secrets, private planning material, personal data, or local
+  absolute paths.
+
+The public repository must remain independently buildable and understandable.
+It must not depend on private planning repositories, private package feeds, or
+an agent's conversation history.
