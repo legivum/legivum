@@ -32,5 +32,9 @@ dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 indent_style = space
 indent_size = 2
 
+[*.{js,jsx,mjs,ts,tsx,css,html}]
+indent_style = space
+indent_size = 2
+
 [*.md]
 trim_trailing_whitespace = false
