@@ -11,6 +11,7 @@
   "scripts": {
     "check:workspace": "node --eval \"const expected = '24.18.0'; if (process.versions.node !== expected) { console.error('Expected Node.js ' + expected + ', received ' + process.versions.node + '.'); process.exit(1); } console.log('Workspace toolchain is pinned to Node.js ' + expected + '.');\"",
     "legivum": "node ./scripts/legivum.mjs",
+    "test:migration": "dotnet ef migrations has-pending-model-changes --project src/BuildingBlocks/Legivum.BuildingBlocks.csproj --startup-project src/Legivum.Host/Legivum.Host.csproj --context Legivum.BuildingBlocks.Persistence.LegivumDbContext --configuration Release",
     "test:tooling": "node --test ./scripts/tests/*.test.mjs"
   }
 }

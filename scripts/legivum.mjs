@@ -252,6 +252,34 @@ export function corepackAvailabilityInvocation(platform = process.platform) {
     : null;
 }
 
+export function dotnetTestArguments(testSuite) {
+  const projects = {
+    fast: "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
+    integration:
+      "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
+  };
+  const project = projects[testSuite];
+  if (project === undefined) {
+    throw new ContractError(`Unknown .NET test suite: ${testSuite}`);
+  }
+
+  const filterOption =
+    testSuite === "integration"
+      ? "--filter-trait"
+      : "--filter-not-trait";
+
+  return [
+    "test",
+    "--project",
+    project,
+    "--configuration",
+    "Release",
+    "--",
+    filterOption,
+    "Category=Integration",
+  ];
+}
+
 function passedStep(name, durationMs = 0) {
   return {
     name,
@@ -585,6 +613,12 @@ async function executeLeafCommand(command) {
         return steps;
       }
       steps.push(
+        await runProcessStep("dotnet-tool-restore", "dotnet", [
+          "tool",
+          "restore",
+        ]),
+      );
+      steps.push(
         await runProcessStep("dotnet-restore", "dotnet", [
           "restore",
           "Legivum.slnx",
@@ -697,13 +731,11 @@ async function executeLeafCommand(command) {
       ];
       if (solutionHasProjects) {
         steps.push(
-          await runProcessStep("dotnet-test-fast", "dotnet", [
-            "test",
-            "--solution",
-            "Legivum.slnx",
-            "--configuration",
-            "Release",
-          ]),
+          await runProcessStep(
+            "dotnet-test-fast",
+            "dotnet",
+            dotnetTestArguments("fast"),
+          ),
         );
       } else {
         steps.push(
@@ -723,14 +755,28 @@ async function executeLeafCommand(command) {
       return steps;
     }
 
-    case "test-integration":
-      return [
+    case "test-integration": {
+      const steps = [
+        solutionHasProjects
+          ? await runProcessStep(
+              "dotnet-test-integration",
+              "dotnet",
+              dotnetTestArguments("integration"),
+            )
+          : skippedStep(
+              "dotnet-test-integration",
+              "The solution has no .NET test projects.",
+            ),
+      ];
+      steps.push(
         await runOptionalPackageScript(
           packageManifest,
           "test:integration",
           "package-test-integration",
         ),
-      ];
+      );
+      return steps;
+    }
     case "test-architecture":
       return [
         await runOptionalPackageScript(
