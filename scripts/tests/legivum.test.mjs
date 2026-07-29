@@ -24,6 +24,7 @@ import {
   corepackAvailabilityInvocation,
   createRunId,
   createSummary,
+  dotnetTestArguments,
   exitCodeForExecution,
   isValidWorkItemId,
   parseCliArguments,
@@ -297,6 +298,34 @@ test("processInvocation uses a fixed Windows host for the Corepack shim", () => 
     arguments: ["corepack.cmd"],
   });
   assert.equal(corepackAvailabilityInvocation("linux"), null);
+});
+
+test("dotnet test suites target isolated projects and fail on zero tests", () => {
+  assert.deepEqual(dotnetTestArguments("fast"), [
+    "test",
+    "--project",
+    "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
+    "--configuration",
+    "Release",
+    "--",
+    "--filter-not-trait",
+    "Category=Integration",
+  ]);
+  assert.deepEqual(dotnetTestArguments("integration"), [
+    "test",
+    "--project",
+    "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
+    "--configuration",
+    "Release",
+    "--",
+    "--filter-trait",
+    "Category=Integration",
+  ]);
+  assert.equal(
+    dotnetTestArguments("integration").includes("--ignore-exit-code"),
+    false,
+  );
+  assert.throws(() => dotnetTestArguments("unknown"), ContractError);
 });
 
 test("createSummary returns schema-safe low-risk metadata", () => {

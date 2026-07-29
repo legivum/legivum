@@ -17,6 +17,8 @@ public sealed class HostApplicationTests
         [
             "--urls",
             "http://127.0.0.1:0",
+            "--ConnectionStrings:Database",
+            "Host=127.0.0.1;Database=legivum",
         ]);
 
         await app.StartAsync(timeout.Token);
@@ -41,5 +43,19 @@ public sealed class HostApplicationTests
         {
             await app.StopAsync(timeout.Token);
         }
+    }
+
+    [Fact]
+    public void HostApplication_WithoutDatabaseConnectionString_FailsSafely()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => HostApplication.Build(
+            [
+                "--ConnectionStrings:Database=",
+            ]));
+
+        Assert.Equal(
+            "The Database connection string is required.",
+            exception.Message);
     }
 }
