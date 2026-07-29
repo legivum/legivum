@@ -1,6 +1,8 @@
 using Legivum.BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Xunit;
 
@@ -29,11 +31,21 @@ public sealed class PersistenceRegistrationTests
                 descriptor.ServiceType == typeof(LegivumDbContext));
 
         await using var provider = services.BuildServiceProvider();
+        var healthOptions = provider
+            .GetRequiredService<IOptions<HealthCheckServiceOptions>>()
+            .Value;
+        var readiness = Assert.Single(healthOptions.Registrations);
         var firstDataSource =
             provider.GetRequiredService<NpgsqlDataSource>();
         var secondDataSource =
             provider.GetRequiredService<NpgsqlDataSource>();
 
         Assert.Same(firstDataSource, secondDataSource);
+        Assert.Equal("database-schema", readiness.Name);
+        Assert.Equal(
+            HealthStatus.Unhealthy,
+            readiness.FailureStatus);
+        Assert.Equal(TimeSpan.FromSeconds(3), readiness.Timeout);
+        Assert.Equal(["ready"], readiness.Tags);
     }
 }

@@ -13,9 +13,13 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.OpenApi" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Legivum.Foundation.Tests" />
+    <InternalsVisibleTo Include="Legivum.Persistence.IntegrationTests" />
   </ItemGroup>
 </Project>
