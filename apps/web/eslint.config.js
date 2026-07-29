@@ -6,7 +6,17 @@ import typescriptEslint from "typescript-eslint";
 
 export default typescriptEslint.config(
   {
-    ignores: ["coverage", "dist", "eslint.config.js"],
+    ignores: [
+      ".vitest-attachments",
+      "coverage",
+      "dist",
+      "eslint.config.js",
+      "playwright-report",
+      "src/shared/api/generated",
+      "src/test/public",
+      "storybook-static",
+      "test-results",
+    ],
   },
   eslint.configs.recommended,
   ...typescriptEslint.configs.strictTypeChecked,

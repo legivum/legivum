@@ -40,10 +40,10 @@ that executable or its arguments.
 | `lint` | Parse-check repository tooling and run configured lint targets |
 | `typecheck` | Compile/type-check configured .NET and TypeScript targets |
 | `test-fast` | Run tooling tests plus configured fast product tests |
-| `test-integration` | Run configured real-infrastructure integration tests |
+| `test-integration` | Run configured API and real-infrastructure integration tests |
 | `test-architecture` | Run configured module-boundary tests |
 | `test-contract` | Run configured public contract compatibility tests |
-| `test-e2e` | Run configured browser/user-journey tests |
+| `test-e2e` | Run configured Chromium, Firefox, and WebKit user journeys |
 | `test-migration` | Run configured fresh and upgrade migration tests |
 | `test-security` | Run configured security checks |
 | `test-performance-smoke` | Run configured bounded performance smoke tests |
@@ -54,6 +54,10 @@ that executable or its arguments.
 CI must invoke this surface instead of reimplementing hidden command sequences.
 Feature packages may add real targets behind these names; they must not create
 agent-specific alternatives.
+
+The browser binary and Linux system-library prerequisites for `test-fast` and
+`test-e2e`, including the pinned official container alternative, are documented
+in [testing.md](testing.md).
 
 ## API contract generation
 

@@ -29,6 +29,10 @@ Copyright (c) Microsoft Corporation. All rights reserved.
 
 The MIT license terms reproduced below also apply to these components.
 
+Legivum uses Playwright 1.62.0 test tooling licensed under Apache-2.0.
+Playwright contains code derived from the Puppeteer project, which is also
+available under Apache-2.0.
+
 The OpenTelemetry .NET packages include the following third-party notices:
 
 OpenTelemetry .NET uses third-party libraries or other resources that may be
