@@ -1,15 +1,21 @@
 using System.Text;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Legivum.Host.Health;
 
 internal static class HealthEndpointMiddleware
 {
     private const string LivePath = "/health/live";
+    private const string ReadyPath = "/health/ready";
+    private const string ReadyTag = "ready";
     private const string JsonContentType =
         "application/json; charset=utf-8";
 
     private static readonly byte[] HealthyBody =
         Encoding.UTF8.GetBytes("""{"status":"healthy"}""");
+
+    private static readonly byte[] UnhealthyBody =
+        Encoding.UTF8.GetBytes("""{"status":"unhealthy"}""");
 
     internal static IApplicationBuilder UseLegivumHealthEndpoints(
         this IApplicationBuilder app)
@@ -23,10 +29,16 @@ internal static class HealthEndpointMiddleware
         HttpContext context,
         RequestDelegate next)
     {
-        if (!string.Equals(
+        bool isLive = string.Equals(
             context.Request.Path.Value,
             LivePath,
-            StringComparison.Ordinal))
+            StringComparison.Ordinal);
+        bool isReady = string.Equals(
+            context.Request.Path.Value,
+            ReadyPath,
+            StringComparison.Ordinal);
+
+        if (!isLive && !isReady)
         {
             await next(context);
             return;
@@ -37,7 +49,8 @@ internal static class HealthEndpointMiddleware
         if (HttpMethods.IsGet(context.Request.Method) ||
             HttpMethods.IsHead(context.Request.Method))
         {
-            await WriteHealthyAsync(context);
+            bool healthy = isLive || await IsReadyAsync(context);
+            await WriteStatusAsync(context, healthy);
             return;
         }
 
@@ -47,12 +60,32 @@ internal static class HealthEndpointMiddleware
         context.Response.Headers.Allow = "GET, HEAD";
     }
 
-    private static async Task WriteHealthyAsync(
+    private static async Task<bool> IsReadyAsync(
         HttpContext context)
     {
-        context.Response.StatusCode = StatusCodes.Status200OK;
+        var healthChecks = context.RequestServices
+            .GetRequiredService<HealthCheckService>();
+        var report = await healthChecks.CheckHealthAsync(
+            registration => registration.Tags.Contains(
+                ReadyTag,
+                StringComparer.Ordinal),
+            context.RequestAborted);
+
+        return report.Status == HealthStatus.Healthy;
+    }
+
+    private static async Task WriteStatusAsync(
+        HttpContext context,
+        bool healthy)
+    {
+        byte[] body = healthy
+            ? HealthyBody
+            : UnhealthyBody;
+        context.Response.StatusCode = healthy
+            ? StatusCodes.Status200OK
+            : StatusCodes.Status503ServiceUnavailable;
         context.Response.ContentType = JsonContentType;
-        context.Response.ContentLength = HealthyBody.Length;
+        context.Response.ContentLength = body.Length;
 
         if (HttpMethods.IsHead(context.Request.Method))
         {
@@ -60,7 +93,7 @@ internal static class HealthEndpointMiddleware
         }
 
         await context.Response.Body.WriteAsync(
-            HealthyBody,
+            body,
             context.RequestAborted);
     }
 

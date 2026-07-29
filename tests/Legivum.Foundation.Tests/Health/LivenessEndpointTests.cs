@@ -111,6 +111,73 @@ public sealed class LivenessEndpointTests
         }
     }
 
+    [Fact]
+    public async Task Readiness_WhenDatabaseIsUnreachable_ReturnsExactSanitizedContract()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var app = BuildApplication();
+        using var client = await StartAsync(app, timeout.Token);
+
+        try
+        {
+            using var getResponse = await client.GetAsync(
+                "/health/ready",
+                timeout.Token);
+            string getBody = await getResponse.Content.ReadAsStringAsync(
+                timeout.Token);
+
+            Assert.Equal(
+                HttpStatusCode.ServiceUnavailable,
+                getResponse.StatusCode);
+            Assert.Equal("""{"status":"unhealthy"}""", getBody);
+            Assert.Equal(22, getResponse.Content.Headers.ContentLength);
+            Assert.Equal(
+                "application/json; charset=utf-8",
+                getResponse.Content.Headers.ContentType?.ToString());
+            Assert.DoesNotContain(
+                "legivum",
+                getBody,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(
+                "127.0.0.1",
+                getBody,
+                StringComparison.Ordinal);
+            AssertNoCache(getResponse);
+
+            using var headRequest = new HttpRequestMessage(
+                HttpMethod.Head,
+                "/health/ready");
+            using var headResponse = await client.SendAsync(
+                headRequest,
+                timeout.Token);
+
+            Assert.Equal(
+                HttpStatusCode.ServiceUnavailable,
+                headResponse.StatusCode);
+            Assert.Empty(
+                await headResponse.Content.ReadAsByteArrayAsync(
+                    timeout.Token));
+            Assert.Equal(22, headResponse.Content.Headers.ContentLength);
+            AssertNoCache(headResponse);
+
+            using var postResponse = await client.PostAsync(
+                "/health/ready",
+                content: null,
+                timeout.Token);
+            Assert.Equal(
+                HttpStatusCode.MethodNotAllowed,
+                postResponse.StatusCode);
+            Assert.Equal(
+                ["GET", "HEAD"],
+                postResponse.Content.Headers.Allow);
+            AssertNoCache(postResponse);
+        }
+        finally
+        {
+            await app.StopAsync(timeout.Token);
+        }
+    }
+
     private static WebApplication BuildApplication(
         Action<WebApplicationBuilder>? configure = null) =>
         HostApplication.Build(

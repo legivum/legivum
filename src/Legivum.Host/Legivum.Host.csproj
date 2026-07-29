@@ -20,5 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Legivum.Foundation.Tests" />
+    <InternalsVisibleTo Include="Legivum.Persistence.IntegrationTests" />
   </ItemGroup>
 </Project>
