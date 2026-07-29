@@ -5,4 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Legivum.Foundation.Tests" />
+  </ItemGroup>
 </Project>
