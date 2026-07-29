@@ -3,6 +3,7 @@ using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
 using Microsoft.OpenApi;
+using OpenTelemetry;
 
 namespace Legivum.Host;
 
@@ -10,12 +11,16 @@ internal static class HostApplication
 {
     internal static WebApplication Build(
         string[] args,
-        Action<WebApplicationBuilder>? configureForTests = null)
+        Action<WebApplicationBuilder>? configureForTests = null,
+        Action<OpenTelemetryBuilder>?
+            configureTelemetryExportersForTests = null)
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
-        builder.Services.AddLegivumObservability(builder.Configuration);
+        builder.Services.AddLegivumObservability(
+            builder.Configuration,
+            configureTelemetryExportersForTests);
         builder.Services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = ProblemDetailsPolicy.Customize;

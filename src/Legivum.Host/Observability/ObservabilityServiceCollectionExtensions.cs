@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -13,9 +14,26 @@ internal static class ObservabilityServiceCollectionExtensions
     private const string ServiceNamespace = "Legivum";
     private const string ServiceName = "Legivum.Host";
 
+    private const string ServerRequestDurationMetric =
+        "http.server.request.duration";
+
+    private const int ServerMetricCardinalityLimit = 256;
+
+    private static readonly string[] AllowedServerMetricTags =
+    [
+        "error.type",
+        "http.request.method",
+        "http.response.status_code",
+        "http.route",
+        "network.protocol.version",
+        "url.scheme",
+    ];
+
     internal static IServiceCollection AddLegivumObservability(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        Action<OpenTelemetryBuilder>?
+            configureTelemetryExportersForTests = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -33,12 +51,40 @@ internal static class ObservabilityServiceCollectionExtensions
                 serviceName: ServiceName,
                 serviceNamespace: ServiceNamespace,
                 serviceVersion: GetServiceVersion()))
-            .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation())
+            .WithTracing(tracing => tracing
+                .AddAspNetCoreInstrumentation(options =>
+                {
+                    options.Filter = static context =>
+                        !context.Request.Path.StartsWithSegments(
+                            "/health",
+                            StringComparison.Ordinal);
+                    options.RecordException = false;
+                })
+                .AddProcessor(
+                    new SanitizedServerActivityProcessor()))
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
-                .AddMeter("System.Runtime"));
+                .AddMeter("System.Runtime")
+                .SetExemplarFilter(ExemplarFilterType.AlwaysOff)
+                .AddView(
+                    ServerRequestDurationMetric,
+                    new MetricStreamConfiguration
+                    {
+                        TagKeys = AllowedServerMetricTags,
+                        CardinalityLimit =
+                            ServerMetricCardinalityLimit,
+                    }))
+            .WithLogging(logging => logging.AddProcessor(
+                new SanitizedLogRecordProcessor()));
 
-        openTelemetry.UseOtlpExporter();
+        if (configureTelemetryExportersForTests is null)
+        {
+            openTelemetry.UseOtlpExporter();
+        }
+        else
+        {
+            configureTelemetryExportersForTests(openTelemetry);
+        }
 
         return services;
     }
