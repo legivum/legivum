@@ -24,7 +24,7 @@ import {
   corepackAvailabilityInvocation,
   createRunId,
   createSummary,
-  dotnetTestArguments,
+  dotnetTestInvocations,
   exitCodeForExecution,
   isValidWorkItemId,
   parseCliArguments,
@@ -301,31 +301,59 @@ test("processInvocation uses a fixed Windows host for the Corepack shim", () => 
 });
 
 test("dotnet test suites target isolated projects and fail on zero tests", () => {
-  assert.deepEqual(dotnetTestArguments("fast"), [
-    "test",
-    "--project",
-    "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
-    "--configuration",
-    "Release",
-    "--",
-    "--filter-not-trait",
-    "Category=Integration",
-  ]);
-  assert.deepEqual(dotnetTestArguments("integration"), [
-    "test",
-    "--project",
-    "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
-    "--configuration",
-    "Release",
-    "--",
-    "--filter-trait",
-    "Category=Integration",
+  assert.deepEqual(dotnetTestInvocations("fast"), [
+    {
+      name: "dotnet-test-fast",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-not-trait",
+        "Category=Integration",
+      ],
+    },
   ]);
   assert.equal(
-    dotnetTestArguments("integration").includes("--ignore-exit-code"),
+    dotnetTestInvocations("integration").some((invocation) =>
+      invocation.arguments.includes("--ignore-exit-code"),
+    ),
     false,
   );
-  assert.throws(() => dotnetTestArguments("unknown"), ContractError);
+  assert.throws(() => dotnetTestInvocations("unknown"), ContractError);
+});
+
+test("integration suite includes API and PostgreSQL test projects", () => {
+  assert.deepEqual(dotnetTestInvocations("integration"), [
+    {
+      name: "dotnet-test-api-integration",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-trait",
+        "Category=Integration",
+      ],
+    },
+    {
+      name: "dotnet-test-persistence-integration",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-trait",
+        "Category=Integration",
+      ],
+    },
+  ]);
 });
 
 test("createSummary returns schema-safe low-risk metadata", () => {

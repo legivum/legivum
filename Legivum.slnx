@@ -5,6 +5,7 @@
     <Project Path="src/Legivum.Migrator/Legivum.Migrator.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj" />
     <Project Path="tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj" />
     <Project Path="tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj" />
   </Folder>

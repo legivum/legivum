@@ -21,6 +21,7 @@ Legivum uses OpenTelemetry .NET 1.17.0 components licensed under Apache-2.0:
 
 Legivum also uses the following .NET 10.0.4 components licensed under MIT:
 
+- Microsoft.AspNetCore.Mvc.Testing
 - Microsoft.Extensions.Diagnostics.HealthChecks
 - Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions
 

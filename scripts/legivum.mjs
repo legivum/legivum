@@ -252,14 +252,30 @@ export function corepackAvailabilityInvocation(platform = process.platform) {
     : null;
 }
 
-export function dotnetTestArguments(testSuite) {
-  const projects = {
-    fast: "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
-    integration:
-      "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
+export function dotnetTestInvocations(testSuite) {
+  const suites = {
+    fast: [
+      {
+        name: "dotnet-test-fast",
+        project:
+          "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
+      },
+    ],
+    integration: [
+      {
+        name: "dotnet-test-api-integration",
+        project:
+          "tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj",
+      },
+      {
+        name: "dotnet-test-persistence-integration",
+        project:
+          "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
+      },
+    ],
   };
-  const project = projects[testSuite];
-  if (project === undefined) {
+  const projects = suites[testSuite];
+  if (projects === undefined) {
     throw new ContractError(`Unknown .NET test suite: ${testSuite}`);
   }
 
@@ -268,16 +284,19 @@ export function dotnetTestArguments(testSuite) {
       ? "--filter-trait"
       : "--filter-not-trait";
 
-  return [
-    "test",
-    "--project",
-    project,
-    "--configuration",
-    "Release",
-    "--",
-    filterOption,
-    "Category=Integration",
-  ];
+  return projects.map(({ name, project }) => ({
+    name,
+    arguments: [
+      "test",
+      "--project",
+      project,
+      "--configuration",
+      "Release",
+      "--",
+      filterOption,
+      "Category=Integration",
+    ],
+  }));
 }
 
 function passedStep(name, durationMs = 0) {
@@ -730,13 +749,15 @@ async function executeLeafCommand(command) {
             ]),
       ];
       if (solutionHasProjects) {
-        steps.push(
-          await runProcessStep(
-            "dotnet-test-fast",
-            "dotnet",
-            dotnetTestArguments("fast"),
-          ),
-        );
+        for (const invocation of dotnetTestInvocations("fast")) {
+          steps.push(
+            await runProcessStep(
+              invocation.name,
+              "dotnet",
+              invocation.arguments,
+            ),
+          );
+        }
       } else {
         steps.push(
           skippedStep(
@@ -756,18 +777,25 @@ async function executeLeafCommand(command) {
     }
 
     case "test-integration": {
-      const steps = [
-        solutionHasProjects
-          ? await runProcessStep(
-              "dotnet-test-integration",
+      const steps = [];
+      if (solutionHasProjects) {
+        for (const invocation of dotnetTestInvocations("integration")) {
+          steps.push(
+            await runProcessStep(
+              invocation.name,
               "dotnet",
-              dotnetTestArguments("integration"),
-            )
-          : skippedStep(
-              "dotnet-test-integration",
-              "The solution has no .NET test projects.",
+              invocation.arguments,
             ),
-      ];
+          );
+        }
+      } else {
+        steps.push(
+          skippedStep(
+            "dotnet-test-integration",
+            "The solution has no .NET test projects.",
+          ),
+        );
+      }
       steps.push(
         await runOptionalPackageScript(
           packageManifest,
