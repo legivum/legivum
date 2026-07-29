@@ -1,2 +1,9 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BuildingBlocks/Legivum.BuildingBlocks.csproj" />
+    <Project Path="src/Legivum.Host/Legivum.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -699,6 +699,7 @@ async function executeLeafCommand(command) {
         steps.push(
           await runProcessStep("dotnet-test-fast", "dotnet", [
             "test",
+            "--solution",
             "Legivum.slnx",
             "--configuration",
             "Release",
