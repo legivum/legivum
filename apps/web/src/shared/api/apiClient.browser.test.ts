@@ -4,6 +4,7 @@ import {
   type ApiProblemDetails,
   type ApiRootResponse,
 } from "./apiClient";
+import { unhandledRequestGuard } from "../../test/unhandledRequestGuard";
 
 describe("generated API client", () => {
   it("calls the English versioned API route and parses its generated type", async () => {
@@ -21,25 +22,34 @@ describe("generated API client", () => {
     expect(result.error).toBeUndefined();
   });
 
-  it("blocks a browser request without an explicit MSW handler", async () => {
+  it("fails tests that make requests without explicit MSW handlers", async () => {
     const errorLog = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
-    const warningLog = vi
-      .spyOn(console, "warn")
-      .mockImplementation(() => undefined);
+    const externalUrl = "https://unhandled.legivum.invalid/resource";
+    const sameOriginUrl = new URL("/api/v1/unhandled", window.location.origin)
+      .href;
 
     try {
-      const response = await fetch(
-        "https://unhandled.legivum.invalid/resource",
+      const outcomes = await Promise.all(
+        [externalUrl, sameOriginUrl].map((url) =>
+          fetch(url).then(
+            () => "resolved",
+            () => "blocked",
+          ),
+        ),
       );
 
-      expect(response.status).toBe(500);
-      expect(errorLog).toHaveBeenCalled();
-      expect(warningLog).toHaveBeenCalled();
+      expect(outcomes).toEqual(["blocked", "resolved"]);
+      expect(errorLog).toHaveBeenCalledTimes(2);
+      expect(() => {
+        unhandledRequestGuard.assertNoUnhandledRequests();
+      }).toThrow(
+        `Unhandled browser requests: GET ${externalUrl}, GET ${sameOriginUrl}`,
+      );
     } finally {
+      unhandledRequestGuard.reset();
       errorLog.mockRestore();
-      warningLog.mockRestore();
     }
   });
 

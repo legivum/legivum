@@ -12,6 +12,15 @@ const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   publicDir: "./src/test/public",
+  optimizeDeps: {
+    include: [
+      "i18next",
+      "react",
+      "react-dom/client",
+      "react-i18next",
+      "react-router",
+    ],
+  },
   test: {
     passWithNoTests: false,
     retry: 0,
