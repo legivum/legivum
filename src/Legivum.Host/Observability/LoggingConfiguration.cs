@@ -15,6 +15,9 @@ internal static class LoggingConfiguration
     private const string EndpointMiddlewareCategory =
         "Microsoft.AspNetCore.Routing.EndpointMiddleware";
 
+    private const string EfConnectionCategory =
+        "Microsoft.EntityFrameworkCore.Database.Connection";
+
     internal static ILoggingBuilder AddLegivumLogging(
         this ILoggingBuilder logging)
     {
@@ -34,6 +37,7 @@ internal static class LoggingConfiguration
         logging.AddFilter(HostingDiagnosticsCategory, LogLevel.None);
         logging.AddFilter(ExceptionHandlerCategory, LogLevel.None);
         logging.AddFilter(EndpointMiddlewareCategory, LogLevel.Warning);
+        logging.AddFilter(EfConnectionCategory, LogLevel.None);
         logging.Services.Configure<LoggerFactoryOptions>(options =>
         {
             options.ActivityTrackingOptions =

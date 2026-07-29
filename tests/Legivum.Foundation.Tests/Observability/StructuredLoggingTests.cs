@@ -27,6 +27,9 @@ public sealed class StructuredLoggingTests
     private const string HeaderCanary =
         "header-canary-must-not-reach-logs";
 
+    private const string DatabaseCanary =
+        "database-canary-must-not-reach-logs";
+
     [Fact]
     public async Task HostApplication_WhenBuilt_ConfiguresJsonUtcCorrelationLogging()
     {
@@ -70,6 +73,52 @@ public sealed class StructuredLoggingTests
                 rule.CategoryName ==
                     "Microsoft.AspNetCore.Routing.EndpointMiddleware" &&
                 rule.LogLevel == LogLevel.Warning);
+        Assert.Contains(
+            filterOptions.Rules,
+            rule =>
+                rule.CategoryName ==
+                    "Microsoft.EntityFrameworkCore.Database.Connection" &&
+                rule.LogLevel == LogLevel.None);
+    }
+
+    [Fact]
+    public async Task HostApplication_WhenReadinessDatabaseFails_DoesNotLogConnectionDetails()
+    {
+        var logs = new CapturingLoggerProvider();
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(10));
+        await using var app = BuildApplication(
+            builder => builder.Logging.AddProvider(logs),
+            DatabaseCanary);
+        using var client = await StartAsync(app, timeout.Token);
+
+        try
+        {
+            using var response = await client.GetAsync(
+                "/health/ready",
+                timeout.Token);
+
+            Assert.Equal(
+                HttpStatusCode.ServiceUnavailable,
+                response.StatusCode);
+
+            string allLogData = string.Join(
+                '\n',
+                logs.Records.Select(record =>
+                    record.ToSearchableText()));
+            Assert.DoesNotContain(
+                DatabaseCanary,
+                allLogData,
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "tcp://127.0.0.1:1",
+                allLogData,
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            await app.StopAsync(timeout.Token);
+        }
     }
 
     [Fact]
@@ -143,12 +192,14 @@ public sealed class StructuredLoggingTests
     }
 
     private static WebApplication BuildApplication(
-        Action<WebApplicationBuilder>? configure = null) =>
+        Action<WebApplicationBuilder>? configure = null,
+        string databaseName = "legivum") =>
         HostApplication.Build(
         [
             "--environment=Production",
             "--urls=http://127.0.0.1:0",
-            "--ConnectionStrings:Database=Host=127.0.0.1;Database=legivum",
+            "--ConnectionStrings:Database=" +
+                $"Host=127.0.0.1;Port=1;Database={databaseName};Timeout=1",
         ],
         configure);
 
