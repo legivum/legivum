@@ -7,9 +7,12 @@ namespace Legivum.Host;
 
 internal static class HostApplication
 {
-    internal static WebApplication Build(string[] args)
+    internal static WebApplication Build(
+        string[] args,
+        Action<WebApplicationBuilder>? configureForTests = null)
     {
         var builder = WebApplication.CreateBuilder(args);
+        builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
         builder.Services.AddLegivumObservability(builder.Configuration);
         builder.Services.AddProblemDetails(options =>
@@ -24,6 +27,8 @@ internal static class HostApplication
             options.AddSchemaTransformer(
                 OpenApiContractPolicy.CustomizeSchema);
         });
+        builder.Services.AddExceptionHandler<SafeExceptionHandler>();
+        configureForTests?.Invoke(builder);
 
         var app = builder.Build();
         app.UseExceptionHandler();
