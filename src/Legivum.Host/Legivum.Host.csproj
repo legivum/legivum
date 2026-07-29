@@ -3,9 +3,6 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
-  </ItemGroup>
-  <ItemGroup>
     <InternalsVisibleTo Include="Legivum.Foundation.Tests" />
   </ItemGroup>
 </Project>
