@@ -1,2 +1,7 @@
 coverage/
 dist/
+.vitest-attachments/
+playwright-report/
+src/test/public/
+storybook-static/
+test-results/

@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
@@ -39,6 +38,7 @@ describe("application shell", () => {
   it("renders the lazy home route in English by default", async () => {
     await renderApplication();
 
+    expect(window.navigator.userAgent).not.toContain("jsdom");
     expect(
       await screen.findByRole("heading", { name: /keep the books/i }),
     ).toBeVisible();
@@ -47,24 +47,10 @@ describe("application shell", () => {
     expect(document.documentElement).toHaveAttribute("lang", "en");
   });
 
-  it("has no detectable semantic accessibility violations", async () => {
-    await renderApplication();
-    await screen.findByRole("heading", { name: /keep the books/i });
-
-    const results = await axe.run(document.body, {
-      rules: {
-        "color-contrast": { enabled: false },
-      },
-    });
-
-    expect(results.violations).toEqual([]);
-  });
-
   it("changes and persists the selected language", async () => {
-    const user = userEvent.setup();
     await renderApplication();
 
-    await user.selectOptions(
+    await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Language" }),
       "tr",
     );

@@ -3,6 +3,14 @@ packages:
   - integrations/*
   - packages/*
 
+allowBuilds:
+  esbuild: false
+  msw: false
+
+overrides:
+  brace-expansion: 5.0.8
+  js-yaml: 4.3.0
+
 peerDependencyRules:
   allowedVersions:
     "openapi-typescript@7.13.0>typescript": ^6.0.0

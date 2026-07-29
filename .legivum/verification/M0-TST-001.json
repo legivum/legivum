@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M0-TST-001",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-integration",
+    "test-e2e",
+    "test-contract",
+    "test-migration",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

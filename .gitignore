@@ -27,7 +27,11 @@ node_modules/
 dist/
 coverage/
 playwright-report/
+storybook-static/
 test-results/
+.vitest-attachments/
+**/__screenshots__/
+**/__traces__/
 
 # Local logs and caches
 *.log

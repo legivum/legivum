@@ -21,12 +21,17 @@ Legivum uses OpenTelemetry .NET 1.17.0 components licensed under Apache-2.0:
 
 Legivum also uses the following .NET 10.0.4 components licensed under MIT:
 
+- Microsoft.AspNetCore.Mvc.Testing
 - Microsoft.Extensions.Diagnostics.HealthChecks
 - Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions
 
 Copyright (c) Microsoft Corporation. All rights reserved.
 
 The MIT license terms reproduced below also apply to these components.
+
+Legivum uses Playwright 1.62.0 test tooling licensed under Apache-2.0.
+Playwright contains code derived from the Puppeteer project, which is also
+available under Apache-2.0.
 
 The OpenTelemetry .NET packages include the following third-party notices:
 
