@@ -55,6 +55,24 @@ CI must invoke this surface instead of reimplementing hidden command sequences.
 Feature packages may add real targets behind these names; they must not create
 agent-specific alternatives.
 
+## API contract generation
+
+The versioned OpenAPI document and first-party TypeScript client are tracked
+generated sources. After changing an HTTP contract, regenerate both outputs:
+
+```bash
+corepack pnpm generate:api
+```
+
+The command uses the ASP.NET Core build-time document generator and the exact
+generator version pinned in the workspace. It does not require a running
+database and never reads a deployment connection string. Normal frontend
+builds do not rewrite source files.
+
+`test-contract` performs the same full generation in a temporary directory and
+fails if either `contracts/openapi/v1.json` or the generated client differs.
+Generated files must not be edited by hand.
+
 ## Skipped commands
 
 A command with no applicable project target reports `skipped` with a reason.
