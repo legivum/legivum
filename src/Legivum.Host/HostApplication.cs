@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Host.Http;
+using Legivum.Host.Observability;
 using Microsoft.OpenApi;
 
 namespace Legivum.Host;
@@ -10,6 +11,7 @@ internal static class HostApplication
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddLegivumPersistence(builder.Configuration);
+        builder.Services.AddLegivumObservability(builder.Configuration);
         builder.Services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = ProblemDetailsPolicy.Customize;
