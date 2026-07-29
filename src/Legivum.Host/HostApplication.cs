@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
 using Microsoft.OpenApi;
@@ -32,6 +33,7 @@ internal static class HostApplication
 
         var app = builder.Build();
         app.UseExceptionHandler();
+        app.UseLegivumHealthEndpoints();
         app.UseStatusCodePages();
         app.MapApiContract();
         return app;
