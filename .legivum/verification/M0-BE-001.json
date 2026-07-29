@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M0-BE-001",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}
