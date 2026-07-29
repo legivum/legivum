@@ -15,4 +15,10 @@
     <ProjectReference Include="../../src/BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Legivum.Host/Legivum.Host.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../contracts/openapi/v1.json"
+      Link="contracts/openapi/v1.json"
+      CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

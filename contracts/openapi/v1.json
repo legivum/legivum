@@ -5,6 +5,11 @@
     "description": "The versioned HTTP API for Legivum.",
     "version": "v1"
   },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
   "paths": {
     "/api/v1": {
       "get": {
@@ -50,8 +55,7 @@
             "type": ["null", "string"]
           },
           "status": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": ["null", "integer", "string"],
+            "type": ["null", "integer"],
             "format": "int32"
           },
           "detail": {

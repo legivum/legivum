@@ -16,9 +16,8 @@ internal static class ProblemDetailsPolicy
         problem.Status = status;
         problem.Instance ??= context.HttpContext.Request.Path;
         problem.Extensions.TryAdd(CodeExtension, GetCode(status));
-        problem.Extensions.TryAdd(
-            TraceIdExtension,
-            Activity.Current?.Id ?? context.HttpContext.TraceIdentifier);
+        problem.Extensions[TraceIdExtension] =
+            Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
 
         if (status >= StatusCodes.Status500InternalServerError)
         {

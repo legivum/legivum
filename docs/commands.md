@@ -57,8 +57,9 @@ agent-specific alternatives.
 
 ## API contract generation
 
-The versioned OpenAPI document and first-party TypeScript client are tracked
-generated sources. After changing an HTTP contract, regenerate both outputs:
+The versioned OpenAPI document and TypeScript path/schema contract are tracked
+generated sources. The first-party typed client consumes that generated
+contract. After changing an HTTP contract, regenerate both generated outputs:
 
 ```bash
 corepack pnpm generate:api
@@ -70,7 +71,8 @@ database and never reads a deployment connection string. Normal frontend
 builds do not rewrite source files.
 
 `test-contract` performs the same full generation in a temporary directory and
-fails if either `contracts/openapi/v1.json` or the generated client differs.
+fails if either `contracts/openapi/v1.json` or the generated TypeScript contract
+differs.
 Generated files must not be edited by hand.
 
 ## Skipped commands

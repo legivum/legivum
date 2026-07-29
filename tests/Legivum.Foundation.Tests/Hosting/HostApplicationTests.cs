@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Legivum.Host;
+using Legivum.Host.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -53,10 +55,14 @@ public sealed class HostApplicationTests
 
         try
         {
-            using var response = await client.GetAsync(
-                "/openapi/v1.json",
-                timeout.Token);
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                "/openapi/v1.json");
+            request.Headers.Host = "attacker.example";
+            using var response = await client.SendAsync(request, timeout.Token);
             using var document = await ReadJsonAsync(response, timeout.Token);
+            using var trackedDocument = await ReadTrackedOpenApiAsync(
+                timeout.Token);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.StartsWith(
@@ -67,6 +73,31 @@ public sealed class HostApplicationTests
                 document.RootElement
                     .GetProperty("paths")
                     .TryGetProperty("/api/v1", out _));
+            Assert.True(
+                JsonElement.DeepEquals(
+                    trackedDocument.RootElement,
+                    document.RootElement),
+                "Runtime OpenAPI must equal the tracked contract.");
+            var server = Assert.Single(
+                document.RootElement.GetProperty("servers").EnumerateArray());
+            Assert.Equal("/", server.GetProperty("url").GetString());
+
+            var statusSchema = document.RootElement
+                .GetProperty("components")
+                .GetProperty("schemas")
+                .GetProperty("ApiProblemDetails")
+                .GetProperty("properties")
+                .GetProperty("status");
+            var statusTypes = statusSchema
+                .GetProperty("type")
+                .EnumerateArray()
+                .Select(element => element.GetString())
+                .ToArray();
+            Assert.Equal(2, statusTypes.Length);
+            Assert.Contains("integer", statusTypes);
+            Assert.Contains("null", statusTypes);
+            Assert.DoesNotContain("string", statusTypes);
+            Assert.False(statusSchema.TryGetProperty("pattern", out _));
         }
         finally
         {
@@ -145,6 +176,30 @@ public sealed class HostApplicationTests
     }
 
     [Fact]
+    public void ProblemDetailsPolicy_WhenTraceIdConflicts_UsesCurrentRequestCorrelationId()
+    {
+        using var activity = new Activity("problem-details-test").Start();
+        var httpContext = new DefaultHttpContext
+        {
+            TraceIdentifier = "request-trace-id",
+        };
+        var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+        };
+        problem.Extensions["traceId"] = "forged-trace-id";
+
+        ProblemDetailsPolicy.Customize(
+            new ProblemDetailsContext
+            {
+                HttpContext = httpContext,
+                ProblemDetails = problem,
+            });
+
+        Assert.Equal(activity.Id, problem.Extensions["traceId"]);
+    }
+
+    [Fact]
     public void HostApplication_WithoutDatabaseConnectionString_FailsSafely()
     {
         var exception = Assert.Throws<InvalidOperationException>(
@@ -198,6 +253,20 @@ public sealed class HostApplicationTests
         var document = await response.Content.ReadFromJsonAsync<JsonDocument>(
             cancellationToken);
         return Assert.IsType<JsonDocument>(document);
+    }
+
+    private static async Task<JsonDocument> ReadTrackedOpenApiAsync(
+        CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(
+            AppContext.BaseDirectory,
+            "contracts",
+            "openapi",
+            "v1.json");
+        await using var stream = File.OpenRead(path);
+        return await JsonDocument.ParseAsync(
+            stream,
+            cancellationToken: cancellationToken);
     }
 
     private static void AssertProblemDetails(

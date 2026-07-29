@@ -17,14 +17,10 @@ internal static class HostApplication
         builder.Services.AddOpenApi(ApiContract.DocumentName, options =>
         {
             options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-            options.AddDocumentTransformer((document, _, _) =>
-            {
-                document.Info.Title = ApiContract.Name;
-                document.Info.Version = ApiContract.Version;
-                document.Info.Description =
-                    "The versioned HTTP API for Legivum.";
-                return Task.CompletedTask;
-            });
+            options.AddDocumentTransformer(
+                OpenApiContractPolicy.CustomizeDocument);
+            options.AddSchemaTransformer(
+                OpenApiContractPolicy.CustomizeSchema);
         });
 
         var app = builder.Build();
