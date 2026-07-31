@@ -6,6 +6,7 @@ import {
   parseHealthStatus,
   parseHostPortBindings,
   parseMigrationHistoryCount,
+  parseServiceContainerId,
 } from "../deployment/stack.mjs";
 
 test("parseHealthStatus reads a reported container health state", () => {
@@ -42,6 +43,31 @@ test("parseHealthStatus reports a non-running container", () => {
 test("parseHealthStatus rejects malformed inspection output", () => {
   assert.throws(() => parseHealthStatus("not json"), DeploymentContractError);
   assert.throws(() => parseHealthStatus("[]"), DeploymentContractError);
+});
+
+test("parseServiceContainerId never treats a failed status read as absence", () => {
+  assert.throws(
+    () =>
+      parseServiceContainerId({
+        exitCode: 1,
+        stdout: "",
+        stderr: "transient compose failure /secret/path",
+      }),
+    /Docker compose failed with exit code 1\./,
+  );
+
+  assert.equal(
+    parseServiceContainerId({ exitCode: 0, stdout: "", stderr: "" }),
+    "",
+  );
+  assert.equal(
+    parseServiceContainerId({
+      exitCode: 0,
+      stdout: "first\nreplacement\n",
+      stderr: "",
+    }),
+    "replacement",
+  );
 });
 
 test("parseHostPortBindings flattens published host bindings", () => {

@@ -53,6 +53,9 @@ function hardenedConfig(overrides = {}) {
         healthcheck: {
           test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"],
           interval: "5s",
+          timeout: "10s",
+          retries: 12,
+          start_period: "40s",
         },
         ports: [
           {
@@ -98,6 +101,59 @@ test("the application must expose a container healthcheck", () => {
   const config = hardenedConfig();
   delete config.services.app.healthcheck;
   assert.equal(assertionMap(config).get("app-has-healthcheck"), false);
+});
+
+test("the app healthcheck must be the exact host probe command", () => {
+  // A non-empty but wrong CMD (the classic `["CMD","true"]` no-op) must fail:
+  // proving the assertion checks the exact command, not merely a present one.
+  const trueCommand = hardenedConfig();
+  trueCommand.services.app.healthcheck.test = ["CMD", "true"];
+  assert.equal(assertionMap(trueCommand).get("app-has-healthcheck"), false);
+
+  const missingFlag = hardenedConfig();
+  missingFlag.services.app.healthcheck.test = [
+    "CMD",
+    "dotnet",
+    "Legivum.Host.dll",
+  ];
+  assert.equal(assertionMap(missingFlag).get("app-has-healthcheck"), false);
+
+  const shellForm = hardenedConfig();
+  shellForm.services.app.healthcheck.test =
+    "dotnet Legivum.Host.dll --health-check";
+  assert.equal(assertionMap(shellForm).get("app-has-healthcheck"), false);
+
+  const canonical = hardenedConfig();
+  assert.equal(assertionMap(canonical).get("app-has-healthcheck"), true);
+});
+
+test("the app healthcheck must keep the exact bounded timing model", () => {
+  const mutations = [
+    (healthcheck) => {
+      healthcheck.interval = "30s";
+    },
+    (healthcheck) => {
+      healthcheck.timeout = "1s";
+    },
+    (healthcheck) => {
+      healthcheck.retries = 3;
+    },
+    (healthcheck) => {
+      healthcheck.start_period = "5s";
+    },
+    (healthcheck) => {
+      delete healthcheck.retries;
+    },
+  ];
+  for (const mutate of mutations) {
+    const config = hardenedConfig();
+    mutate(config.services.app.healthcheck);
+    assert.equal(
+      assertionMap(config).get("app-has-healthcheck"),
+      false,
+      "expected a mutated timing model to fail",
+    );
+  }
 });
 
 test("a published database port fails the loopback-only isolation", () => {

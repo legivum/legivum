@@ -6,12 +6,18 @@ import { fileURLToPath } from "node:url";
 
 import {
   DeploymentContractError,
+  assertCleanTeardown,
   assertRequiredRepositoryPaths,
+  combineFailures,
   completeScenarioRun,
+  countLeftoverLines,
   createComposeProjectName,
+  requireProcessSuccess,
   runBoundedProcess,
+  summarizeProcessResult,
   withTemporaryDirectory,
 } from "./contract.mjs";
+import { createSecretRegistry } from "./secrets.mjs";
 import {
   assertHostIsDefaultEntrypoint,
   assertNoBuildTooling,
@@ -22,9 +28,16 @@ import {
 } from "./image.mjs";
 import { assertNoSecretCanary, evaluateComposeStructure } from "./compose.mjs";
 import {
+  Deadline,
+  fetchWithTimeout,
+  pollWithDeadline,
+  runWithinDeadline,
+} from "./deadline.mjs";
+import {
   parseHealthStatus,
   parseHostPortBindings,
   parseMigrationHistoryCount,
+  parseServiceContainerId,
 } from "./stack.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -36,8 +49,13 @@ const COMPOSE_TIMEOUT_MS = 3 * 60 * 1000;
 const READINESS_TIMEOUT_MS = 120 * 1000;
 const RESTART_TIMEOUT_MS = 30 * 1000;
 const STAGE_TIMEOUT_MS = 120 * 1000;
+// The unmigrated app healthcheck only flips to `unhealthy` after its start
+// period (40s) plus the failing retries (12 × 5s); allow headroom past that.
+const HEALTH_STATE_TIMEOUT_MS = 150 * 1000;
 const POLL_INTERVAL_MS = 1000;
 const READINESS_INTERVAL_MS = 1000;
+// Bounds a single HTTP probe so a hung connection cannot outlast its budget.
+const PROBE_TIMEOUT_MS = 10 * 1000;
 const CONTAINER_PORT = "8080";
 const SHELL_MARKER = '<div id="root">';
 const HISTORY_QUERY =
@@ -53,9 +71,9 @@ async function docker(
     ...(env === undefined ? {} : { env }),
   });
   if (!allowFailure && result.exitCode !== 0) {
-    throw new DeploymentContractError(
-      `docker ${args[0]} failed (${result.exitCode}): ${result.stderr.trim()}`,
-    );
+    // Never surface raw stderr/stdout: they can carry the secret canary or an
+    // absolute path. Only the non-secret subcommand and exit code are reported.
+    throw new DeploymentContractError(summarizeProcessResult(args[0], result));
   }
   return result;
 }
@@ -147,8 +165,15 @@ async function readMappedPort(container) {
   return Number.parseInt(match[1], 10);
 }
 
-async function probe(baseUrl, requestPath, method = "GET") {
-  const response = await fetch(new URL(requestPath, baseUrl), { method });
+async function probe(
+  baseUrl,
+  requestPath,
+  { method = "GET", timeoutMs = PROBE_TIMEOUT_MS } = {},
+) {
+  const response = await fetchWithTimeout(new URL(requestPath, baseUrl), {
+    method,
+    timeoutMs,
+  });
   return {
     status: response.status,
     contentType: response.headers.get("content-type") ?? "",
@@ -156,25 +181,32 @@ async function probe(baseUrl, requestPath, method = "GET") {
   };
 }
 
-async function waitForLiveness(baseUrl, signal) {
-  const deadline = Date.now() + READINESS_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (signal.aborted) {
-      throw new DeploymentContractError("Container exited before readiness.");
-    }
-    try {
-      const result = await probe(baseUrl, "/health/live");
-      if (result.status === 200) {
-        return;
+async function waitForLiveness(baseUrl, deadline, signal) {
+  return pollWithDeadline({
+    deadline,
+    intervalMs: READINESS_INTERVAL_MS,
+    sleep,
+    attempt: async () => {
+      if (signal?.aborted) {
+        throw new DeploymentContractError("Container exited before readiness.");
       }
-    } catch {
-      // The container is still starting; retry until the deadline.
-    }
-    await new Promise((resolve) => setTimeout(resolve, READINESS_INTERVAL_MS));
-  }
-  throw new DeploymentContractError(
-    "The container did not become live within the deadline.",
-  );
+      try {
+        const result = await probe(baseUrl, "/health/live", {
+          timeoutMs: deadline.timeoutFor(PROBE_TIMEOUT_MS),
+        });
+        if (result.status === 200) {
+          return { done: true, value: undefined };
+        }
+      } catch {
+        // The container is still starting; retry until the deadline.
+      }
+      return { done: false };
+    },
+    onTimeout: () =>
+      new DeploymentContractError(
+        "The container did not become live within the deadline.",
+      ),
+  });
 }
 
 async function smokeContainer(tag) {
@@ -197,7 +229,11 @@ async function smokeContainer(tag) {
   try {
     const port = await readMappedPort(container);
     const baseUrl = `http://127.0.0.1:${port}`;
-    await waitForLiveness(baseUrl, controller.signal);
+    await waitForLiveness(
+      baseUrl,
+      Deadline.after(READINESS_TIMEOUT_MS),
+      controller.signal,
+    );
 
     const probes = [
       {
@@ -256,7 +292,7 @@ async function smokeContainer(tag) {
           containsShell: false,
           shellMarker: SHELL_MARKER,
         },
-        response: await probe(baseUrl, "/missing-page", "POST"),
+        response: await probe(baseUrl, "/missing-page", { method: "POST" }),
       },
     ];
 
@@ -450,84 +486,160 @@ async function writeStackSecrets(directory, { canary, connectionPassword }) {
   return { connectionSecretPath, passwordSecretPath };
 }
 
-async function serviceContainerId(projectName, service, env) {
+async function serviceContainerId(projectName, service, env, timeoutMs) {
   const result = await compose(projectName, ["ps", "--all", "--quiet", service], {
     env,
     allowFailure: true,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
+  return parseServiceContainerId(result);
+}
+
+async function inspectContainer(container, timeoutMs) {
   return (
-    result.stdout
-      .trim()
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .at(-1) ?? ""
+    await docker(["inspect", container], {
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    })
+  ).stdout;
+}
+
+async function inspectExitCode(container, timeoutMs) {
+  const result = await docker(
+    ["inspect", "--format", "{{.State.ExitCode}}", container],
+    { ...(timeoutMs === undefined ? {} : { timeoutMs }) },
   );
-}
-
-async function inspectContainer(container) {
-  return (await docker(["inspect", container])).stdout;
-}
-
-async function inspectExitCode(container) {
-  const result = await docker([
-    "inspect",
-    "--format",
-    "{{.State.ExitCode}}",
-    container,
-  ]);
   return Number.parseInt(result.stdout.trim(), 10);
 }
 
-async function waitForHealthy(projectName, service, env, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
+// Polls the reported Docker health of a service until it matches `targetStatus`
+// (e.g. "healthy" or "unhealthy"). Every docker/compose/inspect call draws its
+// timeout from the shared deadline so no single call outlasts the budget, and
+// the deadline is rechecked after each poll's I/O.
+async function waitForHealthState(projectName, service, env, deadline, targetStatus) {
   let lastStatus = "unknown";
-  while (Date.now() < deadline) {
-    const id = await serviceContainerId(projectName, service, env);
-    if (id.length > 0) {
-      const health = parseHealthStatus(await inspectContainer(id));
-      if (!health.hasHealthcheck) {
-        throw new DeploymentContractError(
-          `Service ${service} exposes no healthcheck to report readiness.`,
+  return pollWithDeadline({
+    deadline,
+    intervalMs: POLL_INTERVAL_MS,
+    sleep,
+    attempt: async () => {
+      const id = await serviceContainerId(
+        projectName,
+        service,
+        env,
+        deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+      );
+      if (id.length > 0) {
+        const health = parseHealthStatus(
+          await inspectContainer(id, deadline.timeoutFor(DOCKER_TIMEOUT_MS)),
         );
+        if (!health.hasHealthcheck) {
+          throw new DeploymentContractError(
+            `Service ${service} exposes no healthcheck to report readiness.`,
+          );
+        }
+        lastStatus = health.status;
+        if (health.status === targetStatus) {
+          return { done: true, value: id };
+        }
       }
-      lastStatus = health.status;
-      if (health.status === "healthy") {
-        return id;
-      }
-    }
-    await sleep(POLL_INTERVAL_MS);
-  }
-  throw new DeploymentContractError(
-    `Service ${service} did not become healthy within its deadline (last status: ${lastStatus}).`,
-  );
+      return { done: false };
+    },
+    onTimeout: () =>
+      new DeploymentContractError(
+        `Service ${service} did not report ${targetStatus} within its deadline (last status: ${lastStatus}).`,
+      ),
+  });
 }
 
-async function waitForRunning(projectName, service, env, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const id = await serviceContainerId(projectName, service, env);
-    if (id.length > 0 && parseHealthStatus(await inspectContainer(id)).running) {
-      return id;
-    }
-    await sleep(POLL_INTERVAL_MS);
-  }
-  throw new DeploymentContractError(
-    `Service ${service} did not start within its deadline.`,
-  );
+function waitForHealthy(projectName, service, env, deadline) {
+  return waitForHealthState(projectName, service, env, deadline, "healthy");
 }
 
-async function waitForExit(projectName, service, env, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const id = await serviceContainerId(projectName, service, env);
-    if (id.length > 0 && !parseHealthStatus(await inspectContainer(id)).running) {
-      return { id, exitCode: await inspectExitCode(id) };
-    }
-    await sleep(POLL_INTERVAL_MS);
-  }
-  throw new DeploymentContractError(
-    `Service ${service} did not exit within its deadline.`,
-  );
+async function waitForRunning(projectName, service, env, deadline) {
+  return pollWithDeadline({
+    deadline,
+    intervalMs: POLL_INTERVAL_MS,
+    sleep,
+    attempt: async () => {
+      const id = await serviceContainerId(
+        projectName,
+        service,
+        env,
+        deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+      );
+      if (
+        id.length > 0 &&
+        parseHealthStatus(
+          await inspectContainer(id, deadline.timeoutFor(DOCKER_TIMEOUT_MS)),
+        ).running
+      ) {
+        return { done: true, value: id };
+      }
+      return { done: false };
+    },
+    onTimeout: () =>
+      new DeploymentContractError(
+        `Service ${service} did not start within its deadline.`,
+      ),
+  });
+}
+
+async function waitForExit(projectName, service, env, deadline) {
+  return pollWithDeadline({
+    deadline,
+    intervalMs: POLL_INTERVAL_MS,
+    sleep,
+    attempt: async () => {
+      const id = await serviceContainerId(
+        projectName,
+        service,
+        env,
+        deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+      );
+      if (
+        id.length > 0 &&
+        !parseHealthStatus(
+          await inspectContainer(id, deadline.timeoutFor(DOCKER_TIMEOUT_MS)),
+        ).running
+      ) {
+        return {
+          done: true,
+          value: {
+            id,
+            exitCode: await inspectExitCode(
+              id,
+              deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+            ),
+          },
+        };
+      }
+      return { done: false };
+    },
+    onTimeout: () =>
+      new DeploymentContractError(
+        `Service ${service} did not exit within its deadline.`,
+      ),
+  });
+}
+
+// Runs a compose action and its follow-up wait under ONE shared end-to-end
+// deadline, so the action (e.g. `up`) cannot consume its own default 180s
+// before the wait's budget even begins.
+async function composeActionThenWait(
+  projectName,
+  args,
+  env,
+  budgetMs,
+  wait,
+  { allowFailure = false } = {},
+) {
+  const deadline = Deadline.after(budgetMs);
+  await compose(projectName, args, {
+    env,
+    timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+    allowFailure,
+  });
+  return wait(deadline);
 }
 
 async function appBaseUrl(projectName, env) {
@@ -566,12 +678,16 @@ async function readMigrationHistoryCount(projectName, env) {
 }
 
 // Collects the container logs and inspection so a single canary scan can prove
-// the secret value never surfaces in an operator-visible artifact.
+// the secret value never surfaces in an operator-visible artifact. It fails
+// closed: a nonzero `compose logs` (or any inspect) is an error, never
+// silently-omitted disclosure data that could hide a leaked canary.
 async function collectStackDisclosure(projectName, env, containerIds) {
-  const logs = await compose(
-    projectName,
-    ["logs", "--no-color", "--no-log-prefix"],
-    { env, allowFailure: true },
+  const logs = requireProcessSuccess(
+    await compose(projectName, ["logs", "--no-color", "--no-log-prefix"], {
+      env,
+      allowFailure: true,
+    }),
+    "compose",
   );
   let combined = `${logs.stdout}${logs.stderr}`;
   for (const id of containerIds) {
@@ -645,7 +761,7 @@ async function probeStack(baseUrl) {
     {
       name: "stack-non-get-client-route-is-404",
       expectation: notFound,
-      response: await probe(baseUrl, "/missing-page", "POST"),
+      response: await probe(baseUrl, "/missing-page", { method: "POST" }),
     },
   ];
 
@@ -656,39 +772,53 @@ async function probeStack(baseUrl) {
 // restart re-readiness → named-volume persistence → idempotent re-migration.
 async function freshInstallScenario(image) {
   return withTemporaryDirectory("legivum-stack-fresh-", async (directory) => {
-    const canary = `legivum-canary-${randomBytes(24).toString("hex")}`;
-    const secrets = await writeStackSecrets(directory, { canary });
+    const registry = createSecretRegistry();
+    const password = registry.mint("database-password");
+    const secrets = await writeStackSecrets(directory, { canary: password });
     const env = stackEnvironment({ image, ...secrets });
     const projectName = uniqueProjectName();
-    const assertions = [];
-    try {
-      await compose(projectName, ["up", "--detach"], { env });
-
-      const databaseId = await waitForHealthy(
-        projectName,
-        "database",
-        env,
+    // Accumulates disclosure across every lifecycle phase so a canary that
+    // surfaces only in a phase whose containers are later replaced is still
+    // scanned at the end.
+    const disclosures = [];
+    return runStackScenario(projectName, env, async () => {
+      const assertions = [];
+      // The complete dependency chain has one end-to-end budget. The compose
+      // action, database health, migration exit and app health cannot each
+      // reset the clock and turn a 120s startup contract into several minutes.
+      const { databaseId, migrate, appId } = await runWithinDeadline(
         READINESS_TIMEOUT_MS,
+        async (deadline) => {
+          await compose(projectName, ["up", "--detach"], {
+            env,
+            timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+          });
+          const databaseId = await waitForHealthy(
+            projectName,
+            "database",
+            env,
+            deadline,
+          );
+          const migrate = await waitForExit(
+            projectName,
+            "migrate",
+            env,
+            deadline,
+          );
+          const appId = await waitForHealthy(
+            projectName,
+            "app",
+            env,
+            deadline,
+          );
+          return { databaseId, migrate, appId };
+        },
       );
       assertions.push({ name: "database-becomes-healthy", passed: true });
-
-      const migrate = await waitForExit(
-        projectName,
-        "migrate",
-        env,
-        STAGE_TIMEOUT_MS,
-      );
       assertions.push({
         name: "migrate-completes-successfully",
         passed: migrate.exitCode === 0,
       });
-
-      const appId = await waitForHealthy(
-        projectName,
-        "app",
-        env,
-        READINESS_TIMEOUT_MS,
-      );
       assertions.push({ name: "app-reports-healthy", passed: true });
 
       assertions.push(...(await probeStack(await appBaseUrl(projectName, env))));
@@ -715,19 +845,18 @@ async function freshInstallScenario(image) {
         passed: historyBefore >= 1,
       });
 
-      const disclosure = await collectStackDisclosure(projectName, env, [
-        databaseId,
-        migrate.id,
-        appId,
-      ]);
-      assertions.push({
-        name: "secret-canary-stays-out-of-logs-and-inspect",
-        passed: !disclosure.includes(canary),
-      });
+      // Phase 1 disclosure (install): captured now because the replacement
+      // below swaps these containers and drops their logs.
+      disclosures.push(await collectProjectDisclosure(projectName, env));
 
-      // Bounded restart re-readiness.
-      await compose(projectName, ["restart", "app"], { env });
-      await waitForHealthy(projectName, "app", env, RESTART_TIMEOUT_MS);
+      // Bounded restart re-readiness: the restart action AND the wait for the
+      // app to report healthy again share one end-to-end 30s budget.
+      const restartDeadline = Deadline.after(RESTART_TIMEOUT_MS);
+      await compose(projectName, ["restart", "app"], {
+        env,
+        timeoutMs: restartDeadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+      });
+      await waitForHealthy(projectName, "app", env, restartDeadline);
       const restart = await probe(
         await appBaseUrl(projectName, env),
         "/health/ready",
@@ -737,24 +866,37 @@ async function freshInstallScenario(image) {
         passed: restart.status === 200,
       });
 
+      // Phase 2 disclosure (restart): the restarted app keeps its id but may
+      // have logged anew.
+      disclosures.push(await collectProjectDisclosure(projectName, env));
+
       // Replace every container while keeping the data volume, then migrate
       // again: this proves named-volume persistence and idempotent migration.
       await compose(projectName, ["down", "--remove-orphans", "--timeout", "10"], {
         env,
       });
-      await compose(projectName, ["up", "--detach"], { env });
-      await waitForHealthy(projectName, "database", env, READINESS_TIMEOUT_MS);
-      const secondMigrate = await waitForExit(
-        projectName,
-        "migrate",
-        env,
-        STAGE_TIMEOUT_MS,
+      const { secondMigrate } = await runWithinDeadline(
+        READINESS_TIMEOUT_MS,
+        async (deadline) => {
+          await compose(projectName, ["up", "--detach"], {
+            env,
+            timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+          });
+          await waitForHealthy(projectName, "database", env, deadline);
+          const secondMigrate = await waitForExit(
+            projectName,
+            "migrate",
+            env,
+            deadline,
+          );
+          await waitForHealthy(projectName, "app", env, deadline);
+          return { secondMigrate };
+        },
       );
       assertions.push({
         name: "second-migration-completes-successfully",
         passed: secondMigrate.exitCode === 0,
       });
-      await waitForHealthy(projectName, "app", env, READINESS_TIMEOUT_MS);
       const historyAfter = await readMigrationHistoryCount(projectName, env);
       assertions.push({
         name: "second-migration-is-idempotent",
@@ -769,10 +911,17 @@ async function freshInstallScenario(image) {
         passed: reuse.status === 200,
       });
 
+      // Phase 3 disclosure (replacement) plus the end-of-lifecycle scan of
+      // every registered canary across all accumulated phases.
+      disclosures.push(await collectProjectDisclosure(projectName, env));
+      registry.assertNotDisclosed(disclosures.join("\n"), "fresh-install");
+      assertions.push({
+        name: "secret-canary-stays-out-of-logs-and-inspect",
+        passed: true,
+      });
+
       return assertions;
-    } finally {
-      await composeDown(projectName, env);
-    }
+    });
   });
 }
 
@@ -781,27 +930,39 @@ async function unmigratedReadinessScenario(image) {
   return withTemporaryDirectory(
     "legivum-stack-unmigrated-",
     async (directory) => {
-      const canary = `legivum-canary-${randomBytes(24).toString("hex")}`;
-      const secrets = await writeStackSecrets(directory, { canary });
+      const registry = createSecretRegistry();
+      const password = registry.mint("database-password");
+      const secrets = await writeStackSecrets(directory, { canary: password });
       const env = stackEnvironment({ image, ...secrets });
       const projectName = uniqueProjectName();
-      const assertions = [];
-      try {
-        // Start the database and the app but never the migrator.
-        await compose(projectName, ["up", "--detach", "--no-deps", "database"], {
+      return runStackScenario(projectName, env, async () => {
+        const assertions = [];
+        // Start the database and the app but never the migrator. Each `up`
+        // shares one end-to-end budget with its follow-up wait.
+        await composeActionThenWait(
+          projectName,
+          ["up", "--detach", "--no-deps", "database"],
           env,
-        });
-        await waitForHealthy(projectName, "database", env, READINESS_TIMEOUT_MS);
-        await compose(projectName, ["up", "--detach", "--no-deps", "app"], {
+          READINESS_TIMEOUT_MS,
+          (deadline) => waitForHealthy(projectName, "database", env, deadline),
+        );
+        await composeActionThenWait(
+          projectName,
+          ["up", "--detach", "--no-deps", "app"],
           env,
-        });
-        await waitForRunning(projectName, "app", env, READINESS_TIMEOUT_MS);
+          READINESS_TIMEOUT_MS,
+          (deadline) => waitForRunning(projectName, "app", env, deadline),
+        );
 
         // The app never reports healthy while unmigrated, so wait for its HTTP
         // port to accept connections (liveness) before probing readiness.
         const baseUrl = await appBaseUrl(projectName, env);
         const controller = new AbortController();
-        await waitForLiveness(baseUrl, controller.signal);
+        await waitForLiveness(
+          baseUrl,
+          Deadline.after(READINESS_TIMEOUT_MS),
+          controller.signal,
+        );
         const live = await probe(baseUrl, "/health/live");
         const ready = await probe(baseUrl, "/health/ready");
         assertions.push({
@@ -816,12 +977,39 @@ async function unmigratedReadinessScenario(image) {
           name: "unmigrated-readiness-is-sanitized",
           passed:
             ready.body === '{"status":"unhealthy"}' &&
-            !ready.body.includes(canary),
+            !ready.body.includes(password),
+        });
+
+        // The container healthcheck runs the same `--health-check` probe, so an
+        // unmigrated app must drive Docker health to `unhealthy` within a
+        // bounded deadline and stay there — proving the healthcheck is wired and
+        // gates readiness, not merely present.
+        const unhealthyId = await waitForHealthState(
+          projectName,
+          "app",
+          env,
+          Deadline.after(HEALTH_STATE_TIMEOUT_MS),
+          "unhealthy",
+        );
+        const settled = parseHealthStatus(
+          await inspectContainer(unhealthyId, DOCKER_TIMEOUT_MS),
+        );
+        assertions.push({
+          name: "unmigrated-health-becomes-and-stays-unhealthy",
+          passed: settled.status === "unhealthy" && settled.running,
+        });
+
+        // End-of-scenario scan of the unmigrated logs and inspect output.
+        registry.assertNotDisclosed(
+          await collectProjectDisclosure(projectName, env),
+          "unmigrated",
+        );
+        assertions.push({
+          name: "unmigrated-secret-canary-stays-out-of-logs-and-inspect",
+          passed: true,
         });
         return assertions;
-      } finally {
-        await composeDown(projectName, env);
-      }
+      });
     },
   );
 }
@@ -830,70 +1018,184 @@ async function unmigratedReadinessScenario(image) {
 // with the wrong credential, and the application must refuse to start.
 async function failedMigratorScenario(image) {
   return withTemporaryDirectory("legivum-stack-failed-", async (directory) => {
-    const canary = `legivum-canary-${randomBytes(24).toString("hex")}`;
+    const registry = createSecretRegistry();
+    const password = registry.mint("database-password");
+    // The wrong client password is itself a random, registered canary — never a
+    // literal — so it is scanned alongside the database password.
+    const clientPassword = registry.mint("failed-migrator-client-password");
     const secrets = await writeStackSecrets(directory, {
-      canary,
-      connectionPassword: "deliberately-invalid-password",
+      canary: password,
+      connectionPassword: clientPassword,
     });
     const env = stackEnvironment({ image, ...secrets });
     const projectName = uniqueProjectName();
-    const assertions = [];
-    try {
-      await compose(projectName, ["up", "--detach", "--no-deps", "database"], {
-        env,
-      });
-      await waitForHealthy(projectName, "database", env, READINESS_TIMEOUT_MS);
-
-      await compose(projectName, ["up", "--detach", "migrate"], {
-        env,
-        allowFailure: true,
-      });
-      const migrate = await waitForExit(
+    return runStackScenario(projectName, env, async () => {
+      const assertions = [];
+      await composeActionThenWait(
         projectName,
-        "migrate",
+        ["up", "--detach", "--no-deps", "database"],
+        env,
+        READINESS_TIMEOUT_MS,
+        (deadline) => waitForHealthy(projectName, "database", env, deadline),
+      );
+
+      // The one-shot migrate `up` (allowed to fail) shares one end-to-end
+      // budget with the wait for its exit.
+      const migrate = await composeActionThenWait(
+        projectName,
+        ["up", "--detach", "migrate"],
         env,
         STAGE_TIMEOUT_MS,
+        (deadline) => waitForExit(projectName, "migrate", env, deadline),
+        { allowFailure: true },
       );
       assertions.push({
         name: "failed-migrator-exits-non-zero",
         passed: migrate.exitCode !== 0,
       });
 
-      const appStart = await compose(projectName, ["up", "--detach", "app"], {
-        env,
-        allowFailure: true,
-      });
-      const appId = await serviceContainerId(projectName, "app", env);
-      const appRunning =
-        appId.length > 0 &&
-        parseHealthStatus(await inspectContainer(appId)).running;
+      const { appStart, appRunning } = await runWithinDeadline(
+        STAGE_TIMEOUT_MS,
+        async (deadline) => {
+          const appStart = await compose(
+            projectName,
+            ["up", "--detach", "app"],
+            {
+              env,
+              allowFailure: true,
+              timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+            },
+          );
+          const appId = await serviceContainerId(
+            projectName,
+            "app",
+            env,
+            deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+          );
+          const appRunning =
+            appId.length > 0 &&
+            parseHealthStatus(
+              await inspectContainer(
+                appId,
+                deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+              ),
+            ).running;
+          return { appStart, appRunning };
+        },
+      );
       assertions.push({
         name: "app-refuses-to-start-after-failed-migrator",
         passed: appStart.exitCode !== 0 && !appRunning,
       });
 
-      const disclosure = await collectStackDisclosure(
-        projectName,
-        env,
-        [migrate.id, appId].filter((id) => id.length > 0),
+      // End-of-scenario scan of both the database password and the random
+      // wrong client credential across the whole project (database + migrate +
+      // app) logs and inspect output.
+      registry.assertNotDisclosed(
+        await collectProjectDisclosure(projectName, env),
+        "failed-migrator",
       );
       assertions.push({
         name: "failed-scenario-keeps-secret-canary-hidden",
-        passed: !disclosure.includes(canary),
+        passed: true,
       });
       return assertions;
-    } finally {
-      await composeDown(projectName, env);
-    }
+    });
   });
 }
 
-async function composeDown(projectName, env) {
-  await compose(
+// Counts the project-label-scoped containers, networks, and volumes still
+// present after a teardown. The compose project name is the label value.
+async function inspectProjectLeftovers(projectName) {
+  const label = `label=com.docker.compose.project=${projectName}`;
+  // Each listing must succeed: a failed command is a sanitized error, never an
+  // inferred-zero (clean) result from empty stdout.
+  const containers = countLeftoverLines(
+    requireProcessSuccess(
+      await docker(["ps", "-aq", "--filter", label], { allowFailure: true }),
+      "ps",
+    ).stdout,
+  );
+  const networks = countLeftoverLines(
+    requireProcessSuccess(
+      await docker(["network", "ls", "-q", "--filter", label], {
+        allowFailure: true,
+      }),
+      "network",
+    ).stdout,
+  );
+  const volumes = countLeftoverLines(
+    requireProcessSuccess(
+      await docker(["volume", "ls", "-q", "--filter", label], {
+        allowFailure: true,
+      }),
+      "volume",
+    ).stdout,
+  );
+  return { containers, networks, volumes };
+}
+
+// Always attempts the teardown, then verifies nothing survives. It never
+// swallows failure: a non-zero `down` or any leftover container/network/volume
+// raises a stable, sanitized error.
+async function tearDownComposeProject(projectName, env) {
+  const down = await compose(
     projectName,
     ["down", "--volumes", "--remove-orphans", "--timeout", "10"],
     { env, allowFailure: true },
-  ).catch(() => {});
+  );
+  const leftovers = await inspectProjectLeftovers(projectName);
+  assertCleanTeardown(down.exitCode, leftovers);
+}
+
+// Runs a stack scenario and guarantees cleanup in a `finally`, preserving BOTH
+// the scenario (primary) failure and any cleanup failure without leaking raw
+// stderr or paths.
+async function runStackScenario(projectName, env, action) {
+  let primaryError = null;
+  let cleanupError = null;
+  let result;
+  try {
+    result = await action();
+  } catch (error) {
+    primaryError = error;
+  } finally {
+    try {
+      await tearDownComposeProject(projectName, env);
+    } catch (error) {
+      cleanupError = error;
+    }
+  }
+  if (primaryError && cleanupError) {
+    throw combineFailures(primaryError, cleanupError);
+  }
+  if (primaryError) {
+    throw primaryError;
+  }
+  if (cleanupError) {
+    throw cleanupError;
+  }
+  return result;
+}
+
+// Resolves every project container id (project-wide, all services) and collects
+// their logs and inspection so an end-of-scenario canary scan sees the live
+// containers even after a replacement swapped their ids. The `compose ps` fails
+// closed: a nonzero listing is an error, never an inferred-empty project.
+async function collectProjectDisclosure(projectName, env) {
+  const ps = requireProcessSuccess(
+    await compose(projectName, ["ps", "--all", "--quiet"], {
+      env,
+      allowFailure: true,
+    }),
+    "compose",
+  );
+  const ids = ps.stdout
+    .trim()
+    .split(/\r?\n/)
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  return collectStackDisclosure(projectName, env, ids);
 }
 
 async function run() {

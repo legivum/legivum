@@ -30,6 +30,16 @@ public sealed class HealthCheckCommandTests
         "https://+:8443;http://+:8080",
         "http://localhost:8080/health/ready")]
     [InlineData("http://+:8080/", "http://localhost:8080/health/ready")]
+    // A malformed http entry is skipped and a later valid entry wins.
+    [InlineData("http://:bad;http://+:9000", "http://localhost:9000/health/ready")]
+    [InlineData("http://;http://+:9100", "http://localhost:9100/health/ready")]
+    // An out-of-range explicit port is malformed; scanning continues.
+    [InlineData("http://+:99999;http://+:7000", "http://localhost:7000/health/ready")]
+    // An http entry without an explicit port resolves to the http default 80.
+    [InlineData("http://+", "http://localhost:80/health/ready")]
+    [InlineData("http://localhost", "http://localhost:80/health/ready")]
+    [InlineData("http://+/health", "http://localhost:80/health/ready")]
+    [InlineData("http://+:99999;http://+", "http://localhost:80/health/ready")]
     public void ResolveProbeUrl_MapsBindToLoopbackReadiness(
         string urls,
         string expected)

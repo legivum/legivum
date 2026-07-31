@@ -13,6 +13,23 @@ export const MIGRATOR_COMMAND = "migrator/Legivum.Migrator.dll";
 // mounted one level up so it captures the versioned data directory.
 export const POSTGRES_DATA_PATH = "/var/lib/postgresql";
 
+// The runtime image ships no curl or wget, so the app healthcheck runs the Host
+// binary's own dependency-free `--health-check` probe. The rendered command and
+// its timing must match `compose.yaml` exactly; a merely-present healthcheck
+// (or the classic `["CMD","true"]` no-op) must not satisfy the contract.
+export const APP_HEALTHCHECK_COMMAND = Object.freeze([
+  "CMD",
+  "dotnet",
+  "Legivum.Host.dll",
+  "--health-check",
+]);
+export const APP_HEALTHCHECK_TIMING = Object.freeze({
+  intervalMs: 5_000,
+  timeoutMs: 10_000,
+  retries: 12,
+  startPeriodMs: 40_000,
+});
+
 const LOOPBACK_ADDRESS = "127.0.0.1";
 const DIGEST_PATTERN = /@sha256:[0-9a-f]{64}$/;
 
@@ -103,7 +120,7 @@ export function evaluateComposeStructure(config) {
     },
     {
       name: "app-has-healthcheck",
-      passed: isObject(app.healthcheck) && hasTest(app.healthcheck),
+      passed: hasExactAppHealthcheck(app.healthcheck),
     },
     {
       name: "database-uses-named-volume",
@@ -159,6 +176,71 @@ function hasTest(healthcheck) {
     (Array.isArray(test) && test.length > 0) ||
     (typeof test === "string" && test.length > 0)
   );
+}
+
+// The app healthcheck must be the exact rendered host probe command AND the
+// exact bounded timing model from `compose.yaml`; anything else is rejected.
+function hasExactAppHealthcheck(healthcheck) {
+  if (!isObject(healthcheck)) {
+    return false;
+  }
+  if (!arraysEqual(healthcheck.test, APP_HEALTHCHECK_COMMAND)) {
+    return false;
+  }
+  return (
+    durationMs(healthcheck.interval) === APP_HEALTHCHECK_TIMING.intervalMs &&
+    durationMs(healthcheck.timeout) === APP_HEALTHCHECK_TIMING.timeoutMs &&
+    healthcheck.retries === APP_HEALTHCHECK_TIMING.retries &&
+    durationMs(healthcheck.start_period) === APP_HEALTHCHECK_TIMING.startPeriodMs
+  );
+}
+
+function arraysEqual(actual, expected) {
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    actual.every((value, index) => value === expected[index])
+  );
+}
+
+// Parses a rendered compose duration into milliseconds. `docker compose config`
+// emits Go-style strings such as "5s" or "40s"; a bare integer (nanoseconds)
+// and compound values like "1m30s" are also accepted. Returns NaN for anything
+// unparseable so a malformed timing never silently satisfies the contract.
+function durationMs(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value / 1e6;
+  }
+  if (typeof value !== "string") {
+    return Number.NaN;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return Number.NaN;
+  }
+  if (/^\d+$/.test(trimmed)) {
+    return Number(trimmed) / 1e6;
+  }
+  const unitMs = {
+    ns: 1e-6,
+    us: 1e-3,
+    "µs": 1e-3,
+    ms: 1,
+    s: 1000,
+    m: 60_000,
+    h: 3_600_000,
+  };
+  const pattern = /(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g;
+  let total = 0;
+  let consumed = 0;
+  let matched = false;
+  let match;
+  while ((match = pattern.exec(trimmed)) !== null) {
+    matched = true;
+    consumed += match[0].length;
+    total += Number(match[1]) * unitMs[match[2]];
+  }
+  return matched && consumed === trimmed.length ? total : Number.NaN;
 }
 
 function dependencyCondition(service, dependency) {

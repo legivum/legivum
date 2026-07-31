@@ -1,4 +1,7 @@
-import { DeploymentContractError } from "./contract.mjs";
+import {
+  DeploymentContractError,
+  requireProcessSuccess,
+} from "./contract.mjs";
 
 // Pure parsers for the real Compose stack smoke. Each turns a single Docker CLI
 // output into a small, asserted value so the orchestration in
@@ -71,4 +74,15 @@ export function parseMigrationHistoryCount(raw) {
     );
   }
   return Number.parseInt(trimmed, 10);
+}
+
+export function parseServiceContainerId(result) {
+  const output = requireProcessSuccess(result, "compose").stdout;
+  return (
+    output
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .at(-1) ?? ""
+  );
 }

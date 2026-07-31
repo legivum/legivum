@@ -176,6 +176,95 @@ export async function assertRequiredRepositoryPaths(
   }
 }
 
+// Builds a stable, sanitized message for a failed Docker/Compose subprocess.
+// It never embeds raw stderr/stdout, secret canaries, or absolute paths — only
+// the non-secret operation token and the exit code survive so a failure stays
+// diagnosable without leaking.
+export function summarizeProcessResult(operation, result) {
+  const token =
+    typeof operation === "string" && /^[a-z0-9-]+$/i.test(operation)
+      ? operation
+      : "command";
+  const exitCode =
+    result !== null &&
+    typeof result === "object" &&
+    Number.isInteger(result.exitCode)
+      ? result.exitCode
+      : "unknown";
+  return `Docker ${token} failed with exit code ${exitCode}.`;
+}
+
+// Fails closed on a non-successful Docker/Compose result: a failed listing,
+// `compose logs`, or `compose ps` is an error, never silently-empty (clean)
+// data. The thrown message is stable and sanitized (no stderr/stdout/path).
+export function requireProcessSuccess(result, operation) {
+  if (
+    result === null ||
+    typeof result !== "object" ||
+    result.exitCode !== 0
+  ) {
+    throw new DeploymentContractError(
+      summarizeProcessResult(operation, result),
+    );
+  }
+  return result;
+}
+
+// Counts the non-empty lines of a Docker id listing (one resource id per line).
+export function countLeftoverLines(raw) {
+  if (typeof raw !== "string") {
+    return 0;
+  }
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0).length;
+}
+
+// Fails with a stable, sanitized error when a compose teardown did not fully
+// succeed: a non-zero `down` exit or any leftover container/network/volume. The
+// message carries only non-secret counts, never names, stderr, or paths.
+export function assertCleanTeardown(downExitCode, leftovers) {
+  const problems = [];
+  if (downExitCode !== 0) {
+    problems.push(
+      `down exit ${Number.isInteger(downExitCode) ? downExitCode : "unknown"}`,
+    );
+  }
+  const counts =
+    leftovers !== null && typeof leftovers === "object" ? leftovers : {};
+  for (const type of ["containers", "networks", "volumes"]) {
+    const count = Number(counts[type]) || 0;
+    if (count > 0) {
+      problems.push(`${type}=${count}`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new DeploymentContractError(
+      `Compose project cleanup did not fully succeed (${problems.join(", ")}).`,
+    );
+  }
+  return true;
+}
+
+// Returns a message only from a trusted (already sanitized) DeploymentContractError;
+// any other error collapses to a generic phrase so a raw stderr/path/secret in
+// its message is never surfaced.
+export function safeFailureMessage(error) {
+  return error instanceof DeploymentContractError &&
+    typeof error.message === "string"
+    ? error.message
+    : "an unexpected error occurred";
+}
+
+// Reports both a primary scenario failure and a cleanup failure in one stable,
+// sanitized error so neither is masked by the other.
+export function combineFailures(primaryError, cleanupError) {
+  return new DeploymentContractError(
+    `${safeFailureMessage(primaryError)} Cleanup also failed: ${safeFailureMessage(cleanupError)}`,
+  );
+}
+
 export function runBoundedProcess(
   executable,
   arguments_,
