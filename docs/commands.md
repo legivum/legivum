@@ -41,7 +41,7 @@ that executable or its arguments.
 | `typecheck` | Compile/type-check configured .NET and TypeScript targets |
 | `test-fast` | Run tooling tests plus configured fast product tests |
 | `test-integration` | Run configured API and real-infrastructure integration tests |
-| `test-architecture` | Run configured module-boundary tests |
+| `test-architecture` | Run the required backend project/source and frontend feature-boundary tests |
 | `test-contract` | Run configured public contract compatibility tests |
 | `test-e2e` | Run configured Chromium, Firefox, and WebKit user journeys |
 | `test-migration` | Run configured fresh and upgrade migration tests |
@@ -95,6 +95,12 @@ because the summary preserves that fact. `verify-work-item` is stricter:
 
 The exception is visible in source control and in the artifact. It must be
 removed when the target is introduced.
+
+`test-architecture` is stricter at the target level: its .NET architecture
+project and frontend package script are both required. If either target is
+missing, the command fails instead of reporting a partial pass. The enforced
+boundaries and extension rules are documented in
+[architecture.md](architecture.md).
 
 ## Work-item manifest
 

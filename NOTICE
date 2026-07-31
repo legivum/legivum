@@ -27,6 +27,10 @@ Legivum also uses the following .NET 10.0.4 components licensed under MIT:
 
 Copyright (c) Microsoft Corporation. All rights reserved.
 
+Legivum uses Microsoft.CodeAnalysis.CSharp 5.6.0 test tooling licensed under
+MIT. Its Microsoft.CodeAnalysis.Common 5.6.0 dependency and analyzer tooling
+are also licensed under MIT.
+
 The MIT license terms reproduced below also apply to these components.
 
 Legivum uses Playwright 1.62.0 test tooling licensed under Apache-2.0.

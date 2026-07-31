@@ -28,6 +28,7 @@ import {
   exitCodeForExecution,
   isValidWorkItemId,
   parseCliArguments,
+  packageScriptRequirement,
   processInvocation,
   validateManifest,
 } from "../legivum.mjs";
@@ -354,6 +355,70 @@ test("integration suite includes API and PostgreSQL test projects", () => {
       ],
     },
   ]);
+});
+
+test("architecture suite targets its isolated project", () => {
+  assert.deepEqual(dotnetTestInvocations("architecture"), [
+    {
+      name: "dotnet-test-architecture",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Architecture.Tests/Legivum.Architecture.Tests.csproj",
+        "--configuration",
+        "Release",
+      ],
+    },
+  ]);
+});
+
+test("required package scripts cannot become silent architecture skips", () => {
+  assert.deepEqual(
+    packageScriptRequirement(
+      { scripts: { "test:architecture": "run-architecture" } },
+      "test:architecture",
+    ),
+    {
+      configured: true,
+      arguments: ["pnpm", "run", "test:architecture"],
+      reason: null,
+    },
+  );
+  assert.deepEqual(
+    packageScriptRequirement({ scripts: {} }, "test:architecture"),
+    {
+      configured: false,
+      arguments: null,
+      reason: "Required package script is not configured: test:architecture",
+    },
+  );
+});
+
+test("architecture command fails instead of skipping missing targets", async () => {
+  const fixtureRoot = await createCliFixture("legivum-architecture-targets-");
+  try {
+    commitFixture(fixtureRoot, "Initialize architecture fixture");
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(fixtureRoot, "scripts", "legivum.mjs"), "test-architecture"],
+      { cwd: fixtureRoot, encoding: "utf8" },
+    );
+
+    assert.equal(result.status, EXIT_CODES.verification);
+    const artifact = await readSingleArtifact(fixtureRoot);
+    const summary = JSON.parse(artifact.raw);
+    assert.equal(summary.status, "failed");
+    assert.deepEqual(
+      summary.steps.map(({ name, status }) => ({ name, status })),
+      [
+        { name: "dotnet-test-architecture", status: "failed" },
+        { name: "frontend-test-architecture", status: "failed" },
+      ],
+    );
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
 });
 
 test("createSummary returns schema-safe low-risk metadata", () => {
