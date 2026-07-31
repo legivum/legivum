@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1
+
+# Multi-stage build for the Legivum self-host image. The final runtime stage
+# ships only the ASP.NET runtime, the published Host and Migrator, and the
+# built frontend. No SDK, Node.js, pnpm, source, or tests reach the runtime.
+
+# ---------------------------------------------------------------------------
+# Stage 1: build the production frontend bundle with pinned Node.js and pnpm.
+# ---------------------------------------------------------------------------
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS web-build
+ENV CI=true
+WORKDIR /src
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/package.json
+COPY scripts/check-web-bundle.mjs scripts/check-web-bundle.mjs
+RUN corepack enable \
+    && corepack pnpm install --frozen-lockfile
+COPY apps/web apps/web
+RUN corepack pnpm --filter @legivum/web build
+
+# ---------------------------------------------------------------------------
+# Stage 2: restore and publish the Host and Migrator with the pinned SDK.
+# ---------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:10.0.100@sha256:c7445f141c04f1a6b454181bd098dcfa606c61ba0bd213d0a702489e5bd4cd71 AS dotnet-build
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props Legivum.slnx ./
+COPY src src
+RUN dotnet restore src/Legivum.Host/Legivum.Host.csproj \
+    && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj
+
+# The Host serves the frontend from its web root; place the built bundle there
+# before publish so the static assets travel inside the published output.
+COPY --from=web-build /src/apps/web/dist src/Legivum.Host/wwwroot
+RUN dotnet publish src/Legivum.Host/Legivum.Host.csproj \
+        --configuration Release \
+        --no-restore \
+        --output /publish/app \
+    && dotnet publish src/Legivum.Migrator/Legivum.Migrator.csproj \
+        --configuration Release \
+        --no-restore \
+        --output /publish/migrator
+
+# ---------------------------------------------------------------------------
+# Stage 3: the minimal runtime image. Default command starts the Host.
+# ---------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:1fa23fc4872d95fd71c2833ebe65d7e84a43b2d51a31d119516852f13d9505a7 AS runtime
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    ASPNETCORE_URLS=http://+:8080 \
+    DOTNET_NOLOGO=1
+
+LABEL org.opencontainers.image.title="Legivum" \
+      org.opencontainers.image.description="Legivum self-host application image" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
+
+WORKDIR /app
+COPY --from=dotnet-build /publish/app ./
+COPY --from=dotnet-build /publish/migrator ./migrator
+
+# Run as the non-root user shipped by the .NET runtime image.
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet"]
+CMD ["Legivum.Host.dll"]
