@@ -27,13 +27,13 @@ function hardenedConfig(overrides = {}) {
           {
             type: "volume",
             source: "database-data",
-            target: "/var/lib/postgresql/data",
+            target: "/var/lib/postgresql",
           },
         ],
       },
       migrate: {
         image: "legivum:0.0.0",
-        command: ["Legivum.Migrator.dll"],
+        command: ["migrator/Legivum.Migrator.dll"],
         restart: "no",
         depends_on: {
           database: { condition: "service_healthy", required: true },
@@ -50,6 +50,10 @@ function hardenedConfig(overrides = {}) {
         cap_drop: ["ALL"],
         security_opt: ["no-new-privileges:true"],
         tmpfs: ["/tmp:size=16m"],
+        healthcheck: {
+          test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"],
+          interval: "5s",
+        },
         ports: [
           {
             mode: "ingress",
@@ -84,10 +88,16 @@ function assertionMap(config) {
 
 test("a hardened compose model passes every structural assertion", () => {
   const results = evaluateComposeStructure(hardenedConfig());
-  assert.ok(results.length >= 15);
+  assert.ok(results.length >= 16);
   for (const result of results) {
     assert.equal(result.passed, true, `expected ${result.name} to pass`);
   }
+});
+
+test("the application must expose a container healthcheck", () => {
+  const config = hardenedConfig();
+  delete config.services.app.healthcheck;
+  assert.equal(assertionMap(config).get("app-has-healthcheck"), false);
 });
 
 test("a published database port fails the loopback-only isolation", () => {
@@ -118,6 +128,23 @@ test("the app must depend on a successful one-shot migrate", () => {
   const restarting = hardenedConfig();
   restarting.services.migrate.restart = "always";
   assert.equal(assertionMap(restarting).get("migrate-is-one-shot"), false);
+});
+
+test("the migrate command must target the exact migrator artifact path", () => {
+  const wrongPath = hardenedConfig();
+  wrongPath.services.migrate.command = ["Legivum.Migrator.dll"];
+  assert.equal(assertionMap(wrongPath).get("migrate-is-one-shot"), false);
+
+  const extraArgument = hardenedConfig();
+  extraArgument.services.migrate.command = [
+    "migrator/Legivum.Migrator.dll",
+    "--unexpected",
+  ];
+  assert.equal(assertionMap(extraArgument).get("migrate-is-one-shot"), false);
+
+  const canonical = hardenedConfig();
+  canonical.services.migrate.command = ["migrator/Legivum.Migrator.dll"];
+  assert.equal(assertionMap(canonical).get("migrate-is-one-shot"), true);
 });
 
 test("host and migrator must share one immutable image", () => {
@@ -211,7 +238,7 @@ test("dropped container hardening fails the matching assertion", () => {
 test("the database must retain a named volume", () => {
   const config = hardenedConfig();
   config.services.database.volumes = [
-    { type: "bind", source: "/host/path", target: "/var/lib/postgresql/data" },
+    { type: "bind", source: "/host/path", target: "/var/lib/postgresql" },
   ];
   assert.equal(assertionMap(config).get("database-uses-named-volume"), false);
 });

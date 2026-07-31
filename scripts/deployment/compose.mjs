@@ -4,7 +4,14 @@ export const DATABASE_SERVICE = "database";
 export const MIGRATE_SERVICE = "migrate";
 export const APP_SERVICE = "app";
 export const SECRET_ENVIRONMENT_KEY = "ConnectionStrings__Database_FILE";
-export const POSTGRES_DATA_PATH = "/var/lib/postgresql/data";
+// The published Migrator artifact lives under `migrator/` in the image, so the
+// one-shot command must target that exact path. A bare `Legivum.Migrator.dll`
+// resolves against the Host working directory and fails at runtime.
+export const MIGRATOR_COMMAND = "migrator/Legivum.Migrator.dll";
+// PostgreSQL 18+ images store data in a major-version subdirectory and refuse
+// a volume mounted directly at `/var/lib/postgresql/data`; the named volume is
+// mounted one level up so it captures the versioned data directory.
+export const POSTGRES_DATA_PATH = "/var/lib/postgresql";
 
 const LOOPBACK_ADDRESS = "127.0.0.1";
 const DIGEST_PATTERN = /@sha256:[0-9a-f]{64}$/;
@@ -95,6 +102,10 @@ export function evaluateComposeStructure(config) {
       passed: hasBoundedTmpfs(app.tmpfs),
     },
     {
+      name: "app-has-healthcheck",
+      passed: isObject(app.healthcheck) && hasTest(app.healthcheck),
+    },
+    {
       name: "database-uses-named-volume",
       passed: usesNamedDataVolume(database, config.volumes),
     },
@@ -160,13 +171,14 @@ function dependencyCondition(service, dependency) {
 
 function targetsMigrator(service) {
   const command = service.command;
-  let parts = [];
-  if (Array.isArray(command)) {
-    parts = command;
-  } else if (typeof command === "string") {
-    parts = [command];
+  if (typeof command === "string") {
+    return command === MIGRATOR_COMMAND;
   }
-  return parts.some((part) => String(part).includes("Legivum.Migrator.dll"));
+  return (
+    Array.isArray(command) &&
+    command.length === 1 &&
+    command[0] === MIGRATOR_COMMAND
+  );
 }
 
 // A reference is immutable when it is digest-pinned (`@sha256:<64 hex>`,

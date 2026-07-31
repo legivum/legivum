@@ -26,7 +26,9 @@ services:
     secrets:
       - postgres_password
     volumes:
-      - database-data:/var/lib/postgresql/data
+      # PostgreSQL 18+ stores data in a version subdirectory and refuses a
+      # mount placed directly at /var/lib/postgresql/data.
+      - database-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U legivum -d legivum"]
       interval: 5s
@@ -36,7 +38,7 @@ services:
 
   migrate:
     image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
-    command: ["Legivum.Migrator.dll"]
+    command: ["migrator/Legivum.Migrator.dll"]
     restart: "no"
     depends_on:
       database:
@@ -76,6 +78,14 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:size=16m,mode=1777
+    # The runtime image ships no curl or wget, so the Host binary probes its own
+    # readiness endpoint. The app only reports healthy once migrations applied.
+    healthcheck:
+      test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
 
 volumes:
   database-data:
