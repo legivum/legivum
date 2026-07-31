@@ -157,6 +157,29 @@ public sealed class DatabaseConnectionStringResolverTests : IDisposable
         Assert.Equal(FileInvalidMessage, error.Message);
     }
 
+    [Theory]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    [InlineData(" \t ")]
+    [InlineData("  \n")]
+    public void Resolve_WhenFileIsWhitespaceOnly_FailsWithoutPath(
+        string content)
+    {
+        // A file whose only content is whitespace (after stripping a single
+        // terminal newline) carries no connection string and is rejected. The
+        // value is not trimmed; it is inspected for a non-whitespace character.
+        var configuration = Build(
+            new()
+            {
+                ["ConnectionStrings:Database_FILE"] =
+                    WriteSecretFile(Encoding.UTF8.GetBytes(content)),
+            });
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => DatabaseConnectionStringResolver.Resolve(configuration));
+        Assert.Equal(FileInvalidMessage, error.Message);
+    }
+
     [Fact]
     public void Resolve_WhenFileHasInteriorWhitespace_KeepsItVerbatim()
     {

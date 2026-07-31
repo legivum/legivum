@@ -102,7 +102,13 @@ public static class DatabaseConnectionStringResolver
         }
 
         var value = StripSingleTerminalNewline(decoded);
-        if (value.Length == 0 || value.AsSpan().IndexOfAny('\r', '\n') >= 0)
+
+        // Reject a file that carries no connection string: empty or only
+        // whitespace after removing the single terminal newline, or one holding
+        // an embedded line break. The value is inspected, never trimmed, so a
+        // real connection string that merely contains whitespace is preserved.
+        if (string.IsNullOrWhiteSpace(value)
+            || value.AsSpan().IndexOfAny('\r', '\n') >= 0)
         {
             throw new InvalidOperationException(FileInvalidMessage);
         }
