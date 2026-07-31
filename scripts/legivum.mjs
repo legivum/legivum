@@ -273,6 +273,13 @@ export function dotnetTestInvocations(testSuite) {
           "tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj",
       },
     ],
+    architecture: [
+      {
+        name: "dotnet-test-architecture",
+        project:
+          "tests/Legivum.Architecture.Tests/Legivum.Architecture.Tests.csproj",
+      },
+    ],
   };
   const projects = suites[testSuite];
   if (projects === undefined) {
@@ -284,19 +291,19 @@ export function dotnetTestInvocations(testSuite) {
       ? "--filter-trait"
       : "--filter-not-trait";
 
-  return projects.map(({ name, project }) => ({
-    name,
-    arguments: [
+  return projects.map(({ name, project }) => {
+    const arguments_ = [
       "test",
       "--project",
       project,
       "--configuration",
       "Release",
-      "--",
-      filterOption,
-      "Category=Integration",
-    ],
-  }));
+    ];
+    if (testSuite !== "architecture") {
+      arguments_.push("--", filterOption, "Category=Integration");
+    }
+    return { name, arguments: arguments_ };
+  });
 }
 
 function passedStep(name, durationMs = 0) {
@@ -487,6 +494,29 @@ async function runOptionalPackageScript(packageManifest, scriptName, stepName) {
     return skippedStep(stepName, `Package script is not configured: ${scriptName}`);
   }
   return runProcessStep(stepName, "corepack", ["pnpm", "run", scriptName]);
+}
+
+export function packageScriptRequirement(packageManifest, scriptName) {
+  if (typeof packageManifest.scripts?.[scriptName] !== "string") {
+    return {
+      configured: false,
+      arguments: null,
+      reason: `Required package script is not configured: ${scriptName}`,
+    };
+  }
+  return {
+    configured: true,
+    arguments: ["pnpm", "run", scriptName],
+    reason: null,
+  };
+}
+
+async function runRequiredPackageScript(packageManifest, scriptName, stepName) {
+  const requirement = packageScriptRequirement(packageManifest, scriptName);
+  if (!requirement.configured) {
+    return failedStep(stepName, requirement.reason);
+  }
+  return runProcessStep(stepName, "corepack", requirement.arguments);
 }
 
 async function toolingJavaScriptFiles() {
@@ -805,14 +835,35 @@ async function executeLeafCommand(command) {
       );
       return steps;
     }
-    case "test-architecture":
-      return [
-        await runOptionalPackageScript(
+    case "test-architecture": {
+      const steps = [];
+      if (solutionHasProjects) {
+        for (const invocation of dotnetTestInvocations("architecture")) {
+          steps.push(
+            await runProcessStep(
+              invocation.name,
+              "dotnet",
+              invocation.arguments,
+            ),
+          );
+        }
+      } else {
+        steps.push(
+          failedStep(
+            "dotnet-test-architecture",
+            "The required .NET architecture test project is unavailable.",
+          ),
+        );
+      }
+      steps.push(
+        await runRequiredPackageScript(
           packageManifest,
           "test:architecture",
-          "package-test-architecture",
+          "frontend-test-architecture",
         ),
-      ];
+      );
+      return steps;
+    }
     case "test-contract":
       return [
         await runOptionalPackageScript(
