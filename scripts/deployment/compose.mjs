@@ -7,7 +7,7 @@ export const SECRET_ENVIRONMENT_KEY = "ConnectionStrings__Database_FILE";
 export const POSTGRES_DATA_PATH = "/var/lib/postgresql/data";
 
 const LOOPBACK_ADDRESS = "127.0.0.1";
-const FLOATING_TAGS = new Set(["latest", ""]);
+const DIGEST_PATTERN = /@sha256:[0-9a-f]{64}$/;
 
 // Evaluates the rendered `docker compose config` model against the hardened
 // self-host contract. Every requirement is a named boolean so a single failed
@@ -62,7 +62,7 @@ export function evaluateComposeStructure(config) {
       passed:
         appImage.length > 0 &&
         appImage === migrateImage &&
-        !isFloatingTag(appImage),
+        isImmutableImageReference(appImage),
     },
     {
       name: "database-is-not-published",
@@ -169,9 +169,24 @@ function targetsMigrator(service) {
   return parts.some((part) => String(part).includes("Legivum.Migrator.dll"));
 }
 
-function isFloatingTag(image) {
-  const tag = image.includes("@") ? "" : image.split(":").at(-1);
-  return image.indexOf(":") <= 0 || FLOATING_TAGS.has(tag ?? "");
+// A reference is immutable when it is digest-pinned (`@sha256:<64 hex>`,
+// optionally with a tag) or carries an explicit non-`latest` tag. Untagged,
+// `latest`, and malformed-digest references are mutable and rejected.
+function isImmutableImageReference(image) {
+  if (DIGEST_PATTERN.test(image)) {
+    return true;
+  }
+  if (image.includes("@")) {
+    // An `@` without a valid sha256 digest is malformed.
+    return false;
+  }
+  const reference = image.split("/").at(-1);
+  const separator = reference.lastIndexOf(":");
+  if (separator <= 0) {
+    return false;
+  }
+  const tag = reference.slice(separator + 1);
+  return tag.length > 0 && tag !== "latest";
 }
 
 function publishedPorts(service) {

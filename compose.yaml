@@ -1,17 +1,17 @@
 # Legivum self-host deployment.
 #
 # This is the single source-of-truth production topology: a PostgreSQL
-# database, a one-shot migrator, and the application. The application port is
-# published on loopback only; PostgreSQL is never exposed to the host. Real
-# credentials are supplied through mounted secret files, never embedded here.
+# database, a one-shot migrator, and the application. The application is
+# published on loopback (127.0.0.1) only; there is no LAN or public bind
+# option. PostgreSQL is never exposed to the host. Real credentials are
+# supplied through mounted secret files, never embedded here.
 #
 # Required environment (no defaults are baked in):
 #   LEGIVUM_IMAGE                 immutable application image (host + migrator)
 #   ConnectionStrings__Database_FILE   path to the app connection-string secret
 #   LEGIVUM_DB_PASSWORD_FILE      path to the PostgreSQL password secret
 # Optional environment:
-#   LEGIVUM_APP_BIND (default 127.0.0.1)   loopback address to publish on
-#   LEGIVUM_APP_PORT (default 8080)        host port for the application
+#   LEGIVUM_APP_PORT (default 8080)        loopback host port for the application
 
 name: legivum
 
@@ -67,7 +67,7 @@ services:
     secrets:
       - database_connection
     ports:
-      - "${LEGIVUM_APP_BIND:-127.0.0.1}:${LEGIVUM_APP_PORT:-8080}:8080"
+      - "127.0.0.1:${LEGIVUM_APP_PORT:-8080}:8080"
     read_only: true
     user: "1654"
     cap_drop:

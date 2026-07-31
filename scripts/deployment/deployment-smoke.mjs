@@ -259,6 +259,7 @@ async function renderComposeConfig({
   passwordSecretPath,
   image,
   format,
+  extraEnv = {},
 }) {
   const args = [
     "compose",
@@ -277,8 +278,8 @@ async function renderComposeConfig({
       ConnectionStrings__Database_FILE: connectionSecretPath,
       LEGIVUM_DB_PASSWORD_FILE: passwordSecretPath,
       LEGIVUM_IMAGE: image,
-      LEGIVUM_APP_BIND: "127.0.0.1",
       LEGIVUM_APP_PORT: "8080",
+      ...extraEnv,
     },
   });
   return result.stdout;
@@ -329,18 +330,38 @@ async function validateComposeConfig(image) {
       assertNoSecretCanary(jsonRender, canary);
       assertNoSecretCanary(textRender, canary);
 
-      let model;
-      try {
-        model = JSON.parse(jsonRender);
-      } catch {
-        throw new DeploymentContractError(
-          "The rendered compose config is not valid JSON.",
-        );
-      }
+      const model = parseComposeModel(jsonRender);
+      const structure = evaluateComposeStructure(model);
 
-      return evaluateComposeStructure(model);
+      // A hostile bind override must not move the application off loopback:
+      // the model publishes on 127.0.0.1 with no LAN/public bind option.
+      const hostileRender = await renderComposeConfig({
+        ...renderArguments,
+        format: "json",
+        extraEnv: { LEGIVUM_APP_BIND: "0.0.0.0" },
+      });
+      const hostileModel = parseComposeModel(hostileRender);
+      const hostilePorts = hostileModel.services?.app?.ports ?? [];
+      const bindIsPinned =
+        hostilePorts.length > 0 &&
+        hostilePorts.every((port) => port.host_ip === "127.0.0.1");
+
+      return [
+        ...structure,
+        { name: "app-bind-ignores-hostile-override", passed: bindIsPinned },
+      ];
     },
   );
+}
+
+function parseComposeModel(rendered) {
+  try {
+    return JSON.parse(rendered);
+  } catch {
+    throw new DeploymentContractError(
+      "The rendered compose config is not valid JSON.",
+    );
+  }
 }
 
 async function run() {

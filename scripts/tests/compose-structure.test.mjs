@@ -137,6 +137,43 @@ test("host and migrator must share one immutable image", () => {
   );
 });
 
+test("a shared digest-pinned image satisfies immutability", () => {
+  const digest = `sha256:${"a".repeat(64)}`;
+
+  const pinned = hardenedConfig();
+  pinned.services.app.image = `ghcr.io/legivum/legivum@${digest}`;
+  pinned.services.migrate.image = `ghcr.io/legivum/legivum@${digest}`;
+  assert.equal(assertionMap(pinned).get("app-and-migrate-share-image"), true);
+
+  const tagAndDigest = hardenedConfig();
+  tagAndDigest.services.app.image = `ghcr.io/legivum/legivum:0.1.0@${digest}`;
+  tagAndDigest.services.migrate.image = `ghcr.io/legivum/legivum:0.1.0@${digest}`;
+  assert.equal(
+    assertionMap(tagAndDigest).get("app-and-migrate-share-image"),
+    true,
+  );
+});
+
+test("floating, untagged, and malformed image references are rejected", () => {
+  for (const image of [
+    "legivum:latest",
+    "ghcr.io/legivum/legivum",
+    "ghcr.io/legivum/legivum:latest",
+    "ghcr.io/legivum/legivum@sha256:tooshort",
+    "ghcr.io/legivum/legivum@sha256:AAAABBBB",
+    `ghcr.io/legivum/legivum@md5:${"a".repeat(64)}`,
+  ]) {
+    const config = hardenedConfig();
+    config.services.app.image = image;
+    config.services.migrate.image = image;
+    assert.equal(
+      assertionMap(config).get("app-and-migrate-share-image"),
+      false,
+      `expected ${image} to be rejected`,
+    );
+  }
+});
+
 test("dropped container hardening fails the matching assertion", () => {
   const noReadOnly = hardenedConfig();
   noReadOnly.services.app.read_only = false;
