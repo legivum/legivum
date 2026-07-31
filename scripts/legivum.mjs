@@ -21,6 +21,7 @@ export const COMMANDS = Object.freeze([
   "test-e2e",
   "test-migration",
   "test-security",
+  "test-deployment",
   "test-performance-smoke",
   "build-production",
   "verify",
@@ -521,6 +522,11 @@ async function runRequiredPackageScript(packageManifest, scriptName, stepName) {
 
 async function toolingJavaScriptFiles() {
   const testDirectory = path.join(repositoryRoot, "scripts", "tests");
+  const deploymentDirectory = path.join(
+    repositoryRoot,
+    "scripts",
+    "deployment",
+  );
   let testFiles = [];
   try {
     testFiles = (await readdir(testDirectory))
@@ -532,7 +538,22 @@ async function toolingJavaScriptFiles() {
       throw error;
     }
   }
-  return [path.join("scripts", "legivum.mjs"), ...testFiles];
+  let deploymentFiles = [];
+  try {
+    deploymentFiles = (await readdir(deploymentDirectory))
+      .filter((file) => file.endsWith(".mjs"))
+      .sort()
+      .map((file) => path.join("scripts", "deployment", file));
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      throw error;
+    }
+  }
+  return [
+    path.join("scripts", "legivum.mjs"),
+    ...deploymentFiles,
+    ...testFiles,
+  ];
 }
 
 async function runVersionCheck(name, executable, arguments_, expected) {
@@ -890,10 +911,19 @@ async function executeLeafCommand(command) {
       ];
     case "test-security":
       return [
-        await runOptionalPackageScript(
+        await runRequiredPackageScript(
           packageManifest,
           "test:security",
           "package-test-security",
+        ),
+      ];
+
+    case "test-deployment":
+      return [
+        await runRequiredPackageScript(
+          packageManifest,
+          "test:deployment",
+          "package-test-deployment",
         ),
       ];
     case "test-performance-smoke":

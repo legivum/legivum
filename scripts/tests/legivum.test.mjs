@@ -129,6 +129,7 @@ test("command surface contains every canonical command", () => {
       "test-e2e",
       "test-migration",
       "test-security",
+      "test-deployment",
       "test-performance-smoke",
       "build-production",
       "verify",
@@ -392,6 +393,60 @@ test("required package scripts cannot become silent architecture skips", () => {
       reason: "Required package script is not configured: test:architecture",
     },
   );
+});
+
+test("deployment and security package scripts are mandatory targets", () => {
+  for (const scriptName of ["test:deployment", "test:security"]) {
+    assert.deepEqual(packageScriptRequirement({ scripts: {} }, scriptName), {
+      configured: false,
+      arguments: null,
+      reason: `Required package script is not configured: ${scriptName}`,
+    });
+  }
+});
+
+test("repository package scripts use the guarded deployment entrypoints", async () => {
+  const packageManifest = JSON.parse(
+    await readFile(path.join(repositoryRoot, "package.json"), "utf8"),
+  );
+
+  assert.equal(
+    packageManifest.scripts["test:deployment"],
+    "node ./scripts/deployment/deployment-smoke.mjs",
+  );
+  assert.equal(
+    packageManifest.scripts["test:security"],
+    "node ./scripts/deployment/security-scan.mjs",
+  );
+});
+
+test("deployment and security commands fail instead of skipping missing targets", async () => {
+  for (const [command, expectedStep] of [
+    ["test-deployment", "package-test-deployment"],
+    ["test-security", "package-test-security"],
+  ]) {
+    const fixtureRoot = await createCliFixture(`legivum-${command}-target-`);
+    try {
+      commitFixture(fixtureRoot, `Initialize ${command} fixture`);
+
+      const result = spawnSync(
+        process.execPath,
+        [path.join(fixtureRoot, "scripts", "legivum.mjs"), command],
+        { cwd: fixtureRoot, encoding: "utf8" },
+      );
+
+      assert.equal(result.status, EXIT_CODES.verification);
+      const artifact = await readSingleArtifact(fixtureRoot);
+      const summary = JSON.parse(artifact.raw);
+      assert.equal(summary.status, "failed");
+      assert.deepEqual(
+        summary.steps.map(({ name, status }) => ({ name, status })),
+        [{ name: expectedStep, status: "failed" }],
+      );
+    } finally {
+      await rm(fixtureRoot, { recursive: true, force: true });
+    }
+  }
 });
 
 test("architecture command fails instead of skipping missing targets", async () => {

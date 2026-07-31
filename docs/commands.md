@@ -46,6 +46,7 @@ that executable or its arguments.
 | `test-e2e` | Run configured Chromium, Firefox, and WebKit user journeys |
 | `test-migration` | Run configured fresh and upgrade migration tests |
 | `test-security` | Run configured security checks |
+| `test-deployment` | Run the required production image and self-host deployment checks |
 | `test-performance-smoke` | Run configured bounded performance smoke tests |
 | `build-production` | Build configured production artifacts |
 | `verify` | Run the repository's currently applicable fast quality gate |
@@ -101,6 +102,11 @@ project and frontend package script are both required. If either target is
 missing, the command fails instead of reporting a partial pass. The enforced
 boundaries and extension rules are documented in
 [architecture.md](architecture.md).
+
+`test-security` and `test-deployment` also require real package targets. A
+missing target fails instead of reporting `skipped`. Each target additionally
+rejects an empty scenario/assertion set, so a placeholder process that exits
+zero cannot satisfy the command contract.
 
 ## Work-item manifest
 
