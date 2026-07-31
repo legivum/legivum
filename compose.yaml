@@ -1,0 +1,87 @@
+# Legivum self-host deployment.
+#
+# This is the single source-of-truth production topology: a PostgreSQL
+# database, a one-shot migrator, and the application. The application port is
+# published on loopback only; PostgreSQL is never exposed to the host. Real
+# credentials are supplied through mounted secret files, never embedded here.
+#
+# Required environment (no defaults are baked in):
+#   LEGIVUM_IMAGE                 immutable application image (host + migrator)
+#   ConnectionStrings__Database_FILE   path to the app connection-string secret
+#   LEGIVUM_DB_PASSWORD_FILE      path to the PostgreSQL password secret
+# Optional environment:
+#   LEGIVUM_APP_BIND (default 127.0.0.1)   loopback address to publish on
+#   LEGIVUM_APP_PORT (default 8080)        host port for the application
+
+name: legivum
+
+services:
+  database:
+    image: postgres:18.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: legivum
+      POSTGRES_USER: legivum
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - database-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legivum -d legivum"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  migrate:
+    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+    command: ["Legivum.Migrator.dll"]
+    restart: "no"
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Database_FILE: /run/secrets/database_connection
+    secrets:
+      - database_connection
+    read_only: true
+    user: "1654"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+  app:
+    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Database_FILE: /run/secrets/database_connection
+    secrets:
+      - database_connection
+    ports:
+      - "${LEGIVUM_APP_BIND:-127.0.0.1}:${LEGIVUM_APP_PORT:-8080}:8080"
+    read_only: true
+    user: "1654"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+volumes:
+  database-data:
+
+secrets:
+  database_connection:
+    file: ${ConnectionStrings__Database_FILE:?set ConnectionStrings__Database_FILE to the connection secret path}
+  postgres_password:
+    file: ${LEGIVUM_DB_PASSWORD_FILE:?set LEGIVUM_DB_PASSWORD_FILE to the database password secret path}

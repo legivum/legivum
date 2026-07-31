@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { DeploymentContractError } from "../deployment/contract.mjs";
+import {
+  assertNoSecretCanary,
+  evaluateComposeStructure,
+} from "../deployment/compose.mjs";
+
+const SECRET_NAME = "database_connection";
+const SECRET_TARGET = "/run/secrets/database_connection";
+
+function hardenedConfig(overrides = {}) {
+  const base = {
+    name: "legivum",
+    secrets: {
+      [SECRET_NAME]: { name: `legivum_${SECRET_NAME}`, file: "/tmp/secret" },
+    },
+    volumes: {
+      "database-data": { name: "legivum_database-data" },
+    },
+    services: {
+      database: {
+        image: "postgres:18.4-alpine",
+        healthcheck: { test: ["CMD-SHELL", "pg_isready"], interval: "5s" },
+        volumes: [
+          {
+            type: "volume",
+            source: "database-data",
+            target: "/var/lib/postgresql/data",
+          },
+        ],
+      },
+      migrate: {
+        image: "legivum:0.0.0",
+        command: ["Legivum.Migrator.dll"],
+        restart: "no",
+        depends_on: {
+          database: { condition: "service_healthy", required: true },
+        },
+        environment: {
+          ConnectionStrings__Database_FILE: SECRET_TARGET,
+        },
+        secrets: [{ source: SECRET_NAME, target: SECRET_TARGET }],
+      },
+      app: {
+        image: "legivum:0.0.0",
+        user: "1654",
+        read_only: true,
+        cap_drop: ["ALL"],
+        security_opt: ["no-new-privileges:true"],
+        tmpfs: ["/tmp:size=16m"],
+        ports: [
+          {
+            mode: "ingress",
+            host_ip: "127.0.0.1",
+            target: 8080,
+            published: "8080",
+            protocol: "tcp",
+          },
+        ],
+        depends_on: {
+          database: { condition: "service_healthy", required: true },
+          migrate: {
+            condition: "service_completed_successfully",
+            required: true,
+          },
+        },
+        environment: {
+          ConnectionStrings__Database_FILE: SECRET_TARGET,
+        },
+        secrets: [{ source: SECRET_NAME, target: SECRET_TARGET }],
+      },
+    },
+  };
+  return structuredClone({ ...base, ...overrides });
+}
+
+function assertionMap(config) {
+  return new Map(
+    evaluateComposeStructure(config).map((entry) => [entry.name, entry.passed]),
+  );
+}
+
+test("a hardened compose model passes every structural assertion", () => {
+  const results = evaluateComposeStructure(hardenedConfig());
+  assert.ok(results.length >= 15);
+  for (const result of results) {
+    assert.equal(result.passed, true, `expected ${result.name} to pass`);
+  }
+});
+
+test("a published database port fails the loopback-only isolation", () => {
+  const config = hardenedConfig();
+  config.services.database.ports = [
+    { host_ip: "0.0.0.0", target: 5432, published: "5432", protocol: "tcp" },
+  ];
+  assert.equal(assertionMap(config).get("database-is-not-published"), false);
+});
+
+test("a non-loopback application port fails the bind assertion", () => {
+  const config = hardenedConfig();
+  config.services.app.ports[0].host_ip = "0.0.0.0";
+  assert.equal(
+    assertionMap(config).get("app-is-published-on-loopback-only"),
+    false,
+  );
+});
+
+test("the app must depend on a successful one-shot migrate", () => {
+  const config = hardenedConfig();
+  config.services.app.depends_on.migrate.condition = "service_started";
+  assert.equal(
+    assertionMap(config).get("app-waits-for-migrate-completion"),
+    false,
+  );
+
+  const restarting = hardenedConfig();
+  restarting.services.migrate.restart = "always";
+  assert.equal(assertionMap(restarting).get("migrate-is-one-shot"), false);
+});
+
+test("host and migrator must share one immutable image", () => {
+  const mismatched = hardenedConfig();
+  mismatched.services.migrate.image = "legivum:other";
+  assert.equal(
+    assertionMap(mismatched).get("app-and-migrate-share-image"),
+    false,
+  );
+
+  const floating = hardenedConfig();
+  floating.services.app.image = "legivum:latest";
+  floating.services.migrate.image = "legivum:latest";
+  assert.equal(
+    assertionMap(floating).get("app-and-migrate-share-image"),
+    false,
+  );
+});
+
+test("dropped container hardening fails the matching assertion", () => {
+  const noReadOnly = hardenedConfig();
+  noReadOnly.services.app.read_only = false;
+  assert.equal(
+    assertionMap(noReadOnly).get("app-root-filesystem-is-read-only"),
+    false,
+  );
+
+  const rootUser = hardenedConfig();
+  rootUser.services.app.user = "0";
+  assert.equal(assertionMap(rootUser).get("app-runs-as-non-root"), false);
+
+  const keepsCaps = hardenedConfig();
+  keepsCaps.services.app.cap_drop = ["NET_RAW"];
+  assert.equal(
+    assertionMap(keepsCaps).get("app-drops-all-capabilities"),
+    false,
+  );
+
+  const privileged = hardenedConfig();
+  privileged.services.app.security_opt = [];
+  assert.equal(
+    assertionMap(privileged).get("app-forbids-new-privileges"),
+    false,
+  );
+
+  const unboundedTmpfs = hardenedConfig();
+  unboundedTmpfs.services.app.tmpfs = ["/tmp"];
+  assert.equal(
+    assertionMap(unboundedTmpfs).get("app-has-bounded-tmpfs"),
+    false,
+  );
+});
+
+test("the database must retain a named volume", () => {
+  const config = hardenedConfig();
+  config.services.database.volumes = [
+    { type: "bind", source: "/host/path", target: "/var/lib/postgresql/data" },
+  ];
+  assert.equal(assertionMap(config).get("database-uses-named-volume"), false);
+});
+
+test("the secret file must reach the app and migrator", () => {
+  const config = hardenedConfig();
+  delete config.services.app.environment.ConnectionStrings__Database_FILE;
+  assert.equal(
+    assertionMap(config).get("secret-file-is-wired-to-services"),
+    false,
+  );
+
+  const noFile = hardenedConfig();
+  delete noFile.secrets[SECRET_NAME].file;
+  assert.equal(
+    assertionMap(noFile).get("secret-is-sourced-from-a-file"),
+    false,
+  );
+});
+
+test("secret canary detection rejects a leaked value and accepts a clean render", () => {
+  const canary = "S3cr3t-Canary-Value";
+  const rendered = `services:\n  app:\n    image: legivum:0.0.0\n`;
+  assert.equal(assertNoSecretCanary(rendered, canary), true);
+
+  assert.throws(
+    () => assertNoSecretCanary(`password: ${canary}\n`, canary),
+    DeploymentContractError,
+  );
+  assert.throws(() => assertNoSecretCanary("", ""), DeploymentContractError);
+});

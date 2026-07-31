@@ -1,0 +1,241 @@
+import { DeploymentContractError } from "./contract.mjs";
+
+export const DATABASE_SERVICE = "database";
+export const MIGRATE_SERVICE = "migrate";
+export const APP_SERVICE = "app";
+export const SECRET_ENVIRONMENT_KEY = "ConnectionStrings__Database_FILE";
+export const POSTGRES_DATA_PATH = "/var/lib/postgresql/data";
+
+const LOOPBACK_ADDRESS = "127.0.0.1";
+const FLOATING_TAGS = new Set(["latest", ""]);
+
+// Evaluates the rendered `docker compose config` model against the hardened
+// self-host contract. Every requirement is a named boolean so a single failed
+// assertion is visible and cannot be masked.
+export function evaluateComposeStructure(config) {
+  if (config === null || typeof config !== "object") {
+    throw new DeploymentContractError("A rendered compose model is required.");
+  }
+
+  const services = config.services ?? {};
+  const database = services[DATABASE_SERVICE] ?? {};
+  const migrate = services[MIGRATE_SERVICE] ?? {};
+  const app = services[APP_SERVICE] ?? {};
+
+  const appImage = typeof app.image === "string" ? app.image : "";
+  const migrateImage = typeof migrate.image === "string" ? migrate.image : "";
+  const secretName = firstSecretName(app);
+
+  return [
+    {
+      name: "required-services-are-present",
+      passed:
+        isObject(services[DATABASE_SERVICE]) &&
+        isObject(services[MIGRATE_SERVICE]) &&
+        isObject(services[APP_SERVICE]),
+    },
+    {
+      name: "database-has-healthcheck",
+      passed: isObject(database.healthcheck) && hasTest(database.healthcheck),
+    },
+    {
+      name: "migrate-waits-for-database-health",
+      passed:
+        dependencyCondition(migrate, DATABASE_SERVICE) === "service_healthy",
+    },
+    {
+      name: "app-waits-for-database-health",
+      passed: dependencyCondition(app, DATABASE_SERVICE) === "service_healthy",
+    },
+    {
+      name: "app-waits-for-migrate-completion",
+      passed:
+        dependencyCondition(app, MIGRATE_SERVICE) ===
+        "service_completed_successfully",
+    },
+    {
+      name: "migrate-is-one-shot",
+      passed: migrate.restart === "no" && targetsMigrator(migrate),
+    },
+    {
+      name: "app-and-migrate-share-image",
+      passed:
+        appImage.length > 0 &&
+        appImage === migrateImage &&
+        !isFloatingTag(appImage),
+    },
+    {
+      name: "database-is-not-published",
+      passed: publishedPorts(database).length === 0,
+    },
+    {
+      name: "app-is-published-on-loopback-only",
+      passed:
+        publishedPorts(app).length > 0 &&
+        publishedPorts(app).every((port) => port.host_ip === LOOPBACK_ADDRESS),
+    },
+    {
+      name: "app-runs-as-non-root",
+      passed: isNonRootUser(app.user),
+    },
+    {
+      name: "app-root-filesystem-is-read-only",
+      passed: app.read_only === true,
+    },
+    {
+      name: "app-forbids-new-privileges",
+      passed: toArray(app.security_opt).includes("no-new-privileges:true"),
+    },
+    {
+      name: "app-drops-all-capabilities",
+      passed: dropsAllCapabilities(app.cap_drop),
+    },
+    {
+      name: "app-has-bounded-tmpfs",
+      passed: hasBoundedTmpfs(app.tmpfs),
+    },
+    {
+      name: "database-uses-named-volume",
+      passed: usesNamedDataVolume(database, config.volumes),
+    },
+    {
+      name: "secret-is-sourced-from-a-file",
+      passed:
+        secretName !== null &&
+        typeof config.secrets?.[secretName]?.file === "string" &&
+        config.secrets[secretName].file.length > 0,
+    },
+    {
+      name: "secret-file-is-wired-to-services",
+      passed:
+        secretName !== null &&
+        consumesSecret(app, secretName) &&
+        consumesSecret(migrate, secretName),
+    },
+  ];
+}
+
+// Confirms the secret value never appears in a rendered artifact (config text,
+// logs, or JSON). The path may be present; the value must not be.
+export function assertNoSecretCanary(rendered, canary) {
+  if (typeof rendered !== "string") {
+    throw new DeploymentContractError(
+      "A rendered string is required for canary scanning.",
+    );
+  }
+  if (typeof canary !== "string" || canary.length === 0) {
+    throw new DeploymentContractError("A non-empty secret canary is required.");
+  }
+  if (rendered.includes(canary)) {
+    throw new DeploymentContractError(
+      "The rendered artifact leaked the secret canary value.",
+    );
+  }
+  return true;
+}
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function toArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function hasTest(healthcheck) {
+  const test = healthcheck.test;
+  return (
+    (Array.isArray(test) && test.length > 0) ||
+    (typeof test === "string" && test.length > 0)
+  );
+}
+
+function dependencyCondition(service, dependency) {
+  const dependsOn = service.depends_on;
+  if (!isObject(dependsOn) || !isObject(dependsOn[dependency])) {
+    return null;
+  }
+  return dependsOn[dependency].condition ?? null;
+}
+
+function targetsMigrator(service) {
+  const command = service.command;
+  let parts = [];
+  if (Array.isArray(command)) {
+    parts = command;
+  } else if (typeof command === "string") {
+    parts = [command];
+  }
+  return parts.some((part) => String(part).includes("Legivum.Migrator.dll"));
+}
+
+function isFloatingTag(image) {
+  const tag = image.includes("@") ? "" : image.split(":").at(-1);
+  return image.indexOf(":") <= 0 || FLOATING_TAGS.has(tag ?? "");
+}
+
+function publishedPorts(service) {
+  return toArray(service.ports).filter((port) => isObject(port));
+}
+
+function isNonRootUser(user) {
+  if (typeof user !== "string" || user.trim().length === 0) {
+    return false;
+  }
+  const trimmed = user.trim();
+  return (
+    trimmed !== "0" &&
+    trimmed !== "root" &&
+    !trimmed.startsWith("0:") &&
+    !trimmed.startsWith("root:")
+  );
+}
+
+function dropsAllCapabilities(capDrop) {
+  return toArray(capDrop).some(
+    (capability) => String(capability).toUpperCase() === "ALL",
+  );
+}
+
+function hasBoundedTmpfs(tmpfs) {
+  const entries = toArray(tmpfs);
+  if (entries.length === 0) {
+    return false;
+  }
+  return entries.every((entry) => /[:,]size=\s*\d/i.test(String(entry)));
+}
+
+function usesNamedDataVolume(database, volumes) {
+  const named = isObject(volumes) ? volumes : {};
+  return toArray(database.volumes).some(
+    (mount) =>
+      isObject(mount) &&
+      mount.type === "volume" &&
+      mount.target === POSTGRES_DATA_PATH &&
+      typeof mount.source === "string" &&
+      Object.hasOwn(named, mount.source),
+  );
+}
+
+function firstSecretName(service) {
+  const secrets = toArray(service.secrets);
+  for (const secret of secrets) {
+    if (isObject(secret) && typeof secret.source === "string") {
+      return secret.source;
+    }
+  }
+  return null;
+}
+
+function consumesSecret(service, secretName) {
+  const target = toArray(service.secrets).find(
+    (secret) => isObject(secret) && secret.source === secretName,
+  )?.target;
+  if (typeof target !== "string" || target.length === 0) {
+    return false;
+  }
+  const environment = service.environment;
+  return (
+    isObject(environment) && environment[SECRET_ENVIRONMENT_KEY] === target
+  );
+}

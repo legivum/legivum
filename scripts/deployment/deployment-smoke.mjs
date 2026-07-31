@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,7 +8,9 @@ import {
   DeploymentContractError,
   assertRequiredRepositoryPaths,
   completeScenarioRun,
+  createComposeProjectName,
   runBoundedProcess,
+  withTemporaryDirectory,
 } from "./contract.mjs";
 import {
   assertHostIsDefaultEntrypoint,
@@ -17,6 +20,7 @@ import {
   evaluateHttpSmoke,
   parseImageInspection,
 } from "./image.mjs";
+import { assertNoSecretCanary, evaluateComposeStructure } from "./compose.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "../..");
@@ -28,10 +32,11 @@ const READINESS_INTERVAL_MS = 1000;
 const CONTAINER_PORT = "8080";
 const SHELL_MARKER = '<div id="root">';
 
-async function docker(args, { timeoutMs = DOCKER_TIMEOUT_MS } = {}) {
+async function docker(args, { timeoutMs = DOCKER_TIMEOUT_MS, env } = {}) {
   const result = await runBoundedProcess("docker", args, {
     cwd: repositoryRoot,
     timeoutMs,
+    ...(env === undefined ? {} : { env }),
   });
   if (result.exitCode !== 0) {
     throw new DeploymentContractError(
@@ -248,10 +253,101 @@ async function smokeContainer(tag) {
   }
 }
 
+async function renderComposeConfig({
+  projectName,
+  connectionSecretPath,
+  passwordSecretPath,
+  image,
+  format,
+}) {
+  const args = [
+    "compose",
+    "--file",
+    "compose.yaml",
+    "--project-name",
+    projectName,
+    "config",
+  ];
+  if (format !== null) {
+    args.push("--format", format);
+  }
+  const result = await docker(args, {
+    env: {
+      ...process.env,
+      ConnectionStrings__Database_FILE: connectionSecretPath,
+      LEGIVUM_DB_PASSWORD_FILE: passwordSecretPath,
+      LEGIVUM_IMAGE: image,
+      LEGIVUM_APP_BIND: "127.0.0.1",
+      LEGIVUM_APP_PORT: "8080",
+    },
+  });
+  return result.stdout;
+}
+
+// Validates the rendered Compose model without starting containers. The
+// fresh-install HTTP and restart smoke is deferred to a later step; here we
+// only prove the structural hardening contract and that the secret value never
+// reaches a rendered artifact.
+async function validateComposeConfig(image) {
+  return withTemporaryDirectory(
+    "legivum-compose-secret-",
+    async (directory) => {
+      const canary = `legivum-canary-${randomBytes(24).toString("hex")}`;
+      const connectionSecretPath = path.join(directory, "database-connection");
+      const passwordSecretPath = path.join(directory, "database-password");
+      await writeFile(
+        connectionSecretPath,
+        `Host=database;Username=legivum;Password=${canary}\n`,
+        { encoding: "utf8", mode: 0o600 },
+      );
+      await writeFile(passwordSecretPath, `${canary}\n`, {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+
+      const projectName = createComposeProjectName({
+        date: new Date(),
+        processId: process.pid,
+        entropy: randomBytes(4).toString("hex"),
+      });
+
+      const renderArguments = {
+        projectName,
+        connectionSecretPath,
+        passwordSecretPath,
+        image,
+      };
+      const jsonRender = await renderComposeConfig({
+        ...renderArguments,
+        format: "json",
+      });
+      const textRender = await renderComposeConfig({
+        ...renderArguments,
+        format: null,
+      });
+
+      assertNoSecretCanary(jsonRender, canary);
+      assertNoSecretCanary(textRender, canary);
+
+      let model;
+      try {
+        model = JSON.parse(jsonRender);
+      } catch {
+        throw new DeploymentContractError(
+          "The rendered compose config is not valid JSON.",
+        );
+      }
+
+      return evaluateComposeStructure(model);
+    },
+  );
+}
+
 async function run() {
   await assertRequiredRepositoryPaths(repositoryRoot, [
     "Dockerfile",
     ".dockerignore",
+    "compose.yaml",
   ]);
 
   const tag = `legivum-smoke:${randomBytes(6).toString("hex")}`;
@@ -269,9 +365,14 @@ async function run() {
         passed: inspection.architecture.length > 0,
       },
     ];
+    const composeAssertions = await validateComposeConfig(tag);
     const smokeAssertions = await smokeContainer(tag);
 
-    completeScenarioRun([...inspectionAssertions, ...smokeAssertions]);
+    completeScenarioRun([
+      ...inspectionAssertions,
+      ...composeAssertions,
+      ...smokeAssertions,
+    ]);
   } finally {
     await docker(["image", "rm", "--force", tag]).catch(() => {});
   }
