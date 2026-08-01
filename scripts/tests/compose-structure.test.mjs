@@ -5,6 +5,7 @@ import { DeploymentContractError } from "../deployment/contract.mjs";
 import {
   assertNoSecretCanary,
   evaluateComposeStructure,
+  evaluateExternalDatabaseComposeStructure,
 } from "../deployment/compose.mjs";
 
 const SECRET_NAME = "database_connection";
@@ -35,6 +36,11 @@ function hardenedConfig(overrides = {}) {
         image: "legivum:0.0.0",
         command: ["migrator/Legivum.Migrator.dll"],
         restart: "no",
+        user: "1654",
+        read_only: true,
+        cap_drop: ["ALL"],
+        security_opt: ["no-new-privileges:true"],
+        tmpfs: ["/tmp:size=16m"],
         depends_on: {
           database: { condition: "service_healthy", required: true },
         },
@@ -89,11 +95,149 @@ function assertionMap(config) {
   );
 }
 
+function externalDatabaseConfig() {
+  const config = hardenedConfig();
+  delete config.services.database;
+  delete config.services.migrate.depends_on.database;
+  delete config.services.app.depends_on.database;
+  delete config.volumes["database-data"];
+  return config;
+}
+
+function externalAssertionMap(config) {
+  return new Map(
+    evaluateExternalDatabaseComposeStructure(config).map((entry) => [
+      entry.name,
+      entry.passed,
+    ]),
+  );
+}
+
 test("a hardened compose model passes every structural assertion", () => {
   const results = evaluateComposeStructure(hardenedConfig());
   assert.ok(results.length >= 16);
   for (const result of results) {
     assert.equal(result.passed, true, `expected ${result.name} to pass`);
+  }
+});
+
+test("a hardened external-database model passes every structural assertion", () => {
+  const results = evaluateExternalDatabaseComposeStructure(
+    externalDatabaseConfig(),
+  );
+  assert.ok(results.length >= 15);
+  for (const result of results) {
+    assert.equal(result.passed, true, `expected ${result.name} to pass`);
+  }
+});
+
+test("the external-database model excludes the bundled database and its dependencies", () => {
+  const bundledService = externalDatabaseConfig();
+  bundledService.services.database = hardenedConfig().services.database;
+  assert.equal(
+    externalAssertionMap(bundledService).get(
+      "external-database-service-is-absent",
+    ),
+    false,
+  );
+
+  const migrateDependency = externalDatabaseConfig();
+  migrateDependency.services.migrate.depends_on = {
+    database: { condition: "service_healthy", required: true },
+  };
+  assert.equal(
+    externalAssertionMap(migrateDependency).get(
+      "migrate-has-no-bundled-database-dependency",
+    ),
+    false,
+  );
+
+  const appDependency = externalDatabaseConfig();
+  appDependency.services.app.depends_on.database = {
+    condition: "service_healthy",
+    required: true,
+  };
+  assert.equal(
+    externalAssertionMap(appDependency).get(
+      "app-has-no-bundled-database-dependency",
+    ),
+    false,
+  );
+});
+
+test("external app and migrator retain the shared image, ordering, secrets, and hardening", () => {
+  const mutations = [
+    [
+      "app-waits-for-migrate-completion",
+      (config) => {
+        delete config.services.app.depends_on.migrate;
+      },
+    ],
+    [
+      "migrate-is-one-shot",
+      (config) => {
+        config.services.migrate.restart = "always";
+      },
+    ],
+    [
+      "app-and-migrate-share-image",
+      (config) => {
+        config.services.migrate.image = "legivum:other";
+      },
+    ],
+    [
+      "app-is-published-on-loopback-only",
+      (config) => {
+        config.services.app.ports[0].host_ip = "0.0.0.0";
+      },
+    ],
+    [
+      "app-and-migrate-run-as-non-root",
+      (config) => {
+        config.services.migrate.user = "0";
+      },
+    ],
+    [
+      "app-and-migrate-root-filesystems-are-read-only",
+      (config) => {
+        config.services.migrate.read_only = false;
+      },
+    ],
+    [
+      "app-and-migrate-forbid-new-privileges",
+      (config) => {
+        config.services.migrate.security_opt = [];
+      },
+    ],
+    [
+      "app-and-migrate-drop-all-capabilities",
+      (config) => {
+        config.services.migrate.cap_drop = [];
+      },
+    ],
+    [
+      "app-and-migrate-have-bounded-tmpfs",
+      (config) => {
+        config.services.migrate.tmpfs = ["/tmp"];
+      },
+    ],
+    [
+      "secret-file-is-wired-to-services",
+      (config) => {
+        delete config.services.migrate.environment
+          .ConnectionStrings__Database_FILE;
+      },
+    ],
+  ];
+
+  for (const [assertion, mutate] of mutations) {
+    const config = externalDatabaseConfig();
+    mutate(config);
+    assert.equal(
+      externalAssertionMap(config).get(assertion),
+      false,
+      `expected ${assertion} to reject the weakened model`,
+    );
   }
 });
 

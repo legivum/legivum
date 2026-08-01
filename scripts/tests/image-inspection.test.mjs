@@ -7,6 +7,8 @@ import {
   MIGRATOR_ENTRYPOINT,
   RUNTIME_TARGET,
   assertHostIsDefaultEntrypoint,
+  assertImageLicenseLabel,
+  assertLicenseBundle,
   assertNoBuildTooling,
   assertRunsAsNonRoot,
   createImageBuildArguments,
@@ -110,6 +112,39 @@ test("runtime listing must not contain build tooling", () => {
   );
   assert.throws(
     () => assertNoBuildTooling("/usr/lib/dotnet-sdk/dotnet-sdk\n"),
+    DeploymentContractError,
+  );
+});
+
+test("runtime image carries the canonical Legivum license bundle", () => {
+  assert.equal(
+    assertLicenseBundle(
+      [
+        "/licenses/legivum/LICENSE",
+        "/licenses/legivum/NOTICE",
+        "/licenses/legivum/LICENSES/AGPL-3.0-only.txt",
+        "/licenses/legivum/LICENSES/Apache-2.0.txt",
+        "/licenses/legivum/LICENSES/PostgreSQL.txt",
+      ].join("\n"),
+    ),
+    true,
+  );
+  assert.throws(
+    () =>
+      assertLicenseBundle(
+        "/licenses/legivum/LICENSE\n/licenses/legivum/NOTICE\n",
+      ),
+    DeploymentContractError,
+  );
+});
+
+test("runtime image declares the repository's combined license expression", () => {
+  assert.equal(
+    assertImageLicenseLabel("AGPL-3.0-only AND Apache-2.0"),
+    "AGPL-3.0-only AND Apache-2.0",
+  );
+  assert.throws(
+    () => assertImageLicenseLabel("AGPL-3.0-only"),
     DeploymentContractError,
   );
 });

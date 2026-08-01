@@ -143,6 +143,108 @@ export function evaluateComposeStructure(config) {
   ];
 }
 
+// Evaluates the supported external-PostgreSQL topology. It intentionally has
+// no database service: the operator supplies only the connection-string
+// secret, while the same one-shot migrator must still succeed before the
+// hardened application starts.
+export function evaluateExternalDatabaseComposeStructure(config) {
+  if (config === null || typeof config !== "object") {
+    throw new DeploymentContractError("A rendered compose model is required.");
+  }
+
+  const services = config.services ?? {};
+  const migrate = services[MIGRATE_SERVICE] ?? {};
+  const app = services[APP_SERVICE] ?? {};
+  const appImage = typeof app.image === "string" ? app.image : "";
+  const migrateImage = typeof migrate.image === "string" ? migrate.image : "";
+  const secretName = firstSecretName(app);
+
+  return [
+    {
+      name: "required-external-services-are-present",
+      passed:
+        isObject(services[MIGRATE_SERVICE]) && isObject(services[APP_SERVICE]),
+    },
+    {
+      name: "external-database-service-is-absent",
+      passed: !Object.hasOwn(services, DATABASE_SERVICE),
+    },
+    {
+      name: "migrate-has-no-bundled-database-dependency",
+      passed: hasNoDependency(migrate, DATABASE_SERVICE),
+    },
+    {
+      name: "app-has-no-bundled-database-dependency",
+      passed: hasNoDependency(app, DATABASE_SERVICE),
+    },
+    {
+      name: "app-waits-for-migrate-completion",
+      passed:
+        dependencyCondition(app, MIGRATE_SERVICE) ===
+        "service_completed_successfully",
+    },
+    {
+      name: "migrate-is-one-shot",
+      passed: migrate.restart === "no" && targetsMigrator(migrate),
+    },
+    {
+      name: "app-and-migrate-share-image",
+      passed:
+        appImage.length > 0 &&
+        appImage === migrateImage &&
+        isImmutableImageReference(appImage),
+    },
+    {
+      name: "app-is-published-on-loopback-only",
+      passed:
+        publishedPorts(app).length > 0 &&
+        publishedPorts(app).every((port) => port.host_ip === LOOPBACK_ADDRESS),
+    },
+    {
+      name: "app-and-migrate-run-as-non-root",
+      passed: isNonRootUser(app.user) && isNonRootUser(migrate.user),
+    },
+    {
+      name: "app-and-migrate-root-filesystems-are-read-only",
+      passed: app.read_only === true && migrate.read_only === true,
+    },
+    {
+      name: "app-and-migrate-forbid-new-privileges",
+      passed:
+        toArray(app.security_opt).includes("no-new-privileges:true") &&
+        toArray(migrate.security_opt).includes("no-new-privileges:true"),
+    },
+    {
+      name: "app-and-migrate-drop-all-capabilities",
+      passed:
+        dropsAllCapabilities(app.cap_drop) &&
+        dropsAllCapabilities(migrate.cap_drop),
+    },
+    {
+      name: "app-and-migrate-have-bounded-tmpfs",
+      passed: hasBoundedTmpfs(app.tmpfs) && hasBoundedTmpfs(migrate.tmpfs),
+    },
+    {
+      name: "app-has-healthcheck",
+      passed: hasExactAppHealthcheck(app.healthcheck),
+    },
+    {
+      name: "secret-is-sourced-from-a-file",
+      passed:
+        secretName !== null &&
+        typeof config.secrets?.[secretName]?.file === "string" &&
+        config.secrets[secretName].file.length > 0,
+    },
+    {
+      name: "secret-file-is-wired-to-services",
+      passed:
+        secretName !== null &&
+        consumesSecret(app, secretName) &&
+        consumesSecret(migrate, secretName),
+    },
+  ];
+}
+
 // Confirms the secret value never appears in a rendered artifact (config text,
 // logs, or JSON). The path may be present; the value must not be.
 export function assertNoSecretCanary(rendered, canary) {
@@ -249,6 +351,14 @@ function dependencyCondition(service, dependency) {
     return null;
   }
   return dependsOn[dependency].condition ?? null;
+}
+
+function hasNoDependency(service, dependency) {
+  const dependsOn = service.depends_on;
+  return (
+    dependsOn === undefined ||
+    (isObject(dependsOn) && !Object.hasOwn(dependsOn, dependency))
+  );
 }
 
 function targetsMigrator(service) {

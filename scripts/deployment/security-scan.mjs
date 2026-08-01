@@ -28,6 +28,12 @@ import {
   validateTrivyDatabaseMetadata,
 } from "./contract.mjs";
 import { createImageBuildArguments } from "./image.mjs";
+import {
+  DISTRIBUTED_FRONTEND_PACKAGES,
+  assertPnpmAuditExit,
+  createSecurityInventory,
+  normalizePnpmAudit,
+} from "./inventory.mjs";
 import { Deadline } from "./deadline.mjs";
 import {
   CANARY_REPORT_NAME,
@@ -77,6 +83,7 @@ const DOCKER_TIMEOUT_MS = 60 * 1000;
 // Each scanner container is capped above Trivy's own 10-minute `--timeout` so a
 // genuine scan finishes while a hung container is still killed.
 const SCANNER_TIMEOUT_MS = 12 * 60 * 1000;
+const DEPENDENCY_AUDIT_TIMEOUT_MS = 5 * 60 * 1000;
 // The whole scan phase (DB download, repository, two image scans, canary) runs
 // under one shared budget so no single call — nor the aggregate — is unbounded.
 const SCAN_PHASE_BUDGET_MS = 30 * 60 * 1000;
@@ -86,7 +93,11 @@ const SCAN_PHASE_BUDGET_MS = 30 * 60 * 1000;
 // token and the exit code reach a stable error.
 async function docker(
   args,
-  { timeoutMs = DOCKER_TIMEOUT_MS, allowFailure = false, cwd = repositoryRoot } = {},
+  {
+    timeoutMs = DOCKER_TIMEOUT_MS,
+    allowFailure = false,
+    cwd = repositoryRoot,
+  } = {},
 ) {
   const result = await runBoundedProcess("docker", args, { cwd, timeoutMs });
   if (!allowFailure && result.exitCode !== 0) {
@@ -99,10 +110,14 @@ async function docker(
 // non-zero exit so a broken listing can never yield an empty (vacuously clean)
 // workspace.
 async function git(args) {
-  const result = await runBoundedProcess("git", ["-C", repositoryRoot, ...args], {
-    cwd: repositoryRoot,
-    timeoutMs: WORKSPACE_TIMEOUT_MS,
-  });
+  const result = await runBoundedProcess(
+    "git",
+    ["-C", repositoryRoot, ...args],
+    {
+      cwd: repositoryRoot,
+      timeoutMs: WORKSPACE_TIMEOUT_MS,
+    },
+  );
   return requireStepSuccess(result, "git");
 }
 
@@ -159,7 +174,9 @@ async function readBoundedFile(filePath, missingMessage, maxBytes) {
     throw new DeploymentContractError("A scan artifact could not be read.");
   }
   if (stats.size > maxBytes) {
-    throw new DeploymentContractError("A scan artifact exceeds its size bound.");
+    throw new DeploymentContractError(
+      "A scan artifact exceeds its size bound.",
+    );
   }
   return readFile(filePath, "utf8");
 }
@@ -218,7 +235,82 @@ async function readReport(outputDir, name) {
     `The ${name} scan produced no report.`,
     MAX_REPORT_BYTES,
   );
-  return parseTrivyReport(raw, { maxBytes: MAX_REPORT_BYTES });
+  return {
+    raw,
+    report: parseTrivyReport(raw, { maxBytes: MAX_REPORT_BYTES }),
+  };
+}
+
+function parseJsonArtifact(raw, label) {
+  try {
+    const value = JSON.parse(raw);
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("invalid envelope");
+    }
+    return value;
+  } catch {
+    throw new DeploymentContractError(`${label} is not valid JSON.`);
+  }
+}
+
+async function runProductionDependencyAudit(workspaceDir) {
+  const result = await runBoundedProcess(
+    "corepack",
+    ["pnpm", "audit", "--prod", "--json"],
+    { cwd: workspaceDir, timeoutMs: DEPENDENCY_AUDIT_TIMEOUT_MS },
+  );
+  const audit = normalizePnpmAudit(
+    parseJsonArtifact(result.stdout, "The pnpm audit report"),
+    DISTRIBUTED_FRONTEND_PACKAGES,
+  );
+  assertPnpmAuditExit(result.exitCode, audit);
+  return audit;
+}
+
+async function buildInventoryEvidence({
+  workspaceDir,
+  repositoryRaw,
+  imageRaw,
+}) {
+  const sourceNames = [
+    "Dockerfile",
+    "compose.yaml",
+    "compose.runtime.yaml",
+    "compose.external-db.yaml",
+    "apps/web/package.json",
+    "NOTICE",
+  ];
+  let sources;
+  try {
+    sources = Object.fromEntries(
+      await Promise.all(
+        sourceNames.map(async (name) => [
+          name,
+          await readFile(path.join(workspaceDir, name), "utf8"),
+        ]),
+      ),
+    );
+  } catch {
+    throw new DeploymentContractError(
+      "The security inventory source files could not be read.",
+    );
+  }
+  return createSecurityInventory({
+    repositoryReport: parseJsonArtifact(
+      repositoryRaw,
+      "The repository inventory report",
+    ),
+    imageReport: parseJsonArtifact(imageRaw, "The image inventory report"),
+    frontendPackageManifest: parseJsonArtifact(
+      sources["apps/web/package.json"],
+      "The frontend package manifest",
+    ),
+    dockerfile: sources.Dockerfile,
+    composeSources: sourceNames
+      .filter((name) => name.startsWith("compose."))
+      .map((name) => ({ name, content: sources[name] })),
+    notice: sources.NOTICE,
+  });
 }
 
 // Downloads a fresh vulnerability database from the pinned official repository,
@@ -244,7 +336,10 @@ async function refreshAndValidateDatabase(
 
   const metadataArtifact = path.join(outputDir, DATABASE_METADATA_ARTIFACT);
   try {
-    await copyFile(path.join(cacheDir, "db", "metadata.json"), metadataArtifact);
+    await copyFile(
+      path.join(cacheDir, "db", "metadata.json"),
+      metadataArtifact,
+    );
   } catch {
     throw new DeploymentContractError(
       "The Trivy database metadata was not produced by the download.",
@@ -255,9 +350,13 @@ async function refreshAndValidateDatabase(
     "The Trivy database metadata was not produced by the download.",
     MAX_METADATA_BYTES,
   );
-  const metadata = parseTrivyDatabaseMetadata(raw, { maxBytes: MAX_METADATA_BYTES });
+  const metadata = parseTrivyDatabaseMetadata(raw, {
+    maxBytes: MAX_METADATA_BYTES,
+  });
   const validated = validateTrivyDatabaseMetadata(metadata);
-  const sha256 = await hashDatabaseContent(path.join(cacheDir, "db", "trivy.db"));
+  const sha256 = await hashDatabaseContent(
+    path.join(cacheDir, "db", "trivy.db"),
+  );
   return { ...validated, sha256 };
 }
 
@@ -268,7 +367,14 @@ async function refreshAndValidateDatabase(
 // via `onStaging` the moment the directory is created, so a later failure can
 // still discard a partial stage. The canary report and raw metadata are never
 // persisted.
-async function stageEvidence({ outputDir, summary, evidence, onStaging }) {
+async function stageEvidence({
+  outputDir,
+  summary,
+  evidence,
+  inventory,
+  dependencyAudit,
+  onStaging,
+}) {
   await mkdir(securityArtifactRoot, { recursive: true });
   const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-p${process.pid}-r${randomBytes(8).toString("hex")}`;
   const stagingDir = path.join(
@@ -292,6 +398,14 @@ async function stageEvidence({ outputDir, summary, evidence, onStaging }) {
   await writeFile(
     path.join(stagingDir, "database.json"),
     `${JSON.stringify(evidence, null, 2)}\n`,
+  );
+  await writeFile(
+    path.join(stagingDir, "inventory.json"),
+    `${JSON.stringify(inventory, null, 2)}\n`,
+  );
+  await writeFile(
+    path.join(stagingDir, "dependency-audit.json"),
+    `${JSON.stringify(dependencyAudit, null, 2)}\n`,
   );
 }
 
@@ -379,7 +493,10 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
 
   // One deterministic effective workspace feeds BOTH the build and the scan.
   await prepareEffectiveWorkspace(workspaceDir);
-  await assertRequiredRepositoryPaths(workspaceDir, ["Dockerfile", ".dockerignore"]);
+  await assertRequiredRepositoryPaths(workspaceDir, [
+    "Dockerfile",
+    ".dockerignore",
+  ]);
   await docker(createImageBuildArguments({ contextPath: ".", tag }), {
     timeoutMs: BUILD_TIMEOUT_MS,
     cwd: workspaceDir,
@@ -406,21 +523,30 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
       role: "repo",
       cacheDir,
       outputDir,
-      readOnlyMounts: [{ hostPath: workspaceDir, containerPath: SCAN_WORKSPACE_MOUNT }],
+      readOnlyMounts: [
+        { hostPath: workspaceDir, containerPath: SCAN_WORKSPACE_MOUNT },
+      ],
       trivyArguments: createRepositoryScanArguments(),
     },
     deadline,
     containerNames,
   );
-  const repository = await readReport(outputDir, REPOSITORY_REPORT_NAME);
+  const { raw: repositoryRaw, report: repository } = await readReport(
+    outputDir,
+    REPOSITORY_REPORT_NAME,
+  );
   const repositoryFindings = countRepositoryFindings(repository);
   assertScanExit(
     "repository",
     repositoryResult.exitCode,
-    repositoryFindings.secrets + repositoryFindings.misconfigurations > 0 ? 1 : 0,
+    repositoryFindings.secrets + repositoryFindings.misconfigurations > 0
+      ? 1
+      : 0,
   );
 
-  const imageMount = [{ hostPath: imageTar, containerPath: SCAN_IMAGE_TAR_MOUNT }];
+  const imageMount = [
+    { hostPath: imageTar, containerPath: SCAN_IMAGE_TAR_MOUNT },
+  ];
   const imageFixedResult = await runScanner(
     {
       role: "image-fixed",
@@ -432,7 +558,10 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
     deadline,
     containerNames,
   );
-  const imageFixed = await readReport(outputDir, IMAGE_FIXED_REPORT_NAME);
+  const { report: imageFixed } = await readReport(
+    outputDir,
+    IMAGE_FIXED_REPORT_NAME,
+  );
   assertScanExit(
     "image-fixed",
     imageFixedResult.exitCode,
@@ -450,7 +579,10 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
     deadline,
     containerNames,
   );
-  const imageAll = await readReport(outputDir, IMAGE_ALL_REPORT_NAME);
+  const { raw: imageAllRaw, report: imageAll } = await readReport(
+    outputDir,
+    IMAGE_ALL_REPORT_NAME,
+  );
   assertScanExit("image-all", imageAllResult.exitCode, 0);
 
   const canaryResult = await runScanner(
@@ -458,13 +590,15 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
       role: "canary",
       cacheDir,
       outputDir,
-      readOnlyMounts: [{ hostPath: canaryDir, containerPath: SCAN_CANARY_MOUNT }],
+      readOnlyMounts: [
+        { hostPath: canaryDir, containerPath: SCAN_CANARY_MOUNT },
+      ],
       trivyArguments: createCanaryScanArguments(),
     },
     deadline,
     containerNames,
   );
-  const canary = await readReport(outputDir, CANARY_REPORT_NAME);
+  const { report: canary } = await readReport(outputDir, CANARY_REPORT_NAME);
   assertScanExit("canary", canaryResult.exitCode, 0);
 
   if (deadline.expired()) {
@@ -476,6 +610,14 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
     imageFixed,
     imageAll,
   });
+  // Complete the child process before inventory validation can fail. Running
+  // these concurrently would let cleanup race a still-active pnpm process.
+  const dependencyAudit = await runProductionDependencyAudit(workspaceDir);
+  const inventory = await buildInventoryEvidence({
+    workspaceDir,
+    repositoryRaw,
+    imageRaw: imageAllRaw,
+  });
 
   completeScenarioRun([
     { name: "trivy-database-was-refreshed-within-24h", passed: true },
@@ -483,6 +625,14 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
     {
       name: "secret-scanner-detects-the-canary",
       passed: reportHasSecretFinding(canary),
+    },
+    { name: "dependency-inventory-is-complete", passed: true },
+    { name: "notice-covers-distributed-dependencies", passed: true },
+    {
+      name: "production-dependency-audit-has-no-high-critical",
+      passed:
+        dependencyAudit.counts.high === 0 &&
+        dependencyAudit.counts.critical === 0,
     },
   ]);
 
@@ -495,8 +645,21 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
     scanStartedAt,
     scanCompletedAt: new Date().toISOString(),
   });
-  const fullSummary = { ...summary, databaseAgeMs: database.ageMs };
-  await stageEvidence({ outputDir, summary: fullSummary, evidence, onStaging });
+  const fullSummary = {
+    ...summary,
+    databaseAgeMs: database.ageMs,
+    dependencyAuditHigh: dependencyAudit.counts.high,
+    dependencyAuditCritical: dependencyAudit.counts.critical,
+    inventoryComponents: inventory.components.length,
+  };
+  await stageEvidence({
+    outputDir,
+    summary: fullSummary,
+    evidence,
+    inventory,
+    dependencyAudit,
+    onStaging,
+  });
   return fullSummary;
 }
 
@@ -508,7 +671,9 @@ async function cleanupScan(tag, root, containerNames) {
   const failures = [];
   for (const name of containerNames) {
     try {
-      const removal = await docker(["rm", "--force", name], { allowFailure: true });
+      const removal = await docker(["rm", "--force", name], {
+        allowFailure: true,
+      });
       if (
         removal.exitCode !== 0 &&
         !removal.stderr.includes("No such container")
@@ -562,11 +727,16 @@ async function run() {
 
   const { artifact, summary } = await coordinateSecurityRun({
     scanToStaging: () =>
-      scanToStaging(tag, root, containerNames, (dir, runId, stagedSummaryData) => {
-        staging.dir = dir;
-        staging.runId = runId;
-        staging.summary = stagedSummaryData;
-      }),
+      scanToStaging(
+        tag,
+        root,
+        containerNames,
+        (dir, runId, stagedSummaryData) => {
+          staging.dir = dir;
+          staging.runId = runId;
+          staging.summary = stagedSummaryData;
+        },
+      ),
     cleanup: () => cleanupScan(tag, root, containerNames),
     getArtifactIdentifier: () =>
       path.posix.join("artifacts", "security", staging.runId),

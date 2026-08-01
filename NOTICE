@@ -10,6 +10,56 @@ TRADEMARKS.md.
 Third-party software
 --------------------
 
+The following packages form the exact third-party published .NET graph and the
+resolved frontend production graph (including its conservative peer record)
+used to produce the Legivum image. Each entry records the package, resolved
+version, license expression, and upstream source used for notice verification.
+
+Published .NET application packages:
+
+- Microsoft.AspNetCore.OpenApi 10.0.4 | MIT | https://github.com/dotnet/aspnetcore
+- Microsoft.EntityFrameworkCore 10.0.4 | MIT | https://github.com/dotnet/efcore
+- Microsoft.EntityFrameworkCore.Abstractions 10.0.4 | MIT | https://github.com/dotnet/efcore
+- Microsoft.EntityFrameworkCore.Relational 10.0.4 | MIT | https://github.com/dotnet/efcore
+- Microsoft.OpenApi 2.7.5 | MIT | https://github.com/microsoft/OpenAPI.NET
+- Npgsql 10.0.3 | PostgreSQL | https://github.com/npgsql/npgsql
+- Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 | PostgreSQL | https://github.com/npgsql/efcore.pg
+- OpenTelemetry 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+- OpenTelemetry.Api 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+- OpenTelemetry.Api.ProviderBuilderExtensions 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+- OpenTelemetry.Exporter.OpenTelemetryProtocol 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+- OpenTelemetry.Extensions.Hosting 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+- OpenTelemetry.Instrumentation.AspNetCore 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+
+Resolved production frontend packages:
+
+- @babel/runtime 7.29.7 | MIT | https://github.com/babel/babel
+- cookie-es 3.1.1 | MIT | https://github.com/unjs/cookie-es
+- html-parse-stringify 4.0.1 | MIT | https://github.com/HenningM/html-parse-stringify
+- i18next 26.3.6 | MIT | https://github.com/i18next/i18next
+- openapi-fetch 0.17.0 | MIT | https://github.com/openapi-ts/openapi-typescript
+- openapi-typescript-helpers 0.1.0 | MIT | https://github.com/openapi-ts/openapi-typescript
+- react 19.2.8 | MIT | https://github.com/facebook/react
+- react-dom 19.2.8 | MIT | https://github.com/facebook/react
+- react-i18next 17.0.11 | MIT | https://github.com/i18next/react-i18next
+- react-router 8.3.0 | MIT | https://github.com/remix-run/react-router
+- scheduler 0.27.0 | MIT | https://github.com/facebook/react
+- typescript 6.0.3 | Apache-2.0 | https://github.com/microsoft/TypeScript
+- use-sync-external-store 1.6.0 | MIT | https://github.com/facebook/react
+
+Production CSS build output:
+
+- tailwindcss 4.3.3 | MIT | https://github.com/tailwindlabs/tailwindcss
+
+The emitted CSS retains Tailwind CSS's `v4.3.3 | MIT License` banner.
+
+Npgsql 10.0.3 is Copyright (c) 2002-2025, Npgsql.
+Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 is Copyright (c) 2002-2021,
+Npgsql. Both packages use the PostgreSQL License; their exact upstream license
+notices are reproduced in LICENSES/PostgreSQL.txt. MIT and Apache-2.0 terms are
+reproduced in this NOTICE and the repository's LICENSES directory as
+applicable.
+
 Legivum uses OpenTelemetry .NET 1.17.0 components licensed under Apache-2.0:
 
 - OpenTelemetry

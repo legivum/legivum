@@ -11,6 +11,16 @@ const FORBIDDEN_RUNTIME_EXECUTABLES = Object.freeze([
   "pnpm",
 ]);
 
+const REQUIRED_LICENSE_FILES = Object.freeze([
+  "licenses/legivum/LICENSE",
+  "licenses/legivum/NOTICE",
+  "licenses/legivum/LICENSES/AGPL-3.0-only.txt",
+  "licenses/legivum/LICENSES/Apache-2.0.txt",
+  "licenses/legivum/LICENSES/PostgreSQL.txt",
+]);
+
+export const IMAGE_LICENSE_EXPRESSION = "AGPL-3.0-only AND Apache-2.0";
+
 export function createImageBuildArguments({ contextPath, tag }) {
   if (typeof contextPath !== "string" || contextPath.length === 0) {
     throw new DeploymentContractError("A build context path is required.");
@@ -116,6 +126,36 @@ export function assertNoBuildTooling(runtimeFileListing) {
   }
 
   return true;
+}
+
+export function assertLicenseBundle(runtimeFileListing) {
+  if (typeof runtimeFileListing !== "string") {
+    throw new DeploymentContractError(
+      "A runtime file listing string is required.",
+    );
+  }
+  const entries = new Set(
+    runtimeFileListing
+      .split("\n")
+      .map((entry) => entry.trim().replace(/^\.?\//, ""))
+      .filter((entry) => entry.length > 0),
+  );
+  const missing = REQUIRED_LICENSE_FILES.filter((entry) => !entries.has(entry));
+  if (missing.length > 0) {
+    throw new DeploymentContractError(
+      "The runtime image is missing the canonical Legivum license bundle.",
+    );
+  }
+  return true;
+}
+
+export function assertImageLicenseLabel(value) {
+  if (value !== IMAGE_LICENSE_EXPRESSION) {
+    throw new DeploymentContractError(
+      "The runtime image license label does not match the repository license matrix.",
+    );
+  }
+  return value;
 }
 
 export function evaluateHttpSmoke(probes) {

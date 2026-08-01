@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M0-OPS-001",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-integration",
+    "test-architecture",
+    "test-contract",
+    "test-e2e",
+    "test-migration",
+    "test-security",
+    "test-deployment",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

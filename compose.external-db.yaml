@@ -1,0 +1,23 @@
+# Legivum self-host deployment with an operator-managed PostgreSQL server.
+#
+# This topology starts only the one-shot migrator and application. The mounted
+# connection-string secret must point at an already reachable, supported
+# PostgreSQL server. The application remains loopback-only and the migrator
+# must complete successfully before it starts.
+
+name: legivum
+
+services:
+  migrate:
+    extends:
+      file: compose.runtime.yaml
+      service: migrate
+
+  app:
+    extends:
+      file: compose.runtime.yaml
+      service: app
+
+secrets:
+  database_connection:
+    file: ${ConnectionStrings__Database_FILE:?set ConnectionStrings__Database_FILE to the connection secret path}

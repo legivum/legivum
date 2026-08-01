@@ -3,11 +3,204 @@ import test from "node:test";
 
 import { DeploymentContractError } from "../deployment/contract.mjs";
 import {
+  assertNoExternalDatabaseLeftovers,
+  createExternalDatabaseContainerArguments,
+  createExternalDatabaseVolumeArguments,
+  migrationPrecedesApplication,
+  parseExternalDatabaseVolumeOwnership,
   parseHealthStatus,
   parseHostPortBindings,
   parseMigrationHistoryCount,
   parseServiceContainerId,
 } from "../deployment/stack.mjs";
+
+test("external PostgreSQL cleanup rejects owned container or volume leftovers", () => {
+  assert.equal(
+    assertNoExternalDatabaseLeftovers({ containers: 0, volumes: 0 }),
+    true,
+  );
+  assert.throws(
+    () => assertNoExternalDatabaseLeftovers({ containers: 1, volumes: 0 }),
+    /External database cleanup left owned resources behind\./,
+  );
+  assert.throws(
+    () => assertNoExternalDatabaseLeftovers({ containers: 0, volumes: 1 }),
+    /External database cleanup left owned resources behind\./,
+  );
+});
+
+test("external PostgreSQL provisioning uses a file secret and no host port", () => {
+  const args = createExternalDatabaseContainerArguments({
+    containerName: "legivum-smoke-external-database",
+    dataVolumeName: "legivum-smoke-external-database-data",
+    networkName: "legivum-smoke_default",
+    ownerToken: "owner-123",
+    passwordFilePath: "/tmp/legivum/database-password",
+    runLabel: "legivum-smoke-run",
+  });
+  const joined = args.join(" ");
+
+  assert.deepEqual(args.slice(0, 3), ["run", "--detach", "--name"]);
+  assert.match(
+    joined,
+    /POSTGRES_PASSWORD_FILE=\/run\/secrets\/postgres_password/,
+  );
+  assert.match(
+    joined,
+    /source=\/tmp\/legivum\/database-password,target=\/run\/secrets\/postgres_password,readonly/,
+  );
+  assert.match(joined, /--network legivum-smoke_default/);
+  assert.match(joined, /--network-alias external-database/);
+  assert.match(
+    joined,
+    /source=legivum-smoke-external-database-data,target=\/var\/lib\/postgresql,volume-nocopy/,
+  );
+  assert.doesNotMatch(joined, /(?:--publish|-p)(?:\s|=)/);
+  assert.equal(args.at(-1), "postgres:18.4-alpine");
+});
+
+test("external PostgreSQL provisioning rejects unsafe resource inputs", () => {
+  const valid = {
+    containerName: "legivum-smoke-external-database",
+    dataVolumeName: "legivum-smoke-external-database-data",
+    networkName: "legivum-smoke_default",
+    ownerToken: "owner-123",
+    passwordFilePath: "/tmp/legivum/database-password",
+    runLabel: "legivum-smoke-run",
+  };
+  for (const overrides of [
+    { containerName: "../database" },
+    { dataVolumeName: "../database-data" },
+    { networkName: "network with spaces" },
+    { passwordFilePath: "relative/password" },
+    { runLabel: "run\nlabel" },
+  ]) {
+    assert.throws(
+      () =>
+        createExternalDatabaseContainerArguments({ ...valid, ...overrides }),
+      DeploymentContractError,
+    );
+  }
+});
+
+test("external PostgreSQL data volume carries exact run ownership labels", () => {
+  const args = createExternalDatabaseVolumeArguments({
+    volumeName: "legivum-smoke-external-database-data",
+    runLabel: "legivum-smoke-run",
+    ownerToken: "owner-123",
+  });
+  assert.deepEqual(args, [
+    "volume",
+    "create",
+    "--label",
+    "com.legivum.smoke.external-database=legivum-smoke-run",
+    "--label",
+    "com.legivum.smoke.owner=owner-123",
+    "legivum-smoke-external-database-data",
+  ]);
+
+  const owned = JSON.stringify([
+    {
+      Name: "legivum-smoke-external-database-data",
+      Labels: {
+        "com.legivum.smoke.external-database": "legivum-smoke-run",
+        "com.legivum.smoke.owner": "owner-123",
+      },
+    },
+  ]);
+  assert.equal(
+    parseExternalDatabaseVolumeOwnership(owned, {
+      volumeName: "legivum-smoke-external-database-data",
+      runLabel: "legivum-smoke-run",
+      ownerToken: "owner-123",
+    }),
+    true,
+  );
+
+  const foreign = owned.replace("owner-123", "foreign-owner");
+  assert.equal(
+    parseExternalDatabaseVolumeOwnership(foreign, {
+      volumeName: "legivum-smoke-external-database-data",
+      runLabel: "legivum-smoke-run",
+      ownerToken: "owner-123",
+    }),
+    false,
+  );
+});
+
+test("migration completion must precede external application startup", () => {
+  const migration = JSON.stringify([
+    {
+      State: {
+        Status: "exited",
+        ExitCode: 0,
+        FinishedAt: "2026-08-01T09:00:01.000000000Z",
+      },
+    },
+  ]);
+  const application = JSON.stringify([
+    {
+      State: {
+        Status: "running",
+        StartedAt: "2026-08-01T09:00:01.100000000Z",
+      },
+    },
+  ]);
+
+  assert.equal(migrationPrecedesApplication(migration, application), true);
+
+  const earlyApplication = JSON.stringify([
+    {
+      State: {
+        Status: "running",
+        StartedAt: "2026-08-01T09:00:00.900000000Z",
+      },
+    },
+  ]);
+  assert.equal(
+    migrationPrecedesApplication(migration, earlyApplication),
+    false,
+  );
+
+  const failedMigration = JSON.stringify([
+    {
+      State: {
+        Status: "exited",
+        ExitCode: 1,
+        FinishedAt: "2026-08-01T09:00:01.000000000Z",
+      },
+    },
+  ]);
+  assert.equal(
+    migrationPrecedesApplication(failedMigration, application),
+    false,
+  );
+
+  const nanosecondMigration = JSON.stringify([
+    {
+      State: {
+        Status: "exited",
+        ExitCode: 0,
+        FinishedAt: "2026-08-01T09:00:01.000000900Z",
+      },
+    },
+  ]);
+  const nanosecondEarlyApplication = JSON.stringify([
+    {
+      State: {
+        Status: "running",
+        StartedAt: "2026-08-01T09:00:01.000000100Z",
+      },
+    },
+  ]);
+  assert.equal(
+    migrationPrecedesApplication(
+      nanosecondMigration,
+      nanosecondEarlyApplication,
+    ),
+    false,
+  );
+});
 
 test("parseHealthStatus reads a reported container health state", () => {
   const raw = JSON.stringify([

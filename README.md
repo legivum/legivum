@@ -52,9 +52,9 @@ localized, including English and Turkish.
 
 ## Development foundation
 
-The repository currently contains only the pinned monorepo foundation. Product
-projects and dependencies are added by later, independently verifiable
-changes.
+The repository contains the pinned monorepo foundation and the first
+production-image and local deployment skeleton. Product capabilities are added
+through later, independently verifiable changes.
 
 Required toolchain:
 
@@ -71,6 +71,12 @@ Bootstrap and validate the current workspace on Unix with:
 
 On PowerShell, replace `./scripts/legivum` with `./scripts/legivum.ps1`.
 The bootstrap command validates all pinned tool versions and disables
-dependency lifecycle scripts by design. There are no workspace packages or
-application dependencies at this stage. The complete provider-neutral command
+dependency lifecycle scripts by design. The complete provider-neutral command
 contract is documented in [docs/commands.md](docs/commands.md).
+
+## Local self-host evaluation
+
+The current Compose topology is available for source-based, loopback-only
+evaluation. It is not a public-network production profile or a stable release.
+Follow the [self-hosting guide](docs/self-hosting.md) for its exact requirements,
+security boundary, secret-file setup, and lifecycle commands.

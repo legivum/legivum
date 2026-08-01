@@ -52,11 +52,13 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 
 LABEL org.opencontainers.image.title="Legivum" \
       org.opencontainers.image.description="Legivum self-host application image" \
-      org.opencontainers.image.licenses="AGPL-3.0-only"
+      org.opencontainers.image.licenses="AGPL-3.0-only AND Apache-2.0"
 
 WORKDIR /app
 COPY --from=dotnet-build /publish/app ./
 COPY --from=dotnet-build /publish/migrator ./migrator
+COPY LICENSE NOTICE /licenses/legivum/
+COPY LICENSES /licenses/legivum/LICENSES
 
 # Run as the non-root user shipped by the .NET runtime image.
 USER $APP_UID

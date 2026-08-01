@@ -1,0 +1,51 @@
+# Shared hardened runtime services for the supported Compose topologies.
+# This fragment is extended by compose.yaml and compose.external-db.yaml; it is
+# not a standalone deployment entrypoint because the connection secret source
+# is intentionally declared by the selected topology.
+
+services:
+  migrate:
+    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+    command: ["migrator/Legivum.Migrator.dll"]
+    restart: "no"
+    environment:
+      ConnectionStrings__Database_FILE: /run/secrets/database_connection
+    secrets:
+      - database_connection
+    read_only: true
+    user: "1654"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+  app:
+    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Database_FILE: /run/secrets/database_connection
+    secrets:
+      - database_connection
+    ports:
+      - "127.0.0.1:${LEGIVUM_APP_PORT:-8080}:8080"
+    read_only: true
+    user: "1654"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    # The runtime image ships no curl or wget, so the Host binary probes its own
+    # readiness endpoint. The app only reports healthy once migrations applied.
+    healthcheck:
+      test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 40s

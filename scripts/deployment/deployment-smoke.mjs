@@ -20,13 +20,20 @@ import {
 import { createSecretRegistry } from "./secrets.mjs";
 import {
   assertHostIsDefaultEntrypoint,
+  assertImageLicenseLabel,
+  assertLicenseBundle,
   assertNoBuildTooling,
   assertRunsAsNonRoot,
   createImageBuildArguments,
   evaluateHttpSmoke,
   parseImageInspection,
 } from "./image.mjs";
-import { assertNoSecretCanary, evaluateComposeStructure } from "./compose.mjs";
+import { assertTailwindCssBanner } from "./inventory.mjs";
+import {
+  assertNoSecretCanary,
+  evaluateComposeStructure,
+  evaluateExternalDatabaseComposeStructure,
+} from "./compose.mjs";
 import {
   Deadline,
   fetchWithTimeout,
@@ -34,6 +41,11 @@ import {
   runWithinDeadline,
 } from "./deadline.mjs";
 import {
+  assertNoExternalDatabaseLeftovers,
+  createExternalDatabaseContainerArguments,
+  createExternalDatabaseVolumeArguments,
+  migrationPrecedesApplication,
+  parseExternalDatabaseVolumeOwnership,
   parseHealthStatus,
   parseHostPortBindings,
   parseMigrationHistoryCount,
@@ -57,6 +69,10 @@ const READINESS_INTERVAL_MS = 1000;
 // Bounds a single HTTP probe so a hung connection cannot outlast its budget.
 const PROBE_TIMEOUT_MS = 10 * 1000;
 const CONTAINER_PORT = "8080";
+const EXTERNAL_COMPOSE_FILE = "compose.external-db.yaml";
+const EXTERNAL_DATABASE_RUN_LABEL =
+  "com.legivum.smoke.external-database";
+const EXTERNAL_DATABASE_OWNER_LABEL = "com.legivum.smoke.owner";
 const SHELL_MARKER = '<div id="root">';
 const HISTORY_QUERY =
   'SELECT count(*) FROM operations."__EFMigrationsHistory";';
@@ -235,6 +251,26 @@ async function smokeContainer(tag) {
       controller.signal,
     );
 
+    const rootResponse = await probe(baseUrl, "/");
+    const stylesheetPath = rootResponse.body.match(
+      /href="(\/assets\/[A-Za-z0-9._-]+\.css)"/,
+    )?.[1];
+    if (stylesheetPath === undefined) {
+      throw new DeploymentContractError(
+        "The production shell does not reference a bounded CSS asset.",
+      );
+    }
+    const stylesheet = await probe(baseUrl, stylesheetPath);
+    if (
+      stylesheet.status !== 200 ||
+      !stylesheet.contentType.startsWith("text/css")
+    ) {
+      throw new DeploymentContractError(
+        "The production stylesheet could not be verified.",
+      );
+    }
+    assertTailwindCssBanner(stylesheet.body);
+
     const probes = [
       {
         name: "root-serves-shell",
@@ -244,7 +280,7 @@ async function smokeContainer(tag) {
           containsShell: true,
           shellMarker: SHELL_MARKER,
         },
-        response: await probe(baseUrl, "/"),
+        response: rootResponse,
       },
       {
         name: "client-route-falls-back-to-shell",
@@ -296,7 +332,10 @@ async function smokeContainer(tag) {
       },
     ];
 
-    return evaluateHttpSmoke(probes);
+    return [
+      ...evaluateHttpSmoke(probes),
+      { name: "tailwind-license-banner-is-preserved", passed: true },
+    ];
   } finally {
     controller.abort();
     await docker(["stop", "--time", "10", container]).catch(() => {});
@@ -310,27 +349,30 @@ async function renderComposeConfig({
   image,
   format,
   extraEnv = {},
+  composeFiles = ["compose.yaml"],
 }) {
-  const args = [
-    "compose",
-    "--file",
-    "compose.yaml",
-    "--project-name",
-    projectName,
-    "config",
-  ];
+  const args = ["compose"];
+  for (const composeFile of composeFiles) {
+    args.push("--file", composeFile);
+  }
+  args.push("--project-name", projectName, "config");
   if (format !== null) {
     args.push("--format", format);
   }
+  const env = {
+    ...process.env,
+    ConnectionStrings__Database_FILE: connectionSecretPath,
+    LEGIVUM_IMAGE: image,
+    LEGIVUM_APP_PORT: "8080",
+    ...extraEnv,
+  };
+  if (passwordSecretPath === null) {
+    delete env.LEGIVUM_DB_PASSWORD_FILE;
+  } else {
+    env.LEGIVUM_DB_PASSWORD_FILE = passwordSecretPath;
+  }
   const result = await docker(args, {
-    env: {
-      ...process.env,
-      ConnectionStrings__Database_FILE: connectionSecretPath,
-      LEGIVUM_DB_PASSWORD_FILE: passwordSecretPath,
-      LEGIVUM_IMAGE: image,
-      LEGIVUM_APP_PORT: "8080",
-      ...extraEnv,
-    },
+    env,
   });
   return result.stdout;
 }
@@ -383,6 +425,33 @@ async function validateComposeConfig(image) {
       const model = parseComposeModel(jsonRender);
       const structure = evaluateComposeStructure(model);
 
+      // The supported external-PostgreSQL entrypoint must render without the
+      // bundled database password setting and must not retain a database
+      // service or dependency. It reuses the same hardened app/migrator model.
+      const externalRenderArguments = {
+        projectName,
+        connectionSecretPath,
+        passwordSecretPath: null,
+        image,
+        composeFiles: ["compose.external-db.yaml"],
+      };
+      const externalJsonRender = await renderComposeConfig({
+        ...externalRenderArguments,
+        format: "json",
+      });
+      const externalTextRender = await renderComposeConfig({
+        ...externalRenderArguments,
+        format: null,
+      });
+      assertNoSecretCanary(externalJsonRender, canary);
+      assertNoSecretCanary(externalTextRender, canary);
+      const externalStructure = evaluateExternalDatabaseComposeStructure(
+        parseComposeModel(externalJsonRender),
+      ).map((assertion) => ({
+        name: `external-${assertion.name}`,
+        passed: assertion.passed,
+      }));
+
       // A hostile bind override must not move the application off loopback:
       // the model publishes on 127.0.0.1 with no LAN/public bind option.
       const hostileRender = await renderComposeConfig({
@@ -398,6 +467,7 @@ async function validateComposeConfig(image) {
 
       return [
         ...structure,
+        ...externalStructure,
         { name: "app-bind-ignores-hostile-override", passed: bindIsPinned },
       ];
     },
@@ -429,19 +499,32 @@ function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-function composeArgs(projectName, args) {
+function composeArgs(projectName, args, composeFile = "compose.yaml") {
   return [
     "compose",
     "--file",
-    "compose.yaml",
+    composeFile,
     "--project-name",
     projectName,
     ...args,
   ];
 }
 
-function compose(projectName, args, { env, timeoutMs = COMPOSE_TIMEOUT_MS, allowFailure = false } = {}) {
-  return docker(composeArgs(projectName, args), { timeoutMs, env, allowFailure });
+function compose(
+  projectName,
+  args,
+  {
+    env,
+    timeoutMs = COMPOSE_TIMEOUT_MS,
+    allowFailure = false,
+    composeFile = "compose.yaml",
+  } = {},
+) {
+  return docker(composeArgs(projectName, args, composeFile), {
+    timeoutMs,
+    env,
+    allowFailure,
+  });
 }
 
 function uniqueProjectName() {
@@ -463,10 +546,24 @@ function stackEnvironment({ image, connectionSecretPath, passwordSecretPath }) {
   };
 }
 
+function externalStackEnvironment({ image, connectionSecretPath }) {
+  const env = {
+    ...process.env,
+    LEGIVUM_IMAGE: image,
+    ConnectionStrings__Database_FILE: connectionSecretPath,
+    LEGIVUM_APP_PORT: "0",
+  };
+  delete env.LEGIVUM_DB_PASSWORD_FILE;
+  return env;
+}
+
 // Writes the ephemeral secret files. The PostgreSQL password is the canary;
 // the connection string reuses it unless a deliberately wrong password is
 // requested to exercise the failed-migrator negative.
-async function writeStackSecrets(directory, { canary, connectionPassword }) {
+async function writeStackSecrets(
+  directory,
+  { canary, connectionPassword, databaseHost = "database" },
+) {
   const connectionSecretPath = path.join(directory, "database-connection");
   const passwordSecretPath = path.join(directory, "database-password");
   const password = connectionPassword ?? canary;
@@ -476,7 +573,7 @@ async function writeStackSecrets(directory, { canary, connectionPassword }) {
   // completion, so a world-readable mode does not widen exposure.
   await writeFile(
     connectionSecretPath,
-    `Host=database;Port=5432;Database=legivum;Username=legivum;Password=${password};Timeout=10`,
+    `Host=${databaseHost};Port=5432;Database=legivum;Username=legivum;Password=${password};Timeout=10`,
     { encoding: "utf8", mode: 0o644 },
   );
   await writeFile(passwordSecretPath, canary, {
@@ -486,12 +583,23 @@ async function writeStackSecrets(directory, { canary, connectionPassword }) {
   return { connectionSecretPath, passwordSecretPath };
 }
 
-async function serviceContainerId(projectName, service, env, timeoutMs) {
-  const result = await compose(projectName, ["ps", "--all", "--quiet", service], {
-    env,
-    allowFailure: true,
-    ...(timeoutMs === undefined ? {} : { timeoutMs }),
-  });
+async function serviceContainerId(
+  projectName,
+  service,
+  env,
+  timeoutMs,
+  composeFile = "compose.yaml",
+) {
+  const result = await compose(
+    projectName,
+    ["ps", "--all", "--quiet", service],
+    {
+      env,
+      allowFailure: true,
+      composeFile,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    },
+  );
   return parseServiceContainerId(result);
 }
 
@@ -511,11 +619,48 @@ async function inspectExitCode(container, timeoutMs) {
   return Number.parseInt(result.stdout.trim(), 10);
 }
 
+async function waitForContainerHealthy(container, deadline) {
+  let lastStatus = "unknown";
+  return pollWithDeadline({
+    deadline,
+    intervalMs: POLL_INTERVAL_MS,
+    sleep,
+    attempt: async () => {
+      const health = parseHealthStatus(
+        await inspectContainer(
+          container,
+          deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+        ),
+      );
+      if (!health.hasHealthcheck) {
+        throw new DeploymentContractError(
+          "The external database exposes no healthcheck.",
+        );
+      }
+      lastStatus = health.status;
+      return health.status === "healthy"
+        ? { done: true, value: container }
+        : { done: false };
+    },
+    onTimeout: () =>
+      new DeploymentContractError(
+        `The external database did not report healthy within its deadline (last status: ${lastStatus}).`,
+      ),
+  });
+}
+
 // Polls the reported Docker health of a service until it matches `targetStatus`
 // (e.g. "healthy" or "unhealthy"). Every docker/compose/inspect call draws its
 // timeout from the shared deadline so no single call outlasts the budget, and
 // the deadline is rechecked after each poll's I/O.
-async function waitForHealthState(projectName, service, env, deadline, targetStatus) {
+async function waitForHealthState(
+  projectName,
+  service,
+  env,
+  deadline,
+  targetStatus,
+  composeFile = "compose.yaml",
+) {
   let lastStatus = "unknown";
   return pollWithDeadline({
     deadline,
@@ -527,6 +672,7 @@ async function waitForHealthState(projectName, service, env, deadline, targetSta
         service,
         env,
         deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+        composeFile,
       );
       if (id.length > 0) {
         const health = parseHealthStatus(
@@ -551,8 +697,21 @@ async function waitForHealthState(projectName, service, env, deadline, targetSta
   });
 }
 
-function waitForHealthy(projectName, service, env, deadline) {
-  return waitForHealthState(projectName, service, env, deadline, "healthy");
+function waitForHealthy(
+  projectName,
+  service,
+  env,
+  deadline,
+  composeFile = "compose.yaml",
+) {
+  return waitForHealthState(
+    projectName,
+    service,
+    env,
+    deadline,
+    "healthy",
+    composeFile,
+  );
 }
 
 async function waitForRunning(projectName, service, env, deadline) {
@@ -584,7 +743,13 @@ async function waitForRunning(projectName, service, env, deadline) {
   });
 }
 
-async function waitForExit(projectName, service, env, deadline) {
+async function waitForExit(
+  projectName,
+  service,
+  env,
+  deadline,
+  composeFile = "compose.yaml",
+) {
   return pollWithDeadline({
     deadline,
     intervalMs: POLL_INTERVAL_MS,
@@ -595,6 +760,7 @@ async function waitForExit(projectName, service, env, deadline) {
         service,
         env,
         deadline.timeoutFor(DOCKER_TIMEOUT_MS),
+        composeFile,
       );
       if (
         id.length > 0 &&
@@ -642,9 +808,10 @@ async function composeActionThenWait(
   return wait(deadline);
 }
 
-async function appBaseUrl(projectName, env) {
+async function appBaseUrl(projectName, env, composeFile = "compose.yaml") {
   const result = await compose(projectName, ["port", "app", CONTAINER_PORT], {
     env,
+    composeFile,
   });
   const match = result.stdout.match(/:(\d+)\s*$/m);
   if (match === null) {
@@ -681,11 +848,17 @@ async function readMigrationHistoryCount(projectName, env) {
 // the secret value never surfaces in an operator-visible artifact. It fails
 // closed: a nonzero `compose logs` (or any inspect) is an error, never
 // silently-omitted disclosure data that could hide a leaked canary.
-async function collectStackDisclosure(projectName, env, containerIds) {
+async function collectStackDisclosure(
+  projectName,
+  env,
+  containerIds,
+  composeFile = "compose.yaml",
+) {
   const logs = requireProcessSuccess(
     await compose(projectName, ["logs", "--no-color", "--no-log-prefix"], {
       env,
       allowFailure: true,
+      composeFile,
     }),
     "compose",
   );
@@ -696,6 +869,14 @@ async function collectStackDisclosure(projectName, env, containerIds) {
     }
   }
   return combined;
+}
+
+async function collectContainerDisclosure(container) {
+  const logs = requireProcessSuccess(
+    await docker(["logs", container], { allowFailure: true }),
+    "logs",
+  );
+  return `${logs.stdout}${logs.stderr}${await inspectContainer(container)}`;
 }
 
 async function probeStack(baseUrl) {
@@ -805,12 +986,7 @@ async function freshInstallScenario(image) {
             env,
             deadline,
           );
-          const appId = await waitForHealthy(
-            projectName,
-            "app",
-            env,
-            deadline,
-          );
+          const appId = await waitForHealthy(projectName, "app", env, deadline);
           return { databaseId, migrate, appId };
         },
       );
@@ -821,7 +997,9 @@ async function freshInstallScenario(image) {
       });
       assertions.push({ name: "app-reports-healthy", passed: true });
 
-      assertions.push(...(await probeStack(await appBaseUrl(projectName, env))));
+      assertions.push(
+        ...(await probeStack(await appBaseUrl(projectName, env))),
+      );
 
       const databaseBindings = parseHostPortBindings(
         await inspectContainer(databaseId),
@@ -872,9 +1050,13 @@ async function freshInstallScenario(image) {
 
       // Replace every container while keeping the data volume, then migrate
       // again: this proves named-volume persistence and idempotent migration.
-      await compose(projectName, ["down", "--remove-orphans", "--timeout", "10"], {
-        env,
-      });
+      await compose(
+        projectName,
+        ["down", "--remove-orphans", "--timeout", "10"],
+        {
+          env,
+        },
+      );
       const { secondMigrate } = await runWithinDeadline(
         READINESS_TIMEOUT_MS,
         async (deadline) => {
@@ -1138,11 +1320,15 @@ async function inspectProjectLeftovers(projectName) {
 // Always attempts the teardown, then verifies nothing survives. It never
 // swallows failure: a non-zero `down` or any leftover container/network/volume
 // raises a stable, sanitized error.
-async function tearDownComposeProject(projectName, env) {
+async function tearDownComposeProject(
+  projectName,
+  env,
+  composeFile = "compose.yaml",
+) {
   const down = await compose(
     projectName,
     ["down", "--volumes", "--remove-orphans", "--timeout", "10"],
-    { env, allowFailure: true },
+    { env, allowFailure: true, composeFile },
   );
   const leftovers = await inspectProjectLeftovers(projectName);
   assertCleanTeardown(down.exitCode, leftovers);
@@ -1182,11 +1368,16 @@ async function runStackScenario(projectName, env, action) {
 // their logs and inspection so an end-of-scenario canary scan sees the live
 // containers even after a replacement swapped their ids. The `compose ps` fails
 // closed: a nonzero listing is an error, never an inferred-empty project.
-async function collectProjectDisclosure(projectName, env) {
+async function collectProjectDisclosure(
+  projectName,
+  env,
+  composeFile = "compose.yaml",
+) {
   const ps = requireProcessSuccess(
     await compose(projectName, ["ps", "--all", "--quiet"], {
       env,
       allowFailure: true,
+      composeFile,
     }),
     "compose",
   );
@@ -1195,7 +1386,391 @@ async function collectProjectDisclosure(projectName, env) {
     .split(/\r?\n/)
     .map((id) => id.trim())
     .filter((id) => id.length > 0);
-  return collectStackDisclosure(projectName, env, ids);
+  return collectStackDisclosure(projectName, env, ids, composeFile);
+}
+
+async function inspectExternalDatabaseLeftovers(runLabel) {
+  const containers = countLeftoverLines(
+    requireProcessSuccess(
+      await docker(
+        [
+          "ps",
+          "-aq",
+          "--filter",
+          `label=${EXTERNAL_DATABASE_RUN_LABEL}=${runLabel}`,
+        ],
+        { allowFailure: true },
+      ),
+      "ps",
+    ).stdout,
+  );
+  const volumes = countLeftoverLines(
+    requireProcessSuccess(
+      await docker(
+        [
+          "volume",
+          "ls",
+          "-q",
+          "--filter",
+          `label=${EXTERNAL_DATABASE_RUN_LABEL}=${runLabel}`,
+        ],
+        { allowFailure: true },
+      ),
+      "volume",
+    ).stdout,
+  );
+  return { containers, volumes };
+}
+
+async function exactVolumeExists(volumeName) {
+  const result = requireProcessSuccess(
+    await docker(
+      [
+        "volume",
+        "ls",
+        "--format",
+        "{{.Name}}",
+        "--filter",
+        `name=${volumeName}`,
+      ],
+      { allowFailure: true },
+    ),
+    "volume",
+  );
+  return result.stdout
+    .split(/\r?\n/)
+    .map((name) => name.trim())
+    .some((name) => name === volumeName);
+}
+
+async function cleanExternalStack(projectName, env, databaseState) {
+  let cleanupError = null;
+
+  try {
+    const ownedContainers = requireProcessSuccess(
+      await docker(
+        [
+          "ps",
+          "-aq",
+          "--filter",
+          `label=${EXTERNAL_DATABASE_RUN_LABEL}=${projectName}`,
+          "--filter",
+          `label=${EXTERNAL_DATABASE_OWNER_LABEL}=${databaseState.ownerToken}`,
+        ],
+        { allowFailure: true },
+      ),
+      "ps",
+    ).stdout
+      .split(/\r?\n/)
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0);
+    for (const container of ownedContainers) {
+      requireProcessSuccess(
+        await docker(["rm", "--force", container], {
+          allowFailure: true,
+        }),
+        "rm",
+      );
+    }
+  } catch (error) {
+    cleanupError = error;
+  }
+
+  try {
+    if (await exactVolumeExists(databaseState.volumeName)) {
+      const ownership = parseExternalDatabaseVolumeOwnership(
+        (
+          await docker(["volume", "inspect", databaseState.volumeName])
+        ).stdout,
+        {
+          volumeName: databaseState.volumeName,
+          runLabel: projectName,
+          ownerToken: databaseState.ownerToken,
+        },
+      );
+      if (!ownership) {
+        throw new DeploymentContractError(
+          "External database volume ownership could not be proven.",
+        );
+      }
+      requireProcessSuccess(
+        await docker(["volume", "rm", databaseState.volumeName], {
+          allowFailure: true,
+        }),
+        "volume",
+      );
+    }
+  } catch (error) {
+    cleanupError =
+      cleanupError === null ? error : combineFailures(cleanupError, error);
+  }
+
+  try {
+    await tearDownComposeProject(projectName, env, EXTERNAL_COMPOSE_FILE);
+  } catch (error) {
+    cleanupError =
+      cleanupError === null ? error : combineFailures(cleanupError, error);
+  }
+
+  try {
+    const leftovers = await inspectExternalDatabaseLeftovers(projectName);
+    assertNoExternalDatabaseLeftovers(leftovers);
+  } catch (error) {
+    cleanupError =
+      cleanupError === null ? error : combineFailures(cleanupError, error);
+  }
+
+  if (cleanupError !== null) {
+    throw cleanupError;
+  }
+}
+
+async function runExternalStackScenario(
+  projectName,
+  env,
+  { volumeName, ownerToken },
+  action,
+) {
+  const databaseState = { container: null, volumeName, ownerToken };
+  let primaryError = null;
+  let cleanupError = null;
+  let result;
+  try {
+    result = await action(databaseState);
+  } catch (error) {
+    primaryError = error;
+  } finally {
+    try {
+      await cleanExternalStack(projectName, env, databaseState);
+    } catch (error) {
+      cleanupError = error;
+    }
+  }
+  if (primaryError && cleanupError) {
+    throw combineFailures(primaryError, cleanupError);
+  }
+  if (primaryError) {
+    throw primaryError;
+  }
+  if (cleanupError) {
+    throw cleanupError;
+  }
+  return [
+    ...result,
+    { name: "external-resources-are-fully-cleaned", passed: true },
+  ];
+}
+
+// Provisions PostgreSQL outside the external Compose topology, attaches it to
+// the scenario's isolated network, and exercises the supported operator path
+// end to end without publishing the database to the host.
+async function externalDatabaseScenario(image) {
+  return withTemporaryDirectory(
+    "legivum-stack-external-",
+    async (directory) => {
+      const registry = createSecretRegistry();
+      const password = registry.mint("external-database-password");
+      const secrets = await writeStackSecrets(directory, {
+        canary: password,
+        databaseHost: "external-database",
+      });
+      const env = externalStackEnvironment({ image, ...secrets });
+      const projectName = uniqueProjectName();
+      const databaseName = `${projectName}-external-database`;
+      const dataVolumeName = `${projectName}-external-database-data`;
+      const networkName = `${projectName}_default`;
+      const ownerToken = `owner-${randomBytes(16).toString("hex")}`;
+
+      return runExternalStackScenario(
+        projectName,
+        env,
+        { volumeName: dataVolumeName, ownerToken },
+        async (databaseState) => {
+          const assertions = [];
+          const setupDeadline = Deadline.after(READINESS_TIMEOUT_MS);
+
+          // `create` prepares only the external app/migrator containers and
+          // their isolated network; neither service starts before the
+          // independently managed database is attached and healthy.
+          await compose(projectName, ["create"], {
+            env,
+            composeFile: EXTERNAL_COMPOSE_FILE,
+            timeoutMs: setupDeadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+          });
+          if (await exactVolumeExists(dataVolumeName)) {
+            throw new DeploymentContractError(
+              "External database volume name collides with an existing resource.",
+            );
+          }
+          await docker(
+            createExternalDatabaseVolumeArguments({
+              volumeName: dataVolumeName,
+              runLabel: projectName,
+              ownerToken,
+            }),
+            { timeoutMs: setupDeadline.timeoutFor(DOCKER_TIMEOUT_MS) },
+          );
+          if (!(await exactVolumeExists(dataVolumeName))) {
+            throw new DeploymentContractError(
+              "External database volume creation was not observable.",
+            );
+          }
+          const volumeIsOwned = parseExternalDatabaseVolumeOwnership(
+            (
+              await docker(["volume", "inspect", dataVolumeName], {
+                timeoutMs: setupDeadline.timeoutFor(DOCKER_TIMEOUT_MS),
+              })
+            ).stdout,
+            { volumeName: dataVolumeName, runLabel: projectName, ownerToken },
+          );
+          if (!volumeIsOwned) {
+            throw new DeploymentContractError(
+              "External database volume ownership could not be proven.",
+            );
+          }
+          const database = await docker(
+            createExternalDatabaseContainerArguments({
+              containerName: databaseName,
+              dataVolumeName,
+              networkName,
+              ownerToken,
+              passwordFilePath: secrets.passwordSecretPath,
+              runLabel: projectName,
+            }),
+            { timeoutMs: setupDeadline.timeoutFor(DOCKER_TIMEOUT_MS) },
+          );
+          databaseState.container = database.stdout.trim();
+          if (databaseState.container.length === 0) {
+            throw new DeploymentContractError(
+              "External database provisioning returned no container.",
+            );
+          }
+          await waitForContainerHealthy(databaseState.container, setupDeadline);
+          assertions.push({
+            name: "external-database-becomes-healthy",
+            passed: true,
+          });
+
+          const { migrate, appId } = await runWithinDeadline(
+            READINESS_TIMEOUT_MS,
+            async (deadline) => {
+              await compose(projectName, ["up", "--detach"], {
+                env,
+                composeFile: EXTERNAL_COMPOSE_FILE,
+                timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+              });
+              const migrate = await waitForExit(
+                projectName,
+                "migrate",
+                env,
+                deadline,
+                EXTERNAL_COMPOSE_FILE,
+              );
+              const appId = await waitForHealthy(
+                projectName,
+                "app",
+                env,
+                deadline,
+                EXTERNAL_COMPOSE_FILE,
+              );
+              return { migrate, appId };
+            },
+          );
+          assertions.push({
+            name: "external-migrate-completes-successfully",
+            passed: migrate.exitCode === 0,
+          });
+          assertions.push({
+            name: "external-migration-precedes-app-start",
+            passed: migrationPrecedesApplication(
+              await inspectContainer(migrate.id),
+              await inspectContainer(appId),
+            ),
+          });
+
+          const baseUrl = await appBaseUrl(
+            projectName,
+            env,
+            EXTERNAL_COMPOSE_FILE,
+          );
+          const live = await probe(baseUrl, "/health/live");
+          const ready = await probe(baseUrl, "/health/ready");
+          assertions.push({
+            name: "external-liveness-is-200",
+            passed: live.status === 200,
+          });
+          assertions.push({
+            name: "external-readiness-is-200",
+            passed: ready.status === 200,
+          });
+
+          const appBindings = parseHostPortBindings(
+            await inspectContainer(appId),
+          );
+          assertions.push({
+            name: "external-app-runtime-binding-is-loopback-only",
+            passed:
+              appBindings.length > 0 &&
+              appBindings.every((binding) => binding.hostIp === "127.0.0.1"),
+          });
+          assertions.push({
+            name: "external-database-has-no-host-port",
+            passed:
+              parseHostPortBindings(
+                await inspectContainer(databaseState.container),
+              ).length === 0,
+          });
+
+          const restartDeadline = Deadline.after(RESTART_TIMEOUT_MS);
+          await compose(projectName, ["restart", "app"], {
+            env,
+            composeFile: EXTERNAL_COMPOSE_FILE,
+            timeoutMs: restartDeadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+          });
+          await waitForHealthy(
+            projectName,
+            "app",
+            env,
+            restartDeadline,
+            EXTERNAL_COMPOSE_FILE,
+          );
+          const restartReady = await probe(
+            await appBaseUrl(projectName, env, EXTERNAL_COMPOSE_FILE),
+            "/health/ready",
+          );
+          const migrateAfterRestart = await serviceContainerId(
+            projectName,
+            "migrate",
+            env,
+            DOCKER_TIMEOUT_MS,
+            EXTERNAL_COMPOSE_FILE,
+          );
+          assertions.push({
+            name: "external-app-recovers-after-restart",
+            passed: restartReady.status === 200,
+          });
+          assertions.push({
+            name: "external-restart-does-not-rerun-migration",
+            passed:
+              migrateAfterRestart === migrate.id &&
+              (await inspectExitCode(migrateAfterRestart)) === 0,
+          });
+
+          const disclosure = `${await collectProjectDisclosure(
+            projectName,
+            env,
+            EXTERNAL_COMPOSE_FILE,
+          )}${await collectContainerDisclosure(databaseState.container)}`;
+          registry.assertNotDisclosed(disclosure, "external-database");
+          assertions.push({
+            name: "external-secret-canary-stays-out-of-logs-and-inspect",
+            passed: true,
+          });
+          return assertions;
+        },
+      );
+    },
+  );
 }
 
 async function run() {
@@ -1203,6 +1778,8 @@ async function run() {
     "Dockerfile",
     ".dockerignore",
     "compose.yaml",
+    "compose.runtime.yaml",
+    "compose.external-db.yaml",
   ]);
 
   const tag = `legivum-smoke:${randomBytes(6).toString("hex")}`;
@@ -1211,7 +1788,12 @@ async function run() {
     const inspection = await inspectImage(tag);
     const user = assertRunsAsNonRoot(inspection.user);
     assertHostIsDefaultEntrypoint(inspection);
-    assertNoBuildTooling(await listImageFiles(tag));
+    assertImageLicenseLabel(
+      inspection.labels["org.opencontainers.image.licenses"],
+    );
+    const runtimeFiles = await listImageFiles(tag);
+    assertNoBuildTooling(runtimeFiles);
+    assertLicenseBundle(runtimeFiles);
 
     const inspectionAssertions = [
       { name: "runtime-user-is-non-root", passed: user.length > 0 },
@@ -1219,12 +1801,15 @@ async function run() {
         name: "image-reports-architecture",
         passed: inspection.architecture.length > 0,
       },
+      { name: "image-carries-license-bundle", passed: true },
+      { name: "image-license-label-matches-repository", passed: true },
     ];
     const composeAssertions = await validateComposeConfig(tag);
     const smokeAssertions = await smokeContainer(tag);
     const freshInstallAssertions = await freshInstallScenario(tag);
     const unmigratedAssertions = await unmigratedReadinessScenario(tag);
     const failedMigratorAssertions = await failedMigratorScenario(tag);
+    const externalDatabaseAssertions = await externalDatabaseScenario(tag);
 
     completeScenarioRun([
       ...inspectionAssertions,
@@ -1233,6 +1818,7 @@ async function run() {
       ...freshInstallAssertions,
       ...unmigratedAssertions,
       ...failedMigratorAssertions,
+      ...externalDatabaseAssertions,
     ]);
   } finally {
     await docker(["image", "rm", "--force", tag]).catch(() => {});

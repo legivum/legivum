@@ -1,7 +1,7 @@
 # Legivum self-host deployment.
 #
-# This is the single source-of-truth production topology: a PostgreSQL
-# database, a one-shot migrator, and the application. The application is
+# This is the default bundled-database topology: a PostgreSQL database, a
+# one-shot migrator, and the application. The application is
 # published on loopback (127.0.0.1) only; there is no LAN or public bind
 # option. PostgreSQL is never exposed to the host. Real credentials are
 # supplied through mounted secret files, never embedded here.
@@ -37,55 +37,20 @@ services:
       start_period: 30s
 
   migrate:
-    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
-    command: ["migrator/Legivum.Migrator.dll"]
-    restart: "no"
+    extends:
+      file: compose.runtime.yaml
+      service: migrate
     depends_on:
       database:
         condition: service_healthy
-    environment:
-      ConnectionStrings__Database_FILE: /run/secrets/database_connection
-    secrets:
-      - database_connection
-    read_only: true
-    user: "1654"
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    tmpfs:
-      - /tmp:size=16m,mode=1777
 
   app:
-    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
-    restart: unless-stopped
+    extends:
+      file: compose.runtime.yaml
+      service: app
     depends_on:
       database:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
-    environment:
-      ConnectionStrings__Database_FILE: /run/secrets/database_connection
-    secrets:
-      - database_connection
-    ports:
-      - "127.0.0.1:${LEGIVUM_APP_PORT:-8080}:8080"
-    read_only: true
-    user: "1654"
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    tmpfs:
-      - /tmp:size=16m,mode=1777
-    # The runtime image ships no curl or wget, so the Host binary probes its own
-    # readiness endpoint. The app only reports healthy once migrations applied.
-    healthcheck:
-      test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"]
-      interval: 5s
-      timeout: 10s
-      retries: 12
-      start_period: 40s
 
 volumes:
   database-data:
