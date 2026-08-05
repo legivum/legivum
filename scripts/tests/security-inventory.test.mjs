@@ -7,6 +7,7 @@ import {
   DISTRIBUTED_FRONTEND_PACKAGES,
   DISTRIBUTED_BUILD_OUTPUT_PACKAGES,
   DISTRIBUTED_NUGET_PACKAGES,
+  RUNTIME_FRAMEWORK_VERSION,
   assertTailwindCssBanner,
   assertPnpmAuditExit,
   createSecurityInventory,
@@ -99,6 +100,15 @@ function reportFixture() {
         {
           Target: "app/migrator/Legivum.Migrator.deps.json",
           Packages: [nuget.find((entry) => entry.Name === "Npgsql")],
+        },
+        // The shared framework the base image ships. Real scans report these,
+        // and their version is the only visible signal that the digest-pinned
+        // aspnet reference moved.
+        {
+          Target: `usr/share/dotnet/shared/Microsoft.AspNetCore.App/${RUNTIME_FRAMEWORK_VERSION}/Microsoft.AspNetCore.App.deps.json`,
+        },
+        {
+          Target: `usr/share/dotnet/shared/Microsoft.NETCore.App/${RUNTIME_FRAMEWORK_VERSION}/Microsoft.NETCore.App.deps.json`,
         },
       ],
     },
@@ -634,5 +644,44 @@ test("the PostgreSQL license file retains both exact Npgsql copyright notices", 
   assert.equal(
     license.match(/NPGSQL SPECIFICALLY DISCLAIMS ANY WARRANTIES/g)?.length,
     2,
+  );
+});
+
+function inventoryInput(overrides = {}) {
+  return {
+    ...reportFixture(),
+    dockerfile,
+    composeSources,
+    notice: noticeFixture(),
+    ...overrides,
+  };
+}
+
+test("a moved base image is caught through the shared framework version", () => {
+  // The inventory component total is not stable across environments and gates
+  // nothing, so the digest-pinned base image is guarded here instead.
+  const input = inventoryInput();
+  input.imageReport.Results = input.imageReport.Results.map((result) => ({
+    ...result,
+    Target: result.Target.replace(`/${RUNTIME_FRAMEWORK_VERSION}/`, "/10.0.11/"),
+  }));
+
+  assert.throws(
+    () => createSecurityInventory(input),
+    /shared framework version drifted/,
+    "a newer runtime in the base image must fail the gate",
+  );
+});
+
+test("a missing shared framework target fails closed", () => {
+  const input = inventoryInput();
+  input.imageReport.Results = input.imageReport.Results.filter(
+    (result) => !result.Target.startsWith("usr/share/dotnet/shared/"),
+  );
+
+  assert.throws(
+    () => createSecurityInventory(input),
+    /missing its shared framework target/,
+    "the gate must not silently pass when the evidence is absent",
   );
 });

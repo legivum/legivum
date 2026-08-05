@@ -21,6 +21,53 @@ const REQUIRED_LICENSE_FILES = Object.freeze([
 
 export const IMAGE_LICENSE_EXPRESSION = "AGPL-3.0-only AND Apache-2.0";
 
+// The size budget is expressed in unpacked filesystem bytes measured inside the
+// container, and the basis is recorded because it is not interchangeable:
+// `docker image inspect --format '{{.Size}}'` reports compressed content under
+// Docker 29's containerd store, so the same image yields roughly 102 MB there
+// against the ~247 MB recorded here. Comparing across bases would report a
+// phantom shrink and hide real growth.
+export const IMAGE_SIZE_BASELINE = Object.freeze({
+  basis: "unpacked-filesystem-bytes",
+  bytes: 246_659_140,
+  maxGrowthRatio: 0.2,
+});
+
+// Reads the byte count from `du -s -B1 /`, which prints "<bytes>\t<path>".
+export function parseUnpackedImageSize(rawDuOutput) {
+  const match = /^\s*(\d+)\s/.exec(String(rawDuOutput ?? ""));
+  if (match === null) {
+    throw new DeploymentContractError(
+      "The image size measurement is unreadable.",
+    );
+  }
+  const bytes = Number(match[1]);
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    throw new DeploymentContractError(
+      "The image size measurement is not a usable byte count.",
+    );
+  }
+  return bytes;
+}
+
+// Growth beyond the budget is a review finding, so it fails the gate rather
+// than being recorded silently. Shrinking is always allowed.
+export function evaluateImageSize(bytes, baseline = IMAGE_SIZE_BASELINE) {
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    throw new DeploymentContractError(
+      "The image size measurement is not a usable byte count.",
+    );
+  }
+  const growthRatio = (bytes - baseline.bytes) / baseline.bytes;
+  return {
+    accepted: growthRatio <= baseline.maxGrowthRatio,
+    basis: baseline.basis,
+    bytes,
+    baselineBytes: baseline.bytes,
+    growthRatio,
+  };
+}
+
 export function createImageBuildArguments({ contextPath, tag }) {
   if (typeof contextPath !== "string" || contextPath.length === 0) {
     throw new DeploymentContractError("A build context path is required.");

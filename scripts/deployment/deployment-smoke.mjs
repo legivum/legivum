@@ -23,6 +23,8 @@ import {
   assertImageLicenseLabel,
   assertLicenseBundle,
   assertNoBuildTooling,
+  evaluateImageSize,
+  parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
   evaluateHttpSmoke,
@@ -168,6 +170,26 @@ async function listImageFiles(tag) {
   } finally {
     await docker(["rm", "--force", container]).catch(() => {});
   }
+}
+
+// Measures unpacked filesystem bytes inside the image. `docker image inspect`
+// is not usable here: under Docker 29's containerd store it reports compressed
+// content, so the number is not comparable with the recorded baseline. Runs as
+// root because the shipped user cannot traverse the whole tree.
+async function measureImageFootprint(tag) {
+  const result = await docker([
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "du",
+    tag,
+    "-s",
+    "-B1",
+    "/",
+  ]);
+  return parseUnpackedImageSize(result.stdout);
 }
 
 async function readMappedPort(container) {
@@ -1794,6 +1816,7 @@ async function run() {
     const runtimeFiles = await listImageFiles(tag);
     assertNoBuildTooling(runtimeFiles);
     assertLicenseBundle(runtimeFiles);
+    const footprint = evaluateImageSize(await measureImageFootprint(tag));
 
     const inspectionAssertions = [
       { name: "runtime-user-is-non-root", passed: user.length > 0 },
@@ -1803,6 +1826,10 @@ async function run() {
       },
       { name: "image-carries-license-bundle", passed: true },
       { name: "image-license-label-matches-repository", passed: true },
+      {
+        name: "image-size-stays-within-budget",
+        passed: footprint.accepted,
+      },
     ];
     const composeAssertions = await validateComposeConfig(tag);
     const smokeAssertions = await smokeContainer(tag);

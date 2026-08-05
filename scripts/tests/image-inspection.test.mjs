@@ -4,12 +4,15 @@ import test from "node:test";
 import { DeploymentContractError } from "../deployment/contract.mjs";
 import {
   HOST_ENTRYPOINT,
+  IMAGE_SIZE_BASELINE,
   MIGRATOR_ENTRYPOINT,
   RUNTIME_TARGET,
   assertHostIsDefaultEntrypoint,
   assertImageLicenseLabel,
   assertLicenseBundle,
   assertNoBuildTooling,
+  evaluateImageSize,
+  parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
   evaluateHttpSmoke,
@@ -219,4 +222,44 @@ test("HTTP smoke evaluation separates shell fallback from reserved responses", (
   assert.equal(failing[0].passed, false);
 
   assert.throws(() => evaluateHttpSmoke([]), DeploymentContractError);
+});
+
+test("the image size baseline records the basis it was measured on", () => {
+  // Docker 29's containerd store reports compressed content from
+  // `docker image inspect`, so a bare number is not comparable. The basis is
+  // part of the contract, not a comment.
+  assert.equal(IMAGE_SIZE_BASELINE.basis, "unpacked-filesystem-bytes");
+  assert.ok(Number.isSafeInteger(IMAGE_SIZE_BASELINE.bytes));
+  assert.equal(IMAGE_SIZE_BASELINE.maxGrowthRatio, 0.2);
+});
+
+test("du output is parsed and unusable measurements are rejected", () => {
+  assert.equal(parseUnpackedImageSize("246659140\t/\n"), 246_659_140);
+  assert.equal(parseUnpackedImageSize("  1024 /"), 1024);
+
+  for (const unusable of ["", "  ", "not-a-number /", "0\t/", "-5\t/", null]) {
+    assert.throws(
+      () => parseUnpackedImageSize(unusable),
+      /image size measurement/,
+      `must reject ${JSON.stringify(unusable)}`,
+    );
+  }
+});
+
+test("image growth beyond the recorded budget fails the gate", () => {
+  const baseline = IMAGE_SIZE_BASELINE.bytes;
+
+  assert.equal(evaluateImageSize(baseline).accepted, true);
+  // Shrinking is always fine.
+  assert.equal(evaluateImageSize(Math.round(baseline * 0.5)).accepted, true);
+  // Exactly at the budget still passes; a byte past it does not.
+  assert.equal(evaluateImageSize(Math.round(baseline * 1.2)).accepted, true);
+  assert.equal(
+    evaluateImageSize(Math.round(baseline * 1.2) + 1_000_000).accepted,
+    false,
+  );
+
+  const measured = evaluateImageSize(Math.round(baseline * 1.05));
+  assert.equal(measured.basis, "unpacked-filesystem-bytes");
+  assert.ok(measured.growthRatio > 0.04 && measured.growthRatio < 0.06);
 });

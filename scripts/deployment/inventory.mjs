@@ -413,6 +413,36 @@ function assertExpectedDependencies(results, expected, targetPredicate, label) {
   }
 }
 
+// The shared framework version baked into the ASP.NET base image. It is the
+// only visible signal that the digest-pinned `aspnet:10.0` reference moved, so
+// it is asserted rather than merely counted: the inventory total itself is not
+// stable across environments and gates nothing.
+export const RUNTIME_FRAMEWORK_VERSION = "10.0.10";
+
+const RUNTIME_FRAMEWORK_TARGET =
+  /^usr\/share\/dotnet\/shared\/(?:Microsoft\.AspNetCore\.App|Microsoft\.NETCore\.App)\/(\d+\.\d+\.\d+)\//;
+
+function assertRuntimeFrameworkVersion(imageResults) {
+  const observed = new Set();
+  for (const result of imageResults) {
+    const match = RUNTIME_FRAMEWORK_TARGET.exec(String(result?.Target ?? ""));
+    if (match !== null) {
+      observed.add(match[1]);
+    }
+  }
+
+  if (observed.size === 0) {
+    throw new DeploymentContractError(
+      "The image inventory is missing its shared framework target.",
+    );
+  }
+  if (observed.size !== 1 || !observed.has(RUNTIME_FRAMEWORK_VERSION)) {
+    throw new DeploymentContractError(
+      "The runtime shared framework version drifted from the pinned base image.",
+    );
+  }
+}
+
 function assertExactRuntimeNugetGraph(imageResults) {
   const expected = new Set(
     DISTRIBUTED_NUGET_PACKAGES.map((entry) => `${entry.name}@${entry.version}`),
@@ -674,6 +704,7 @@ export function createSecurityInventory({
     "NuGet",
   );
   assertExactRuntimeNugetGraph(imageResults);
+  assertRuntimeFrameworkVersion(imageResults);
   assertNoticeCoverage(notice, [
     ...DISTRIBUTED_NUGET_PACKAGES,
     ...DISTRIBUTED_FRONTEND_PACKAGES,
