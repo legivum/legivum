@@ -42,6 +42,10 @@ jobs:
         with:
           node-version-file: .node-version
       - run: ./scripts/legivum bootstrap
+      # test-fast includes the Vitest browser project, which drives a real
+      # Chromium through Playwright. bootstrap does not provision browsers, so
+      # the binary is installed here; only Chromium is needed for this job.
+      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium
       - run: ./scripts/legivum format-check
       - run: ./scripts/legivum lint
       - run: ./scripts/legivum typecheck

@@ -206,16 +206,17 @@ test("CI only invokes the canonical command surface", async () => {
   assert.ok(runLines.length > 0, "workflow must run at least one command");
 
   // Provisioning is not a quality gate. Browser binaries cannot come from the
-  // canonical surface, so a short explicit allowlist is permitted; anything
-  // added here is a reviewable decision rather than a silent divergence.
+  // canonical surface, so a narrow explicit pattern is permitted; anything that
+  // does not match is a silent divergence and fails here. An optional browser
+  // argument is allowed so a job can install only what it actually needs.
   const SETUP_ALLOWLIST = [
-    "corepack pnpm --filter @legivum/web exec playwright install --with-deps",
+    /^corepack pnpm --filter @legivum\/web exec playwright install --with-deps( [a-z]+)?$/,
   ];
 
   const nonCanonical = runLines.filter(
     (command) =>
       !command.startsWith("./scripts/legivum ") &&
-      !SETUP_ALLOWLIST.includes(command),
+      !SETUP_ALLOWLIST.some((allowed) => allowed.test(command)),
   );
   assert.deepEqual(
     nonCanonical,
