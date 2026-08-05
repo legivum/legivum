@@ -6,6 +6,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   readlink,
   rm,
   stat,
@@ -131,15 +132,45 @@ function scannerUser() {
 // An unparseable workflow means the required check is never created, so this
 // fails the security gate rather than being noticed in review.
 async function lintWorkflows(workspaceDir, containerNames) {
+  // Enumerated explicitly and sorted so the invocation is deterministic and no
+  // workflow can escape the gate by not being auto-discovered.
+  const entries = await readdir(path.join(workspaceDir, ".github", "workflows"));
+  const workflowFiles = entries
+    .filter((entry) => /\.ya?ml$/.test(entry))
+    .sort()
+    .map((entry) => `.github/workflows/${entry}`);
+  if (workflowFiles.length === 0) {
+    throw new DeploymentContractError(
+      "No GitHub Actions workflow was found to validate.",
+    );
+  }
+
   const containerName = uniqueScannerName("actionlint");
   containerNames.push(containerName);
   const result = await docker(
-    createWorkflowLintArguments({ containerName, workspaceDir }),
+    createWorkflowLintArguments({
+      containerName,
+      workspaceDir,
+      user: scannerUser(),
+      workflowFiles,
+    }),
     { allowFailure: true },
   );
   if (result.exitCode !== 0) {
+    // Findings are surfaced, unlike every other scanner output here. They are
+    // linter diagnostics about workflow files, which are repository content and
+    // carry no credentials, and the gate is unactionable without them. Bounded
+    // so a runaway linter cannot flood the log.
+    const findings = String(result.stdout ?? "")
+      .split(/\r?\n/)
+      .filter((line) => line.trim().length > 0)
+      .slice(0, 20)
+      .join("\n")
+      .slice(0, 4096);
     throw new DeploymentContractError(
-      "A GitHub Actions workflow failed grammar validation.",
+      `A GitHub Actions workflow failed grammar validation.${
+        findings.length > 0 ? `\n${findings}` : ""
+      }`,
     );
   }
 }

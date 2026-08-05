@@ -1177,11 +1177,26 @@ test("parseTrivyDatabaseMetadata enforces its size bound and JSON shape", () => 
   );
 });
 
+const WF = [".github/workflows/ci.yml"];
+
 test("the workflow linter runs sandboxed and pinned", () => {
   const args = createWorkflowLintArguments({
     containerName: "legivum-trivy-actionlint-abc123",
     workspaceDir: "/tmp/legivum-workspace",
+    user: "1001:1001",
+    workflowFiles: [".github/workflows/ci.yml"],
   });
+
+  // Files are passed explicitly. actionlint's auto-discovery walks up looking
+  // for a Git repository and exits 3 when it finds none, and the effective
+  // workspace is a materialized copy that deliberately carries no .git.
+  assert.ok(args.includes(".github/workflows/ci.yml"));
+
+  // The workspace lives under a 0700 mkdtemp directory, so the linter must run
+  // as the host uid that owns it. A hardcoded uid cannot traverse it and the
+  // gate fails for the wrong reason, which is exactly what happened on a runner
+  // whose uid was not 1000.
+  assert.ok(args.includes("--user") && args.includes("1001:1001"));
 
   // Pinned by digest like the vulnerability scanner: a swapped linter must not
   // be able to pass a broken workflow.
@@ -1201,9 +1216,32 @@ test("the workflow linter runs sandboxed and pinned", () => {
   );
 
   for (const invalid of [
-    { containerName: "bad name", workspaceDir: "/tmp/x" },
-    { containerName: "legivum-actionlint", workspaceDir: "relative/path" },
-    { containerName: "legivum-actionlint", workspaceDir: 42 },
+    { containerName: "bad name", workspaceDir: "/tmp/x", workflowFiles: WF },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "relative/path",
+      workflowFiles: WF,
+    },
+    { containerName: "legivum-actionlint", workspaceDir: 42, workflowFiles: WF },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      user: "root",
+      workflowFiles: WF,
+    },
+    // No workflow file at all would silently lint nothing.
+    { containerName: "legivum-actionlint", workspaceDir: "/tmp/x", workflowFiles: [] },
+    // Path traversal or a file outside .github/workflows must be refused.
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      workflowFiles: ["../../etc/passwd"],
+    },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      workflowFiles: [".github/workflows/../../evil.yml"],
+    },
   ]) {
     assert.throws(
       () => createWorkflowLintArguments(invalid),

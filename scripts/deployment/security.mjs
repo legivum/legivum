@@ -62,6 +62,8 @@ const CONTAINER_NAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,127}$/i;
 const USER_PATTERN = /^\d+:\d+$/;
 const SEVERITIES = "HIGH,CRITICAL";
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const WORKFLOW_FILE_PATTERN =
+  /^\.github\/workflows\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.ya?ml$/;
 const OPERATION_TOKEN_PATTERN = /^[a-z0-9-]+$/i;
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T/;
 const SECURITY_ARTIFACT_PATTERN =
@@ -184,11 +186,20 @@ export function createCanaryScanArguments() {
 // scanner cannot reach the daemon. Arguments are literal (the runner uses
 // `shell: false`), and the container name is unique per invocation.
 // Lints every workflow for grammar. The workspace is mounted read-only and the
-// container gets no network, no Docker socket and a non-root user: actionlint
-// only needs to read files. shellcheck/pyflakes are disabled because they are
-// not installed in this image and their absence would otherwise be reported as
-// a finding.
-export function createWorkflowLintArguments({ containerName, workspaceDir }) {
+// container gets no network and no Docker socket: actionlint only needs to read
+// files. The caller supplies the host uid:gid, because the workspace lives under
+// a 0700 mkdtemp directory that no other user can traverse. shellcheck/pyflakes
+// are disabled because they are not installed in this image and their absence
+// would otherwise be reported as a finding. Files are passed explicitly rather
+// than relying on actionlint's project auto-discovery, which walks up looking
+// for a Git repository and exits 3 when it finds none: the effective workspace
+// is a materialized copy and deliberately carries no .git.
+export function createWorkflowLintArguments({
+  containerName,
+  workspaceDir,
+  user,
+  workflowFiles,
+}) {
   if (
     typeof containerName !== "string" ||
     !CONTAINER_NAME_PATTERN.test(containerName)
@@ -202,16 +213,28 @@ export function createWorkflowLintArguments({ containerName, workspaceDir }) {
       "The workflow linter workspace must be an absolute path.",
     );
   }
+  if (
+    !Array.isArray(workflowFiles) ||
+    workflowFiles.length === 0 ||
+    workflowFiles.some((file) => !WORKFLOW_FILE_PATTERN.test(file))
+  ) {
+    throw new DeploymentContractError(
+      "The workflow linter requires explicit repository-relative workflow files.",
+    );
+  }
 
-  return [
-    "run",
-    "--rm",
-    "--name",
-    containerName,
+  const args = ["run", "--rm", "--name", containerName];
+  if (user !== undefined) {
+    if (typeof user !== "string" || !USER_PATTERN.test(user)) {
+      throw new DeploymentContractError(
+        "The workflow linter user must be a numeric uid:gid.",
+      );
+    }
+    args.push("--user", user);
+  }
+  args.push(
     "--network",
     "none",
-    "--user",
-    "1000:1000",
     "--read-only",
     "--volume",
     `${workspaceDir}:/repo:ro`,
@@ -221,7 +244,9 @@ export function createWorkflowLintArguments({ containerName, workspaceDir }) {
     "-shellcheck=",
     "-pyflakes=",
     "-no-color",
-  ];
+    ...workflowFiles,
+  );
+  return args;
 }
 
 export function createScannerRunArguments({
