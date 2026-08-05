@@ -58,9 +58,15 @@ through later, independently verifiable changes.
 
 Required toolchain:
 
-- .NET SDK `10.0.110`
+- .NET SDK `10.0.100`, or any newer patch in the same `10.0.1xx` feature band
 - Node.js `24.18.0` LTS
 - pnpm `11.17.0` through Corepack
+
+The .NET SDK is pinned as a feature band rather than a single patch because
+`global.json` declares `rollForward: latestPatch`. Bootstrap accepts every SDK
+that policy accepts and rejects everything else, so the documented toolchain
+and the enforced pin cannot drift apart. The shipped container image stays
+byte-deterministic through its tag- and digest-pinned SDK image.
 
 Bootstrap and validate the current workspace on Unix with:
 

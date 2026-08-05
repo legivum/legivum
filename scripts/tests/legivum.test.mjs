@@ -25,6 +25,7 @@ import {
   createRunId,
   createSummary,
   dotnetTestInvocations,
+  evaluateSdkVersion,
   exitCodeForExecution,
   isValidWorkItemId,
   parseCliArguments,
@@ -863,4 +864,115 @@ test("version mismatch artifacts do not contain captured command output", async 
     await rm(fixtureRoot, { recursive: true, force: true });
     await rm(toolRoot, { recursive: true, force: true });
   }
+});
+
+const pinnedSdk = Object.freeze({
+  version: "10.0.100",
+  rollForward: "latestPatch",
+  allowPrerelease: false,
+});
+
+test("latestPatch accepts a newer patch inside the pinned feature band", () => {
+  for (const actual of ["10.0.100", "10.0.109", "10.0.110", "10.0.199"]) {
+    assert.equal(
+      evaluateSdkVersion(actual, pinnedSdk).accepted,
+      true,
+      `${actual} must satisfy the pinned feature band`,
+    );
+  }
+});
+
+test("latestPatch rejects a different feature band", () => {
+  for (const actual of ["10.0.301", "10.0.200", "10.1.100", "11.0.100"]) {
+    assert.equal(
+      evaluateSdkVersion(actual, pinnedSdk).accepted,
+      false,
+      `${actual} must not satisfy the pinned feature band`,
+    );
+  }
+});
+
+test("latestPatch rejects a patch below the pinned floor", () => {
+  const result = evaluateSdkVersion("10.0.099", {
+    ...pinnedSdk,
+    version: "10.0.105",
+  });
+  assert.equal(result.accepted, false);
+});
+
+test("prerelease acceptance follows allowPrerelease", () => {
+  assert.equal(
+    evaluateSdkVersion("10.0.110-preview.1", pinnedSdk).accepted,
+    false,
+  );
+  assert.equal(
+    evaluateSdkVersion("10.0.110-preview.1", {
+      ...pinnedSdk,
+      allowPrerelease: true,
+    }).accepted,
+    true,
+  );
+});
+
+test("disable requires an exact version match", () => {
+  const disabled = { version: "10.0.110", rollForward: "disable" };
+  assert.equal(evaluateSdkVersion("10.0.110", disabled).accepted, true);
+  assert.equal(evaluateSdkVersion("10.0.109", disabled).accepted, false);
+});
+
+test("unparsable version output is rejected without echoing it", () => {
+  const result = evaluateSdkVersion(
+    "sensitive-shim-output /private/local/path",
+    pinnedSdk,
+  );
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason.includes("sensitive-shim-output"), false);
+  assert.equal(result.reason.includes("/private/local/path"), false);
+});
+
+test("an unsupported rollForward policy fails closed", () => {
+  const result = evaluateSdkVersion("10.0.109", {
+    version: "10.0.100",
+    rollForward: "latestMajor",
+  });
+  assert.equal(result.accepted, false);
+});
+
+test("the documented toolchain satisfies the repository SDK pin", async () => {
+  const globalConfiguration = JSON.parse(
+    await readFile(path.join(repositoryRoot, "global.json"), "utf8"),
+  );
+  const readme = await readFile(
+    path.join(repositoryRoot, "README.md"),
+    "utf8",
+  );
+  const documented = /^- \.NET SDK `([^`]+)`/m.exec(readme);
+
+  assert.ok(documented, "README must document the required .NET SDK version");
+  const result = evaluateSdkVersion(documented[1], globalConfiguration.sdk);
+  assert.equal(
+    result.accepted,
+    true,
+    `README documents ${documented[1]}, which global.json rejects`,
+  );
+});
+
+test("the pinned build image satisfies the repository SDK pin", async () => {
+  const globalConfiguration = JSON.parse(
+    await readFile(path.join(repositoryRoot, "global.json"), "utf8"),
+  );
+  const dockerfile = await readFile(
+    path.join(repositoryRoot, "Dockerfile"),
+    "utf8",
+  );
+  const imageVersion =
+    /mcr\.microsoft\.com\/dotnet\/sdk:(\d+\.\d+\.\d+)/.exec(dockerfile);
+
+  assert.ok(imageVersion, "Dockerfile must pin an explicit SDK image version");
+  const result = evaluateSdkVersion(imageVersion[1], globalConfiguration.sdk);
+  assert.equal(
+    result.accepted,
+    true,
+    `Dockerfile builds with ${imageVersion[1]}, which global.json rejects`,
+  );
 });
