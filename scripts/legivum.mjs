@@ -21,6 +21,7 @@ export const COMMANDS = Object.freeze([
   "test-e2e",
   "test-migration",
   "test-security",
+  "test-deployment",
   "test-performance-smoke",
   "build-production",
   "verify",
@@ -521,6 +522,11 @@ async function runRequiredPackageScript(packageManifest, scriptName, stepName) {
 
 async function toolingJavaScriptFiles() {
   const testDirectory = path.join(repositoryRoot, "scripts", "tests");
+  const deploymentDirectory = path.join(
+    repositoryRoot,
+    "scripts",
+    "deployment",
+  );
   let testFiles = [];
   try {
     testFiles = (await readdir(testDirectory))
@@ -532,10 +538,133 @@ async function toolingJavaScriptFiles() {
       throw error;
     }
   }
-  return [path.join("scripts", "legivum.mjs"), ...testFiles];
+  let deploymentFiles = [];
+  try {
+    deploymentFiles = (await readdir(deploymentDirectory))
+      .filter((file) => file.endsWith(".mjs"))
+      .sort()
+      .map((file) => path.join("scripts", "deployment", file));
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      throw error;
+    }
+  }
+  return [
+    path.join("scripts", "legivum.mjs"),
+    ...deploymentFiles,
+    ...testFiles,
+  ];
 }
 
-async function runVersionCheck(name, executable, arguments_, expected) {
+// The dotnet CLI resolves its version through the repository's global.json, so
+// the accepted set is whatever that file's rollForward policy declares. Only
+// the policies the repository actually uses are implemented; anything else
+// fails closed instead of silently widening the pin.
+const SDK_ROLL_FORWARD_POLICIES = new Set(["disable", "latestPatch"]);
+const SDK_VERSION_PATTERN =
+  /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z][0-9A-Za-z.-]*))?$/;
+
+function parseSdkVersion(value) {
+  const raw = String(value ?? "").trim();
+  const match = SDK_VERSION_PATTERN.exec(raw);
+  if (match === null) {
+    return null;
+  }
+  const patch = Number(match[3]);
+  return {
+    raw,
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch,
+    featureBand: Math.floor(patch / 100) * 100,
+    prerelease: match[4] ?? null,
+  };
+}
+
+// Never echoes the reported value: the reported string comes from a process the
+// runner does not control and can carry local paths.
+export function evaluateSdkVersion(actual, sdkConfiguration) {
+  const configuration = sdkConfiguration ?? {};
+  const policy = configuration.rollForward ?? "latestPatch";
+
+  if (!SDK_ROLL_FORWARD_POLICIES.has(policy)) {
+    return {
+      accepted: false,
+      kind: "configuration",
+      reason: "The repository SDK pin uses an unsupported rollForward policy.",
+    };
+  }
+
+  const pinned = parseSdkVersion(configuration.version);
+  if (pinned === null) {
+    return {
+      accepted: false,
+      kind: "configuration",
+      reason: "The repository SDK pin is not a valid version.",
+    };
+  }
+
+  const resolved = parseSdkVersion(actual);
+  if (resolved === null) {
+    return {
+      accepted: false,
+      kind: "version",
+      reason: "The reported SDK version is not a valid version.",
+    };
+  }
+
+  if (resolved.prerelease !== null && configuration.allowPrerelease !== true) {
+    return {
+      accepted: false,
+      kind: "version",
+      reason: "The repository SDK pin does not allow a prerelease.",
+    };
+  }
+
+  if (policy === "disable") {
+    return resolved.raw === pinned.raw
+      ? { accepted: true, kind: null, reason: null }
+      : {
+          accepted: false,
+          kind: "version",
+          reason: "The reported SDK version is not the pinned version.",
+        };
+  }
+
+  const sameFeatureBand =
+    resolved.major === pinned.major &&
+    resolved.minor === pinned.minor &&
+    resolved.featureBand === pinned.featureBand;
+  if (!sameFeatureBand) {
+    return {
+      accepted: false,
+      kind: "version",
+      reason: "The reported SDK version is outside the pinned feature band.",
+    };
+  }
+  if (resolved.patch < pinned.patch) {
+    return {
+      accepted: false,
+      kind: "version",
+      reason: "The reported SDK version is older than the pinned floor.",
+    };
+  }
+
+  return { accepted: true, kind: null, reason: null };
+}
+
+export function exactVersion(expected) {
+  return (actual) =>
+    actual === expected
+      ? { accepted: true, kind: null, reason: null }
+      : {
+          accepted: false,
+          kind: "version",
+          reason: "The reported version is not the pinned version.",
+        };
+}
+
+async function runVersionCheck(name, executable, arguments_, accepts) {
   const startedAt = Date.now();
   try {
     const result = await captureProcess(executable, arguments_);
@@ -549,10 +678,13 @@ async function runVersionCheck(name, executable, arguments_, expected) {
       );
     }
     const actual = result.output.replace(/^v/, "");
-    if (actual !== expected) {
+    const evaluation = accepts(actual);
+    if (!evaluation.accepted) {
       return failedStep(
         name,
-        `Required ${executable} version does not match the repository pin.`,
+        evaluation.kind === "configuration"
+          ? evaluation.reason
+          : `Required ${executable} version does not match the repository pin.`,
         EXIT_CODES.tooling,
         Date.now() - startedAt,
         "tooling",
@@ -649,13 +781,13 @@ async function executeLeafCommand(command) {
           "dotnet-version",
           "dotnet",
           ["--version"],
-          globalConfiguration.sdk.version,
+          (actual) => evaluateSdkVersion(actual, globalConfiguration.sdk),
         ),
         await runVersionCheck(
           "pnpm-version",
           "corepack",
           ["pnpm", "--version"],
-          expectedPnpm,
+          exactVersion(expectedPnpm),
         ),
       ];
       if (steps.some((step) => step.status === "failed")) {
@@ -890,10 +1022,19 @@ async function executeLeafCommand(command) {
       ];
     case "test-security":
       return [
-        await runOptionalPackageScript(
+        await runRequiredPackageScript(
           packageManifest,
           "test:security",
           "package-test-security",
+        ),
+      ];
+
+    case "test-deployment":
+      return [
+        await runRequiredPackageScript(
+          packageManifest,
+          "test:deployment",
+          "package-test-deployment",
         ),
       ];
     case "test-performance-smoke":

@@ -7,10 +7,6 @@ namespace Legivum.BuildingBlocks.Persistence;
 
 public static class PersistenceServiceCollectionExtensions
 {
-    private const string ConnectionStringName = "Database";
-    private const string MissingConnectionStringMessage =
-        "The Database connection string is required.";
-
     private const string ReadinessCheckName =
         "database-schema";
 
@@ -24,13 +20,8 @@ public static class PersistenceServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var connectionString = configuration.GetConnectionString(
-            ConnectionStringName);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                MissingConnectionStringMessage);
-        }
+        var connectionString =
+            DatabaseConnectionStringResolver.Resolve(configuration);
 
         services.AddSingleton<NpgsqlDataSource>(
             _ => NpgsqlDataSource.Create(connectionString));

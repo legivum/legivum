@@ -1,0 +1,192 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace Legivum.Api.IntegrationTests;
+
+public sealed class StaticDeliveryIntegrationTests
+    : IClassFixture<StaticDeliveryIntegrationTests.StaticWebRootFactory>
+{
+    private const string IndexMarker =
+        "<!-- legivum-spa-shell -->";
+    private const string AssetPath =
+        "/assets/index-legivumtest.js";
+    private const string AssetBody =
+        "export const legivumTestAsset = true;\n";
+
+    private readonly StaticWebRootFactory _factory;
+
+    public StaticDeliveryIntegrationTests(StaticWebRootFactory factory) =>
+        _factory = factory;
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Root_WhenRequested_ReturnsRevalidatedShell()
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/", timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "text/html",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(IndexMarker, body, StringComparison.Ordinal);
+        AssertShellIsRevalidated(response);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ClientRoute_WhenRequested_FallsBackToShell()
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(
+            "/missing-page",
+            timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "text/html",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(IndexMarker, body, StringComparison.Ordinal);
+        AssertShellIsRevalidated(response);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task HashedAsset_WhenRequested_IsServedAndCacheable()
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(AssetPath, timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "text/javascript",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(AssetBody, body);
+
+        var cacheControl = response.Headers.CacheControl;
+        Assert.NotNull(cacheControl);
+        Assert.True(cacheControl!.Public);
+        Assert.True(cacheControl.MaxAge > TimeSpan.FromDays(180));
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("/api/unknown")]
+    [InlineData("/health/unknown")]
+    [InlineData("/openapi/unknown")]
+    [InlineData("/assets/missing.js")]
+    public async Task ReservedUnknownGet_WhenRequested_DoesNotFallBackToShell(
+        string requestPath)
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(requestPath, timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.NotEqual(
+            "text/html",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(IndexMarker, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NonGetClientRoute_WhenRequested_DoesNotFallBackToShell()
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var content = new StringContent(string.Empty);
+        using var response = await client.PostAsync(
+            "/missing-page",
+            content,
+            timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.NotEqual(
+            "text/html",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(IndexMarker, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ApiRoot_WhenRequested_KeepsJsonContract()
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/api/v1", timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "application/json",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(IndexMarker, body, StringComparison.Ordinal);
+    }
+
+    private static void AssertShellIsRevalidated(HttpResponseMessage response)
+    {
+        var cacheControl = response.Headers.CacheControl;
+        Assert.NotNull(cacheControl);
+        Assert.True(cacheControl!.NoCache);
+    }
+
+    private static CancellationTokenSource CreateTimeout() =>
+        new(TimeSpan.FromSeconds(10));
+
+    public sealed class StaticWebRootFactory
+        : WebApplicationFactory<Program>, IAsyncLifetime
+    {
+        private string? _webRootPath;
+
+        public ValueTask InitializeAsync()
+        {
+            var root = Directory.CreateTempSubdirectory("legivum-webroot-");
+            _webRootPath = root.FullName;
+
+            File.WriteAllText(
+                Path.Combine(_webRootPath, "index.html"),
+                $"<!doctype html><html lang=\"en\"><body>{IndexMarker}"
+                    + "</body></html>");
+
+            var assetsDirectory = Path.Combine(_webRootPath, "assets");
+            Directory.CreateDirectory(assetsDirectory);
+            File.WriteAllText(
+                Path.Combine(assetsDirectory, "index-legivumtest.js"),
+                AssetBody);
+
+            return ValueTask.CompletedTask;
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            if (_webRootPath is not null && Directory.Exists(_webRootPath))
+            {
+                Directory.Delete(_webRootPath, recursive: true);
+            }
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting(
+                "ConnectionStrings:Database",
+                "Host=127.0.0.1;Database=legivum_test");
+            builder.UseWebRoot(
+                _webRootPath
+                    ?? throw new InvalidOperationException(
+                        "The static web root fixture is not initialized."));
+        }
+    }
+}

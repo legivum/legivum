@@ -1,0 +1,31 @@
+# Keep the build context small and free of secrets, tooling output, and
+# host-only state. Generated build artifacts are rebuilt inside the stages, so
+# they are excluded; source is not, because the frontend build type-checks the
+# whole project.
+**/bin/
+**/obj/
+**/dist/
+**/node_modules/
+**/.pnpm-store/
+**/.cache/
+artifacts/
+TestResults/
+test-results/
+coverage/
+playwright-report/
+storybook-static/
+**/__screenshots__/
+**/__traces__/
+
+.git/
+.github/
+.worktrees/
+.vscode/
+.idea/
+.vs/
+
+.env
+.env.*
+!.env.example
+*.log
+*.tar

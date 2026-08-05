@@ -1,0 +1,195 @@
+import { DeploymentContractError } from "./contract.mjs";
+
+export const RUNTIME_TARGET = "runtime";
+export const HOST_ENTRYPOINT = "Legivum.Host.dll";
+export const MIGRATOR_ENTRYPOINT = "Legivum.Migrator.dll";
+
+const FORBIDDEN_RUNTIME_EXECUTABLES = Object.freeze([
+  "dotnet-sdk",
+  "node",
+  "npm",
+  "pnpm",
+]);
+
+const REQUIRED_LICENSE_FILES = Object.freeze([
+  "licenses/legivum/LICENSE",
+  "licenses/legivum/NOTICE",
+  "licenses/legivum/LICENSES/AGPL-3.0-only.txt",
+  "licenses/legivum/LICENSES/Apache-2.0.txt",
+  "licenses/legivum/LICENSES/PostgreSQL.txt",
+]);
+
+export const IMAGE_LICENSE_EXPRESSION = "AGPL-3.0-only AND Apache-2.0";
+
+export function createImageBuildArguments({ contextPath, tag }) {
+  if (typeof contextPath !== "string" || contextPath.length === 0) {
+    throw new DeploymentContractError("A build context path is required.");
+  }
+  if (typeof tag !== "string" || !/^[a-z0-9][a-z0-9._:-]*$/.test(tag)) {
+    throw new DeploymentContractError("A safe image tag is required.");
+  }
+
+  return [
+    "build",
+    "--target",
+    RUNTIME_TARGET,
+    "--tag",
+    tag,
+    "--file",
+    "Dockerfile",
+    contextPath,
+  ];
+}
+
+export function parseImageInspection(rawInspectOutput) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawInspectOutput);
+  } catch {
+    throw new DeploymentContractError("Image inspection output is not JSON.");
+  }
+
+  if (!Array.isArray(parsed) || parsed.length !== 1) {
+    throw new DeploymentContractError(
+      "Image inspection must describe exactly one image.",
+    );
+  }
+
+  const image = parsed[0];
+  const config = image?.Config ?? {};
+  return {
+    user: typeof config.User === "string" ? config.User : "",
+    entrypoint: Array.isArray(config.Entrypoint) ? config.Entrypoint : [],
+    command: Array.isArray(config.Cmd) ? config.Cmd : [],
+    labels:
+      config.Labels !== null && typeof config.Labels === "object"
+        ? config.Labels
+        : {},
+    architecture:
+      typeof image?.Architecture === "string" ? image.Architecture : "",
+  };
+}
+
+export function assertRunsAsNonRoot(user) {
+  const trimmed = String(user).trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed === "0" ||
+    trimmed === "root" ||
+    trimmed.startsWith("0:") ||
+    trimmed.startsWith("root:")
+  ) {
+    throw new DeploymentContractError(
+      "The runtime image must declare a non-root user.",
+    );
+  }
+  return trimmed;
+}
+
+export function assertHostIsDefaultEntrypoint({ entrypoint, command }) {
+  const invocation = [...entrypoint, ...command];
+  if (!invocation.includes(HOST_ENTRYPOINT)) {
+    throw new DeploymentContractError(
+      "The default image invocation must start the Host.",
+    );
+  }
+  if (invocation.includes(MIGRATOR_ENTRYPOINT)) {
+    throw new DeploymentContractError(
+      "The default image invocation must not start the Migrator.",
+    );
+  }
+  return invocation;
+}
+
+export function assertNoBuildTooling(runtimeFileListing) {
+  if (typeof runtimeFileListing !== "string") {
+    throw new DeploymentContractError(
+      "A runtime file listing string is required.",
+    );
+  }
+
+  const entries = runtimeFileListing
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const basenames = new Set(
+    entries.map((entry) => entry.split("/").filter(Boolean).at(-1)),
+  );
+
+  const found = FORBIDDEN_RUNTIME_EXECUTABLES.filter((executable) =>
+    basenames.has(executable),
+  );
+  if (found.length > 0) {
+    throw new DeploymentContractError(
+      `The runtime image must not ship build tooling: ${found.join(", ")}`,
+    );
+  }
+
+  return true;
+}
+
+export function assertLicenseBundle(runtimeFileListing) {
+  if (typeof runtimeFileListing !== "string") {
+    throw new DeploymentContractError(
+      "A runtime file listing string is required.",
+    );
+  }
+  const entries = new Set(
+    runtimeFileListing
+      .split("\n")
+      .map((entry) => entry.trim().replace(/^\.?\//, ""))
+      .filter((entry) => entry.length > 0),
+  );
+  const missing = REQUIRED_LICENSE_FILES.filter((entry) => !entries.has(entry));
+  if (missing.length > 0) {
+    throw new DeploymentContractError(
+      "The runtime image is missing the canonical Legivum license bundle.",
+    );
+  }
+  return true;
+}
+
+export function assertImageLicenseLabel(value) {
+  if (value !== IMAGE_LICENSE_EXPRESSION) {
+    throw new DeploymentContractError(
+      "The runtime image license label does not match the repository license matrix.",
+    );
+  }
+  return value;
+}
+
+export function evaluateHttpSmoke(probes) {
+  if (!Array.isArray(probes) || probes.length === 0) {
+    throw new DeploymentContractError("HTTP smoke requires probes.");
+  }
+
+  return probes.map((probe) => {
+    const { name, expectation, response } = probe;
+    if (
+      typeof name !== "string" ||
+      name.length === 0 ||
+      typeof expectation !== "object" ||
+      expectation === null ||
+      typeof response !== "object" ||
+      response === null
+    ) {
+      throw new DeploymentContractError(
+        "Every HTTP probe requires a name, expectation and response.",
+      );
+    }
+
+    const statusMatches = response.status === expectation.status;
+    const contentTypeMatches =
+      expectation.contentType === undefined ||
+      String(response.contentType ?? "").startsWith(expectation.contentType);
+    const shellMatches =
+      expectation.containsShell === undefined ||
+      String(response.body ?? "").includes(expectation.shellMarker) ===
+        expectation.containsShell;
+
+    return {
+      name,
+      passed: statusMatches && contentTypeMatches && shellMatches,
+    };
+  });
+}

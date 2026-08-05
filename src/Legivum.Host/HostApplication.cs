@@ -39,6 +39,8 @@ internal static class HostApplication
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseLegivumHealthEndpoints();
+        app.UseLegivumStaticDelivery(app.Environment);
+        app.MapLegivumSpaFallback(app.Environment);
         app.UseStatusCodePages();
         app.MapApiContract();
         return app;

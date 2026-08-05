@@ -1,0 +1,156 @@
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Net.Http.Headers;
+
+namespace Legivum.Host.Http;
+
+internal static class StaticDelivery
+{
+    private const string ShellFileName = "index.html";
+    private const string ImmutableAssetPrefix = "/assets/";
+    private const string ImmutableCacheControl =
+        "public, max-age=31536000, immutable";
+    private const string ShellCacheControl = "no-cache";
+
+    private static readonly string[] ReservedPrefixes =
+    [
+        "/api/",
+        "/health/",
+        "/openapi/",
+    ];
+
+    private static readonly string[] ReservedExactPaths =
+    [
+        "/health/live",
+        "/health/ready",
+    ];
+
+    internal static IApplicationBuilder UseLegivumStaticDelivery(
+        this IApplicationBuilder app,
+        IWebHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var webRoot = environment.WebRootFileProvider;
+
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = webRoot,
+            ServeUnknownFileTypes = false,
+            OnPrepareResponse = ApplyAssetCaching,
+        });
+
+        return app;
+    }
+
+    internal static void MapLegivumSpaFallback(
+        this WebApplication app,
+        IWebHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var shell = environment.WebRootFileProvider.GetFileInfo(ShellFileName);
+        if (!shell.Exists)
+        {
+            return;
+        }
+
+        app.Use(async (context, next) =>
+        {
+            if (ShouldServeShell(context))
+            {
+                await ServeShellAsync(context, shell);
+                return;
+            }
+
+            await next(context);
+        });
+    }
+
+    private static bool ShouldServeShell(HttpContext context)
+    {
+        var request = context.Request;
+        if (!HttpMethods.IsGet(request.Method)
+            && !HttpMethods.IsHead(request.Method))
+        {
+            return false;
+        }
+
+        var path = request.Path;
+        if (!path.HasValue)
+        {
+            return true;
+        }
+
+        var value = path.Value!;
+        foreach (var prefix in ReservedPrefixes)
+        {
+            if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        if (value.StartsWith(
+                ImmutableAssetPrefix,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        foreach (var reserved in ReservedExactPaths)
+        {
+            if (string.Equals(
+                    value,
+                    reserved,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static async Task ServeShellAsync(
+        HttpContext context,
+        IFileInfo shell)
+    {
+        var response = context.Response;
+        response.StatusCode = StatusCodes.Status200OK;
+        response.ContentType = "text/html; charset=utf-8";
+        response.Headers.CacheControl = ShellCacheControl;
+        response.ContentLength = shell.Length;
+
+        if (HttpMethods.IsHead(context.Request.Method))
+        {
+            return;
+        }
+
+        await response.SendFileAsync(shell, context.RequestAborted);
+    }
+
+    private static void ApplyAssetCaching(StaticFileResponseContext context)
+    {
+        var headers = context.Context.Response.GetTypedHeaders();
+        var path = context.Context.Request.Path;
+
+        if (path.HasValue
+            && path.Value!.StartsWith(
+                ImmutableAssetPrefix,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl =
+                ImmutableCacheControl;
+            return;
+        }
+
+        headers.CacheControl = new()
+        {
+            NoCache = true,
+        };
+    }
+}

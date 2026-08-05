@@ -1,0 +1,62 @@
+# Legivum self-host deployment.
+#
+# This is the default bundled-database topology: a PostgreSQL database, a
+# one-shot migrator, and the application. The application is
+# published on loopback (127.0.0.1) only; there is no LAN or public bind
+# option. PostgreSQL is never exposed to the host. Real credentials are
+# supplied through mounted secret files, never embedded here.
+#
+# Required environment (no defaults are baked in):
+#   LEGIVUM_IMAGE                 immutable application image (host + migrator)
+#   ConnectionStrings__Database_FILE   path to the app connection-string secret
+#   LEGIVUM_DB_PASSWORD_FILE      path to the PostgreSQL password secret
+# Optional environment:
+#   LEGIVUM_APP_PORT (default 8080)        loopback host port for the application
+
+name: legivum
+
+services:
+  database:
+    image: postgres:18.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: legivum
+      POSTGRES_USER: legivum
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      # PostgreSQL 18+ stores data in a version subdirectory and refuses a
+      # mount placed directly at /var/lib/postgresql/data.
+      - database-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legivum -d legivum"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  migrate:
+    extends:
+      file: compose.runtime.yaml
+      service: migrate
+    depends_on:
+      database:
+        condition: service_healthy
+
+  app:
+    extends:
+      file: compose.runtime.yaml
+      service: app
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  database-data:
+
+secrets:
+  database_connection:
+    file: ${ConnectionStrings__Database_FILE:?set ConnectionStrings__Database_FILE to the connection secret path}
+  postgres_password:
+    file: ${LEGIVUM_DB_PASSWORD_FILE:?set LEGIVUM_DB_PASSWORD_FILE to the database password secret path}
