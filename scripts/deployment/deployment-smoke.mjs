@@ -27,6 +27,7 @@ import {
   parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
+  createImageFootprintArguments,
   evaluateHttpSmoke,
   parseImageInspection,
 } from "./image.mjs";
@@ -174,21 +175,9 @@ async function listImageFiles(tag) {
 
 // Measures unpacked filesystem bytes inside the image. `docker image inspect`
 // is not usable here: under Docker 29's containerd store it reports compressed
-// content, so the number is not comparable with the recorded baseline. Runs as
-// root because the shipped user cannot traverse the whole tree.
+// content, so the number is not comparable with the recorded baseline.
 async function measureImageFootprint(tag) {
-  const result = await docker([
-    "run",
-    "--rm",
-    "--user",
-    "0",
-    "--entrypoint",
-    "du",
-    tag,
-    "-s",
-    "-B1",
-    "/",
-  ]);
+  const result = await docker(createImageFootprintArguments(tag));
   return parseUnpackedImageSize(result.stdout);
 }
 

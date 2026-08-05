@@ -11,6 +11,7 @@ import {
   assertImageLicenseLabel,
   assertLicenseBundle,
   assertNoBuildTooling,
+  createImageFootprintArguments,
   evaluateImageSize,
   parseUnpackedImageSize,
   assertRunsAsNonRoot,
@@ -262,4 +263,31 @@ test("image growth beyond the recorded budget fails the gate", () => {
   const measured = evaluateImageSize(Math.round(baseline * 1.05));
   assert.equal(measured.basis, "unpacked-filesystem-bytes");
   assert.ok(measured.growthRatio > 0.04 && measured.growthRatio < 0.06);
+});
+
+test("the footprint measurement stays on the image filesystem", () => {
+  const args = createImageFootprintArguments("legivum-smoke:abc123");
+
+  // -x keeps du on the image filesystem. Without it du descends into /proc,
+  // /sys and /dev, exits non-zero on pseudo-files, and counts bytes that are
+  // not part of the image at all.
+  assert.ok(args.includes("-x"), "du must not cross into pseudo filesystems");
+  assert.ok(args.includes("-B1"), "the measurement must be in bytes");
+  assert.deepEqual(args.slice(0, 6), [
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "du",
+  ]);
+  assert.equal(args.at(-1), "/");
+
+  for (const unsafe of ["", "tag with space", 42, null]) {
+    assert.throws(
+      () => createImageFootprintArguments(unsafe),
+      /safe image tag/,
+      `must reject ${JSON.stringify(unsafe)}`,
+    );
+  }
 });

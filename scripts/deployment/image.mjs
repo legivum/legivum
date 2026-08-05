@@ -33,7 +33,31 @@ export const IMAGE_SIZE_BASELINE = Object.freeze({
   maxGrowthRatio: 0.2,
 });
 
-// Reads the byte count from `du -s -B1 /`, which prints "<bytes>\t<path>".
+// Measures the image as root because the shipped user cannot traverse the whole
+// tree. `-x` is required, not cosmetic: without it du descends into /proc, /sys
+// and /dev, which are separate mounts, and exits non-zero on the pseudo-files it
+// cannot stat. It would also count kernel bookkeeping that is not part of the
+// image.
+export function createImageFootprintArguments(tag) {
+  if (typeof tag !== "string" || tag.length === 0 || /\s/.test(tag)) {
+    throw new DeploymentContractError("A safe image tag is required.");
+  }
+  return [
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "du",
+    tag,
+    "-s",
+    "-x",
+    "-B1",
+    "/",
+  ];
+}
+
+// Reads the byte count from `du -s -x -B1 /`, which prints "<bytes>\t<path>".
 export function parseUnpackedImageSize(rawDuOutput) {
   const match = /^\s*(\d+)\s/.exec(String(rawDuOutput ?? ""));
   if (match === null) {
