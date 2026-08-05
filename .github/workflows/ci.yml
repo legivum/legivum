@@ -1,0 +1,103 @@
+# Legivum continuous integration.
+#
+# Every gate runs through ./scripts/legivum, the same semantic command surface
+# contributors use locally. CI deliberately owns no verification logic of its
+# own: if a gate behaves differently here, the runner is fixed rather than the
+# workflow special-cased.
+#
+# The `required` job is the single aggregate check the main ruleset binds to
+# (D-117). It always reports, so no path filter, skip or cancellation can make
+# the merge gate silently disappear.
+
+name: ci
+
+on:
+  pull_request:
+  merge_group:
+
+# Read-only by default. No gate needs write access, and fork pull requests must
+# never receive elevated scope. pull_request_target is deliberately unused.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      - run: ./scripts/legivum format-check
+      - run: ./scripts/legivum lint
+      - run: ./scripts/legivum typecheck
+      - run: ./scripts/legivum test-fast
+      - run: ./scripts/legivum test-contract
+      - run: ./scripts/legivum test-architecture
+      - run: ./scripts/legivum test-migration
+      - run: ./scripts/legivum test-integration
+      - run: ./scripts/legivum build-production
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      # Browser binaries are provisioning, not a gate; the gate itself is below.
+      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps
+      - run: ./scripts/legivum test-e2e
+
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      - run: ./scripts/legivum test-deployment
+      - run: ./scripts/legivum test-security
+
+  # The canonical required check. Bound to the main ruleset by M0-GOV-001.
+  required:
+    name: required
+    if: ${{ always() }}
+    needs: [verify, e2e, container]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Assert every gate succeeded
+        run: |
+          results='${{ join(needs.*.result, " ") }}'
+          echo "gate results: ${results}"
+          for result in ${results}; do
+            if [ "${result}" != 'success' ]; then
+              echo "::error::A required gate did not succeed (${result})."
+              exit 1
+            fi
+          done
+          echo "All required gates succeeded."
