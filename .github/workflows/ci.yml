@@ -91,10 +91,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Assert every gate succeeded
+        # The aggregated results reach the shell through the environment rather
+        # than being interpolated into the script body, so no expression value
+        # can ever be evaluated as shell.
+        env:
+          GATE_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          results='${{ join(needs.*.result, " ") }}'
-          echo "gate results: ${results}"
-          for result in ${results}; do
+          echo "gate results: ${GATE_RESULTS}"
+          for result in ${GATE_RESULTS}; do
             if [ "${result}" != 'success' ]; then
               echo "::error::A required gate did not succeed (${result})."
               exit 1
