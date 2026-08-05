@@ -70,6 +70,7 @@ import {
   requireStepSuccess,
   selectUnpublishedEvidencePaths,
   stagedSummary,
+  createWorkflowLintArguments,
 } from "./security.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -125,6 +126,22 @@ function scannerUser() {
   return typeof process.getuid === "function"
     ? `${process.getuid()}:${process.getgid()}`
     : undefined;
+}
+
+// An unparseable workflow means the required check is never created, so this
+// fails the security gate rather than being noticed in review.
+async function lintWorkflows(workspaceDir, containerNames) {
+  const containerName = uniqueScannerName("actionlint");
+  containerNames.push(containerName);
+  const result = await docker(
+    createWorkflowLintArguments({ containerName, workspaceDir }),
+    { allowFailure: true },
+  );
+  if (result.exitCode !== 0) {
+    throw new DeploymentContractError(
+      "A GitHub Actions workflow failed grammar validation.",
+    );
+  }
 }
 
 function uniqueScannerName(role) {
@@ -496,7 +513,9 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
   await assertRequiredRepositoryPaths(workspaceDir, [
     "Dockerfile",
     ".dockerignore",
+    ".github/workflows/ci.yml",
   ]);
+  await lintWorkflows(workspaceDir, containerNames);
   await docker(createImageBuildArguments({ contextPath: ".", tag }), {
     timeoutMs: BUILD_TIMEOUT_MS,
     cwd: workspaceDir,

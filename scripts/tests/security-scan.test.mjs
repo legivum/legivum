@@ -16,6 +16,7 @@ import test from "node:test";
 import {
   DeploymentContractError,
   TRIVY_IMAGE,
+  ACTIONLINT_IMAGE,
 } from "../deployment/contract.mjs";
 import {
   CANARY_REPORT_NAME,
@@ -56,6 +57,7 @@ import {
   selectUnpublishedEvidencePaths,
   stagedSummary,
   validateSecurityArtifactIdentifier,
+  createWorkflowLintArguments,
 } from "../deployment/security.mjs";
 
 // Builds a report string carrying the recognizable Trivy 0.70.0 envelope. Clean
@@ -1173,4 +1175,40 @@ test("parseTrivyDatabaseMetadata enforces its size bound and JSON shape", () => 
     () => parseTrivyDatabaseMetadata("not json"),
     DeploymentContractError,
   );
+});
+
+test("the workflow linter runs sandboxed and pinned", () => {
+  const args = createWorkflowLintArguments({
+    containerName: "legivum-trivy-actionlint-abc123",
+    workspaceDir: "/tmp/legivum-workspace",
+  });
+
+  // Pinned by digest like the vulnerability scanner: a swapped linter must not
+  // be able to pass a broken workflow.
+  assert.ok(args.includes(ACTIONLINT_IMAGE));
+  assert.match(ACTIONLINT_IMAGE, /@sha256:[0-9a-f]{64}$/);
+
+  // The linter only reads files, so it gets no network, no writable root and a
+  // non-root user, and the workspace is mounted read-only.
+  assert.ok(args.includes("--network") && args.includes("none"));
+  assert.ok(args.includes("--read-only"));
+  assert.ok(args.includes("/tmp/legivum-workspace:/repo:ro"));
+  assert.equal(args.includes("--privileged"), false);
+  assert.equal(
+    args.some((value) => value.includes("docker.sock")),
+    false,
+    "the linter must never receive the Docker socket",
+  );
+
+  for (const invalid of [
+    { containerName: "bad name", workspaceDir: "/tmp/x" },
+    { containerName: "legivum-actionlint", workspaceDir: "relative/path" },
+    { containerName: "legivum-actionlint", workspaceDir: 42 },
+  ]) {
+    assert.throws(
+      () => createWorkflowLintArguments(invalid),
+      DeploymentContractError,
+      `must reject ${JSON.stringify(invalid)}`,
+    );
+  }
 });

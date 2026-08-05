@@ -7,6 +7,13 @@ export const TRIVY_IMAGE =
   "aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e";
 export const MAX_TRIVY_DATABASE_AGE_MS = 24 * 60 * 60 * 1000;
 
+// A workflow that does not parse produces no check at all, so the required
+// merge gate silently ceases to exist. That is a property of the merge
+// pipeline, not a style concern, which is why the grammar is gated here rather
+// than left to review. Pinned by digest like the vulnerability scanner.
+export const ACTIONLINT_IMAGE =
+  "rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9";
+
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const MAX_CAPTURE_BYTES = 1024 * 1024;
 const PROJECT_NAME_MAX_LENGTH = 63;

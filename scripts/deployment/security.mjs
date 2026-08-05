@@ -10,6 +10,7 @@ import path from "node:path";
 
 import {
   DeploymentContractError,
+  ACTIONLINT_IMAGE,
   TRIVY_IMAGE,
   safeFailureMessage,
 } from "./contract.mjs";
@@ -182,6 +183,47 @@ export function createCanaryScanArguments() {
 // tar, canary) is mounted read-only. The Docker socket is never mounted, so the
 // scanner cannot reach the daemon. Arguments are literal (the runner uses
 // `shell: false`), and the container name is unique per invocation.
+// Lints every workflow for grammar. The workspace is mounted read-only and the
+// container gets no network, no Docker socket and a non-root user: actionlint
+// only needs to read files. shellcheck/pyflakes are disabled because they are
+// not installed in this image and their absence would otherwise be reported as
+// a finding.
+export function createWorkflowLintArguments({ containerName, workspaceDir }) {
+  if (
+    typeof containerName !== "string" ||
+    !CONTAINER_NAME_PATTERN.test(containerName)
+  ) {
+    throw new DeploymentContractError(
+      "A safe, unique workflow linter container name is required.",
+    );
+  }
+  if (typeof workspaceDir !== "string" || !path.isAbsolute(workspaceDir)) {
+    throw new DeploymentContractError(
+      "The workflow linter workspace must be an absolute path.",
+    );
+  }
+
+  return [
+    "run",
+    "--rm",
+    "--name",
+    containerName,
+    "--network",
+    "none",
+    "--user",
+    "1000:1000",
+    "--read-only",
+    "--volume",
+    `${workspaceDir}:/repo:ro`,
+    "--workdir",
+    "/repo",
+    ACTIONLINT_IMAGE,
+    "-shellcheck=",
+    "-pyflakes=",
+    "-no-color",
+  ];
+}
+
 export function createScannerRunArguments({
   containerName,
   cacheDir,
