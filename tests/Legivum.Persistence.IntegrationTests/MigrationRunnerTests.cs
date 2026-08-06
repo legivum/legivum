@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.IdentityAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,7 @@ public sealed class MigrationRunnerTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
+        services.AddIdentityAccessModule();
 
         await using var provider = services.BuildServiceProvider();
         await AssertDatabaseIsReachableAsync(provider, timeout.Token);
@@ -53,7 +55,7 @@ public sealed class MigrationRunnerTests
                 database.GetConnectionString(),
                 timeout.Token));
         Assert.Equal(
-            1,
+            2,
             await MigrationHistoryCountAsync(
                 database.GetConnectionString(),
                 timeout.Token));
@@ -61,7 +63,7 @@ public sealed class MigrationRunnerTests
         await MigrationRunner.RunAsync(provider, timeout.Token);
 
         Assert.Equal(
-            1,
+            2,
             await MigrationHistoryCountAsync(
                 database.GetConnectionString(),
                 timeout.Token));

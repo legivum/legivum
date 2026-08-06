@@ -1,7 +1,9 @@
+using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.IdentityAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace Legivum.BuildingBlocks.Persistence;
+namespace Legivum.Host.Persistence;
 
 public sealed class LegivumDbContextFactory
     : IDesignTimeDbContextFactory<LegivumDbContext>
@@ -13,6 +15,8 @@ public sealed class LegivumDbContextFactory
             options,
             "Host=localhost;Database=legivum");
 
-        return new LegivumDbContext(options.Options);
+        return new LegivumDbContext(
+            options.Options,
+            [ModuleRegistration.CreateModelConfiguration()]);
     }
 }

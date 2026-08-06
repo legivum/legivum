@@ -1,0 +1,17 @@
+using Legivum.BuildingBlocks.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Legivum.Modules.IdentityAccess.Infrastructure;
+
+internal sealed class IdentityAccessModelConfiguration : ILegivumModelConfiguration
+{
+    public void Configure(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.ApplyConfiguration(new AccountConfiguration());
+        modelBuilder.ApplyConfiguration(new LocalCredentialConfiguration());
+        modelBuilder.ApplyConfiguration(new InstanceSetupConfiguration());
+        modelBuilder.ApplyConfiguration(new WebSessionConfiguration());
+        modelBuilder.ApplyConfiguration(new SecurityAuditEventConfiguration());
+    }
+}

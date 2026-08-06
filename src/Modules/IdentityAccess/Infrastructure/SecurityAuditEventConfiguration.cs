@@ -1,0 +1,64 @@
+using Legivum.Modules.IdentityAccess.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Legivum.Modules.IdentityAccess.Infrastructure;
+
+internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration<SecurityAuditEvent>
+{
+    public void Configure(EntityTypeBuilder<SecurityAuditEvent> builder)
+    {
+        builder.ToTable("security_audit_events", "identity", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_security_audit_events_subject_digest",
+                "anonymous_subject_digest IS NULL OR octet_length(anonymous_subject_digest) = 32");
+            table.HasCheckConstraint(
+                "ck_security_audit_events_values",
+                "event <> '' AND outcome <> '' AND reason <> ''");
+        });
+        builder.HasKey(auditEvent => auditEvent.Id)
+            .HasName("pk_security_audit_events");
+        builder.Property(auditEvent => auditEvent.Id)
+            .HasColumnName("id")
+            .ValueGeneratedNever();
+        builder.Property(auditEvent => auditEvent.Event)
+            .HasColumnName("event")
+            .HasMaxLength(64)
+            .IsRequired();
+        builder.Property(auditEvent => auditEvent.Outcome)
+            .HasColumnName("outcome")
+            .HasMaxLength(32)
+            .IsRequired();
+        builder.Property(auditEvent => auditEvent.Reason)
+            .HasColumnName("reason")
+            .HasMaxLength(64)
+            .IsRequired();
+        builder.Property(auditEvent => auditEvent.ActorAccountId)
+            .HasColumnName("actor_account_id");
+        builder.Property(auditEvent => auditEvent.SessionId)
+            .HasColumnName("session_id");
+        builder.Property(auditEvent => auditEvent.AnonymousSubjectDigest)
+            .HasColumnName("anonymous_subject_digest");
+        builder.Property(auditEvent => auditEvent.OccurredAt)
+            .HasColumnName("occurred_at");
+        builder.Property(auditEvent => auditEvent.CorrelationId)
+            .HasColumnName("correlation_id");
+        builder.HasIndex(auditEvent => auditEvent.OccurredAt)
+            .HasDatabaseName("ix_security_audit_events_occurred_at");
+        builder.HasIndex(auditEvent => auditEvent.ActorAccountId)
+            .HasDatabaseName("ix_security_audit_events_actor_account_id");
+        builder.HasIndex(auditEvent => auditEvent.SessionId)
+            .HasDatabaseName("ix_security_audit_events_session_id");
+        builder.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(auditEvent => auditEvent.ActorAccountId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("fk_security_audit_events_accounts_actor_account_id");
+        builder.HasOne<WebSession>()
+            .WithMany()
+            .HasForeignKey(auditEvent => auditEvent.SessionId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("fk_security_audit_events_web_sessions_session_id");
+    }
+}

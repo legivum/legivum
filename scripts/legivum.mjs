@@ -264,6 +264,11 @@ export function dotnetTestInvocations(testSuite) {
         project:
           "tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj",
       },
+      {
+        name: "dotnet-test-identity-access-unit",
+        project:
+          "tests/Legivum.IdentityAccess.UnitTests/Legivum.IdentityAccess.UnitTests.csproj",
+      },
     ],
     integration: [
       {

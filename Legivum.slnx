@@ -10,6 +10,7 @@
     <Project Path="tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj" />
     <Project Path="tests/Legivum.Architecture.Tests/Legivum.Architecture.Tests.csproj" />
     <Project Path="tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj" />
+    <Project Path="tests/Legivum.IdentityAccess.UnitTests/Legivum.IdentityAccess.UnitTests.csproj" />
     <Project Path="tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj" />
   </Folder>
 </Solution>
