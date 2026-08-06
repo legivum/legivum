@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
+using Legivum.Modules.IdentityAccess;
 using Microsoft.OpenApi;
 using OpenTelemetry;
 
@@ -18,6 +19,7 @@ internal static class HostApplication
         var builder = WebApplication.CreateBuilder(args);
         builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
+        builder.Services.AddIdentityAccessModule();
         builder.Services.AddLegivumObservability(
             builder.Configuration,
             configureTelemetryExportersForTests);

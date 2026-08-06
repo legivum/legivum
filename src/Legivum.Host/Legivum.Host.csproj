@@ -17,6 +17,7 @@
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Legivum.Foundation.Tests" />

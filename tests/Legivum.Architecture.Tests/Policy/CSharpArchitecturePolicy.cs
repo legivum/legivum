@@ -51,8 +51,9 @@ public static class CSharpArchitecturePolicy
         ICollection<ArchitectureViolation> violations)
     {
         bool isHost = source.Path.StartsWith("src/Legivum.Host/", StringComparison.Ordinal);
+        bool isManagement = source.Path.StartsWith("src/Legivum.Management/", StringComparison.Ordinal);
         bool isMigrator = source.Path.StartsWith("src/Legivum.Migrator/", StringComparison.Ordinal);
-        if (!isHost && !isMigrator)
+        if (!isHost && !isManagement && !isMigrator)
         {
             return;
         }

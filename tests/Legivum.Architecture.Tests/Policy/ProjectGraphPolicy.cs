@@ -14,7 +14,7 @@ public static class ProjectGraphPolicy
                 violations.Add(new ArchitectureViolation(
                     RuleIds.ProjectDependencyDirection,
                     project.Path,
-                    "Production project is outside the recognized Host, Migrator, BuildingBlocks, or Modules boundaries."));
+                    "Production project is outside the recognized Host, Management, Migrator, BuildingBlocks, or Modules boundaries."));
                 continue;
             }
 
@@ -41,7 +41,8 @@ public static class ProjectGraphPolicy
         {
             ProjectKind.BuildingBlocks => false,
             ProjectKind.Module => target is ProjectKind.BuildingBlocks or ProjectKind.Module,
-            ProjectKind.Host or ProjectKind.Migrator => target is ProjectKind.BuildingBlocks or ProjectKind.Module,
+            ProjectKind.Host or ProjectKind.Management or ProjectKind.Migrator =>
+                target is ProjectKind.BuildingBlocks or ProjectKind.Module,
             _ => false,
         };
     }
@@ -60,6 +61,10 @@ public static class ProjectGraphPolicy
         if (normalized.StartsWith("src/Legivum.Migrator/", StringComparison.Ordinal))
         {
             return ProjectKind.Migrator;
+        }
+        if (normalized.StartsWith("src/Legivum.Management/", StringComparison.Ordinal))
+        {
+            return ProjectKind.Management;
         }
         if (normalized.StartsWith("src/Modules/", StringComparison.Ordinal))
         {
@@ -125,6 +130,7 @@ public static class ProjectGraphPolicy
         Unknown,
         BuildingBlocks,
         Host,
+        Management,
         Migrator,
         Module,
     }

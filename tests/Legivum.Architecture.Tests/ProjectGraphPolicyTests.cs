@@ -17,6 +17,23 @@ public sealed class ProjectGraphPolicyTests
     }
 
     [Fact]
+    public void ProjectGraph_WhenManagementReferencesModule_AllowsDependency()
+    {
+        ProjectGraph graph = ProjectGraph.Create(
+            ("src/BuildingBlocks/Legivum.BuildingBlocks.csproj", Array.Empty<string>()),
+            ("src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj", ["src/BuildingBlocks/Legivum.BuildingBlocks.csproj"]),
+            ("src/Legivum.Management/Legivum.Management.csproj",
+            [
+                "src/BuildingBlocks/Legivum.BuildingBlocks.csproj",
+                "src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj",
+            ]));
+
+        IReadOnlyList<ArchitectureViolation> violations = ProjectGraphPolicy.Evaluate(graph);
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void ProjectGraph_WhenBuildingBlocksReferencesModule_ReportsDependencyDirection()
     {
         ProjectGraph graph = ProjectGraph.Create(
