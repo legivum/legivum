@@ -14,6 +14,16 @@ export const MAX_TRIVY_DATABASE_AGE_MS = 24 * 60 * 60 * 1000;
 export const ACTIONLINT_IMAGE =
   "rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9";
 
+// Regex-based scanning of raw workflow YAML repeatedly proved bypassable — a
+// quoted job key, a flow-mapping `permissions: {contents: write}`, and a
+// forbidden tool with no trailing whitespace each defeated the line-oriented
+// checks in turn, because the whole class of syntax variation is exactly what
+// a real parser normalizes away. yq converts a workflow to JSON inside this
+// pinned, network-isolated container, and the security policy in
+// `workflow.mjs` then runs against the real parsed structure instead of text.
+export const YQ_IMAGE =
+  "mikefarah/yq:4.53.3@sha256:11a1f0b604b13dbbdc662260d8db6f644b22d8553122a25c1b5b2e8713ca6977";
+
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const MAX_CAPTURE_BYTES = 1024 * 1024;
 const PROJECT_NAME_MAX_LENGTH = 63;

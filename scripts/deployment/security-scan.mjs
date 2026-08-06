@@ -71,8 +71,15 @@ import {
   requireStepSuccess,
   selectUnpublishedEvidencePaths,
   stagedSummary,
+  createWorkflowJsonArguments,
   createWorkflowLintArguments,
 } from "./security.mjs";
+import {
+  evaluateAggregateJob,
+  evaluateManifestCorrespondence,
+  evaluateToolchainDerivation,
+  evaluateWorkflowPolicy,
+} from "./workflow.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "../..");
@@ -171,6 +178,91 @@ async function lintWorkflows(workspaceDir, containerNames) {
       `A GitHub Actions workflow failed grammar validation.${
         findings.length > 0 ? `\n${findings}` : ""
       }`,
+    );
+  }
+
+  // Grammar alone does not enforce this repository's security policy — actionlint
+  // has no opinion on write scopes, action pinning, or which tools a step may
+  // invoke. Every file that parsed cleanly is now converted to real, structured
+  // JSON and audited against that policy, which is what closes the class of
+  // regex bypass a line-oriented check kept losing to.
+  await auditWorkflowPolicy(workspaceDir, workflowFiles, containerNames);
+}
+
+async function auditWorkflowPolicy(workspaceDir, workflowFiles, containerNames) {
+  const violations = [];
+  const parsed = new Map();
+
+  for (const file of workflowFiles) {
+    const containerName = uniqueScannerName("yq");
+    containerNames.push(containerName);
+    const result = await docker(
+      createWorkflowJsonArguments({
+        containerName,
+        workspaceDir,
+        workflowFile: file,
+        user: scannerUser(),
+      }),
+      { allowFailure: true },
+    );
+    if (result.exitCode !== 0) {
+      throw new DeploymentContractError(
+        `The workflow parser could not convert ${file} to JSON.`,
+      );
+    }
+    let document;
+    try {
+      document = JSON.parse(result.stdout);
+    } catch {
+      throw new DeploymentContractError(
+        `The workflow parser produced unreadable output for ${file}.`,
+      );
+    }
+    parsed.set(file, document);
+    violations.push(
+      ...evaluateWorkflowPolicy(document, { fileName: path.basename(file) })
+        .violations,
+    );
+  }
+
+  // The ci.yml-specific contract — the aggregate job shape, its correspondence
+  // with this package's own required-gate manifest, and toolchain derivation —
+  // only makes sense for the one workflow that carries the `required` check.
+  const ciWorkflow = parsed.get(".github/workflows/ci.yml");
+  if (ciWorkflow !== undefined) {
+    violations.push(...evaluateAggregateJob(ciWorkflow).violations);
+
+    const manifest = JSON.parse(
+      await readFile(
+        path.join(workspaceDir, ".legivum", "verification", "M0-CI-001.json"),
+        "utf8",
+      ),
+    );
+    violations.push(
+      ...evaluateManifestCorrespondence(ciWorkflow, manifest).violations,
+    );
+
+    const globalJson = JSON.parse(
+      await readFile(path.join(workspaceDir, "global.json"), "utf8"),
+    );
+    const packageManifest = JSON.parse(
+      await readFile(path.join(workspaceDir, "package.json"), "utf8"),
+    );
+    violations.push(
+      ...evaluateToolchainDerivation(ciWorkflow, {
+        restatedVersions: [
+          globalJson.sdk.version,
+          packageManifest.engines.node,
+          packageManifest.engines.pnpm,
+        ],
+      }).violations,
+    );
+  }
+
+  if (violations.length > 0) {
+    const findings = violations.slice(0, 20).join("\n").slice(0, 4096);
+    throw new DeploymentContractError(
+      `A GitHub Actions workflow violates security policy.\n${findings}`,
     );
   }
 }

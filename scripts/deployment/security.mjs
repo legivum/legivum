@@ -12,6 +12,7 @@ import {
   DeploymentContractError,
   ACTIONLINT_IMAGE,
   TRIVY_IMAGE,
+  YQ_IMAGE,
   safeFailureMessage,
 } from "./contract.mjs";
 
@@ -245,6 +246,64 @@ export function createWorkflowLintArguments({
     "-pyflakes=",
     "-no-color",
     ...workflowFiles,
+  );
+  return args;
+}
+
+// Converts one workflow file to JSON via a real, sandboxed YAML parser: no
+// network, no writable root, no Docker socket, a non-root user, and a
+// read-only workspace mount, since the tool only needs to read one file.
+// Output goes to stdout, which the caller captures and parses.
+export function createWorkflowJsonArguments({
+  containerName,
+  workspaceDir,
+  workflowFile,
+  user,
+}) {
+  if (
+    typeof containerName !== "string" ||
+    !CONTAINER_NAME_PATTERN.test(containerName)
+  ) {
+    throw new DeploymentContractError(
+      "A safe, unique workflow parser container name is required.",
+    );
+  }
+  if (typeof workspaceDir !== "string" || !path.isAbsolute(workspaceDir)) {
+    throw new DeploymentContractError(
+      "The workflow parser workspace must be an absolute path.",
+    );
+  }
+  if (
+    typeof workflowFile !== "string" ||
+    !WORKFLOW_FILE_PATTERN.test(workflowFile)
+  ) {
+    throw new DeploymentContractError(
+      "The workflow parser requires one explicit repository-relative workflow file.",
+    );
+  }
+
+  const args = ["run", "--rm", "--name", containerName];
+  if (user !== undefined) {
+    if (typeof user !== "string" || !USER_PATTERN.test(user)) {
+      throw new DeploymentContractError(
+        "The workflow parser user must be a numeric uid:gid.",
+      );
+    }
+    args.push("--user", user);
+  }
+  args.push(
+    "--network",
+    "none",
+    "--read-only",
+    "--volume",
+    `${workspaceDir}:/repo:ro`,
+    "--workdir",
+    "/repo",
+    YQ_IMAGE,
+    "-o=json",
+    "eval",
+    ".",
+    workflowFile,
   );
   return args;
 }
