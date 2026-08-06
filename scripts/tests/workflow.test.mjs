@@ -212,6 +212,23 @@ test("manifest correspondence counts only effective exact run steps", async () =
   assert.ok(
     result.violations.some((violation) => violation.includes("test-security")),
   );
+
+  const incompleteManifest = {
+    ...manifest,
+    requiredCommands: manifest.requiredCommands.filter(
+      (command) => command !== "test-security",
+    ),
+  };
+  const incompleteResult = evaluateManifestCorrespondence(
+    await parseWithRealYq(repositoryRoot, workflowPath),
+    incompleteManifest,
+  );
+  assert.equal(incompleteResult.ok, false);
+  assert.ok(
+    incompleteResult.violations.some((violation) =>
+      violation.includes("test-security"),
+    ),
+  );
 });
 
 test("toolchain versions are derived from repository pins", async () => {

@@ -458,12 +458,20 @@ export function evaluateManifestCorrespondence(workflow, manifest) {
   const missing = manifest.requiredCommands.filter(
     (command) => !invoked.has(command),
   );
+  const required = new Set(manifest.requiredCommands);
+  const unexpected = [...invoked].filter((command) => !required.has(command));
   return {
-    ok: missing.length === 0,
-    violations: missing.map(
-      (command) =>
-        `every manifest-required command must be an effective gate; missing ${command}`,
-    ),
+    ok: missing.length === 0 && unexpected.length === 0,
+    violations: [
+      ...missing.map(
+        (command) =>
+          `every manifest-required command must be an effective gate; missing ${command}`,
+      ),
+      ...unexpected.map(
+        (command) =>
+          `every effective gate must be manifest-required; missing ${command}`,
+      ),
+    ],
   };
 }
 
