@@ -24,6 +24,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/setup/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Check whether first administrator setup is required
+     * @description Returns only whether the instance still needs its first administrator.
+     */
+    get: operations["getSetupStatus"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/setup/complete": {
     parameters: {
       query?: never;
@@ -146,6 +166,9 @@ export interface components {
       username: string;
       password: string;
     };
+    SetupStatusResponse: {
+      setupRequired: boolean;
+    };
   };
   responses: never;
   parameters: never;
@@ -180,6 +203,35 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["ApiProblemDetails"];
+        };
+      };
+    };
+  };
+  getSetupStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupStatusResponse"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
         };
       };
     };

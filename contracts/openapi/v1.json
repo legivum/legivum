@@ -41,6 +41,36 @@
         }
       }
     },
+    "/api/v1/setup/status": {
+      "get": {
+        "tags": ["Identity"],
+        "summary": "Check whether first administrator setup is required",
+        "description": "Returns only whether the instance still needs its first administrator.",
+        "operationId": "getSetupStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatusResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/setup/complete": {
       "post": {
         "tags": ["Identity"],
@@ -324,6 +354,15 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "SetupStatusResponse": {
+        "required": ["setupRequired"],
+        "type": "object",
+        "properties": {
+          "setupRequired": {
+            "type": "boolean"
           }
         }
       }

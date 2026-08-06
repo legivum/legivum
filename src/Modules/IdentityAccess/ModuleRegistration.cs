@@ -1,9 +1,11 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Domain;
+using Legivum.Modules.IdentityAccess.Endpoints;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
+using Legivum.Modules.IdentityAccess.Features.SetupState;
 using Legivum.Modules.IdentityAccess.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -40,6 +42,7 @@ public static class ModuleRegistration
         services.AddSingleton<PasswordVerificationSentinel>();
         services.AddSingleton<LoginAbuseGuard>();
         services.AddScoped<ISetupLinkIssuer, SetupLinkIssuer>();
+        services.AddScoped<SetupStatusService>();
         services.AddScoped<SetupCompletionService>();
         services.AddScoped<LoginService>();
         services.AddScoped<SessionService>();

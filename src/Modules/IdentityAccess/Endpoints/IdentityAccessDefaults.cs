@@ -1,4 +1,4 @@
-namespace Legivum.Modules.IdentityAccess;
+namespace Legivum.Modules.IdentityAccess.Endpoints;
 
 internal static class IdentityAccessDefaults
 {

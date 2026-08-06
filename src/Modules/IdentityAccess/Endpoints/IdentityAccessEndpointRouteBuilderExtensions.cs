@@ -1,6 +1,7 @@
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
+using Legivum.Modules.IdentityAccess.Features.SetupState;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -16,6 +17,14 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
         this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapGet("/api/v1/setup/status", GetSetupStatusAsync)
+            .WithName("getSetupStatus")
+            .WithSummary("Check whether first administrator setup is required")
+            .WithDescription(
+                "Returns only whether the instance still needs its first administrator.")
+            .WithTags("Identity")
+            .Produces<SetupStatusResponse>()
+            .Produces<IdentityAccessProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json");
         endpoints.MapPost("/api/v1/setup/complete", CompleteSetupAsync)
             .WithName("completeInstanceSetup")
             .WithSummary("Complete first administrator setup")
@@ -45,6 +54,16 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             .Produces(StatusCodes.Status204NoContent)
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json");
         return endpoints;
+    }
+
+    private static async Task<Ok<SetupStatusResponse>> GetSetupStatusAsync(
+        HttpContext context,
+        [FromServices] SetupStatusService service,
+        CancellationToken cancellationToken)
+    {
+        SetNoStore(context);
+        bool setupRequired = await service.IsSetupRequiredAsync(cancellationToken);
+        return TypedResults.Ok(new SetupStatusResponse(setupRequired));
     }
 
     private static async Task<Results<Ok<CompleteSetupResponse>, ProblemHttpResult>> CompleteSetupAsync(
