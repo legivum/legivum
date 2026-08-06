@@ -57,12 +57,16 @@ export default defineConfig({
         ],
         test: {
           name: "storybook",
+          // Story files run in parallel browser contexts; Playwright's trace
+          // writer intermittently races when several finalize at once
+          // ("tracing.stopChunk: file data stream has unexpected number of
+          // bytes"). Stories are deterministic and locally reproducible, so the
+          // failure diagnostic is not worth the flake here.
           browser: {
             enabled: true,
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            trace: "retain-on-failure",
           },
         },
       },

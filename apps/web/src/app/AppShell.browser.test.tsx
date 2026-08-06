@@ -5,6 +5,12 @@ import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import { createAppI18n } from "../shared/i18n/i18n";
+import { apiWorker } from "../test/mocks/apiWorker";
+import {
+  authenticatedMe,
+  setupStatus,
+  unauthenticatedMe,
+} from "../test/mocks/identityHandlers";
 import { appRoutes } from "./router";
 
 afterEach(() => {
@@ -35,23 +41,25 @@ async function renderApplication(path = "/", storedLanguage?: "en" | "tr") {
 }
 
 describe("application shell", () => {
-  it("renders the lazy home route in English by default", async () => {
+  it("renders the signed-in shell in English by default", async () => {
+    apiWorker.use(authenticatedMe(), setupStatus(false));
     await renderApplication();
 
     expect(window.navigator.userAgent).not.toContain("jsdom");
     expect(
       await screen.findByRole("heading", { name: /keep the books/i }),
     ).toBeVisible();
-    expect(screen.getByText("Private by default")).toBeVisible();
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeVisible();
     expect(document.documentElement).toHaveAttribute("lang", "en");
   });
 
   it("changes and persists the selected language", async () => {
+    apiWorker.use(authenticatedMe(), setupStatus(false));
     await renderApplication();
 
+    await screen.findByRole("heading", { name: /keep the books/i });
     await userEvent.selectOptions(
-      await screen.findByRole("combobox", { name: "Language" }),
+      screen.getByRole("combobox", { name: "Language" }),
       "tr",
     );
 
@@ -63,6 +71,7 @@ describe("application shell", () => {
   });
 
   it("renders the localized not-found route", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false));
     await renderApplication("/missing-page", "tr");
 
     expect(
