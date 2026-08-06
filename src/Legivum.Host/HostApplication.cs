@@ -3,6 +3,7 @@ using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.IdentityAccess.Endpoints;
 using Microsoft.OpenApi;
 using OpenTelemetry;
 
@@ -45,6 +46,7 @@ internal static class HostApplication
         app.MapLegivumSpaFallback(app.Environment);
         app.UseStatusCodePages();
         app.MapApiContract();
+        app.MapIdentityAccessEndpoints();
         return app;
     }
 }

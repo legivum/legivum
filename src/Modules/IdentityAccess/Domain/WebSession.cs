@@ -25,4 +25,40 @@ internal sealed class WebSession
     internal DateTimeOffset AbsoluteExpiresAt { get; private set; }
 
     internal DateTimeOffset? RevokedAt { get; private set; }
+
+    internal static WebSession Create(
+        Guid accountId,
+        byte[] tokenHash,
+        short tokenVersion,
+        DateTimeOffset now,
+        DateTimeOffset idleExpiresAt,
+        DateTimeOffset absoluteExpiresAt)
+    {
+        ArgumentNullException.ThrowIfNull(tokenHash);
+        if (accountId == Guid.Empty || tokenHash.Length != 32 || tokenVersion <= 0)
+        {
+            throw new ArgumentException("Session identity is invalid.");
+        }
+        if (now.Offset != TimeSpan.Zero ||
+            idleExpiresAt.Offset != TimeSpan.Zero ||
+            absoluteExpiresAt.Offset != TimeSpan.Zero ||
+            now >= idleExpiresAt ||
+            idleExpiresAt > absoluteExpiresAt)
+        {
+            throw new ArgumentException("Session expiry is invalid.");
+        }
+
+        return new WebSession
+        {
+            Id = Guid.CreateVersion7(),
+            AccountId = accountId,
+            TokenHash = [.. tokenHash],
+            TokenVersion = tokenVersion,
+            DeviceLabel = "Web",
+            CreatedAt = now,
+            LastSeenAt = now,
+            IdleExpiresAt = idleExpiresAt,
+            AbsoluteExpiresAt = absoluteExpiresAt,
+        };
+    }
 }

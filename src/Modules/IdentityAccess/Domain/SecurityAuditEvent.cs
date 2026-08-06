@@ -18,6 +18,21 @@ internal sealed class SecurityAuditEvent
         CorrelationId = Guid.CreateVersion7();
     }
 
+    private SecurityAuditEvent(
+        Guid accountId,
+        Guid sessionId,
+        DateTimeOffset occurredAt)
+    {
+        Id = Guid.CreateVersion7();
+        Event = "InstanceSetupCompleted";
+        Outcome = "Succeeded";
+        Reason = "FirstAdministratorCreated";
+        ActorAccountId = accountId;
+        SessionId = sessionId;
+        OccurredAt = occurredAt;
+        CorrelationId = Guid.CreateVersion7();
+    }
+
     internal Guid Id { get; private set; }
 
     internal string Event { get; private set; } = string.Empty;
@@ -48,5 +63,18 @@ internal sealed class SecurityAuditEvent
         return new SecurityAuditEvent(
             rotated ? "Rotated" : "Created",
             occurredAt);
+    }
+
+    internal static SecurityAuditEvent SetupCompleted(
+        Guid accountId,
+        Guid sessionId,
+        DateTimeOffset occurredAt)
+    {
+        if (accountId == Guid.Empty || sessionId == Guid.Empty || occurredAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Setup audit metadata is invalid.");
+        }
+
+        return new SecurityAuditEvent(accountId, sessionId, occurredAt);
     }
 }

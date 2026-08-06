@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Legivum.Modules.IdentityAccess.Domain;
 
 internal sealed class InstanceSetup
@@ -51,6 +53,43 @@ internal sealed class InstanceSetup
         CredentialVersion = credentialVersion;
         CredentialExpiresAt = expiresAt;
         Generation = checked(Generation + 1);
+    }
+
+    internal bool CanConsume(
+        short credentialVersion,
+        ReadOnlySpan<byte> credentialHash,
+        DateTimeOffset now)
+    {
+        if (now.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Timestamp must use UTC.", nameof(now));
+        }
+
+        return Status == SetupStatus.Pending &&
+            CredentialVersion == credentialVersion &&
+            CredentialExpiresAt > now &&
+            CredentialHash is { Length: 32 } storedHash &&
+            credentialHash.Length == storedHash.Length &&
+            CryptographicOperations.FixedTimeEquals(storedHash, credentialHash);
+    }
+
+    internal void Complete(Guid administratorId, DateTimeOffset now)
+    {
+        if (administratorId == Guid.Empty || now.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Setup completion metadata is invalid.");
+        }
+        if (Status != SetupStatus.Pending)
+        {
+            throw new InvalidOperationException("Instance setup is already complete.");
+        }
+
+        Status = SetupStatus.Completed;
+        CredentialHash = null;
+        CredentialVersion = null;
+        CredentialExpiresAt = null;
+        CompletedAt = now;
+        CompletedByAccountId = administratorId;
     }
 }
 

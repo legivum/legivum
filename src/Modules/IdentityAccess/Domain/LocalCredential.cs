@@ -17,4 +17,33 @@ internal sealed class LocalCredential
     internal DateTimeOffset CreatedAt { get; private set; }
 
     internal DateTimeOffset UpdatedAt { get; private set; }
+
+    internal static LocalCredential Create(
+        Guid accountId,
+        string passwordHash,
+        DateTimeOffset now)
+    {
+        if (accountId == Guid.Empty)
+        {
+            throw new ArgumentException("Account ID is required.", nameof(accountId));
+        }
+        if (string.IsNullOrWhiteSpace(passwordHash))
+        {
+            throw new ArgumentException("Password hash is required.", nameof(passwordHash));
+        }
+        if (now.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Timestamp must use UTC.", nameof(now));
+        }
+
+        return new LocalCredential
+        {
+            AccountId = accountId,
+            PasswordHash = passwordHash,
+            HashAlgorithm = "AspNetIdentityV3-PBKDF2-SHA512",
+            HashVersion = 1,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
 }
