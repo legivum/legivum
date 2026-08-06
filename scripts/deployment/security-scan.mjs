@@ -73,13 +73,10 @@ import {
   stagedSummary,
   createWorkflowJsonArguments,
   createWorkflowLintArguments,
+  createWorkflowSecurityArguments,
+  assertCleanWorkflowSecurityResult,
 } from "./security.mjs";
-import {
-  evaluateAggregateJob,
-  evaluateManifestCorrespondence,
-  evaluateToolchainDerivation,
-  evaluateWorkflowPolicy,
-} from "./workflow.mjs";
+import { evaluateWorkflowCollection } from "./workflow.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "../..");
@@ -141,7 +138,9 @@ function scannerUser() {
 async function lintWorkflows(workspaceDir, containerNames) {
   // Enumerated explicitly and sorted so the invocation is deterministic and no
   // workflow can escape the gate by not being auto-discovered.
-  const entries = await readdir(path.join(workspaceDir, ".github", "workflows"));
+  const entries = await readdir(
+    path.join(workspaceDir, ".github", "workflows"),
+  );
   const workflowFiles = entries
     .filter((entry) => /\.ya?ml$/.test(entry))
     .sort()
@@ -181,15 +180,30 @@ async function lintWorkflows(workspaceDir, containerNames) {
     );
   }
 
-  // Grammar alone does not enforce this repository's security policy — actionlint
-  // has no opinion on write scopes, action pinning, or which tools a step may
-  // invoke. Every file that parsed cleanly is now converted to real, structured
-  // JSON and audited against that policy, which is what closes the class of
-  // regex bypass a line-oriented check kept losing to.
+  const securityContainerName = uniqueScannerName("zizmor");
+  containerNames.push(securityContainerName);
+  const securityResult = await docker(
+    createWorkflowSecurityArguments({
+      containerName: securityContainerName,
+      workspaceDir,
+      user: scannerUser(),
+      workflowFiles,
+    }),
+    { allowFailure: true },
+  );
+  assertCleanWorkflowSecurityResult(securityResult);
+
+  // Zizmor owns generic Actions security. The parsed policy below owns only the
+  // exact Legivum workflow contract and therefore stays default-deny without
+  // trying to reproduce a general-purpose scanner.
   await auditWorkflowPolicy(workspaceDir, workflowFiles, containerNames);
 }
 
-async function auditWorkflowPolicy(workspaceDir, workflowFiles, containerNames) {
+async function auditWorkflowPolicy(
+  workspaceDir,
+  workflowFiles,
+  containerNames,
+) {
   const violations = [];
   const parsed = new Map();
 
@@ -219,45 +233,30 @@ async function auditWorkflowPolicy(workspaceDir, workflowFiles, containerNames) 
       );
     }
     parsed.set(file, document);
-    violations.push(
-      ...evaluateWorkflowPolicy(document, { fileName: path.basename(file) })
-        .violations,
-    );
   }
 
-  // The ci.yml-specific contract — the aggregate job shape, its correspondence
-  // with this package's own required-gate manifest, and toolchain derivation —
-  // only makes sense for the one workflow that carries the `required` check.
-  const ciWorkflow = parsed.get(".github/workflows/ci.yml");
-  if (ciWorkflow !== undefined) {
-    violations.push(...evaluateAggregateJob(ciWorkflow).violations);
-
-    const manifest = JSON.parse(
-      await readFile(
-        path.join(workspaceDir, ".legivum", "verification", "M0-CI-001.json"),
-        "utf8",
-      ),
-    );
-    violations.push(
-      ...evaluateManifestCorrespondence(ciWorkflow, manifest).violations,
-    );
-
-    const globalJson = JSON.parse(
-      await readFile(path.join(workspaceDir, "global.json"), "utf8"),
-    );
-    const packageManifest = JSON.parse(
-      await readFile(path.join(workspaceDir, "package.json"), "utf8"),
-    );
-    violations.push(
-      ...evaluateToolchainDerivation(ciWorkflow, {
-        restatedVersions: [
-          globalJson.sdk.version,
-          packageManifest.engines.node,
-          packageManifest.engines.pnpm,
-        ],
-      }).violations,
-    );
-  }
+  const manifest = JSON.parse(
+    await readFile(
+      path.join(workspaceDir, ".legivum", "verification", "M0-CI-001.json"),
+      "utf8",
+    ),
+  );
+  const globalJson = JSON.parse(
+    await readFile(path.join(workspaceDir, "global.json"), "utf8"),
+  );
+  const packageManifest = JSON.parse(
+    await readFile(path.join(workspaceDir, "package.json"), "utf8"),
+  );
+  violations.push(
+    ...evaluateWorkflowCollection(parsed, {
+      manifest,
+      restatedVersions: [
+        globalJson.sdk.version,
+        packageManifest.engines.node,
+        packageManifest.engines.pnpm,
+      ],
+    }).violations,
+  );
 
   if (violations.length > 0) {
     const findings = violations.slice(0, 20).join("\n").slice(0, 4096);

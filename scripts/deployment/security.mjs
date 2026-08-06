@@ -13,6 +13,7 @@ import {
   ACTIONLINT_IMAGE,
   TRIVY_IMAGE,
   YQ_IMAGE,
+  ZIZMOR_IMAGE,
   safeFailureMessage,
 } from "./contract.mjs";
 
@@ -308,6 +309,122 @@ export function createWorkflowJsonArguments({
   return args;
 }
 
+// Runs the official GitHub Actions security scanner over the explicitly
+// enumerated workflow set. Collection is strict, configuration and inline
+// ignores are disabled, and offline is enforced both by the CLI and Docker's
+// network namespace. The workspace is read-only and the container receives no
+// capabilities or Docker socket.
+export function createWorkflowSecurityArguments({
+  containerName,
+  workspaceDir,
+  user,
+  workflowFiles,
+}) {
+  if (
+    typeof containerName !== "string" ||
+    !CONTAINER_NAME_PATTERN.test(containerName)
+  ) {
+    throw new DeploymentContractError(
+      "A safe, unique workflow security container name is required.",
+    );
+  }
+  if (typeof workspaceDir !== "string" || !path.isAbsolute(workspaceDir)) {
+    throw new DeploymentContractError(
+      "The workflow security workspace must be an absolute path.",
+    );
+  }
+  if (
+    !Array.isArray(workflowFiles) ||
+    workflowFiles.length === 0 ||
+    workflowFiles.some((file) => !WORKFLOW_FILE_PATTERN.test(file))
+  ) {
+    throw new DeploymentContractError(
+      "Workflow security analysis requires explicit repository-relative workflow files.",
+    );
+  }
+
+  const args = [
+    "run",
+    "--rm",
+    "--name",
+    containerName,
+    "--network",
+    "none",
+    "--read-only",
+    "--security-opt",
+    "no-new-privileges",
+    "--cap-drop",
+    "ALL",
+  ];
+  if (user !== undefined) {
+    if (typeof user !== "string" || !USER_PATTERN.test(user)) {
+      throw new DeploymentContractError(
+        "The workflow security user must be a numeric uid:gid.",
+      );
+    }
+    args.push("--user", user);
+  }
+  args.push(
+    "--volume",
+    `${workspaceDir}:/repo:ro`,
+    "--workdir",
+    "/repo",
+    ZIZMOR_IMAGE,
+    "--offline",
+    "--strict-collection",
+    "--collect",
+    "workflows",
+    "--no-config",
+    "--no-ignores",
+    "--format",
+    "json",
+    "--no-progress",
+    "--color",
+    "never",
+    ...workflowFiles,
+  );
+  return args;
+}
+
+export function assertCleanWorkflowSecurityResult(result) {
+  if (
+    result === null ||
+    typeof result !== "object" ||
+    !Number.isInteger(result.exitCode) ||
+    typeof result.stdout !== "string"
+  ) {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis returned an invalid result.",
+    );
+  }
+  if (Buffer.byteLength(result.stdout, "utf8") > 4 * 1024 * 1024) {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis output exceeded its size bound.",
+    );
+  }
+  let findings;
+  try {
+    findings = JSON.parse(result.stdout);
+  } catch {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis returned unreadable output.",
+    );
+  }
+  if (!Array.isArray(findings)) {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis returned an invalid report.",
+    );
+  }
+  if (result.exitCode !== 0 || findings.length > 0) {
+    // Finding content can carry repository paths or attacker-controlled YAML.
+    // Keep it out of terminal errors and verification artifacts.
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis found policy violations.",
+    );
+  }
+  return true;
+}
+
 export function createScannerRunArguments({
   containerName,
   cacheDir,
@@ -417,7 +534,11 @@ export function parseTrivyReport(raw, { maxBytes = MAX_REPORT_BYTES } = {}) {
     );
   }
   const normalized = (results ?? []).map((result) => {
-    if (result === null || typeof result !== "object" || Array.isArray(result)) {
+    if (
+      result === null ||
+      typeof result !== "object" ||
+      Array.isArray(result)
+    ) {
       throw new DeploymentContractError("A Trivy result entry is malformed.");
     }
     return {
@@ -568,13 +689,20 @@ export function parseNulSeparated(raw) {
 // content). Ignored/generated/local data never appears because it is in neither
 // git list. Paths that escape the workspace are rejected so a hostile entry
 // cannot be copied outside the isolated tree.
-export function computeEffectiveWorkspaceFiles({ tracked, deleted, untracked }) {
+export function computeEffectiveWorkspaceFiles({
+  tracked,
+  deleted,
+  untracked,
+}) {
   for (const [name, list] of [
     ["tracked", tracked],
     ["deleted", deleted],
     ["untracked", untracked],
   ]) {
-    if (!Array.isArray(list) || list.some((value) => typeof value !== "string")) {
+    if (
+      !Array.isArray(list) ||
+      list.some((value) => typeof value !== "string")
+    ) {
       throw new DeploymentContractError(
         `The ${name} file list must be an array of strings.`,
       );
@@ -626,11 +754,7 @@ export function summarizeStepFailure(operation, result) {
 // Fails closed on a non-zero preparation step: a failed git/tar invocation is an
 // error, never an inferred-empty (and therefore vacuously clean) workspace.
 export function requireStepSuccess(result, operation) {
-  if (
-    result === null ||
-    typeof result !== "object" ||
-    result.exitCode !== 0
-  ) {
+  if (result === null || typeof result !== "object" || result.exitCode !== 0) {
     throw new DeploymentContractError(summarizeStepFailure(operation, result));
   }
   return result;
@@ -654,7 +778,10 @@ export function buildDatabaseEvidence({
   if (typeof databaseSource !== "string" || databaseSource.length === 0) {
     throw new DeploymentContractError("The database source is required.");
   }
-  if (typeof databaseSha256 !== "string" || !SHA256_PATTERN.test(databaseSha256)) {
+  if (
+    typeof databaseSha256 !== "string" ||
+    !SHA256_PATTERN.test(databaseSha256)
+  ) {
     throw new DeploymentContractError(
       "The database content digest must be a SHA-256 hex string.",
     );
@@ -665,7 +792,9 @@ export function buildDatabaseEvidence({
     ["scanCompletedAt", scanCompletedAt],
   ]) {
     if (typeof value !== "string" || !ISO_TIMESTAMP.test(value)) {
-      throw new DeploymentContractError(`A valid ${name} timestamp is required.`);
+      throw new DeploymentContractError(
+        `A valid ${name} timestamp is required.`,
+      );
     }
   }
   if (!Number.isInteger(databaseAgeMs) || databaseAgeMs < 0) {

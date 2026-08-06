@@ -1,121 +1,118 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { DeploymentContractError } from "./contract.mjs";
 
-// Pure GitHub Actions workflow policy, operating on an already-parsed document
-// (the JSON `yq` produces from real YAML) rather than on raw text. A prior,
-// line-oriented version of these checks was bypassed three times in review by
-// syntax this class of parser cannot see past: a quoted job key, a
-// flow-mapping `permissions: {contents: write}`, and a forbidden tool with no
-// trailing whitespace before end-of-line. None of those constructs exist once
-// real YAML has been parsed — a quoted key and an unquoted key become the same
-// object property, a flow mapping and a block mapping become the same nested
-// object — so operating on the parsed structure closes that class rather than
-// the three reported instances of it.
-//
-// A separate round found a second class the parser rewrite did not touch,
-// because it was never a YAML-syntax problem: the canonical-surface check
-// matched a *prefix* of a run line rather than the whole line, so
-// `./scripts/legivum lint && curl … | python3 -` passed, and the
-// orchestration exemption was keyed to a job *name* rather than a specific
-// (file, job) pair, so a decoy job named "required" in any workflow file
-// inherited it. Both are closed below by matching the entire line against an
-// explicit command allowlist and by scoping the exemption to the one job it
-// actually describes.
-
-// The canonical workflow file, and the single job in it that only evaluates
-// ${{ needs.*.result }} in shell and runs no gate of its own. Exemption from
-// the canonical-surface requirement is keyed to this exact (file, job) pair —
-// not to the job name alone — so a decoy job named "required" in some other
-// workflow file cannot inherit it. A second review round demonstrated exactly
-// that decoy, and a live PoC confirmed it passed with zero violations before
-// this fix.
 const CANONICAL_WORKFLOW_FILE = "ci.yml";
+const CANONICAL_WORKFLOW_PATH = ".github/workflows/ci.yml";
 const AGGREGATE_JOB_NAME = "required";
 
-export function isOrchestrationJob(fileName, jobName) {
-  return fileName === CANONICAL_WORKFLOW_FILE && jobName === AGGREGATE_JOB_NAME;
-}
+const CHECKOUT_ACTION =
+  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
+const SETUP_DOTNET_ACTION =
+  "actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68";
+const SETUP_NODE_ACTION =
+  "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020";
 
-// Provisioning is not a quality gate. Browser binaries cannot come from the
-// canonical surface, so a narrow explicit pattern is permitted; anything that
-// does not match is a silent divergence. An optional browser argument is
-// allowed so a job can install only what it actually needs.
-const SETUP_ALLOWLIST =
-  /^corepack pnpm --filter @legivum\/web exec playwright install --with-deps( [a-z]+)?$/;
-
-// Every command a non-orchestration job step may invoke, matched by whole-line
-// identity rather than a prefix. A prefix test (`line.startsWith(...)`) let
-// `./scripts/legivum lint && curl … | python3 -` through, because the line
-// still starts with the canonical prefix even though it does not consist only
-// of it; a live PoC confirmed that exact bypass before this fix. `format`,
-// `verify`, and `verify-work-item` are deliberately excluded: the first
-// rewrites the tree and the other two would recurse or accept an argument CI
-// has no reason to pass, matching the manifest's own excluded set in
-// scripts/legivum.mjs.
-const CANONICAL_COMMAND_LINE = new RegExp(
-  "^\\./scripts/legivum (" +
-    [
-      "bootstrap",
-      "format-check",
-      "lint",
-      "typecheck",
-      "test-fast",
-      "test-integration",
-      "test-architecture",
-      "test-contract",
-      "test-e2e",
-      "test-migration",
-      "test-security",
-      "test-deployment",
-      "test-performance-smoke",
-      "build-production",
-    ].join("|") +
-    ")$",
-);
-
-// Defense in depth for the one place free-form shell remains legitimate — the
-// orchestration job itself, which cannot be reduced to a single canonical
-// invocation because it evaluates aggregated results. Every non-orchestration
-// job is now closed by whole-line identity above, which no longer depends on
-// this list being exhaustive; it stays broad anyway rather than narrow, since
-// a live PoC showed the previous 14-word list missing common exfiltration
-// tools (curl, wget, python) let a command straight through.
-const FORBIDDEN_TOOLS = Object.freeze([
-  "dotnet",
-  "vitest",
-  "eslint",
-  "prettier",
-  "tsc",
-  "trivy",
-  "docker",
-  "pnpm",
-  "corepack",
-  "npm",
-  "npx",
-  "node",
-  "bash",
-  "sh",
-  "make",
-  "curl",
-  "wget",
-  "python",
-  "python3",
-  "perl",
-  "ruby",
-  "php",
-  "nc",
-  "ncat",
-  "ssh",
-  "scp",
-  "sftp",
-  "ftp",
-  "telnet",
-  "gh",
-  "aws",
-  "az",
-  "gcloud",
-  "kubectl",
-  "base64",
+const APPROVED_ACTIONS = new Map([
+  [CHECKOUT_ACTION, { "persist-credentials": false }],
+  [SETUP_DOTNET_ACTION, { "global-json-file": "global.json" }],
+  [SETUP_NODE_ACTION, { "node-version-file": ".node-version" }],
 ]);
+
+const CANONICAL_COMMANDS = new Set([
+  "bootstrap",
+  "format-check",
+  "lint",
+  "typecheck",
+  "test-fast",
+  "test-integration",
+  "test-architecture",
+  "test-contract",
+  "test-e2e",
+  "test-migration",
+  "test-security",
+  "test-deployment",
+  "test-performance-smoke",
+  "build-production",
+]);
+
+const PLAYWRIGHT_PROVISIONING = new Set([
+  "corepack pnpm --filter @legivum/web exec playwright install --with-deps",
+  "corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium",
+]);
+
+export const AGGREGATE_RESULTS_EXPRESSION = "${{ join(needs.*.result, ' ') }}";
+export const AGGREGATE_SCRIPT = `echo "gate results: \${GATE_RESULTS}"
+for result in \${GATE_RESULTS}; do
+  if [ "\${result}" != 'success' ]; then
+    echo "::error::A required gate did not succeed (\${result})."
+    exit 1
+  fi
+done
+echo "All required gates succeeded."
+`;
+
+const EXPECTED_GATE_JOBS = Object.freeze({
+  verify: {
+    timeout: 30,
+    steps: [
+      { uses: CHECKOUT_ACTION, with: { "persist-credentials": false } },
+      {
+        uses: SETUP_DOTNET_ACTION,
+        with: { "global-json-file": "global.json" },
+      },
+      {
+        uses: SETUP_NODE_ACTION,
+        with: { "node-version-file": ".node-version" },
+      },
+      { run: "./scripts/legivum bootstrap" },
+      {
+        run: "corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium",
+      },
+      { run: "./scripts/legivum format-check" },
+      { run: "./scripts/legivum lint" },
+      { run: "./scripts/legivum typecheck" },
+      { run: "./scripts/legivum test-fast" },
+      { run: "./scripts/legivum test-contract" },
+      { run: "./scripts/legivum test-architecture" },
+      { run: "./scripts/legivum test-migration" },
+      { run: "./scripts/legivum test-integration" },
+      { run: "./scripts/legivum build-production" },
+    ],
+  },
+  e2e: {
+    timeout: 30,
+    steps: [
+      { uses: CHECKOUT_ACTION, with: { "persist-credentials": false } },
+      {
+        uses: SETUP_NODE_ACTION,
+        with: { "node-version-file": ".node-version" },
+      },
+      { run: "./scripts/legivum bootstrap" },
+      {
+        run: "corepack pnpm --filter @legivum/web exec playwright install --with-deps",
+      },
+      { run: "./scripts/legivum test-e2e" },
+    ],
+  },
+  container: {
+    timeout: 45,
+    steps: [
+      { uses: CHECKOUT_ACTION, with: { "persist-credentials": false } },
+      {
+        uses: SETUP_DOTNET_ACTION,
+        with: { "global-json-file": "global.json" },
+      },
+      {
+        uses: SETUP_NODE_ACTION,
+        with: { "node-version-file": ".node-version" },
+      },
+      { run: "./scripts/legivum bootstrap" },
+      { run: "./scripts/legivum test-deployment" },
+      { run: "./scripts/legivum test-security" },
+    ],
+  },
+});
 
 function requireObject(value, message) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -124,247 +121,352 @@ function requireObject(value, message) {
   return value;
 }
 
-// Splits on shell metacharacters rather than anchoring on `\s`, so a forbidden
-// tool immediately followed by a pipe, redirect or end-of-string is still
-// found as its own token instead of being fused with the surrounding text.
-function tokenizeShellLine(line) {
-  return String(line)
-    .split(/[\s|&;()<>]+/)
-    .map((token) => token.trim())
-    .filter((token) => token.length > 0);
+function unexpectedKeys(value, allowed) {
+  return Object.keys(value).filter((key) => !allowed.has(key));
 }
 
-function runStepLines(step) {
-  if (typeof step?.run !== "string") {
-    return [];
+function exactCanonicalCommand(value) {
+  if (typeof value !== "string") {
+    return null;
   }
-  return step.run
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+  const match = /^\.\/scripts\/legivum ([a-z0-9-]+)$/.exec(value);
+  return match && CANONICAL_COMMANDS.has(match[1]) ? match[1] : null;
 }
 
-// A GitHub Actions `permissions` value is either the string "read-all" /
-// "write-all", or a mapping of scope to "read" | "write" | "none". Because
-// this runs against the parsed structure, a flow mapping and a block mapping
-// arrive as the identical JS object; there is no separate case to bypass.
-function evaluatePermissions(permissions) {
-  if (permissions === undefined) {
-    return { ok: true, reason: null };
-  }
-  if (typeof permissions === "string") {
-    if (permissions === "write-all") {
-      return {
-        ok: false,
-        reason: "permissions: write-all grants broad write access",
-      };
+export function isOrchestrationJob(fileName, jobName) {
+  return fileName === CANONICAL_WORKFLOW_FILE && jobName === AGGREGATE_JOB_NAME;
+}
+
+function evaluateEvents(events, fileName, violations) {
+  const expected = { pull_request: null, merge_group: null };
+  if (!isDeepStrictEqual(events, expected)) {
+    const pullRequest =
+      events !== null && typeof events === "object" && !Array.isArray(events)
+        ? events.pull_request
+        : undefined;
+    if (
+      pullRequest !== null &&
+      typeof pullRequest === "object" &&
+      !Array.isArray(pullRequest)
+    ) {
+      for (const filter of ["paths", "paths-ignore"]) {
+        if (Object.hasOwn(pullRequest, filter)) {
+          violations.push(
+            `${fileName}: pull_request ${filter} can suppress the required check`,
+          );
+        }
+      }
     }
-    return { ok: true, reason: null };
+    violations.push(
+      `${fileName}: events must be exactly pull_request and merge_group without filters`,
+    );
   }
-  const scopes = requireObject(
-    permissions,
-    "A permissions block must be a mapping or a known shorthand.",
-  );
-  const writes = Object.entries(scopes).filter(([, value]) => value === "write");
-  if (writes.length > 0) {
-    return {
-      ok: false,
-      reason: `write scope requested: ${writes.map(([key]) => key).join(", ")}`,
-    };
-  }
-  return { ok: true, reason: null };
 }
 
-function normalizeEvents(onValue, fileName) {
-  if (onValue === null || onValue === undefined) {
-    return [];
+function evaluateActionStep(step, context, violations) {
+  const unexpected = unexpectedKeys(step, new Set(["name", "uses", "with"]));
+  if (unexpected.length > 0) {
+    violations.push(
+      `${context}: action step has unapproved fields: ${unexpected.join(", ")}`,
+    );
   }
-  if (typeof onValue === "string") {
-    return [onValue];
+  if (!APPROVED_ACTIONS.has(step.uses)) {
+    violations.push(`${context}: uses must reference an exact approved action`);
+    return;
   }
-  if (Array.isArray(onValue)) {
-    return onValue;
+  if (!isDeepStrictEqual(step.with ?? {}, APPROVED_ACTIONS.get(step.uses))) {
+    violations.push(
+      `${context}: approved action inputs must match the exact contract`,
+    );
   }
-  return Object.keys(
-    requireObject(onValue, `${fileName}: 'on' must be a string, array, or mapping.`),
-  );
 }
 
-// Checks one parsed workflow document against every security-relevant rule:
-// no pull_request_target, no untrusted fork-head checkout, read-only
-// permissions at both the workflow and job level, every action pinned to a
-// commit SHA, and every non-orchestration job step confined to the canonical
-// command surface. Returns every violation found rather than stopping at the
-// first, so a real failure is fully diagnosable from one run.
+function evaluateRunStep(step, context, violations) {
+  const unexpected = unexpectedKeys(step, new Set(["name", "run"]));
+  for (const field of unexpected) {
+    if (field === "if") {
+      violations.push(`${context}: gate step if conditions are not allowed`);
+    } else if (field === "continue-on-error") {
+      violations.push(`${context}: gate step continue-on-error is not allowed`);
+    } else if (field === "shell") {
+      violations.push(`${context}: custom step shell is not allowed`);
+    } else if (field === "env") {
+      violations.push(`${context}: gate step env is not allowed`);
+    } else {
+      violations.push(`${context}: run step has an unapproved field: ${field}`);
+    }
+  }
+  if (
+    exactCanonicalCommand(step.run) === null &&
+    !PLAYWRIGHT_PROVISIONING.has(step.run)
+  ) {
+    violations.push(
+      `${context}: run must be one exact approved command with no additional shell content`,
+    );
+  }
+}
+
+function evaluateGateJob(job, jobName, fileName, violations) {
+  const context = `${fileName} job "${jobName}"`;
+  const unexpected = unexpectedKeys(
+    job,
+    new Set(["name", "permissions", "runs-on", "timeout-minutes", "steps"]),
+  );
+  for (const field of unexpected) {
+    if (field === "uses" || field === "secrets" || field === "with") {
+      violations.push(
+        `${context}: job-level reusable workflow calls are not approved`,
+      );
+    } else if (field === "container") {
+      violations.push(`${context}: job container is not approved`);
+    } else if (field === "services") {
+      violations.push(`${context}: job services are not approved`);
+    } else if (field === "env") {
+      violations.push(`${context}: job env is not allowed`);
+    } else if (field === "defaults" || field === "shell") {
+      violations.push(`${context}: custom job shell/defaults are not allowed`);
+    } else {
+      violations.push(`${context}: unapproved job field: ${field}`);
+    }
+  }
+
+  if (!isDeepStrictEqual(job.permissions, { contents: "read" })) {
+    violations.push(`${context}: permissions must be exactly contents: read`);
+  }
+  if (job["runs-on"] !== "ubuntu-latest") {
+    violations.push(`${context}: runs-on must be exactly ubuntu-latest`);
+  }
+  if (!Array.isArray(job.steps) || job.steps.length === 0) {
+    violations.push(`${context}: must define non-empty local steps`);
+    return;
+  }
+  for (const [index, value] of job.steps.entries()) {
+    const step = requireObject(
+      value,
+      `${context} step ${index} must be an object.`,
+    );
+    const stepContext = `${context} step ${index}`;
+    const hasUses = Object.hasOwn(step, "uses");
+    const hasRun = Object.hasOwn(step, "run");
+    if (hasUses === hasRun) {
+      violations.push(`${stepContext}: must define exactly one of uses or run`);
+    } else if (hasUses) {
+      evaluateActionStep(step, stepContext, violations);
+    } else {
+      evaluateRunStep(step, stepContext, violations);
+    }
+  }
+}
+
+// Generic GitHub Actions security is delegated to Zizmor. This policy is the
+// intentionally narrow, default-deny Legivum execution contract: it accepts
+// only the repository's known events, permissions, actions and local command
+// surfaces. Adding a new execution mechanism requires an explicit contract
+// change instead of hoping a denylist happens to recognize it.
 export function evaluateWorkflowPolicy(workflow, { fileName }) {
-  requireObject(workflow, `${fileName}: a workflow document must be an object.`);
+  requireObject(
+    workflow,
+    `${fileName}: a workflow document must be an object.`,
+  );
   const violations = [];
 
-  const events = normalizeEvents(workflow.on, fileName);
-  if (events.includes("pull_request_target")) {
+  const unexpected = unexpectedKeys(
+    workflow,
+    new Set(["name", "on", "permissions", "concurrency", "env", "jobs"]),
+  );
+  for (const field of unexpected) {
+    violations.push(`${fileName}: unapproved top-level field ${field}`);
+  }
+  if (unexpected.includes("defaults")) {
+    violations.push(`${fileName}: workflow defaults are not allowed`);
+  }
+  if (workflow.name !== "ci") {
+    violations.push(`${fileName}: workflow name must be exactly ci`);
+  }
+  evaluateEvents(workflow.on, fileName, violations);
+  if (!isDeepStrictEqual(workflow.permissions, { contents: "read" })) {
+    violations.push(`${fileName}: permissions must be exactly contents: read`);
+  }
+  if (
+    !isDeepStrictEqual(workflow.concurrency, {
+      group: "ci-${{ github.workflow }}-${{ github.ref }}",
+      "cancel-in-progress": true,
+    })
+  ) {
     violations.push(
-      `${fileName}: pull_request_target would expose secrets to untrusted fork content`,
+      `${fileName}: concurrency must match the exact CI contract`,
+    );
+  }
+  if (
+    !isDeepStrictEqual(workflow.env, {
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1",
+      DOTNET_NOLOGO: "1",
+    })
+  ) {
+    violations.push(
+      `${fileName}: top-level env must match the exact safe allowlist`,
     );
   }
 
-  if (workflow.permissions === undefined) {
-    violations.push(`${fileName}: workflow must declare a top-level permissions block`);
-  } else {
-    const top = evaluatePermissions(workflow.permissions);
-    if (!top.ok) {
-      violations.push(`${fileName}: ${top.reason}`);
+  const jobs = requireObject(
+    workflow.jobs,
+    `${fileName}: workflow must declare jobs.`,
+  );
+  for (const [jobName, value] of Object.entries(jobs)) {
+    const job = requireObject(
+      value,
+      `${fileName} job "${jobName}" must be an object.`,
+    );
+    if (isOrchestrationJob(fileName, jobName)) {
+      continue;
     }
-  }
-
-  const jobs = requireObject(workflow.jobs, `${fileName}: workflow must declare jobs.`);
-  for (const [jobName, job] of Object.entries(jobs)) {
-    requireObject(job, `${fileName} job "${jobName}" must be an object.`);
-
-    const jobPermissions = evaluatePermissions(job.permissions);
-    if (!jobPermissions.ok) {
-      violations.push(`${fileName} job "${jobName}": ${jobPermissions.reason}`);
-    }
-
-    const isOrchestration = isOrchestrationJob(fileName, jobName);
-    const steps = Array.isArray(job.steps) ? job.steps : [];
-    for (const [index, step] of steps.entries()) {
-      requireObject(step, `${fileName} job "${jobName}" step ${index} must be an object.`);
-
-      if (typeof step.uses === "string") {
-        const at = step.uses.lastIndexOf("@");
-        const ref = at === -1 ? "" : step.uses.slice(at + 1);
-        if (!/^[0-9a-f]{40}$/.test(ref)) {
-          violations.push(
-            `${fileName} job "${jobName}": action "${step.uses}" is not pinned to a commit SHA`,
-          );
-        }
-      }
-
-      const withRef = typeof step.with?.ref === "string" ? step.with.ref : "";
-      if (/pull_request\.head\.(sha|ref)/.test(withRef)) {
-        violations.push(
-          `${fileName} job "${jobName}": checks out untrusted pull-request head content`,
-        );
-      }
-
-      for (const line of runStepLines(step)) {
-        if (SETUP_ALLOWLIST.test(line)) {
-          continue;
-        }
-        if (!isOrchestration && !CANONICAL_COMMAND_LINE.test(line)) {
-          violations.push(
-            `${fileName} job "${jobName}": must be an exact ./scripts/legivum invocation with nothing chained onto it; found "${line}"`,
-          );
-        }
-        const forbidden = tokenizeShellLine(line).find((token) =>
-          FORBIDDEN_TOOLS.includes(token),
-        );
-        if (forbidden !== undefined) {
-          violations.push(
-            `${fileName} job "${jobName}": forbidden tool "${forbidden}" invoked directly; found "${line}"`,
-          );
-        }
-      }
-    }
+    evaluateGateJob(job, jobName, fileName, violations);
   }
 
   return { ok: violations.length === 0, violations };
 }
 
-// Checks the ci.yml-specific aggregate contract: the named job exists, always
-// reports via if: ${{ always() }}, depends on every other job, and its script
-// actually evaluates the aggregated results and exits non-zero on anything
-// other than success.
-export function evaluateAggregateJob(workflow, { aggregateJobName = "required" } = {}) {
+export function evaluateAggregateJob(
+  workflow,
+  { aggregateJobName = "required" } = {},
+) {
   const jobs = requireObject(workflow.jobs, "workflow must declare jobs.");
   const aggregate = jobs[aggregateJobName];
   if (aggregate === undefined) {
     return {
       ok: false,
-      violations: [`workflow must define the ${aggregateJobName} aggregate job`],
+      violations: [
+        `workflow must define the ${aggregateJobName} aggregate job`,
+      ],
     };
   }
+  requireObject(aggregate, "the required aggregate job must be an object");
 
   const violations = [];
-  if (!/always\(\)/.test(String(aggregate.if ?? ""))) {
+  const unexpected = unexpectedKeys(
+    aggregate,
+    new Set([
+      "name",
+      "if",
+      "needs",
+      "permissions",
+      "runs-on",
+      "timeout-minutes",
+      "steps",
+    ]),
+  );
+  if (unexpected.length > 0) {
     violations.push(
-      "the required job must use if: ${{ always() }} so a skip or cancel cannot make the check vanish",
+      `the required job has unapproved fields: ${unexpected.join(", ")}`,
     );
   }
-
-  const gates = Object.keys(jobs).filter((name) => name !== aggregateJobName);
-  if (gates.length === 0) {
-    violations.push("workflow must define at least one gate job");
+  if (aggregate.name !== "required") {
+    violations.push("the required job name must be exactly required");
   }
+  if (aggregate.if !== "${{ always() }}") {
+    violations.push(
+      "the required job must use the exact if: ${{ always() }} condition",
+    );
+  }
+  const expectedNeeds = Object.keys(EXPECTED_GATE_JOBS).sort();
   const needs = Array.isArray(aggregate.needs)
-    ? aggregate.needs
-    : typeof aggregate.needs === "string"
-      ? [aggregate.needs]
-      : [];
-  const missing = gates.filter((name) => !needs.includes(name));
-  if (missing.length > 0) {
+    ? [...aggregate.needs].sort()
+    : [];
+  if (!isDeepStrictEqual(needs, expectedNeeds)) {
     violations.push(
-      `the required job must depend on every gate job; missing ${missing.join(", ")}`,
+      "the required job needs set must be exactly verify, e2e, container",
     );
   }
-
-  // The aggregated result is typically read into an env var (so its value
-  // never touches the shell as an interpolated expression) and only then
-  // checked in run:, so both must be searched together.
-  const steps = Array.isArray(aggregate.steps) ? aggregate.steps : [];
-  const script = steps
-    .map((step) => {
-      const env = requireObject(step.env ?? {}, "A step's env block must be a mapping.");
-      return [step.run, ...Object.values(env)].map(String).join("\n");
-    })
-    .join("\n");
-  if (!/needs\.\*\.result/.test(script)) {
-    violations.push("the required job must evaluate the aggregated needs results");
+  if (!isDeepStrictEqual(aggregate.permissions, {})) {
+    violations.push("the required job permissions must be exactly empty");
   }
-  if (!/success/.test(script)) {
-    violations.push("the required job must assert that every dependency succeeded");
+  if (aggregate["runs-on"] !== "ubuntu-latest") {
+    violations.push("the required job runs-on must be exactly ubuntu-latest");
   }
-  if (!/exit 1/.test(script)) {
+  if (aggregate["timeout-minutes"] !== 5) {
+    violations.push("the required job timeout-minutes must be exactly 5");
+  }
+  const expectedStep = {
+    name: "Assert every gate succeeded",
+    env: { GATE_RESULTS: AGGREGATE_RESULTS_EXPRESSION },
+    run: AGGREGATE_SCRIPT,
+  };
+  if (!isDeepStrictEqual(aggregate.steps, [expectedStep])) {
     violations.push(
-      "the required job must exit non-zero when the aggregate result is not success",
+      "the required job must contain the exact aggregate step contract",
     );
   }
 
   return { ok: violations.length === 0, violations };
 }
 
-// Confirms every command a verification manifest requires is actually invoked
-// somewhere in the workflow, so a required gate silently dropped from ci.yml
-// fails this check instead of leaving CI green.
+export function evaluateCanonicalWorkflow(workflow) {
+  const jobs = requireObject(workflow.jobs, "workflow must declare jobs.");
+  const violations = [];
+  const expectedJobNames = [
+    ...Object.keys(EXPECTED_GATE_JOBS),
+    AGGREGATE_JOB_NAME,
+  ].sort();
+  if (!isDeepStrictEqual(Object.keys(jobs).sort(), expectedJobNames)) {
+    violations.push(
+      "ci.yml jobs must be exactly verify, e2e, container, required",
+    );
+  }
+  for (const [jobName, contract] of Object.entries(EXPECTED_GATE_JOBS)) {
+    const job = jobs[jobName];
+    if (job === null || typeof job !== "object" || Array.isArray(job)) {
+      violations.push(`ci.yml must define the ${jobName} gate job`);
+      continue;
+    }
+    if (job.name !== jobName) {
+      violations.push(`ci.yml job ${jobName} name must match its identifier`);
+    }
+    if (job["timeout-minutes"] !== contract.timeout) {
+      violations.push(
+        `ci.yml job ${jobName} timeout must match the exact contract`,
+      );
+    }
+    if (!isDeepStrictEqual(job.steps, contract.steps)) {
+      violations.push(
+        `ci.yml job ${jobName} steps must match the exact contract`,
+      );
+    }
+  }
+  return { ok: violations.length === 0, violations };
+}
+
 export function evaluateManifestCorrespondence(workflow, manifest) {
   const jobs = requireObject(workflow.jobs, "workflow must declare jobs.");
   const invoked = new Set();
   for (const job of Object.values(jobs)) {
-    for (const step of Array.isArray(job.steps) ? job.steps : []) {
-      if (typeof step.run !== "string") {
-        continue;
-      }
-      for (const line of step.run.split(/\r?\n/)) {
-        const match = /^\s*\.\/scripts\/legivum\s+(\S+)/.exec(line);
-        if (match) {
-          invoked.add(match[1]);
+    if (job === null || typeof job !== "object" || !Array.isArray(job.steps)) {
+      continue;
+    }
+    for (const step of job.steps) {
+      if (
+        step !== null &&
+        typeof step === "object" &&
+        unexpectedKeys(step, new Set(["name", "run"])).length === 0
+      ) {
+        const command = exactCanonicalCommand(step.run);
+        if (command !== null) {
+          invoked.add(command);
         }
       }
     }
   }
-
-  const missing = manifest.requiredCommands.filter((command) => !invoked.has(command));
+  const missing = manifest.requiredCommands.filter(
+    (command) => !invoked.has(command),
+  );
   return {
     ok: missing.length === 0,
     violations: missing.map(
-      (command) => `every manifest-required command must be invoked by the workflow; missing ${command}`,
+      (command) =>
+        `every manifest-required command must be an effective gate; missing ${command}`,
     ),
   };
 }
 
-// Confirms the workflow resolves the toolchain from the repository's own pins
-// instead of restating a version, which is how CI silently drifts from the
-// contract contributors actually validate against locally.
 export function evaluateToolchainDerivation(workflow, { restatedVersions }) {
   const raw = JSON.stringify(workflow);
   const violations = [];
@@ -380,6 +482,42 @@ export function evaluateToolchainDerivation(workflow, { restatedVersions }) {
   }
   if (!raw.includes(".node-version")) {
     violations.push("Node must be resolved from .node-version");
+  }
+  return { ok: violations.length === 0, violations };
+}
+
+// This is the one policy pipeline used by test-security and by the real-yq
+// regression tests. Requiring the exact workflow collection prevents an
+// unreviewed second workflow from acquiring a new execution surface.
+export function evaluateWorkflowCollection(
+  workflows,
+  { manifest, restatedVersions },
+) {
+  if (!(workflows instanceof Map)) {
+    throw new DeploymentContractError(
+      "Parsed workflows must be supplied as a map.",
+    );
+  }
+  const violations = [];
+  if (
+    !isDeepStrictEqual([...workflows.keys()].sort(), [CANONICAL_WORKFLOW_PATH])
+  ) {
+    violations.push(
+      "the approved workflow set must contain only .github/workflows/ci.yml",
+    );
+  }
+  const ciWorkflow = workflows.get(CANONICAL_WORKFLOW_PATH);
+  if (ciWorkflow !== undefined) {
+    violations.push(
+      ...evaluateWorkflowPolicy(ciWorkflow, {
+        fileName: CANONICAL_WORKFLOW_FILE,
+      }).violations,
+      ...evaluateCanonicalWorkflow(ciWorkflow).violations,
+      ...evaluateAggregateJob(ciWorkflow).violations,
+      ...evaluateManifestCorrespondence(ciWorkflow, manifest).violations,
+      ...evaluateToolchainDerivation(ciWorkflow, { restatedVersions })
+        .violations,
+    );
   }
   return { ok: violations.length === 0, violations };
 }

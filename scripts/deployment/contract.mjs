@@ -24,6 +24,13 @@ export const ACTIONLINT_IMAGE =
 export const YQ_IMAGE =
   "mikefarah/yq:4.53.3@sha256:11a1f0b604b13dbbdc662260d8db6f644b22d8553122a25c1b5b2e8713ca6977";
 
+// Generic GitHub Actions security analysis belongs to a maintained scanner,
+// not an ever-growing repository denylist. The immutable identity was verified
+// against the v1.29.0 image, whose real CLI supports the offline and strict
+// collection flags used by security.mjs.
+export const ZIZMOR_IMAGE =
+  "ghcr.io/zizmorcore/zizmor:1.29.0@sha256:863026d54f91271b10b60b67ad8054cb37120167e162482597db102b3026a284";
+
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const MAX_CAPTURE_BYTES = 1024 * 1024;
 const PROJECT_NAME_MAX_LENGTH = 63;
@@ -215,11 +222,7 @@ export function summarizeProcessResult(operation, result) {
 // `compose logs`, or `compose ps` is an error, never silently-empty (clean)
 // data. The thrown message is stable and sanitized (no stderr/stdout/path).
 export function requireProcessSuccess(result, operation) {
-  if (
-    result === null ||
-    typeof result !== "object" ||
-    result.exitCode !== 0
-  ) {
+  if (result === null || typeof result !== "object" || result.exitCode !== 0) {
     throw new DeploymentContractError(
       summarizeProcessResult(operation, result),
     );
