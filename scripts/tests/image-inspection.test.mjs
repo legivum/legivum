@@ -4,12 +4,16 @@ import test from "node:test";
 import { DeploymentContractError } from "../deployment/contract.mjs";
 import {
   HOST_ENTRYPOINT,
+  IMAGE_SIZE_BASELINE,
   MIGRATOR_ENTRYPOINT,
   RUNTIME_TARGET,
   assertHostIsDefaultEntrypoint,
   assertImageLicenseLabel,
   assertLicenseBundle,
   assertNoBuildTooling,
+  createImageFootprintArguments,
+  evaluateImageSize,
+  parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
   evaluateHttpSmoke,
@@ -219,4 +223,87 @@ test("HTTP smoke evaluation separates shell fallback from reserved responses", (
   assert.equal(failing[0].passed, false);
 
   assert.throws(() => evaluateHttpSmoke([]), DeploymentContractError);
+});
+
+test("the image size baseline records the basis it was measured on", () => {
+  // Docker 29's containerd store reports compressed content from
+  // `docker image inspect`, so a bare number is not comparable. The basis is
+  // part of the contract, not a comment.
+  assert.equal(IMAGE_SIZE_BASELINE.basis, "unpacked-filesystem-bytes");
+  assert.ok(Number.isSafeInteger(IMAGE_SIZE_BASELINE.bytes));
+  assert.equal(IMAGE_SIZE_BASELINE.maxGrowthRatio, 0.2);
+});
+
+test("the baseline value is the package's own measurement, not a layer sum", () => {
+  // An earlier baseline (246_659_140) was a Docker-28 layer-size sum rather
+  // than output from this package's own du -x command, and was silently wrong
+  // by about 13.5 MB. `du -s -x -B1 /` against the built runtime image and
+  // against the pinned base image alone (measured directly, on revision
+  // 06d5ca6cc4d891e88abb1a1f497db3e941f03eca) gave 259_829_760 and
+  // 242_872_320 respectively, so the baseline must fall in the narrow gap the
+  // application layers actually add on top of the base image, not below it.
+  const measuredBaseImageBytes = 242_872_320;
+  assert.ok(
+    IMAGE_SIZE_BASELINE.bytes > measuredBaseImageBytes,
+    "the full image cannot be smaller than the base image alone",
+  );
+  assert.equal(IMAGE_SIZE_BASELINE.bytes, 259_829_760);
+});
+
+test("du output is parsed and unusable measurements are rejected", () => {
+  assert.equal(parseUnpackedImageSize("246659140\t/\n"), 246_659_140);
+  assert.equal(parseUnpackedImageSize("  1024 /"), 1024);
+
+  for (const unusable of ["", "  ", "not-a-number /", "0\t/", "-5\t/", null]) {
+    assert.throws(
+      () => parseUnpackedImageSize(unusable),
+      /image size measurement/,
+      `must reject ${JSON.stringify(unusable)}`,
+    );
+  }
+});
+
+test("image growth beyond the recorded budget fails the gate", () => {
+  const baseline = IMAGE_SIZE_BASELINE.bytes;
+
+  assert.equal(evaluateImageSize(baseline).accepted, true);
+  // Shrinking is always fine.
+  assert.equal(evaluateImageSize(Math.round(baseline * 0.5)).accepted, true);
+  // Exactly at the budget still passes; a byte past it does not.
+  assert.equal(evaluateImageSize(Math.round(baseline * 1.2)).accepted, true);
+  assert.equal(
+    evaluateImageSize(Math.round(baseline * 1.2) + 1_000_000).accepted,
+    false,
+  );
+
+  const measured = evaluateImageSize(Math.round(baseline * 1.05));
+  assert.equal(measured.basis, "unpacked-filesystem-bytes");
+  assert.ok(measured.growthRatio > 0.04 && measured.growthRatio < 0.06);
+});
+
+test("the footprint measurement stays on the image filesystem", () => {
+  const args = createImageFootprintArguments("legivum-smoke:abc123");
+
+  // -x keeps du on the image filesystem. Without it du descends into /proc,
+  // /sys and /dev, exits non-zero on pseudo-files, and counts bytes that are
+  // not part of the image at all.
+  assert.ok(args.includes("-x"), "du must not cross into pseudo filesystems");
+  assert.ok(args.includes("-B1"), "the measurement must be in bytes");
+  assert.deepEqual(args.slice(0, 6), [
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "du",
+  ]);
+  assert.equal(args.at(-1), "/");
+
+  for (const unsafe of ["", "tag with space", 42, null]) {
+    assert.throws(
+      () => createImageFootprintArguments(unsafe),
+      /safe image tag/,
+      `must reject ${JSON.stringify(unsafe)}`,
+    );
+  }
 });

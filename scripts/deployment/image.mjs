@@ -21,6 +21,84 @@ const REQUIRED_LICENSE_FILES = Object.freeze([
 
 export const IMAGE_LICENSE_EXPRESSION = "AGPL-3.0-only AND Apache-2.0";
 
+// The size budget is expressed in unpacked filesystem bytes measured inside the
+// container, and the basis is recorded because it is not interchangeable:
+// `docker image inspect --format '{{.Size}}'` reports compressed content under
+// Docker 29's containerd store (~102 MB for this image), which would report a
+// phantom shrink against an unpacked baseline and hide real growth.
+//
+// `bytes` is the literal output of this package's own measurement command,
+// `du -s -x -B1 /` run as root inside the built `runtime` target, not a
+// figure derived any other way (an earlier value here came from a Docker-28
+// layer-size sum and was silently wrong by about 13.5 MB). Re-derive it by
+// building the image at the revision being baselined and running:
+//   docker run --rm --user 0 --entrypoint du <tag> -s -x -B1 /
+// Measured on revision 06d5ca6cc4d891e88abb1a1f497db3e941f03eca.
+export const IMAGE_SIZE_BASELINE = Object.freeze({
+  basis: "unpacked-filesystem-bytes",
+  bytes: 259_829_760,
+  maxGrowthRatio: 0.2,
+});
+
+// Measures the image as root because the shipped user cannot traverse the whole
+// tree. `-x` is required, not cosmetic: without it du descends into /proc, /sys
+// and /dev, which are separate mounts, and exits non-zero on the pseudo-files it
+// cannot stat. It would also count kernel bookkeeping that is not part of the
+// image.
+export function createImageFootprintArguments(tag) {
+  if (typeof tag !== "string" || tag.length === 0 || /\s/.test(tag)) {
+    throw new DeploymentContractError("A safe image tag is required.");
+  }
+  return [
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "du",
+    tag,
+    "-s",
+    "-x",
+    "-B1",
+    "/",
+  ];
+}
+
+// Reads the byte count from `du -s -x -B1 /`, which prints "<bytes>\t<path>".
+export function parseUnpackedImageSize(rawDuOutput) {
+  const match = /^\s*(\d+)\s/.exec(String(rawDuOutput ?? ""));
+  if (match === null) {
+    throw new DeploymentContractError(
+      "The image size measurement is unreadable.",
+    );
+  }
+  const bytes = Number(match[1]);
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    throw new DeploymentContractError(
+      "The image size measurement is not a usable byte count.",
+    );
+  }
+  return bytes;
+}
+
+// Growth beyond the budget is a review finding, so it fails the gate rather
+// than being recorded silently. Shrinking is always allowed.
+export function evaluateImageSize(bytes, baseline = IMAGE_SIZE_BASELINE) {
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    throw new DeploymentContractError(
+      "The image size measurement is not a usable byte count.",
+    );
+  }
+  const growthRatio = (bytes - baseline.bytes) / baseline.bytes;
+  return {
+    accepted: growthRatio <= baseline.maxGrowthRatio,
+    basis: baseline.basis,
+    bytes,
+    baselineBytes: baseline.bytes,
+    growthRatio,
+  };
+}
+
 export function createImageBuildArguments({ contextPath, tag }) {
   if (typeof contextPath !== "string" || contextPath.length === 0) {
     throw new DeploymentContractError("A build context path is required.");

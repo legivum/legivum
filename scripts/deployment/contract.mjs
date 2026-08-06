@@ -7,6 +7,30 @@ export const TRIVY_IMAGE =
   "aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e";
 export const MAX_TRIVY_DATABASE_AGE_MS = 24 * 60 * 60 * 1000;
 
+// A workflow that does not parse produces no check at all, so the required
+// merge gate silently ceases to exist. That is a property of the merge
+// pipeline, not a style concern, which is why the grammar is gated here rather
+// than left to review. Pinned by digest like the vulnerability scanner.
+export const ACTIONLINT_IMAGE =
+  "rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9";
+
+// Regex-based scanning of raw workflow YAML repeatedly proved bypassable — a
+// quoted job key, a flow-mapping `permissions: {contents: write}`, and a
+// forbidden tool with no trailing whitespace each defeated the line-oriented
+// checks in turn, because the whole class of syntax variation is exactly what
+// a real parser normalizes away. yq converts a workflow to JSON inside this
+// pinned, network-isolated container, and the security policy in
+// `workflow.mjs` then runs against the real parsed structure instead of text.
+export const YQ_IMAGE =
+  "mikefarah/yq:4.53.3@sha256:11a1f0b604b13dbbdc662260d8db6f644b22d8553122a25c1b5b2e8713ca6977";
+
+// Generic GitHub Actions security analysis belongs to a maintained scanner,
+// not an ever-growing repository denylist. The immutable identity was verified
+// against the v1.29.0 image, whose real CLI supports the offline and strict
+// collection flags used by security.mjs.
+export const ZIZMOR_IMAGE =
+  "ghcr.io/zizmorcore/zizmor:1.29.0@sha256:863026d54f91271b10b60b67ad8054cb37120167e162482597db102b3026a284";
+
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const MAX_CAPTURE_BYTES = 1024 * 1024;
 const PROJECT_NAME_MAX_LENGTH = 63;
@@ -198,11 +222,7 @@ export function summarizeProcessResult(operation, result) {
 // `compose logs`, or `compose ps` is an error, never silently-empty (clean)
 // data. The thrown message is stable and sanitized (no stderr/stdout/path).
 export function requireProcessSuccess(result, operation) {
-  if (
-    result === null ||
-    typeof result !== "object" ||
-    result.exitCode !== 0
-  ) {
+  if (result === null || typeof result !== "object" || result.exitCode !== 0) {
     throw new DeploymentContractError(
       summarizeProcessResult(operation, result),
     );

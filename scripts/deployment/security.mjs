@@ -10,7 +10,10 @@ import path from "node:path";
 
 import {
   DeploymentContractError,
+  ACTIONLINT_IMAGE,
   TRIVY_IMAGE,
+  YQ_IMAGE,
+  ZIZMOR_IMAGE,
   safeFailureMessage,
 } from "./contract.mjs";
 
@@ -61,6 +64,8 @@ const CONTAINER_NAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,127}$/i;
 const USER_PATTERN = /^\d+:\d+$/;
 const SEVERITIES = "HIGH,CRITICAL";
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const WORKFLOW_FILE_PATTERN =
+  /^\.github\/workflows\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.ya?ml$/;
 const OPERATION_TOKEN_PATTERN = /^[a-z0-9-]+$/i;
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T/;
 const SECURITY_ARTIFACT_PATTERN =
@@ -182,6 +187,244 @@ export function createCanaryScanArguments() {
 // tar, canary) is mounted read-only. The Docker socket is never mounted, so the
 // scanner cannot reach the daemon. Arguments are literal (the runner uses
 // `shell: false`), and the container name is unique per invocation.
+// Lints every workflow for grammar. The workspace is mounted read-only and the
+// container gets no network and no Docker socket: actionlint only needs to read
+// files. The caller supplies the host uid:gid, because the workspace lives under
+// a 0700 mkdtemp directory that no other user can traverse. shellcheck/pyflakes
+// are disabled because they are not installed in this image and their absence
+// would otherwise be reported as a finding. Files are passed explicitly rather
+// than relying on actionlint's project auto-discovery, which walks up looking
+// for a Git repository and exits 3 when it finds none: the effective workspace
+// is a materialized copy and deliberately carries no .git.
+export function createWorkflowLintArguments({
+  containerName,
+  workspaceDir,
+  user,
+  workflowFiles,
+}) {
+  if (
+    typeof containerName !== "string" ||
+    !CONTAINER_NAME_PATTERN.test(containerName)
+  ) {
+    throw new DeploymentContractError(
+      "A safe, unique workflow linter container name is required.",
+    );
+  }
+  if (typeof workspaceDir !== "string" || !path.isAbsolute(workspaceDir)) {
+    throw new DeploymentContractError(
+      "The workflow linter workspace must be an absolute path.",
+    );
+  }
+  if (
+    !Array.isArray(workflowFiles) ||
+    workflowFiles.length === 0 ||
+    workflowFiles.some((file) => !WORKFLOW_FILE_PATTERN.test(file))
+  ) {
+    throw new DeploymentContractError(
+      "The workflow linter requires explicit repository-relative workflow files.",
+    );
+  }
+
+  const args = ["run", "--rm", "--name", containerName];
+  if (user !== undefined) {
+    if (typeof user !== "string" || !USER_PATTERN.test(user)) {
+      throw new DeploymentContractError(
+        "The workflow linter user must be a numeric uid:gid.",
+      );
+    }
+    args.push("--user", user);
+  }
+  args.push(
+    "--network",
+    "none",
+    "--read-only",
+    "--volume",
+    `${workspaceDir}:/repo:ro`,
+    "--workdir",
+    "/repo",
+    ACTIONLINT_IMAGE,
+    "-shellcheck=",
+    "-pyflakes=",
+    "-no-color",
+    ...workflowFiles,
+  );
+  return args;
+}
+
+// Converts one workflow file to JSON via a real, sandboxed YAML parser: no
+// network, no writable root, no Docker socket, a non-root user, and a
+// read-only workspace mount, since the tool only needs to read one file.
+// Output goes to stdout, which the caller captures and parses.
+export function createWorkflowJsonArguments({
+  containerName,
+  workspaceDir,
+  workflowFile,
+  user,
+}) {
+  if (
+    typeof containerName !== "string" ||
+    !CONTAINER_NAME_PATTERN.test(containerName)
+  ) {
+    throw new DeploymentContractError(
+      "A safe, unique workflow parser container name is required.",
+    );
+  }
+  if (typeof workspaceDir !== "string" || !path.isAbsolute(workspaceDir)) {
+    throw new DeploymentContractError(
+      "The workflow parser workspace must be an absolute path.",
+    );
+  }
+  if (
+    typeof workflowFile !== "string" ||
+    !WORKFLOW_FILE_PATTERN.test(workflowFile)
+  ) {
+    throw new DeploymentContractError(
+      "The workflow parser requires one explicit repository-relative workflow file.",
+    );
+  }
+
+  const args = ["run", "--rm", "--name", containerName];
+  if (user !== undefined) {
+    if (typeof user !== "string" || !USER_PATTERN.test(user)) {
+      throw new DeploymentContractError(
+        "The workflow parser user must be a numeric uid:gid.",
+      );
+    }
+    args.push("--user", user);
+  }
+  args.push(
+    "--network",
+    "none",
+    "--read-only",
+    "--volume",
+    `${workspaceDir}:/repo:ro`,
+    "--workdir",
+    "/repo",
+    YQ_IMAGE,
+    "-o=json",
+    "eval",
+    ".",
+    workflowFile,
+  );
+  return args;
+}
+
+// Runs the official GitHub Actions security scanner over the explicitly
+// enumerated workflow set. Collection is strict, configuration and inline
+// ignores are disabled, and offline is enforced both by the CLI and Docker's
+// network namespace. The workspace is read-only and the container receives no
+// capabilities or Docker socket.
+export function createWorkflowSecurityArguments({
+  containerName,
+  workspaceDir,
+  user,
+  workflowFiles,
+}) {
+  if (
+    typeof containerName !== "string" ||
+    !CONTAINER_NAME_PATTERN.test(containerName)
+  ) {
+    throw new DeploymentContractError(
+      "A safe, unique workflow security container name is required.",
+    );
+  }
+  if (typeof workspaceDir !== "string" || !path.isAbsolute(workspaceDir)) {
+    throw new DeploymentContractError(
+      "The workflow security workspace must be an absolute path.",
+    );
+  }
+  if (
+    !Array.isArray(workflowFiles) ||
+    workflowFiles.length === 0 ||
+    workflowFiles.some((file) => !WORKFLOW_FILE_PATTERN.test(file))
+  ) {
+    throw new DeploymentContractError(
+      "Workflow security analysis requires explicit repository-relative workflow files.",
+    );
+  }
+
+  const args = [
+    "run",
+    "--rm",
+    "--name",
+    containerName,
+    "--network",
+    "none",
+    "--read-only",
+    "--security-opt",
+    "no-new-privileges",
+    "--cap-drop",
+    "ALL",
+  ];
+  if (user !== undefined) {
+    if (typeof user !== "string" || !USER_PATTERN.test(user)) {
+      throw new DeploymentContractError(
+        "The workflow security user must be a numeric uid:gid.",
+      );
+    }
+    args.push("--user", user);
+  }
+  args.push(
+    "--volume",
+    `${workspaceDir}:/repo:ro`,
+    "--workdir",
+    "/repo",
+    ZIZMOR_IMAGE,
+    "--offline",
+    "--strict-collection",
+    "--collect",
+    "workflows",
+    "--no-config",
+    "--no-ignores",
+    "--format",
+    "json",
+    "--no-progress",
+    "--color",
+    "never",
+    ...workflowFiles,
+  );
+  return args;
+}
+
+export function assertCleanWorkflowSecurityResult(result) {
+  if (
+    result === null ||
+    typeof result !== "object" ||
+    !Number.isInteger(result.exitCode) ||
+    typeof result.stdout !== "string"
+  ) {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis returned an invalid result.",
+    );
+  }
+  if (Buffer.byteLength(result.stdout, "utf8") > 4 * 1024 * 1024) {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis output exceeded its size bound.",
+    );
+  }
+  let findings;
+  try {
+    findings = JSON.parse(result.stdout);
+  } catch {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis returned unreadable output.",
+    );
+  }
+  if (!Array.isArray(findings)) {
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis returned an invalid report.",
+    );
+  }
+  if (result.exitCode !== 0 || findings.length > 0) {
+    // Finding content can carry repository paths or attacker-controlled YAML.
+    // Keep it out of terminal errors and verification artifacts.
+    throw new DeploymentContractError(
+      "GitHub Actions security analysis found policy violations.",
+    );
+  }
+  return true;
+}
+
 export function createScannerRunArguments({
   containerName,
   cacheDir,
@@ -291,7 +534,11 @@ export function parseTrivyReport(raw, { maxBytes = MAX_REPORT_BYTES } = {}) {
     );
   }
   const normalized = (results ?? []).map((result) => {
-    if (result === null || typeof result !== "object" || Array.isArray(result)) {
+    if (
+      result === null ||
+      typeof result !== "object" ||
+      Array.isArray(result)
+    ) {
       throw new DeploymentContractError("A Trivy result entry is malformed.");
     }
     return {
@@ -442,13 +689,20 @@ export function parseNulSeparated(raw) {
 // content). Ignored/generated/local data never appears because it is in neither
 // git list. Paths that escape the workspace are rejected so a hostile entry
 // cannot be copied outside the isolated tree.
-export function computeEffectiveWorkspaceFiles({ tracked, deleted, untracked }) {
+export function computeEffectiveWorkspaceFiles({
+  tracked,
+  deleted,
+  untracked,
+}) {
   for (const [name, list] of [
     ["tracked", tracked],
     ["deleted", deleted],
     ["untracked", untracked],
   ]) {
-    if (!Array.isArray(list) || list.some((value) => typeof value !== "string")) {
+    if (
+      !Array.isArray(list) ||
+      list.some((value) => typeof value !== "string")
+    ) {
       throw new DeploymentContractError(
         `The ${name} file list must be an array of strings.`,
       );
@@ -500,11 +754,7 @@ export function summarizeStepFailure(operation, result) {
 // Fails closed on a non-zero preparation step: a failed git/tar invocation is an
 // error, never an inferred-empty (and therefore vacuously clean) workspace.
 export function requireStepSuccess(result, operation) {
-  if (
-    result === null ||
-    typeof result !== "object" ||
-    result.exitCode !== 0
-  ) {
+  if (result === null || typeof result !== "object" || result.exitCode !== 0) {
     throw new DeploymentContractError(summarizeStepFailure(operation, result));
   }
   return result;
@@ -528,7 +778,10 @@ export function buildDatabaseEvidence({
   if (typeof databaseSource !== "string" || databaseSource.length === 0) {
     throw new DeploymentContractError("The database source is required.");
   }
-  if (typeof databaseSha256 !== "string" || !SHA256_PATTERN.test(databaseSha256)) {
+  if (
+    typeof databaseSha256 !== "string" ||
+    !SHA256_PATTERN.test(databaseSha256)
+  ) {
     throw new DeploymentContractError(
       "The database content digest must be a SHA-256 hex string.",
     );
@@ -539,7 +792,9 @@ export function buildDatabaseEvidence({
     ["scanCompletedAt", scanCompletedAt],
   ]) {
     if (typeof value !== "string" || !ISO_TIMESTAMP.test(value)) {
-      throw new DeploymentContractError(`A valid ${name} timestamp is required.`);
+      throw new DeploymentContractError(
+        `A valid ${name} timestamp is required.`,
+      );
     }
   }
   if (!Number.isInteger(databaseAgeMs) || databaseAgeMs < 0) {

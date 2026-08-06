@@ -6,6 +6,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   readlink,
   rm,
   stat,
@@ -70,7 +71,12 @@ import {
   requireStepSuccess,
   selectUnpublishedEvidencePaths,
   stagedSummary,
+  createWorkflowJsonArguments,
+  createWorkflowLintArguments,
+  createWorkflowSecurityArguments,
+  assertCleanWorkflowSecurityResult,
 } from "./security.mjs";
+import { evaluateWorkflowCollection } from "./workflow.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "../..");
@@ -125,6 +131,139 @@ function scannerUser() {
   return typeof process.getuid === "function"
     ? `${process.getuid()}:${process.getgid()}`
     : undefined;
+}
+
+// An unparseable workflow means the required check is never created, so this
+// fails the security gate rather than being noticed in review.
+async function lintWorkflows(workspaceDir, containerNames) {
+  // Enumerated explicitly and sorted so the invocation is deterministic and no
+  // workflow can escape the gate by not being auto-discovered.
+  const entries = await readdir(
+    path.join(workspaceDir, ".github", "workflows"),
+  );
+  const workflowFiles = entries
+    .filter((entry) => /\.ya?ml$/.test(entry))
+    .sort()
+    .map((entry) => `.github/workflows/${entry}`);
+  if (workflowFiles.length === 0) {
+    throw new DeploymentContractError(
+      "No GitHub Actions workflow was found to validate.",
+    );
+  }
+
+  const containerName = uniqueScannerName("actionlint");
+  containerNames.push(containerName);
+  const result = await docker(
+    createWorkflowLintArguments({
+      containerName,
+      workspaceDir,
+      user: scannerUser(),
+      workflowFiles,
+    }),
+    { allowFailure: true },
+  );
+  if (result.exitCode !== 0) {
+    // Findings are surfaced, unlike every other scanner output here. They are
+    // linter diagnostics about workflow files, which are repository content and
+    // carry no credentials, and the gate is unactionable without them. Bounded
+    // so a runaway linter cannot flood the log.
+    const findings = String(result.stdout ?? "")
+      .split(/\r?\n/)
+      .filter((line) => line.trim().length > 0)
+      .slice(0, 20)
+      .join("\n")
+      .slice(0, 4096);
+    throw new DeploymentContractError(
+      `A GitHub Actions workflow failed grammar validation.${
+        findings.length > 0 ? `\n${findings}` : ""
+      }`,
+    );
+  }
+
+  const securityContainerName = uniqueScannerName("zizmor");
+  containerNames.push(securityContainerName);
+  const securityResult = await docker(
+    createWorkflowSecurityArguments({
+      containerName: securityContainerName,
+      workspaceDir,
+      user: scannerUser(),
+      workflowFiles,
+    }),
+    { allowFailure: true },
+  );
+  assertCleanWorkflowSecurityResult(securityResult);
+
+  // Zizmor owns generic Actions security. The parsed policy below owns only the
+  // exact Legivum workflow contract and therefore stays default-deny without
+  // trying to reproduce a general-purpose scanner.
+  await auditWorkflowPolicy(workspaceDir, workflowFiles, containerNames);
+}
+
+async function auditWorkflowPolicy(
+  workspaceDir,
+  workflowFiles,
+  containerNames,
+) {
+  const violations = [];
+  const parsed = new Map();
+
+  for (const file of workflowFiles) {
+    const containerName = uniqueScannerName("yq");
+    containerNames.push(containerName);
+    const result = await docker(
+      createWorkflowJsonArguments({
+        containerName,
+        workspaceDir,
+        workflowFile: file,
+        user: scannerUser(),
+      }),
+      { allowFailure: true },
+    );
+    if (result.exitCode !== 0) {
+      throw new DeploymentContractError(
+        `The workflow parser could not convert ${file} to JSON.`,
+      );
+    }
+    let document;
+    try {
+      document = JSON.parse(result.stdout);
+    } catch {
+      throw new DeploymentContractError(
+        `The workflow parser produced unreadable output for ${file}.`,
+      );
+    }
+    parsed.set(file, document);
+  }
+
+  const manifest = JSON.parse(
+    await readFile(
+      path.join(workspaceDir, ".legivum", "verification", "M0-CI-001.json"),
+      "utf8",
+    ),
+  );
+  const globalJson = JSON.parse(
+    await readFile(path.join(workspaceDir, "global.json"), "utf8"),
+  );
+  const packageManifest = JSON.parse(
+    await readFile(path.join(workspaceDir, "package.json"), "utf8"),
+  );
+  violations.push(
+    ...evaluateWorkflowCollection(parsed, {
+      manifest,
+      restatedVersions: [
+        globalJson.sdk.version,
+        packageManifest.engines.node,
+        packageManifest.engines.pnpm,
+      ],
+    }).violations,
+  );
+
+  if (violations.length > 0) {
+    const findings = violations.slice(0, 20).join("\n").slice(0, 4096);
+    throw new DeploymentContractError(
+      `A GitHub Actions workflow violates security policy.\n${findings}`,
+    );
+  }
 }
 
 function uniqueScannerName(role) {
@@ -496,7 +635,9 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
   await assertRequiredRepositoryPaths(workspaceDir, [
     "Dockerfile",
     ".dockerignore",
+    ".github/workflows/ci.yml",
   ]);
+  await lintWorkflows(workspaceDir, containerNames);
   await docker(createImageBuildArguments({ contextPath: ".", tag }), {
     timeoutMs: BUILD_TIMEOUT_MS,
     cwd: workspaceDir,

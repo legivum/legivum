@@ -28,10 +28,13 @@ export const COMMANDS = Object.freeze([
   "verify-work-item",
 ]);
 
+// Commands a verification manifest may require. `format` rewrites the working
+// tree and `verify`/`verify-work-item` would recurse, so they stay out.
+// `bootstrap` is included deliberately: it owns the toolchain pin checks, and
+// leaving it outside this set is why a broken pin could pass every gate.
 const VERIFICATION_COMMANDS = new Set(
   COMMANDS.filter(
-    (command) =>
-      !["bootstrap", "format", "verify", "verify-work-item"].includes(command),
+    (command) => !["format", "verify", "verify-work-item"].includes(command),
   ),
 );
 

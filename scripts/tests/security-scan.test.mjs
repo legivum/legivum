@@ -16,6 +16,8 @@ import test from "node:test";
 import {
   DeploymentContractError,
   TRIVY_IMAGE,
+  ACTIONLINT_IMAGE,
+  ZIZMOR_IMAGE,
 } from "../deployment/contract.mjs";
 import {
   CANARY_REPORT_NAME,
@@ -56,6 +58,9 @@ import {
   selectUnpublishedEvidencePaths,
   stagedSummary,
   validateSecurityArtifactIdentifier,
+  createWorkflowLintArguments,
+  createWorkflowSecurityArguments,
+  assertCleanWorkflowSecurityResult,
 } from "../deployment/security.mjs";
 
 // Builds a report string carrying the recognizable Trivy 0.70.0 envelope. Clean
@@ -195,7 +200,10 @@ test("scanner run arguments mount inputs read-only and never expose the Docker s
     cacheDir: "/tmp/legivum-security-xyz/cache",
     outputDir: "/tmp/legivum-security-xyz/output",
     readOnlyMounts: [
-      { hostPath: "/tmp/legivum-security-xyz/workspace", containerPath: SCAN_WORKSPACE_MOUNT },
+      {
+        hostPath: "/tmp/legivum-security-xyz/workspace",
+        containerPath: SCAN_WORKSPACE_MOUNT,
+      },
     ],
     user: "1000:1000",
     trivyArguments: createRepositoryScanArguments(),
@@ -244,7 +252,8 @@ test("scanner run arguments reject unsafe names and non-absolute mounts", () => 
     trivyArguments: ["fs", SCAN_WORKSPACE_MOUNT],
   };
   assert.throws(
-    () => createScannerRunArguments({ ...base, containerName: "bad name; rm -rf" }),
+    () =>
+      createScannerRunArguments({ ...base, containerName: "bad name; rm -rf" }),
     DeploymentContractError,
   );
   assert.throws(
@@ -266,7 +275,9 @@ test("scanner run arguments reject unsafe names and non-absolute mounts", () => 
         containerName: "legivum-trivy-1",
         cacheDir: "/tmp/x/cache",
         outputDir: "/tmp/x/output",
-        readOnlyMounts: [{ hostPath: "relative/ws", containerPath: SCAN_WORKSPACE_MOUNT }],
+        readOnlyMounts: [
+          { hostPath: "relative/ws", containerPath: SCAN_WORKSPACE_MOUNT },
+        ],
         trivyArguments: ["fs", SCAN_WORKSPACE_MOUNT],
       }),
     DeploymentContractError,
@@ -337,7 +348,11 @@ test("parseTrivyReport normalizes finding arrays per result", () => {
   const parsed = parseTrivyReport(
     report({
       Results: [
-        { Target: "ubuntu", Vulnerabilities: [{ Severity: "HIGH" }], Secrets: [] },
+        {
+          Target: "ubuntu",
+          Vulnerabilities: [{ Severity: "HIGH" }],
+          Secrets: [],
+        },
         { Target: "Dockerfile", Misconfigurations: [{ Severity: "CRITICAL" }] },
       ],
     }),
@@ -368,7 +383,10 @@ test("assertScanExit accepts a correlated exit and rejects a contradiction", () 
     },
   );
   // image-all / canary / db must exit exactly 0.
-  assert.throws(() => assertScanExit("image-all", 1, 0), DeploymentContractError);
+  assert.throws(
+    () => assertScanExit("image-all", 1, 0),
+    DeploymentContractError,
+  );
   assert.throws(
     () => assertScanExit("database", 2, 0),
     DeploymentContractError,
@@ -425,7 +443,8 @@ test("parseNulSeparated splits a git -z listing and drops the trailing empty", (
 test("requireStepSuccess fails closed on a non-zero preparation step without leaking", () => {
   const canary = "legivum-canary-deadbeef";
   assert.equal(
-    requireStepSuccess({ exitCode: 0, stdout: "ok", stderr: "" }, "git-archive").exitCode,
+    requireStepSuccess({ exitCode: 0, stdout: "ok", stderr: "" }, "git-archive")
+      .exitCode,
     0,
   );
   assert.throws(
@@ -485,7 +504,9 @@ test("countHighCriticalVulnerabilities counts only HIGH and CRITICAL", () => {
 test("reportHasSecretFinding detects the presence of any secret", () => {
   assert.equal(
     reportHasSecretFinding(
-      parseTrivyReport(report({ Results: [{ Secrets: [{ RuleID: "private-key" }] }] })),
+      parseTrivyReport(
+        report({ Results: [{ Secrets: [{ RuleID: "private-key" }] }] }),
+      ),
     ),
     true,
   );
@@ -500,12 +521,17 @@ test("evaluateSecurityFindings gates secrets, misconfig, and fixed vulnerabiliti
       report({ Results: [{ Vulnerabilities: [{ Severity: "HIGH" }] }] }),
     ),
   });
-  assert.equal(clean.assertions.every((assertion) => assertion.passed), true);
+  assert.equal(
+    clean.assertions.every((assertion) => assertion.passed),
+    true,
+  );
   assert.equal(clean.summary.imageUnfixedHighCritical, 1);
   assert.equal(clean.summary.imageFixedHighCritical, 0);
 
   const dirty = evaluateSecurityFindings({
-    repository: parseTrivyReport(report({ Results: [{ Secrets: [{ RuleID: "aws" }] }] })),
+    repository: parseTrivyReport(
+      report({ Results: [{ Secrets: [{ RuleID: "aws" }] }] }),
+    ),
     imageFixed: parseTrivyReport(
       report({ Results: [{ Vulnerabilities: [{ Severity: "CRITICAL" }] }] }),
     ),
@@ -624,14 +650,19 @@ test("aggregateSanitizedFailures folds only sanitized messages and drops empties
 
 function coordinatorSpies(overrides = {}) {
   const calls = [];
-  const track = (name, impl) => async (...args) => {
-    calls.push(name);
-    return impl ? impl(...args) : undefined;
-  };
+  const track =
+    (name, impl) =>
+    async (...args) => {
+      calls.push(name);
+      return impl ? impl(...args) : undefined;
+    };
   let staging = true;
   const spies = {
     calls,
-    scanToStaging: track("scan", overrides.scanToStaging ?? (() => ({ passed: true }))),
+    scanToStaging: track(
+      "scan",
+      overrides.scanToStaging ?? (() => ({ passed: true })),
+    ),
     cleanup: track("cleanup", overrides.cleanup),
     getArtifactIdentifier:
       overrides.getArtifactIdentifier ??
@@ -646,9 +677,13 @@ function coordinatorSpies(overrides = {}) {
           staging = false;
         }),
     ),
-    discardStaging: track("discard", overrides.discardStaging ?? (() => {
-      staging = false;
-    })),
+    discardStaging: track(
+      "discard",
+      overrides.discardStaging ??
+        (() => {
+          staging = false;
+        }),
+    ),
     hasStaging: () => staging,
   };
   return spies;
@@ -657,7 +692,10 @@ function coordinatorSpies(overrides = {}) {
 test("coordinateSecurityRun finalizes exactly one artifact only on the full success path", async () => {
   const s = coordinatorSpies();
   const result = await coordinateSecurityRun(s);
-  assert.deepEqual(result, { artifact: "artifacts/security/run-1", summary: { passed: true } });
+  assert.deepEqual(result, {
+    artifact: "artifacts/security/run-1",
+    summary: { passed: true },
+  });
   assert.equal(s.calls.filter((c) => c === "finalize").length, 1);
   assert.equal(s.calls.includes("discard"), false);
   // Cleanup precedes finalize.
@@ -848,7 +886,11 @@ async function assertNoJsonClaimsPassed(base) {
       } catch {
         continue;
       }
-      assert.notEqual(parsed?.status, "passed", `${full} unexpectedly claims passed`);
+      assert.notEqual(
+        parsed?.status,
+        "passed",
+        `${full} unexpectedly claims passed`,
+      );
     }
   }
 }
@@ -921,7 +963,8 @@ test("finalizeStagedEvidence publishes passed only at the final path and reverts
       summary: { n: 1 },
     });
     assert.equal(
-      JSON.parse(await readFile(path.join(finalA, "summary.json"), "utf8")).status,
+      JSON.parse(await readFile(path.join(finalA, "summary.json"), "utf8"))
+        .status,
       "passed",
     );
     await assert.rejects(access(stagingA));
@@ -1008,10 +1051,16 @@ test("finalize ownership preserves a colliding artifact and retries candidate cl
     // artifact, so subsequent failure cleanup must preserve its sentinel.
     const collisionStaging = path.join(base, ".staging-collision");
     const collisionFinal = path.join(base, "existing-run");
-    const collisionCandidate = path.join(base, ".security-summary-collision.tmp");
+    const collisionCandidate = path.join(
+      base,
+      ".security-summary-collision.tmp",
+    );
     await mkdir(collisionStaging);
     await mkdir(collisionFinal); // Empty targets are replaceable by POSIX rename.
-    await writeFile(path.join(collisionStaging, "summary.json"), JSON.stringify(stagedSummary({})));
+    await writeFile(
+      path.join(collisionStaging, "summary.json"),
+      JSON.stringify(stagedSummary({})),
+    );
     const collisionOwnership = { ownsFinal: false, ownsCandidate: false };
     await assert.rejects(
       finalizeStagedEvidence({
@@ -1044,7 +1093,10 @@ test("finalize ownership preserves a colliding artifact and retries candidate cl
     const retryFinal = path.join(base, "retry-run");
     const retryCandidate = path.join(base, ".security-summary-retry.tmp");
     await mkdir(retryStaging);
-    await writeFile(path.join(retryStaging, "summary.json"), JSON.stringify(stagedSummary({})));
+    await writeFile(
+      path.join(retryStaging, "summary.json"),
+      JSON.stringify(stagedSummary({})),
+    );
     const retryOwnership = { ownsFinal: false, ownsCandidate: false };
     let renameCalls = 0;
     await assert.rejects(
@@ -1076,7 +1128,10 @@ test("finalize ownership preserves a colliding artifact and retries candidate cl
         return true;
       },
     );
-    assert.equal(JSON.parse(await readFile(retryCandidate, "utf8")).status, "passed");
+    assert.equal(
+      JSON.parse(await readFile(retryCandidate, "utf8")).status,
+      "passed",
+    );
     const retryTargets = selectUnpublishedEvidencePaths({
       stagingDir: retryStaging,
       finalDir: retryFinal,
@@ -1122,7 +1177,10 @@ test("coordinateSecurityRun (real fs): reveal failure + discard failure never le
 test("coordinateSecurityRun (real fs): cleanup+discard failure leaves a non-passed staging and no final artifact", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "legivum-coord-"));
   try {
-    const scenario = fsScenario(base, "a", { failCleanup: true, failDiscard: true });
+    const scenario = fsScenario(base, "a", {
+      failCleanup: true,
+      failDiscard: true,
+    });
     await assert.rejects(coordinateSecurityRun(scenario.closures), (error) => {
       assert.match(error.message, /cleanup failed: image/);
       assert.match(error.message, /discard failed: staging/);
@@ -1173,4 +1231,172 @@ test("parseTrivyDatabaseMetadata enforces its size bound and JSON shape", () => 
     () => parseTrivyDatabaseMetadata("not json"),
     DeploymentContractError,
   );
+});
+
+const WF = [".github/workflows/ci.yml"];
+
+test("the workflow linter runs sandboxed and pinned", () => {
+  const args = createWorkflowLintArguments({
+    containerName: "legivum-trivy-actionlint-abc123",
+    workspaceDir: "/tmp/legivum-workspace",
+    user: "1001:1001",
+    workflowFiles: [".github/workflows/ci.yml"],
+  });
+
+  // Files are passed explicitly. actionlint's auto-discovery walks up looking
+  // for a Git repository and exits 3 when it finds none, and the effective
+  // workspace is a materialized copy that deliberately carries no .git.
+  assert.ok(args.includes(".github/workflows/ci.yml"));
+
+  // The workspace lives under a 0700 mkdtemp directory, so the linter must run
+  // as the host uid that owns it. A hardcoded uid cannot traverse it and the
+  // gate fails for the wrong reason, which is exactly what happened on a runner
+  // whose uid was not 1000.
+  assert.ok(args.includes("--user") && args.includes("1001:1001"));
+
+  // Pinned by digest like the vulnerability scanner: a swapped linter must not
+  // be able to pass a broken workflow.
+  assert.ok(args.includes(ACTIONLINT_IMAGE));
+  assert.match(ACTIONLINT_IMAGE, /@sha256:[0-9a-f]{64}$/);
+
+  // The linter only reads files, so it gets no network, no writable root and a
+  // non-root user, and the workspace is mounted read-only.
+  assert.ok(args.includes("--network") && args.includes("none"));
+  assert.ok(args.includes("--read-only"));
+  assert.ok(args.includes("/tmp/legivum-workspace:/repo:ro"));
+  assert.equal(args.includes("--privileged"), false);
+  assert.equal(
+    args.some((value) => value.includes("docker.sock")),
+    false,
+    "the linter must never receive the Docker socket",
+  );
+
+  for (const invalid of [
+    { containerName: "bad name", workspaceDir: "/tmp/x", workflowFiles: WF },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "relative/path",
+      workflowFiles: WF,
+    },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: 42,
+      workflowFiles: WF,
+    },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      user: "root",
+      workflowFiles: WF,
+    },
+    // No workflow file at all would silently lint nothing.
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      workflowFiles: [],
+    },
+    // Path traversal or a file outside .github/workflows must be refused.
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      workflowFiles: ["../../etc/passwd"],
+    },
+    {
+      containerName: "legivum-actionlint",
+      workspaceDir: "/tmp/x",
+      workflowFiles: [".github/workflows/../../evil.yml"],
+    },
+  ]) {
+    assert.throws(
+      () => createWorkflowLintArguments(invalid),
+      DeploymentContractError,
+      `must reject ${JSON.stringify(invalid)}`,
+    );
+  }
+});
+
+test("the workflow security scanner is immutable, offline, strict and sandboxed", () => {
+  const args = createWorkflowSecurityArguments({
+    containerName: "legivum-trivy-zizmor-abc123",
+    workspaceDir: "/tmp/legivum-workspace",
+    user: "1001:1001",
+    workflowFiles: WF,
+  });
+
+  assert.equal(
+    ZIZMOR_IMAGE,
+    "ghcr.io/zizmorcore/zizmor:1.29.0@sha256:863026d54f91271b10b60b67ad8054cb37120167e162482597db102b3026a284",
+  );
+  assert.ok(args.includes(ZIZMOR_IMAGE));
+  assert.ok(args.includes("--offline"));
+  assert.ok(args.includes("--strict-collection"));
+  assert.ok(args.includes("--no-config"));
+  assert.ok(args.includes("--no-ignores"));
+  assert.ok(args.includes("--network") && args.includes("none"));
+  assert.ok(args.includes("--read-only"));
+  assert.ok(args.includes("no-new-privileges"));
+  assert.ok(args.includes("--cap-drop") && args.includes("ALL"));
+  assert.ok(args.includes("--user") && args.includes("1001:1001"));
+  assert.ok(args.includes("/tmp/legivum-workspace:/repo:ro"));
+  assert.equal(
+    args.some((value) => value.includes("docker.sock")),
+    false,
+  );
+
+  for (const invalid of [
+    { containerName: "bad name", workspaceDir: "/tmp/x", workflowFiles: WF },
+    {
+      containerName: "legivum-zizmor",
+      workspaceDir: "relative",
+      workflowFiles: WF,
+    },
+    {
+      containerName: "legivum-zizmor",
+      workspaceDir: "/tmp/x",
+      user: "root",
+      workflowFiles: WF,
+    },
+    {
+      containerName: "legivum-zizmor",
+      workspaceDir: "/tmp/x",
+      workflowFiles: [],
+    },
+  ]) {
+    assert.throws(
+      () => createWorkflowSecurityArguments(invalid),
+      DeploymentContractError,
+    );
+  }
+});
+
+test("workflow security results fail closed without exposing scanner content", () => {
+  assert.equal(
+    assertCleanWorkflowSecurityResult({
+      exitCode: 0,
+      stdout: "[]",
+      stderr: "",
+    }),
+    true,
+  );
+  const secret = "review-secret-canary";
+  assert.throws(
+    () =>
+      assertCleanWorkflowSecurityResult({
+        exitCode: 13,
+        stdout: JSON.stringify([
+          { path: "/private/workflow.yml", content: secret },
+        ]),
+        stderr: secret,
+      }),
+    (error) =>
+      !error.message.includes(secret) &&
+      !error.message.includes("/private/workflow.yml"),
+  );
+  for (const result of [
+    { exitCode: 0, stdout: "{}", stderr: "" },
+    { exitCode: 0, stdout: "not json", stderr: "" },
+    { exitCode: 0, stdout: JSON.stringify([{}]), stderr: "" },
+  ]) {
+    assert.throws(() => assertCleanWorkflowSecurityResult(result));
+  }
 });

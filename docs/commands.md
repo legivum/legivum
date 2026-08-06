@@ -32,29 +32,66 @@ that executable or its arguments.
 
 ## Command surface
 
-| Command | Responsibility |
-| --- | --- |
-| `bootstrap` | Validate tool versions, restore .NET, and perform a frozen pnpm install without lifecycle scripts |
-| `format` | Apply every formatter currently configured by a real project |
-| `format-check` | Check tracked HEAD, staged and worktree whitespace plus every configured formatter |
-| `lint` | Parse-check repository tooling and run configured lint targets |
-| `typecheck` | Compile/type-check configured .NET and TypeScript targets |
-| `test-fast` | Run tooling tests plus configured fast product tests |
-| `test-integration` | Run configured API and real-infrastructure integration tests |
-| `test-architecture` | Run the required backend project/source and frontend feature-boundary tests |
-| `test-contract` | Run configured public contract compatibility tests |
-| `test-e2e` | Run configured Chromium, Firefox, and WebKit user journeys |
-| `test-migration` | Run configured fresh and upgrade migration tests |
-| `test-security` | Run configured security checks |
-| `test-deployment` | Run the required production image and self-host deployment checks |
-| `test-performance-smoke` | Run configured bounded performance smoke tests |
-| `build-production` | Build configured production artifacts |
-| `verify` | Run the repository's currently applicable fast quality gate |
-| `verify-work-item ID` | Run the required semantic commands declared by a public verification manifest |
+| Command                  | Responsibility                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `bootstrap`              | Validate tool versions, restore .NET, and perform a frozen pnpm install without lifecycle scripts |
+| `format`                 | Apply every formatter currently configured by a real project                                      |
+| `format-check`           | Check tracked HEAD, staged and worktree whitespace plus every configured formatter                |
+| `lint`                   | Parse-check repository tooling and run configured lint targets                                    |
+| `typecheck`              | Compile/type-check configured .NET and TypeScript targets                                         |
+| `test-fast`              | Run tooling tests plus configured fast product tests                                              |
+| `test-integration`       | Run configured API and real-infrastructure integration tests                                      |
+| `test-architecture`      | Run the required backend project/source and frontend feature-boundary tests                       |
+| `test-contract`          | Run configured public contract compatibility tests                                                |
+| `test-e2e`               | Run configured Chromium, Firefox, and WebKit user journeys                                        |
+| `test-migration`         | Run configured fresh and upgrade migration tests                                                  |
+| `test-security`          | Run configured security checks                                                                    |
+| `test-deployment`        | Run the required production image and self-host deployment checks                                 |
+| `test-performance-smoke` | Run configured bounded performance smoke tests                                                    |
+| `build-production`       | Build configured production artifacts                                                             |
+| `verify`                 | Run the repository's currently applicable fast quality gate                                       |
+| `verify-work-item ID`    | Run the required semantic commands declared by a public verification manifest                     |
 
 CI must invoke this surface instead of reimplementing hidden command sequences.
 Feature packages may add real targets behind these names; they must not create
 agent-specific alternatives.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on `pull_request` and `merge_group`. Every step
+that runs a gate calls this same `./scripts/legivum` surface; CI owns no
+verification logic of its own. Toolchain versions are resolved from
+`global.json` and `.node-version` rather than restated in the workflow, so the
+two cannot drift apart.
+
+The workflow's `required` job is the single aggregate check the `main` ruleset
+binds to, reported as `ci / required` (D-117). It runs with
+`if: ${{ always() }}` and fails unless every other job's result is `success`,
+so a failed, skipped, or cancelled gate — or a workflow that fails to parse at
+all — cannot leave the merge gate green. Enabling that ruleset is a separate
+package (`M0-GOV-001`); this repository only produces the check today.
+
+Workflow security has two deliberately separate layers. The official,
+digest-pinned Zizmor scanner owns generic GitHub Actions security analysis. It
+runs offline with strict collection, no configuration or inline ignores, no
+network, a read-only workspace, no capabilities, and no Docker socket.
+`scripts/deployment/workflow.mjs` owns only Legivum's narrow execution
+contract: the exact event and permission shape, one approved workflow, exact
+digest-pinned action identities and inputs, exact canonical command steps, and
+the exact aggregate job. Unknown reusable workflows, containers, services,
+shells, environment surfaces, step conditions, and advisory failures are
+default-denied. A check cross-references
+`.legivum/verification/M0-CI-001.json` so a required command that is absent,
+conditional, or allowed to fail cannot satisfy the manifest.
+
+The Legivum contract runs against parsed structure, not workflow text: a
+digest-pinned, sandboxed `yq` container converts each file to JSON before the
+same collection policy used by the regression suite runs. Syntax variants a
+text check could miss therefore collapse to one object. The tests include a
+real `actionlint` and `yq` round trip for adversarial but valid Actions YAML.
+Production `test-security` runs those tools plus Zizmor over the effective
+workspace; grammar, collection, scanner, report, or policy failures all fail
+closed.
 
 The browser binary and Linux system-library prerequisites for `test-fast` and
 `test-e2e`, including the pinned official container alternative, are documented
@@ -122,11 +159,7 @@ Schema version `1`:
 {
   "schemaVersion": 1,
   "workItemId": "M0-CMD-001",
-  "requiredCommands": [
-    "format-check",
-    "lint",
-    "test-fast"
-  ],
+  "requiredCommands": ["format-check", "lint", "test-fast"],
   "allowSkippedCommands": []
 }
 ```
@@ -178,12 +211,12 @@ created.
 
 ## Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| `0` | Command completed without a failed step and work-item skip policy passed |
-| `1` | Verification or a child step failed |
-| `2` | Invalid command, arguments, work-item ID, or manifest |
-| `3` | Required runtime/tooling is unavailable or the artifact cannot be written |
+| Code | Meaning                                                                   |
+| ---- | ------------------------------------------------------------------------- |
+| `0`  | Command completed without a failed step and work-item skip policy passed  |
+| `1`  | Verification or a child step failed                                       |
+| `2`  | Invalid command, arguments, work-item ID, or manifest                     |
+| `3`  | Required runtime/tooling is unavailable or the artifact cannot be written |
 
 Interrupt and operating-system termination behavior may use the platform's
 standard non-zero exit code.

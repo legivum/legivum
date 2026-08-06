@@ -866,6 +866,102 @@ test("version mismatch artifacts do not contain captured command output", async 
   }
 });
 
+test("the documented toolchain matches the declared roll-forward policy", async () => {
+  // The existing gates only check that the documented token is accepted. That
+  // stays green if global.json is tightened to `disable` while README keeps
+  // advertising a feature band, so the policy itself must be asserted too.
+  const globalConfiguration = JSON.parse(
+    await readFile(path.join(repositoryRoot, "global.json"), "utf8"),
+  );
+  const readme = await readFile(path.join(repositoryRoot, "README.md"), "utf8");
+  const policy = globalConfiguration.sdk.rollForward ?? "latestPatch";
+  const advertisesBand = /feature band/i.test(readme);
+
+  if (policy === "latestPatch") {
+    assert.equal(
+      advertisesBand,
+      true,
+      "global.json rolls forward within the feature band, so README must document a band rather than a single patch",
+    );
+  } else {
+    assert.equal(
+      advertisesBand,
+      false,
+      `global.json pins rollForward: ${policy}, so README must not advertise a feature band`,
+    );
+  }
+});
+
+test("every quality gate the runner delegates to stays declared", async () => {
+  // A configured package script that is later deleted degrades to a benign skip
+  // inside a multi-step command, which aggregateStatus reports as passed. Pin
+  // the expected surface so a disappearing gate is a visible failure.
+  const packageManifest = JSON.parse(
+    await readFile(path.join(repositoryRoot, "package.json"), "utf8"),
+  );
+  const expected = [
+    "build",
+    "format",
+    "format:check",
+    "lint",
+    "test:architecture",
+    "test:contract",
+    "test:deployment",
+    "test:e2e",
+    "test:fast",
+    "test:migration",
+    "test:security",
+    "test:tooling",
+    "typecheck",
+  ];
+
+  const configured = Object.keys(packageManifest.scripts ?? {});
+  const missing = expected.filter((name) => !configured.includes(name));
+  assert.deepEqual(
+    missing,
+    [],
+    `these package scripts back canonical gates and must stay configured: ${missing.join(", ")}`,
+  );
+});
+
+test("bootstrap can be a required verification command", () => {
+  // The M0-OPS-001 step 7B major finding escaped every gate because bootstrap
+  // sat outside the verifiable command surface, so a broken toolchain pin could
+  // not fail verify-work-item. It must be expressible in a manifest.
+  const manifest = validateManifest(
+    {
+      schemaVersion: 1,
+      workItemId: "M0-CI-001",
+      requiredCommands: ["bootstrap", "test-fast"],
+      allowSkippedCommands: [],
+    },
+    "M0-CI-001",
+  );
+
+  assert.ok(manifest.requiredCommands.includes("bootstrap"));
+});
+
+test("mutating and recursive commands stay out of manifests", () => {
+  // format rewrites the tree and verify/verify-work-item would recurse, so they
+  // must never become verification gates even though bootstrap now can.
+  for (const command of ["format", "verify", "verify-work-item"]) {
+    assert.throws(
+      () =>
+        validateManifest(
+          {
+            schemaVersion: 1,
+            workItemId: "M0-CI-001",
+            requiredCommands: [command],
+            allowSkippedCommands: [],
+          },
+          "M0-CI-001",
+        ),
+      /not an allowed verification command/,
+      `${command} must not be usable as a verification gate`,
+    );
+  }
+});
+
 const pinnedSdk = Object.freeze({
   version: "10.0.100",
   rollForward: "latestPatch",
