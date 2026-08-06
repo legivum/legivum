@@ -8,6 +8,7 @@
     <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Legivum.IdentityAccess.PerformanceTests" />
     <InternalsVisibleTo Include="Legivum.IdentityAccess.UnitTests" />
   </ItemGroup>
 </Project>

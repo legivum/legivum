@@ -923,6 +923,7 @@ test("every quality gate the runner delegates to stays declared", async () => {
     "test:e2e",
     "test:fast",
     "test:migration",
+    "test:performance:smoke",
     "test:security",
     "test:tooling",
     "typecheck",
@@ -934,6 +935,28 @@ test("every quality gate the runner delegates to stays declared", async () => {
     missing,
     [],
     `these package scripts back canonical gates and must stay configured: ${missing.join(", ")}`,
+  );
+});
+
+test("M1 identity manifest requires the password performance smoke", async () => {
+  const manifest = JSON.parse(
+    await readFile(
+      path.join(
+        repositoryRoot,
+        ".legivum",
+        "verification",
+        "M1-IA-001.json",
+      ),
+      "utf8",
+    ),
+  );
+
+  const validated = validateManifest(manifest, "M1-IA-001");
+  assert.deepEqual(validated.allowSkippedCommands, []);
+  assert.ok(validated.requiredCommands.includes("test-performance-smoke"));
+  assert.ok(
+    validated.requiredCommands.indexOf("test-performance-smoke") <
+      validated.requiredCommands.indexOf("build-production"),
   );
 });
 

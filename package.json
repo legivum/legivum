@@ -22,6 +22,7 @@
     "test:e2e": "corepack pnpm --filter @legivum/web test:e2e",
     "test:fast": "corepack pnpm --filter @legivum/web test:run",
     "test:migration": "dotnet ef migrations has-pending-model-changes --project src/BuildingBlocks/Legivum.BuildingBlocks.csproj --startup-project src/Legivum.Host/Legivum.Host.csproj --context Legivum.BuildingBlocks.Persistence.LegivumDbContext --configuration Release",
+    "test:performance:smoke": "dotnet run --project tests/Legivum.IdentityAccess.PerformanceTests/Legivum.IdentityAccess.PerformanceTests.csproj --configuration Release --no-launch-profile",
     "test:security": "node ./scripts/deployment/security-scan.mjs",
     "test:tooling": "node --test ./scripts/tests/*.test.mjs",
     "typecheck": "corepack pnpm --filter @legivum/web typecheck"

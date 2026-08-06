@@ -14,6 +14,7 @@
     "test-migration",
     "test-security",
     "test-deployment",
+    "test-performance-smoke",
     "build-production"
   ],
   "allowSkippedCommands": []
