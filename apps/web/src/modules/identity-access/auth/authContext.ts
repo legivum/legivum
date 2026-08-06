@@ -14,6 +14,8 @@ export type LoginResultKind =
 
 export type SetupResultKind = "authenticated" | "invalid" | "error";
 
+export type SignOutResultKind = "success" | "error";
+
 export interface AuthContextValue {
   readonly status: AuthStatus;
   readonly account: AuthAccount | null;
@@ -27,7 +29,7 @@ export interface AuthContextValue {
     username: string,
     password: string,
   ) => Promise<SetupResultKind>;
-  readonly signOut: () => Promise<void>;
+  readonly signOut: () => Promise<SignOutResultKind>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

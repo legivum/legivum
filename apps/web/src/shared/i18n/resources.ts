@@ -47,6 +47,7 @@ export const resources = {
           adminBadge: "Instance administrator",
           signOut: "Sign out",
           signingOut: "Signing out…",
+          signOutError: "We couldn't sign you out. Please try again.",
         },
       },
       errors: {
@@ -133,6 +134,7 @@ export const resources = {
           adminBadge: "Örnek yöneticisi",
           signOut: "Çıkış yap",
           signingOut: "Çıkış yapılıyor…",
+          signOutError: "Çıkış yapılamadı. Lütfen tekrar dene.",
         },
       },
       errors: {

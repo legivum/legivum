@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
 
+import { AuthMessage } from "../components/AuthMessage";
 import { AuthPending } from "../components/AuthPending";
 import { useAuth } from "../auth/authContext";
 
@@ -52,10 +53,20 @@ function AuthenticatedHome() {
   const { account, signOut } = useAuth();
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>(
+    undefined,
+  );
 
   const handleSignOut = async () => {
     setPending(true);
-    await signOut();
+    setErrorMessage(undefined);
+    const result = await signOut();
+    if (result === "error") {
+      // The session was not confirmed revoked; stay signed in and let the user
+      // retry rather than pretend the sign-out succeeded on a shared device.
+      setErrorMessage(t("auth.shell.signOutError"));
+      setPending(false);
+    }
   };
 
   return (
@@ -73,26 +84,33 @@ function AuthenticatedHome() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-paper/70 p-6 shadow-sm">
-        <div className="min-w-0">
-          <p className="truncate font-medium text-ink">
-            {t("auth.shell.greeting", { username: account?.username ?? "" })}
-          </p>
-          {account?.isInstanceAdmin === true ? (
-            <p className="text-sm text-muted">{t("auth.shell.adminBadge")}</p>
-          ) : null}
+      <div className="rounded-2xl border border-line bg-paper/70 p-6 shadow-sm">
+        {errorMessage === undefined ? null : (
+          <div className="mb-4">
+            <AuthMessage>{errorMessage}</AuthMessage>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="min-w-0">
+            <p className="truncate font-medium text-ink">
+              {t("auth.shell.greeting", { username: account?.username ?? "" })}
+            </p>
+            {account?.isInstanceAdmin === true ? (
+              <p className="text-sm text-muted">{t("auth.shell.adminBadge")}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void handleSignOut();
+            }}
+            disabled={pending}
+            aria-busy={pending}
+            className="ms-auto inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
+          >
+            {pending ? t("auth.shell.signingOut") : t("auth.shell.signOut")}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            void handleSignOut();
-          }}
-          disabled={pending}
-          aria-busy={pending}
-          className="ms-auto inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
-        >
-          {pending ? t("auth.shell.signingOut") : t("auth.shell.signOut")}
-        </button>
       </div>
     </section>
   );

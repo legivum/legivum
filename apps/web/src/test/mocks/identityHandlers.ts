@@ -83,3 +83,9 @@ export function logoutSucceeds(
     return new HttpResponse(null, { status: 204 });
   });
 }
+
+export function logoutFails(): HttpHandler {
+  return http.post("/api/v1/auth/logout", () =>
+    problem(500, "legivum.identity.error"),
+  );
+}

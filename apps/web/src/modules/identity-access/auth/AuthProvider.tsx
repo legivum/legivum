@@ -22,8 +22,9 @@ import {
   type AuthStatus,
   type LoginResultKind,
   type SetupResultKind,
+  type SignOutResultKind,
 } from "./authContext";
-import { readSetupToken } from "./setupToken";
+import { clearSetupToken, readSetupToken } from "./setupToken";
 
 interface AuthState {
   readonly status: AuthStatus;
@@ -34,8 +35,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const csrfToken = useRef<string | null>(null);
 
   // Parsed once during the first render; the fragment is cleared immediately
-  // and the token lives only in this component's memory.
-  const [setupToken] = useState<string | null>(() => readSetupToken());
+  // and the token lives only in this component's memory until it is consumed.
+  const [setupToken, setSetupToken] = useState<string | null>(() =>
+    readSetupToken(),
+  );
   const setupTokenPresent = setupToken !== null;
   const [state, setState] = useState<AuthState>({
     status: "loading",
@@ -121,6 +124,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
       );
       if (outcome.kind === "authenticated") {
+        // Erase every retained copy of the consumed one-time credential: the
+        // module cache and this provider's state. A rejected attempt keeps the
+        // token so the user can correct the details and retry.
+        clearSetupToken();
+        setSetupToken(null);
         applyAuthenticated(outcome.account);
       }
       return outcome.kind;
@@ -128,13 +136,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuthenticated, setupToken],
   );
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (): Promise<SignOutResultKind> => {
     const token = csrfToken.current;
-    csrfToken.current = null;
-    if (token !== null) {
-      await logoutRequest(token);
+    const result = token === null ? "error" : await logoutRequest(token);
+    if (result !== "success") {
+      // The server session may still be valid, so keep the authenticated state
+      // and CSRF token intact for a retry instead of falsely signing out.
+      return "error";
     }
+    // Only a confirmed 204 revocation clears the local session.
+    csrfToken.current = null;
     setState({ status: "unauthenticated", account: null });
+    return "success";
   }, []);
 
   const value = useMemo<AuthContextValue>(

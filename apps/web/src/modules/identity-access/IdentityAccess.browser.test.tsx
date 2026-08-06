@@ -13,13 +13,14 @@ import {
   loginInvalid,
   loginRateLimited,
   loginSucceeds,
+  logoutFails,
   logoutSucceeds,
   setupCompletes,
   setupRejected,
   setupStatus,
   unauthenticatedMe,
 } from "../../test/mocks/identityHandlers";
-import { resetSetupTokenForTesting } from "./auth/setupToken";
+import { readSetupToken, resetSetupTokenForTesting } from "./auth/setupToken";
 
 const validToken = `v1.${"A".repeat(43)}`;
 
@@ -123,6 +124,31 @@ describe("first administrator setup", () => {
 
     // The token never lands in web storage.
     expect(window.localStorage.getItem("token")).toBeNull();
+    expect(readAllStorage()).not.toContain(validToken);
+  });
+
+  it("erases the setup credential from process memory after success", async () => {
+    window.location.hash = `#token=${validToken}`;
+    apiWorker.use(unauthenticatedMe(), setupStatus(true), setupCompletes());
+    await renderApplication("/setup");
+
+    await userEvent.type(
+      await screen.findByLabelText(/username/i),
+      "FirstAdmin",
+    );
+    await userEvent.type(
+      screen.getByLabelText(/password/i),
+      "correct horse battery staple",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /create administrator/i }),
+    );
+    await screen.findByText(/signed in as FirstAdmin/i);
+
+    // Every retained in-process copy of the one-time credential is gone: the
+    // module cache is null, the fragment stays cleared, and storage is empty.
+    expect(readSetupToken()).toBeNull();
+    expect(window.location.hash).toBe("");
     expect(readAllStorage()).not.toContain(validToken);
   });
 
@@ -249,6 +275,44 @@ describe("sign out", () => {
       await screen.findByRole("button", { name: /^sign in$/i }),
     ).toBeVisible();
     expect(sentCsrf).toBe("csrf-token-value");
+  });
+
+  it("keeps the user signed in and reports a failed sign-out", async () => {
+    apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
+    await renderApplication("/");
+
+    await screen.findByText(/signed in as FirstAdmin/i);
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /couldn.t sign you out/i,
+    );
+    // The valid server session is not falsely discarded on a transport failure.
+    expect(screen.getByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: /^sign out$/i })).toBeEnabled();
+  });
+
+  it("signs out after a failed attempt is retried", async () => {
+    let retryCsrf: string | null = "unset";
+    apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
+    await renderApplication("/");
+
+    await screen.findByText(/signed in as FirstAdmin/i);
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await screen.findByRole("alert");
+
+    // The retained CSRF token lets the retry succeed.
+    apiWorker.use(
+      logoutSucceeds((csrf) => {
+        retryCsrf = csrf;
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /^sign in$/i }),
+    ).toBeVisible();
+    expect(retryCsrf).toBe("csrf-token-value");
   });
 });
 

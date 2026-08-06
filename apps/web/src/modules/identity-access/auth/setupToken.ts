@@ -46,6 +46,13 @@ function clearFragment(): void {
   window.history.replaceState(window.history.state, "", cleaned);
 }
 
+// Erase the retained token once a successful setup has consumed it. The
+// single-parse guard stays set so a StrictMode remount never re-reads the
+// (already stripped) fragment and cannot resurrect the credential.
+export function clearSetupToken(): void {
+  token = null;
+}
+
 // Test-only reset so isolated cases can exercise the single-parse guard.
 export function resetSetupTokenForTesting(): void {
   captured = false;
