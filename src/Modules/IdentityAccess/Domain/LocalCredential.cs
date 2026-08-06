@@ -46,4 +46,21 @@ internal sealed class LocalCredential
             UpdatedAt = now,
         };
     }
+
+    internal void UpgradePasswordHash(string passwordHash, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(passwordHash))
+        {
+            throw new ArgumentException("Password hash is required.", nameof(passwordHash));
+        }
+        if (now.Offset != TimeSpan.Zero || now < UpdatedAt)
+        {
+            throw new ArgumentException("Password hash timestamp is invalid.", nameof(now));
+        }
+
+        PasswordHash = passwordHash;
+        HashAlgorithm = "AspNetIdentityV3-PBKDF2-SHA512";
+        HashVersion = 1;
+        UpdatedAt = now;
+    }
 }

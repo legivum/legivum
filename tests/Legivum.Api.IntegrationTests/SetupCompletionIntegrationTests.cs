@@ -66,7 +66,9 @@ public sealed class SetupCompletionIntegrationTests(
             Assert.True(winningUsername is "FirstAdmin" or "SecondAdmin");
             Assert.True(body.RootElement.GetProperty("isInstanceAdmin").GetBoolean());
 
-            string setCookie = Assert.Single(success.Headers.GetValues("Set-Cookie"));
+            string setCookie = Assert.Single(
+                success.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("legivum_session=", StringComparison.Ordinal));
             Assert.Contains("legivum_session=v1.", setCookie, StringComparison.Ordinal);
             Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("secure", setCookie, StringComparison.OrdinalIgnoreCase);

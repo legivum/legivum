@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Domain;
+using Legivum.Modules.IdentityAccess.Features.Sessions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -13,11 +14,8 @@ internal sealed class SetupCompletionService(
     TimeProvider timeProvider)
 {
     private const short CredentialVersion = 1;
-    private const short SessionTokenVersion = 1;
     private const int MinimumPasswordLength = 12;
     private const int MaximumPasswordLength = 128;
-    private static readonly TimeSpan SessionIdleLifetime = TimeSpan.FromDays(30);
-    private static readonly TimeSpan SessionAbsoluteLifetime = TimeSpan.FromDays(90);
 
     internal async Task<SetupCompletionResult?> CompleteAsync(
         string credential,
@@ -69,36 +67,20 @@ internal sealed class SetupCompletionService(
                 account.Id,
                 passwordHash,
                 now);
-            byte[] sessionSecret = RandomNumberGenerator.GetBytes(32);
-            try
-            {
-                string sessionToken = WebEncoders.Base64UrlEncode(sessionSecret);
-                byte[] sessionHash = SHA256.HashData(sessionSecret);
-                WebSession session = WebSession.Create(
-                    account.Id,
-                    sessionHash,
-                    SessionTokenVersion,
-                    now,
-                    now.Add(SessionIdleLifetime),
-                    now.Add(SessionAbsoluteLifetime));
-                setup.Complete(account.Id, now);
-                database.AddRange(
-                    account,
-                    localCredential,
-                    session,
-                    SecurityAuditEvent.SetupCompleted(account.Id, session.Id, now));
-                await database.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return new SetupCompletionResult(
-                    account.Id,
-                    account.Username,
-                    sessionToken,
-                    session.AbsoluteExpiresAt);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(sessionSecret);
-            }
+            IssuedSession issuedSession = SessionTokenIssuer.Issue(account.Id, now);
+            setup.Complete(account.Id, now);
+            database.AddRange(
+                account,
+                localCredential,
+                issuedSession.Session,
+                SecurityAuditEvent.SetupCompleted(account.Id, issuedSession.Session.Id, now));
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new SetupCompletionResult(
+                account.Id,
+                account.Username,
+                issuedSession.Token,
+                issuedSession.Session.AbsoluteExpiresAt);
         }
         finally
         {

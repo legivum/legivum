@@ -51,17 +51,34 @@ internal sealed class Account
             throw new ArgumentException("Timestamp must use UTC.", nameof(now));
         }
 
-        string display = (username ?? string.Empty)
-            .Trim()
-            .Normalize(NormalizationForm.FormKC);
-        if (display.Length is < MinimumUsernameLength or > MaximumUsernameLength)
+        if (!TryNormalizeUsername(username, out string display, out string normalized))
         {
             throw new ArgumentException(
                 $"Username must contain between {MinimumUsernameLength} and {MaximumUsernameLength} characters.",
                 nameof(username));
         }
 
-        return new Account(display, display.ToUpperInvariant(), now);
+        return new Account(display, normalized, now);
+    }
+
+    internal static bool TryNormalizeUsername(
+        string? username,
+        out string display,
+        out string normalized)
+    {
+        try
+        {
+            display = (username ?? string.Empty)
+                .Trim()
+                .Normalize(NormalizationForm.FormKC);
+        }
+        catch (ArgumentException)
+        {
+            display = string.Empty;
+        }
+
+        normalized = display.ToUpperInvariant();
+        return display.Length is >= MinimumUsernameLength and <= MaximumUsernameLength;
     }
 }
 

@@ -1,9 +1,11 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Domain;
+using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
 using Legivum.Modules.IdentityAccess.Infrastructure;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,9 +28,21 @@ public static class ModuleRegistration
             options.CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV3;
             options.IterationCount = 220_000;
         });
-        services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+        services.AddAntiforgery(options =>
+        {
+            options.HeaderName = IdentityAccessDefaults.AntiforgeryHeaderName;
+            options.Cookie.Name = IdentityAccessDefaults.AntiforgeryCookieName;
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+        services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
+        services.AddSingleton<PasswordVerificationSentinel>();
+        services.AddSingleton<LoginAbuseGuard>();
         services.AddScoped<ISetupLinkIssuer, SetupLinkIssuer>();
         services.AddScoped<SetupCompletionService>();
+        services.AddScoped<LoginService>();
+        services.AddScoped<SessionService>();
         return services;
     }
 

@@ -8,4 +8,5 @@ public sealed record CompleteSetupRequest(
 public sealed record CompleteSetupResponse(
     Guid AccountId,
     string Username,
-    bool IsInstanceAdmin);
+    bool IsInstanceAdmin,
+    string CsrfToken);

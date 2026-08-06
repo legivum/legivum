@@ -61,4 +61,41 @@ internal sealed class WebSession
             AbsoluteExpiresAt = absoluteExpiresAt,
         };
     }
+
+    internal bool Touch(DateTimeOffset now, TimeSpan idleLifetime)
+    {
+        if (now.Offset != TimeSpan.Zero || idleLifetime <= TimeSpan.Zero)
+        {
+            throw new ArgumentException("Session activity metadata is invalid.");
+        }
+        if (RevokedAt is not null ||
+            now < LastSeenAt ||
+            now >= IdleExpiresAt ||
+            now >= AbsoluteExpiresAt)
+        {
+            return false;
+        }
+
+        DateTimeOffset nextIdleExpiry = now.Add(idleLifetime);
+        LastSeenAt = now;
+        IdleExpiresAt = nextIdleExpiry < AbsoluteExpiresAt
+            ? nextIdleExpiry
+            : AbsoluteExpiresAt;
+        return true;
+    }
+
+    internal bool Revoke(DateTimeOffset now)
+    {
+        if (now.Offset != TimeSpan.Zero || now < LastSeenAt)
+        {
+            throw new ArgumentException("Session revoke timestamp is invalid.", nameof(now));
+        }
+        if (RevokedAt is not null)
+        {
+            return false;
+        }
+
+        RevokedAt = now;
+        return true;
+    }
 }
