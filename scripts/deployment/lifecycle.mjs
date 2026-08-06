@@ -19,9 +19,11 @@ const COOKIE_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+._-]+$/;
 // be registered as canaries by the caller before use.
 export function parseSetupLink(stdout, { origin } = {}) {
   if (typeof stdout !== "string") {
-    throw new DeploymentContractError("The setup-link output must be a string.");
+    throw new DeploymentContractError(
+      "The setup-link output must be a string.",
+    );
   }
-  if (stdout.length > MAX_SETUP_LINK_BYTES) {
+  if (Buffer.byteLength(stdout, "utf8") > MAX_SETUP_LINK_BYTES) {
     throw new DeploymentContractError(
       "The setup-link output exceeded its byte budget.",
     );
@@ -32,11 +34,12 @@ export function parseSetupLink(stdout, { origin } = {}) {
     );
   }
 
-  const lines = stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  if (lines.length !== 1) {
+  const line = stdout.endsWith("\r\n")
+    ? stdout.slice(0, -2)
+    : stdout.endsWith("\n")
+      ? stdout.slice(0, -1)
+      : stdout;
+  if (line.length === 0 || /[\r\n]/.test(line) || line.trim() !== line) {
     throw new DeploymentContractError(
       "The setup-link output must be exactly one link line.",
     );
@@ -44,7 +47,7 @@ export function parseSetupLink(stdout, { origin } = {}) {
 
   let url;
   try {
-    url = new URL(lines[0]);
+    url = new URL(line);
   } catch {
     throw new DeploymentContractError("The setup link is not a valid URL.");
   }
@@ -73,18 +76,16 @@ export function parseSetupLink(stdout, { origin } = {}) {
   const fragment = url.hash.slice(1);
   const credential = fragment.slice("token=".length);
   if (!SETUP_CREDENTIAL_PATTERN.test(credential)) {
-    throw new DeploymentContractError(
-      "The setup credential shape is invalid.",
-    );
+    throw new DeploymentContractError("The setup credential shape is invalid.");
   }
 
   return { setupUrl: `${origin}/setup`, fragment, credential };
 }
 
 // Parses an array of raw `Set-Cookie` header strings into a name→value map.
-// Adversarial-robust: it rejects an oversize or newline-injected header, ignores
-// a structurally invalid entry (no name), and lets the last valid occurrence of
-// a duplicated name win. Values are never logged.
+// Adversarial-robust: it rejects oversize, newline-injected, malformed, padded,
+// and duplicate assignments. Ambiguous input fails closed; values are never
+// logged.
 export function parseSetCookies(setCookieHeaders) {
   if (!Array.isArray(setCookieHeaders)) {
     throw new DeploymentContractError(
@@ -94,9 +95,11 @@ export function parseSetCookies(setCookieHeaders) {
   const cookies = new Map();
   for (const header of setCookieHeaders) {
     if (typeof header !== "string") {
-      throw new DeploymentContractError("A Set-Cookie header must be a string.");
+      throw new DeploymentContractError(
+        "A Set-Cookie header must be a string.",
+      );
     }
-    if (header.length > MAX_SET_COOKIE_BYTES) {
+    if (Buffer.byteLength(header, "utf8") > MAX_SET_COOKIE_BYTES) {
       throw new DeploymentContractError(
         "A Set-Cookie header exceeded its byte budget.",
       );
@@ -109,15 +112,23 @@ export function parseSetCookies(setCookieHeaders) {
     const firstSegment = header.split(";", 1)[0];
     const separator = firstSegment.indexOf("=");
     if (separator <= 0) {
-      // No `name=value`: not a cookie assignment we can use. Ignore it.
-      continue;
+      throw new DeploymentContractError("A Set-Cookie header is malformed.");
     }
-    const name = firstSegment.slice(0, separator).trim();
-    const value = firstSegment.slice(separator + 1).trim();
-    if (!COOKIE_NAME_PATTERN.test(name) || value.length === 0) {
-      continue;
+    const name = firstSegment.slice(0, separator);
+    const value = firstSegment.slice(separator + 1);
+    if (
+      !COOKIE_NAME_PATTERN.test(name) ||
+      value.length === 0 ||
+      value.trim() !== value ||
+      /[;,\s]/.test(value)
+    ) {
+      throw new DeploymentContractError("A Set-Cookie header is malformed.");
     }
-    // Last valid occurrence wins, matching browser cookie-jar semantics.
+    if (cookies.has(name)) {
+      throw new DeploymentContractError(
+        "A Set-Cookie header name must be unique.",
+      );
+    }
     cookies.set(name, value);
   }
   return cookies;
@@ -174,7 +185,48 @@ export function decodeJsonBody(text) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new DeploymentContractError("An HTTP response body was not valid JSON.");
+    throw new DeploymentContractError(
+      "An HTTP response body was not valid JSON.",
+    );
+  }
+}
+
+async function readBoundedBody(response, maxBytes) {
+  if (response.body === null || response.body === undefined) {
+    return "";
+  }
+  if (typeof response.body.getReader !== "function") {
+    throw new DeploymentContractError("An HTTP response body is unreadable.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks = [];
+  let receivedBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (!(value instanceof Uint8Array)) {
+        throw new DeploymentContractError(
+          "An HTTP response body is unreadable.",
+        );
+      }
+      receivedBytes += value.byteLength;
+      if (receivedBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new DeploymentContractError(
+          "An HTTP response exceeded its byte budget.",
+        );
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } finally {
+    reader.releaseLock();
   }
 }
 
@@ -210,19 +262,19 @@ export async function sendHttp({
 
   const declared = response.headers.get("content-length");
   if (declared !== null) {
-    const declaredBytes = Number.parseInt(declared, 10);
-    if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+    if (!/^(0|[1-9][0-9]*)$/.test(declared)) {
+      throw new DeploymentContractError(
+        "An HTTP response declared an invalid byte length.",
+      );
+    }
+    const declaredBytes = Number(declared);
+    if (!Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes) {
       throw new DeploymentContractError(
         "An HTTP response exceeded its byte budget.",
       );
     }
   }
-  const text = await response.text();
-  if (Buffer.byteLength(text, "utf8") > maxBytes) {
-    throw new DeploymentContractError(
-      "An HTTP response exceeded its byte budget.",
-    );
-  }
+  const text = await readBoundedBody(response, maxBytes);
 
   const setCookies =
     typeof response.headers.getSetCookie === "function"

@@ -25,19 +25,27 @@ test("parseSetupLink extracts the credential and fragment from a valid link", ()
 
 test("parseSetupLink rejects a mismatched origin, path, query, and fragment", () => {
   assert.throws(
-    () => parseSetupLink(`http://127.0.0.1:9999/setup#token=${CREDENTIAL}`, { origin: ORIGIN }),
+    () =>
+      parseSetupLink(`http://127.0.0.1:9999/setup#token=${CREDENTIAL}`, {
+        origin: ORIGIN,
+      }),
     DeploymentContractError,
   );
   assert.throws(
-    () => parseSetupLink(`${ORIGIN}/other#token=${CREDENTIAL}`, { origin: ORIGIN }),
+    () =>
+      parseSetupLink(`${ORIGIN}/other#token=${CREDENTIAL}`, { origin: ORIGIN }),
     DeploymentContractError,
   );
   assert.throws(
-    () => parseSetupLink(`${ORIGIN}/setup?x=1#token=${CREDENTIAL}`, { origin: ORIGIN }),
+    () =>
+      parseSetupLink(`${ORIGIN}/setup?x=1#token=${CREDENTIAL}`, {
+        origin: ORIGIN,
+      }),
     DeploymentContractError,
   );
   assert.throws(
-    () => parseSetupLink(`${ORIGIN}/setup#other=${CREDENTIAL}`, { origin: ORIGIN }),
+    () =>
+      parseSetupLink(`${ORIGIN}/setup#other=${CREDENTIAL}`, { origin: ORIGIN }),
     DeploymentContractError,
   );
 });
@@ -48,7 +56,10 @@ test("parseSetupLink rejects a malformed token, extra lines, and oversize output
     DeploymentContractError,
   );
   assert.throws(
-    () => parseSetupLink(`${ORIGIN}/setup#token=v1.${"A".repeat(43)}!`, { origin: ORIGIN }),
+    () =>
+      parseSetupLink(`${ORIGIN}/setup#token=v1.${"A".repeat(43)}!`, {
+        origin: ORIGIN,
+      }),
     DeploymentContractError,
   );
   assert.throws(
@@ -59,8 +70,19 @@ test("parseSetupLink rejects a malformed token, extra lines, and oversize output
     () => parseSetupLink("x".repeat(9000), { origin: ORIGIN }),
     DeploymentContractError,
   );
+  assert.throws(
+    () => parseSetupLink(` ${VALID_LINK} `, { origin: ORIGIN }),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => parseSetupLink("ü".repeat(5000), { origin: ORIGIN }),
+    DeploymentContractError,
+  );
   assert.throws(() => parseSetupLink(VALID_LINK, {}), DeploymentContractError);
-  assert.throws(() => parseSetupLink(null, { origin: ORIGIN }), DeploymentContractError);
+  assert.throws(
+    () => parseSetupLink(null, { origin: ORIGIN }),
+    DeploymentContractError,
+  );
 });
 
 test("parseSetupLink never echoes the raw link in its error message", () => {
@@ -73,25 +95,37 @@ test("parseSetupLink never echoes the raw link in its error message", () => {
   );
 });
 
-test("parseSetCookies maps names to values and lets the last duplicate win", () => {
+test("parseSetCookies maps unique names and rejects ambiguous duplicates", () => {
   const cookies = parseSetCookies([
     "legivum_session=abc; Path=/; HttpOnly; SameSite=Strict",
     "legivum_antiforgery=csrfcookie; Path=/; HttpOnly",
-    "legivum_session=final; Path=/",
   ]);
-  assert.equal(cookies.get("legivum_session"), "final");
+  assert.equal(cookies.get("legivum_session"), "abc");
   assert.equal(cookies.get("legivum_antiforgery"), "csrfcookie");
   assert.equal(cookies.size, 2);
+  assert.throws(
+    () =>
+      parseSetCookies([
+        "legivum_session=abc; Path=/",
+        "legivum_session=final; Path=/",
+      ]),
+    DeploymentContractError,
+  );
 });
 
-test("parseSetCookies ignores a malformed entry but rejects oversize and multiline", () => {
-  const cookies = parseSetCookies([
-    "not-a-cookie",
-    "=novalue; Path=/",
-    "legivum_session=ok",
-  ]);
-  assert.equal(cookies.size, 1);
-  assert.equal(cookies.get("legivum_session"), "ok");
+test("parseSetCookies rejects malformed, oversize, multiline, and padded entries", () => {
+  assert.throws(
+    () => parseSetCookies(["not-a-cookie"]),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => parseSetCookies(["=novalue; Path=/"]),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => parseSetCookies(["legivum_session= padded ; Path=/"]),
+    DeploymentContractError,
+  );
   assert.throws(
     () => parseSetCookies([`x=${"y".repeat(9000)}`]),
     DeploymentContractError,
@@ -100,7 +134,10 @@ test("parseSetCookies ignores a malformed entry but rejects oversize and multili
     () => parseSetCookies(["legivum_session=ok\r\nSet-Cookie: evil=1"]),
     DeploymentContractError,
   );
-  assert.throws(() => parseSetCookies("legivum_session=ok"), DeploymentContractError);
+  assert.throws(
+    () => parseSetCookies("legivum_session=ok"),
+    DeploymentContractError,
+  );
   assert.throws(() => parseSetCookies([42]), DeploymentContractError);
 });
 
@@ -116,8 +153,14 @@ test("selectCookie returns a present value and fails closed without leaking it",
       return true;
     },
   );
-  assert.throws(() => selectCookie(cookies, "bad name"), DeploymentContractError);
-  assert.throws(() => selectCookie({}, "legivum_session"), DeploymentContractError);
+  assert.throws(
+    () => selectCookie(cookies, "bad name"),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => selectCookie({}, "legivum_session"),
+    DeploymentContractError,
+  );
 });
 
 test("formatCookieHeader joins pairs and rejects a malformed pair", () => {
@@ -141,7 +184,9 @@ test("formatCookieHeader joins pairs and rejects a malformed pair", () => {
 });
 
 test("decodeJsonBody parses valid JSON and fails closed on garbage", () => {
-  assert.deepEqual(decodeJsonBody('{"username":"admin"}'), { username: "admin" });
+  assert.deepEqual(decodeJsonBody('{"username":"admin"}'), {
+    username: "admin",
+  });
   assert.throws(() => decodeJsonBody("<html>"), DeploymentContractError);
   assert.throws(() => decodeJsonBody(null), DeploymentContractError);
 });
@@ -151,7 +196,8 @@ function respondWith(bodyText, { status = 200, headers = [] } = {}) {
   for (const [name, value] of headers) {
     responseHeaders.append(name, value);
   }
-  return async () => new Response(bodyText, { status, headers: responseHeaders });
+  return async () =>
+    new Response(bodyText, { status, headers: responseHeaders });
 }
 
 test("sendHttp returns status, content type, cookies, and body within budget", async () => {
@@ -184,6 +230,40 @@ test("sendHttp enforces the declared and actual body budgets and a positive time
       maxBytes: 8,
       fetchImpl: respondWith("small", {
         headers: [["content-length", "1000000"]],
+      }),
+      createSignal: () => undefined,
+    }),
+    DeploymentContractError,
+  );
+  await assert.rejects(
+    sendHttp({
+      url: "http://example.test/api",
+      timeoutMs: 1000,
+      maxBytes: 8,
+      fetchImpl: respondWith("small", {
+        headers: [["content-length", "5junk"]],
+      }),
+      createSignal: () => undefined,
+    }),
+    DeploymentContractError,
+  );
+  await assert.rejects(
+    sendHttp({
+      url: "http://example.test/api",
+      timeoutMs: 1000,
+      maxBytes: 4,
+      fetchImpl: async () => ({
+        status: 200,
+        headers: new Headers(),
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("12345"));
+            controller.close();
+          },
+        }),
+        text: async () => {
+          throw new Error("unbounded text reader was used");
+        },
       }),
       createSignal: () => undefined,
     }),
