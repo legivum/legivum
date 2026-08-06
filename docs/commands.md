@@ -56,6 +56,34 @@ CI must invoke this surface instead of reimplementing hidden command sequences.
 Feature packages may add real targets behind these names; they must not create
 agent-specific alternatives.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on `pull_request` and `merge_group`. Every step
+that runs a gate calls this same `./scripts/legivum` surface; CI owns no
+verification logic of its own. Toolchain versions are resolved from
+`global.json` and `.node-version` rather than restated in the workflow, so the
+two cannot drift apart.
+
+The workflow's `required` job is the single aggregate check the `main` ruleset
+binds to, reported as `ci / required` (D-117). It runs with
+`if: ${{ always() }}` and fails unless every other job's result is `success`,
+so a failed, skipped, or cancelled gate — or a workflow that fails to parse at
+all — cannot leave the merge gate green. Enabling that ruleset is a separate
+package (`M0-GOV-001`); this repository only produces the check today.
+
+`scripts/tests/workflow.test.mjs` holds the workflow to this contract: every
+file under `.github/workflows/` must stay read-only, pin every action to a
+commit SHA, avoid `pull_request_target` and untrusted fork checkouts, and call
+only `./scripts/legivum` or the narrow browser-provisioning allowlist. A
+separate assertion cross-references `.legivum/verification/M0-CI-001.json` so
+a required command silently dropped from the workflow fails the suite. Those
+assertions are line-oriented rather than a full YAML parse, because the
+repository ships no YAML parser and adding one would touch the lockfile that
+feeds the production image and the security inventory; `test-security` closes
+the resulting gap with a digest-pinned `actionlint` pass over every workflow
+file, so a workflow that does not parse — and therefore never produces a check
+at all — fails the gate instead of merging silently.
+
 The browser binary and Linux system-library prerequisites for `test-fast` and
 `test-e2e`, including the pinned official container alternative, are documented
 in [testing.md](testing.md).

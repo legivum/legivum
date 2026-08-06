@@ -80,6 +80,11 @@ The bootstrap command validates all pinned tool versions and disables
 dependency lifecycle scripts by design. The complete provider-neutral command
 contract is documented in [docs/commands.md](docs/commands.md).
 
+Every pull request runs the same commands through `ci / required`, the single
+GitHub Actions check the `main` branch protection binds to. It always reports
+a result, so a failed, skipped, or cancelled gate cannot merge silently;
+`docs/commands.md` documents the workflow's exact contract.
+
 ## Local self-host evaluation
 
 The current Compose topology is available for source-based, loopback-only

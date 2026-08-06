@@ -234,6 +234,22 @@ test("the image size baseline records the basis it was measured on", () => {
   assert.equal(IMAGE_SIZE_BASELINE.maxGrowthRatio, 0.2);
 });
 
+test("the baseline value is the package's own measurement, not a layer sum", () => {
+  // An earlier baseline (246_659_140) was a Docker-28 layer-size sum rather
+  // than output from this package's own du -x command, and was silently wrong
+  // by about 13.5 MB. `du -s -x -B1 /` against the built runtime image and
+  // against the pinned base image alone (measured directly, on revision
+  // 06d5ca6cc4d891e88abb1a1f497db3e941f03eca) gave 259_829_760 and
+  // 242_872_320 respectively, so the baseline must fall in the narrow gap the
+  // application layers actually add on top of the base image, not below it.
+  const measuredBaseImageBytes = 242_872_320;
+  assert.ok(
+    IMAGE_SIZE_BASELINE.bytes > measuredBaseImageBytes,
+    "the full image cannot be smaller than the base image alone",
+  );
+  assert.equal(IMAGE_SIZE_BASELINE.bytes, 259_829_760);
+});
+
 test("du output is parsed and unusable measurements are rejected", () => {
   assert.equal(parseUnpackedImageSize("246659140\t/\n"), 246_659_140);
   assert.equal(parseUnpackedImageSize("  1024 /"), 1024);
