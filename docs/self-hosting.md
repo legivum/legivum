@@ -187,14 +187,24 @@ owned by UID 1654, so the volume is writable by the non-root app even though the
 container root filesystem is read-only. A stable application name keeps the keys
 valid across restarts and image upgrades.
 
-This key ring protects the antiforgery token and other protected payloads. If
-the `data-protection-keys` volume is lost or deleted, every issued session and
-antiforgery cookie is invalidated and every signed-in browser must log in
-again; no user account data is lost. Ordinary `docker compose down`, container
-replacement, and app restarts retain the volume. Back up the
-`data-protection-keys` volume together with the database volume, and do not run
-`docker compose down --volumes` unless you intend to discard both. A future
-release process will define the full backup and restore workflow.
+This key ring protects the antiforgery token and other Data-Protection
+payloads. It does not protect the authenticated web session: the session cookie
+carries an opaque, server-issued token whose hash is stored in the database, so
+a session stays valid for as long as its database record does, independent of
+the key ring.
+
+If the `data-protection-keys` volume is lost or deleted, every previously issued
+antiforgery cookie and token is invalidated and any payload protected with the
+old keys can no longer be read; the application generates a fresh key ring
+automatically. An already-established session cookie and its database record are
+not cryptographically invalidated by key loss: the next call to
+`GET /api/v1/auth/me` mints fresh antiforgery material for that browser, so a
+still-valid session keeps working and no user account data is lost. Ordinary
+`docker compose down`, container replacement, and app restarts retain the
+volume. Back up the `data-protection-keys` volume together with the database
+volume, and do not run `docker compose down --volumes` unless you intend to
+discard both. A future release process will define the full backup and restore
+workflow.
 
 ## External PostgreSQL
 

@@ -21,7 +21,7 @@ internal static class HostApplication
         var builder = WebApplication.CreateBuilder(args);
         builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
-        builder.Services.AddLegivumDataProtection(builder.Configuration);
+        builder.Services.AddLegivumDataProtection();
         builder.Services.AddIdentityAccessModule();
         builder.Services.AddLegivumObservability(
             builder.Configuration,

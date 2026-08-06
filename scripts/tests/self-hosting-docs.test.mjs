@@ -159,10 +159,21 @@ test("public self-host documentation keeps the M0 safety boundary explicit", asy
     /(?:Authentication|first-admin[a-z]*\s+bootstrap)[^.]*do(?:es)?\s+not\s+exist/iu,
   );
 
-  // Losing the Data Protection key ring invalidates issued cookies/tokens, so
-  // the guide must state the impact and require a backup of the named volume.
+  // Losing the Data Protection key ring invalidates the antiforgery
+  // cookies/tokens and future protected payloads — but NOT the authenticated web
+  // session, which uses an opaque server-side token bound to its database record,
+  // not a Data-Protection-protected cookie. The guide must state this precisely,
+  // require a backup of the named volume, and must not overclaim that key loss
+  // cryptographically invalidates issued sessions or their cookies.
   assert.match(guide, /key\s+ring/iu);
-  assert.match(guide, /(?:lost or deleted|is lost)[^.]*invalidat/iu);
+  assert.match(guide, /antiforgery/iu);
+  assert.match(guide, /(?:lost or deleted|is lost)[^.]*antiforgery[^.]*invalidat/iu);
+  assert.match(guide, /opaque[^.]*token/iu);
+  assert.match(guide, /not\s+cryptographically\s+invalidat/iu);
+  assert.match(guide, /auth\/me/iu);
+  // The false overclaim (key loss invalidates every issued session/cookie) must
+  // be gone: the session survives key loss.
+  assert.doesNotMatch(guide, /every\s+issued\s+session[^.]*invalidat/iu);
   assert.match(guide, /back(?:\s|-)?up[^.]*data-protection-keys/iu);
 
   // The secret-permission model must be copy/pasteable, work without sudo, and

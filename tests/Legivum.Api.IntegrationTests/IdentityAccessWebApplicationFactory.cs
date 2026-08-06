@@ -1,7 +1,9 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -65,12 +67,17 @@ public sealed class IdentityAccessWebApplicationFactory
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Database", ConnectionString);
-        // The fixed runtime key-ring path is not writable in tests; redirect the
-        // Data Protection key ring to a per-instance temporary directory.
-        builder.UseSetting(
-            "Legivum:DataProtection:KeyRingPath",
-            Path.Combine(
-                Path.GetTempPath(),
-                $"legivum-dp-tests-{Guid.NewGuid():N}"));
+        // The fixed runtime key-ring path is not writable in tests and cannot be
+        // redirected through configuration. Override the persistence target
+        // through the test-services composition seam, which re-runs
+        // PersistKeysToFileSystem after the production default and therefore wins.
+        builder.ConfigureTestServices(services =>
+            services
+                .AddDataProtection()
+                .PersistKeysToFileSystem(
+                    new DirectoryInfo(
+                        Path.Combine(
+                            Path.GetTempPath(),
+                            $"legivum-dp-tests-{Guid.NewGuid():N}"))));
     }
 }

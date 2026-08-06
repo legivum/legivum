@@ -12,11 +12,24 @@ namespace Legivum.Foundation.Tests.Hosting;
 
 public sealed class DataProtectionTests
 {
+    // The configuration key a hostile operator would try to redirect the key
+    // ring with. Production no longer reads it; the negative tests below prove
+    // that supplying it through the command line or the environment is ignored.
+    private const string HostileKeyRingPathConfigurationKey =
+        "Legivum:DataProtection:KeyRingPath";
+
+    private static readonly string[] ProductionArgs =
+    [
+        "--environment",
+        "Production",
+        "--ConnectionStrings:Database",
+        "Host=127.0.0.1;Database=legivum",
+    ];
+
     [Fact]
     public void HostApplication_UsesStableApplicationNameForDataProtection()
     {
-        using var directory = new TemporaryDirectory();
-        using WebApplication app = Build(directory.Path);
+        using WebApplication app = HostApplication.Build(ProductionArgs);
 
         var options = app.Services
             .GetRequiredService<IOptions<DataProtectionOptions>>()
@@ -28,10 +41,26 @@ public sealed class DataProtectionTests
     }
 
     [Fact]
-    public void HostApplication_PersistsKeysToTheConfiguredFileSystemPath()
+    public void HostApplication_PersistsKeysToTheFixedRuntimePath()
+    {
+        using WebApplication app = HostApplication.Build(ProductionArgs);
+
+        FileSystemXmlRepository repository = ResolveRepository(app);
+
+        Assert.Equal(
+            LegivumDataProtectionExtensions.KeyRingPath,
+            repository.Directory.FullName);
+    }
+
+    [Fact]
+    public void HostApplication_LetsTestsRedirectKeysThroughTheCompositionSeam()
     {
         using var directory = new TemporaryDirectory();
-        using WebApplication app = Build(directory.Path);
+        using WebApplication app = HostApplication.Build(
+            ProductionArgs,
+            configureForTests: builder => builder.Services
+                .AddDataProtection()
+                .PersistKeysToFileSystem(new DirectoryInfo(directory.Path)));
 
         FileSystemXmlRepository repository = ResolveRepository(app);
 
@@ -39,21 +68,55 @@ public sealed class DataProtectionTests
     }
 
     [Fact]
-    public void HostApplication_DefaultsToTheFixedRuntimeKeyRingPath()
+    public void HostApplication_IgnoresHostileKeyRingPathFromCommandLine()
     {
+        using var directory = new TemporaryDirectory();
         using WebApplication app = HostApplication.Build(
         [
             "--environment",
             "Production",
             "--ConnectionStrings:Database",
             "Host=127.0.0.1;Database=legivum",
+            $"--{HostileKeyRingPathConfigurationKey}",
+            directory.Path,
         ]);
 
         FileSystemXmlRepository repository = ResolveRepository(app);
 
+        // Production must keep the fixed mounted-volume path even when a
+        // command-line argument tries to redirect it elsewhere.
         Assert.Equal(
-            LegivumDataProtectionExtensions.DefaultKeyRingPath,
+            LegivumDataProtectionExtensions.KeyRingPath,
             repository.Directory.FullName);
+        Assert.NotEqual(directory.Path, repository.Directory.FullName);
+    }
+
+    [Fact]
+    public void HostApplication_IgnoresHostileKeyRingPathFromEnvironment()
+    {
+        using var directory = new TemporaryDirectory();
+        const string environmentKey =
+            "Legivum__DataProtection__KeyRingPath";
+        string? previous =
+            Environment.GetEnvironmentVariable(environmentKey);
+        Environment.SetEnvironmentVariable(environmentKey, directory.Path);
+        try
+        {
+            using WebApplication app = HostApplication.Build(ProductionArgs);
+
+            FileSystemXmlRepository repository = ResolveRepository(app);
+
+            // An environment variable is the most likely production redirection
+            // vector; it must not move the key ring off the mounted volume.
+            Assert.Equal(
+                LegivumDataProtectionExtensions.KeyRingPath,
+                repository.Directory.FullName);
+            Assert.NotEqual(directory.Path, repository.Directory.FullName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(environmentKey, previous);
+        }
     }
 
     private static FileSystemXmlRepository ResolveRepository(WebApplication app)
@@ -64,17 +127,6 @@ public sealed class DataProtectionTests
         return Assert.IsType<FileSystemXmlRepository>(
             keyManagement.XmlRepository);
     }
-
-    private static WebApplication Build(string keyRingPath) =>
-        HostApplication.Build(
-        [
-            "--environment",
-            "Production",
-            "--ConnectionStrings:Database",
-            "Host=127.0.0.1;Database=legivum",
-            $"--{LegivumDataProtectionExtensions.KeyRingPathConfigurationKey}",
-            keyRingPath,
-        ]);
 
     private sealed class TemporaryDirectory : IDisposable
     {
