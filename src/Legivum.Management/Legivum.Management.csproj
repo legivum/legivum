@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
   </ItemGroup>
 </Project>

@@ -70,7 +70,8 @@ public static class CSharpArchitecturePolicy
 
             string[] parts = normalized[(start + prefix.Length)..].Split('.', StringSplitOptions.RemoveEmptyEntries);
             bool isPublicCompositionSurface = parts.Length == 1 ||
-                (isHost && parts.Length == 2 && parts[1] == "Endpoints");
+                (isHost && parts.Length == 2 && parts[1] == "Endpoints") ||
+                (isManagement && parts.Length == 2 && parts[1] == "Contracts");
             if (!isPublicCompositionSurface)
             {
                 AddOnce(

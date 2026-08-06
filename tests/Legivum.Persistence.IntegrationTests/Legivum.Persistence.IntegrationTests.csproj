@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Legivum.Host/Legivum.Host.csproj" />
+    <ProjectReference Include="../../src/Legivum.Management/Legivum.Management.csproj" />
     <ProjectReference Include="../../src/Legivum.Migrator/Legivum.Migrator.csproj" />
   </ItemGroup>
 </Project>

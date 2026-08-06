@@ -1,7 +1,3 @@
-using Legivum.Modules.IdentityAccess;
-using Microsoft.Extensions.DependencyInjection;
+using Legivum.Management;
 
-var services = new ServiceCollection();
-services.AddIdentityAccessModule();
-
-return 0;
+return await ManagementApplication.RunAsync(args, CancellationToken.None);

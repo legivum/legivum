@@ -210,4 +210,16 @@ public sealed class ArchitecturePolicyTests
 
         Assert.Contains(violations, violation => violation.RuleId == RuleIds.CompositionRootInternalDependency);
     }
+
+    [Fact]
+    public void BackendPolicy_WhenManagementUsesModuleContract_AllowsDependency()
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Legivum.Management/ManagementApplication.cs",
+            "using Legivum.Modules.IdentityAccess.Contracts;\ninternal sealed class ManagementApplication { }\n");
+
+        IReadOnlyList<ArchitectureViolation> violations = CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.DoesNotContain(violations, violation => violation.RuleId == RuleIds.CompositionRootInternalDependency);
+    }
 }
