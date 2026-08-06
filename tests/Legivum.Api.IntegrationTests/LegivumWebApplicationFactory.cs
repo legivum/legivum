@@ -12,5 +12,10 @@ public sealed class LegivumWebApplicationFactory
         builder.UseSetting(
             "ConnectionStrings:Database",
             "Host=127.0.0.1;Database=legivum_test");
+        builder.UseSetting(
+            "Legivum:DataProtection:KeyRingPath",
+            Path.Combine(
+                Path.GetTempPath(),
+                $"legivum-dp-tests-{Guid.NewGuid():N}"));
     }
 }

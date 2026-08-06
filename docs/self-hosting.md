@@ -2,8 +2,9 @@
 
 This guide describes source-based local evaluation of the current Legivum
 foundation. It is not an installable release or a supported production upgrade
-path. Authentication, first-administrator bootstrap, backup and restore,
-rate-limiting, and a TLS deployment profile do not exist yet.
+path. First-administrator setup, local username/password authentication, and a
+secure web session now exist and are described below. Backup and restore and a
+first-class TLS deployment profile still do not exist yet.
 
 The supplied Compose topology publishes Legivum only at `127.0.0.1`. It does
 not support LAN or public Internet exposure. Do not change that bind to
@@ -46,8 +47,11 @@ Copy the non-secret example configuration:
 cp .env.example .env
 ```
 
-The example selects the local image, loopback port `8080`, and two secret-file
-paths. It contains no credential. Keep real secrets out of `.env`, command-line
+The example selects the local image, loopback port `8080`, the canonical origin
+`LEGIVUM_ORIGIN` used to build the setup link, and two secret-file paths. It
+contains no credential. `LEGIVUM_ORIGIN` must be an absolute root URL; loopback
+HTTP and any HTTPS origin are accepted, and it should match how the browser
+reaches the application. Keep real secrets out of `.env`, command-line
 arguments, shell history, and source control.
 
 Create the secret directory and two single-line UTF-8 files. The password below
@@ -55,21 +59,26 @@ is generated as hexadecimal so it can be placed safely in an Npgsql connection
 string without quoting:
 
 ```bash
-umask 077
 mkdir -p secrets
+chmod 0700 secrets
 openssl rand -hex 32 > secrets/postgres-password
 database_password="$(tr -d '\r\n' < secrets/postgres-password)"
 printf 'Host=database;Port=5432;Database=legivum;Username=legivum;Password=%s' \
   "$database_password" > secrets/database-connection
 unset database_password
+chmod 0644 secrets/postgres-password secrets/database-connection
 ```
 
-Both files must be readable inside the application and migrator containers by
-the non-root runtime user, UID 1654. On Linux, grant that numeric user or its
-group read access with a narrowly scoped ACL or ownership change appropriate
-for the host. Do not make the files broadly writable. Confirm the effective
-permissions before starting Compose; exact ACL and user-namespace commands
-vary between rootful and rootless Docker installations.
+This is the whole model, and it works without `sudo`: the `secrets` directory
+is owner-only (`0700`), so no other host user can read or traverse into it,
+while each secret file is mode `0644`. Compose mounts each secret file into the
+application, migrator, and admin containers, where the non-root runtime user
+(UID 1654) is neither the host owner nor in its group; a read-permitted file is
+what lets that user read it. Do not restrict the files to owner-only read (for
+example `chmod 0600`, or an equivalent restrictive `umask`): that leaves them
+unreadable by UID 1654 inside the container and Compose fails to start. Never
+make the files group- or world-writable. The owner-only directory is what keeps
+the readable files private on the host.
 
 The connection-string adapter accepts at most 16 KiB of strict UTF-8, rejects
 NUL and embedded line breaks, and removes only one terminal newline. The
@@ -112,6 +121,29 @@ Readiness returns a detail-free HTTP `503` if PostgreSQL is unreachable or the
 migration set does not match. See the complete [health and observability
 contract](observability.md).
 
+## Create the first administrator
+
+A fresh instance has no accounts. Create the first administrator with the opt-in
+admin service. It is gated behind the `admin` Compose profile, so it never
+starts with `docker compose up`; you invoke it explicitly for a single command
+and it exits. Run:
+
+```bash
+docker compose run --rm admin setup-link
+```
+
+This prints a single-use setup link that embeds the origin from `LEGIVUM_ORIGIN`
+and a 15-minute credential carried only in the URL fragment. Open the link in a
+browser, choose the administrator username and password, and finish setup. The
+credential is one-time: issuing a new link revokes the previous one, and once
+the administrator exists no further link can be created. Treat the printed link
+as a secret and do not store it. On the external-PostgreSQL topology the same
+command works with `--file compose.external-db.yaml` added.
+
+The admin service uses the same immutable image and the same hardening
+(non-root UID 1654, read-only root filesystem, dropped capabilities,
+no-new-privileges, bounded tmpfs) as the application, and it publishes no port.
+
 ## Restart and stop
 
 Restart only the application without rerunning migrations:
@@ -145,6 +177,24 @@ The `database-data` named volume is mounted at `/var/lib/postgresql`. PostgreSQL
 not change the mount to `/var/lib/postgresql/data` and do not edit volume files
 by hand. Ordinary `docker compose down`, container replacement, and app
 restarts retain the named volume.
+
+## Data Protection key ring
+
+The application persists its ASP.NET Core Data Protection key ring on the
+`data-protection-keys` named volume, mounted only into the `app` service at
+`/var/lib/legivum/data-protection-keys`. The image pre-creates that directory
+owned by UID 1654, so the volume is writable by the non-root app even though the
+container root filesystem is read-only. A stable application name keeps the keys
+valid across restarts and image upgrades.
+
+This key ring protects the antiforgery token and other protected payloads. If
+the `data-protection-keys` volume is lost or deleted, every issued session and
+antiforgery cookie is invalidated and every signed-in browser must log in
+again; no user account data is lost. Ordinary `docker compose down`, container
+replacement, and app restarts retain the volume. Back up the
+`data-protection-keys` volume together with the database volume, and do not run
+`docker compose down --volumes` unless you intend to discard both. A future
+release process will define the full backup and restore workflow.
 
 ## External PostgreSQL
 

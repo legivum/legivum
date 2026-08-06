@@ -12,6 +12,7 @@ const repositoryRoot = path.resolve(testDirectory, "../..");
 const expectedEnvironment = Object.freeze({
   LEGIVUM_IMAGE: "legivum:0.0.0-local",
   LEGIVUM_APP_PORT: "8080",
+  LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
   ConnectionStrings__Database_FILE: "./secrets/database-connection",
   LEGIVUM_DB_PASSWORD_FILE: "./secrets/postgres-password",
 });
@@ -134,6 +135,11 @@ test("public self-host documentation keeps the M0 safety boundary explicit", asy
     "compose.external-db.yaml",
     "does not provision",
     "Multi-architecture publishing is deferred",
+    "docker compose run --rm admin setup-link",
+    "LEGIVUM_ORIGIN",
+    "Data Protection",
+    "data-protection-keys",
+    "/var/lib/legivum/data-protection-keys",
   ]) {
     assert.match(guide, phrasePattern(requiredText));
   }
@@ -145,6 +151,41 @@ test("public self-host documentation keeps the M0 safety boundary explicit", asy
   assert.match(guide, /TLS[^.]*reverse\s+proxy|reverse\s+proxy[^.]*TLS/iu);
   assert.match(guide, /permanently\s+deletes[^.]*database/iu);
   assert.match(guide, /version-specific\s+PostgreSQL\s+`18\.4-alpine`/iu);
+
+  // The first-administrator setup flow now exists; the guide must not keep
+  // claiming that authentication or bootstrap is unavailable.
+  assert.doesNotMatch(
+    guide,
+    /(?:Authentication|first-admin[a-z]*\s+bootstrap)[^.]*do(?:es)?\s+not\s+exist/iu,
+  );
+
+  // Losing the Data Protection key ring invalidates issued cookies/tokens, so
+  // the guide must state the impact and require a backup of the named volume.
+  assert.match(guide, /key\s+ring/iu);
+  assert.match(guide, /(?:lost or deleted|is lost)[^.]*invalidat/iu);
+  assert.match(guide, /back(?:\s|-)?up[^.]*data-protection-keys/iu);
+
+  // The secret-permission model must be copy/pasteable, work without sudo, and
+  // never make the files broadly writable. `umask 077` alone makes the files
+  // unreadable by the in-container UID 1654 (it is not the host owner), so the
+  // guide must instead use an owner-only secrets directory (mode 0700) holding
+  // read-permitted files (mode 0644): the directory keeps other host users out
+  // while the mounted files stay readable by the non-root runtime user.
+  assert.match(guide, /chmod\s+0?700\s+secrets/iu);
+  assert.match(guide, /chmod\s+0?644/iu);
+  assert.doesNotMatch(guide, /umask\s+077/u);
+});
+
+test("the self-host guide documents the one-shot admin setup workflow", async () => {
+  const guide = await readRepositoryFile("docs/self-hosting.md");
+
+  // The exact public command must appear verbatim and produce a setup link.
+  assert.match(
+    guide,
+    /docker compose run --rm admin setup-link/u,
+  );
+  // The admin service is opt-in: it must not start with the stack.
+  assert.match(guide, /opt-in|profile/iu);
 });
 
 test("README and self-host guide contain no broken relative links", async () => {

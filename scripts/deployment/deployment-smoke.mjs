@@ -19,11 +19,17 @@ import {
 } from "./contract.mjs";
 import { createSecretRegistry } from "./secrets.mjs";
 import {
+  DATA_PROTECTION_KEY_DIRECTORY,
+  RUNTIME_OWNER_UID,
+  assertDataProtectionKeyDirectory,
   assertHostIsDefaultEntrypoint,
   assertImageLicenseLabel,
   assertLicenseBundle,
+  assertManagementArtifact,
   assertNoBuildTooling,
+  createDirectoryOwnerArguments,
   evaluateImageSize,
+  parseDirectoryOwnerUid,
   parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
@@ -179,6 +185,15 @@ async function listImageFiles(tag) {
 async function measureImageFootprint(tag) {
   const result = await docker(createImageFootprintArguments(tag));
   return parseUnpackedImageSize(result.stdout);
+}
+
+// Reads the numeric owner of the pre-created key directory inside the image so
+// a fresh named volume mounted there inherits the shipped non-root ownership.
+async function measureKeyDirectoryOwner(tag) {
+  const result = await docker(
+    createDirectoryOwnerArguments(tag, `/${DATA_PROTECTION_KEY_DIRECTORY}`),
+  );
+  return parseDirectoryOwnerUid(result.stdout);
 }
 
 async function readMappedPort(container) {
@@ -361,10 +376,14 @@ async function renderComposeConfig({
   format,
   extraEnv = {},
   composeFiles = ["compose.yaml"],
+  profiles = [],
 }) {
   const args = ["compose"];
   for (const composeFile of composeFiles) {
     args.push("--file", composeFile);
+  }
+  for (const profile of profiles) {
+    args.push("--profile", profile);
   }
   args.push("--project-name", projectName, "config");
   if (format !== null) {
@@ -421,6 +440,9 @@ async function validateComposeConfig(image) {
         passwordSecretPath,
         image,
       };
+      // Default `up` render: the admin one-shot service is profile-gated and
+      // must NOT appear here. The full structural contract (which includes the
+      // admin service) is evaluated against the profile-enabled render below.
       const jsonRender = await renderComposeConfig({
         ...renderArguments,
         format: "json",
@@ -429,12 +451,26 @@ async function validateComposeConfig(image) {
         ...renderArguments,
         format: null,
       });
+      const adminJsonRender = await renderComposeConfig({
+        ...renderArguments,
+        format: "json",
+        profiles: ["admin"],
+      });
+      const adminTextRender = await renderComposeConfig({
+        ...renderArguments,
+        format: null,
+        profiles: ["admin"],
+      });
 
       assertNoSecretCanary(jsonRender, canary);
       assertNoSecretCanary(textRender, canary);
+      assertNoSecretCanary(adminJsonRender, canary);
+      assertNoSecretCanary(adminTextRender, canary);
 
-      const model = parseComposeModel(jsonRender);
-      const structure = evaluateComposeStructure(model);
+      const defaultModel = parseComposeModel(jsonRender);
+      const structure = evaluateComposeStructure(
+        parseComposeModel(adminJsonRender),
+      );
 
       // The supported external-PostgreSQL entrypoint must render without the
       // bundled database password setting and must not retain a database
@@ -454,10 +490,17 @@ async function validateComposeConfig(image) {
         ...externalRenderArguments,
         format: null,
       });
+      const externalAdminJsonRender = await renderComposeConfig({
+        ...externalRenderArguments,
+        format: "json",
+        profiles: ["admin"],
+      });
       assertNoSecretCanary(externalJsonRender, canary);
       assertNoSecretCanary(externalTextRender, canary);
+      assertNoSecretCanary(externalAdminJsonRender, canary);
+      const externalDefaultModel = parseComposeModel(externalJsonRender);
       const externalStructure = evaluateExternalDatabaseComposeStructure(
-        parseComposeModel(externalJsonRender),
+        parseComposeModel(externalAdminJsonRender),
       ).map((assertion) => ({
         name: `external-${assertion.name}`,
         passed: assertion.passed,
@@ -480,6 +523,14 @@ async function validateComposeConfig(image) {
         ...structure,
         ...externalStructure,
         { name: "app-bind-ignores-hostile-override", passed: bindIsPinned },
+        {
+          // Opt-in proof: without its profile the admin service must not be part
+          // of the default `docker compose up` set in either topology.
+          name: "admin-is-absent-without-profile",
+          passed:
+            !Object.hasOwn(defaultModel.services ?? {}, "admin") &&
+            !Object.hasOwn(externalDefaultModel.services ?? {}, "admin"),
+        },
       ];
     },
   );
@@ -1805,6 +1856,9 @@ async function run() {
     const runtimeFiles = await listImageFiles(tag);
     assertNoBuildTooling(runtimeFiles);
     assertLicenseBundle(runtimeFiles);
+    assertManagementArtifact(runtimeFiles);
+    assertDataProtectionKeyDirectory(runtimeFiles);
+    const keyDirectoryOwner = await measureKeyDirectoryOwner(tag);
     const footprint = evaluateImageSize(await measureImageFootprint(tag));
 
     const inspectionAssertions = [
@@ -1815,6 +1869,12 @@ async function run() {
       },
       { name: "image-carries-license-bundle", passed: true },
       { name: "image-license-label-matches-repository", passed: true },
+      { name: "image-ships-management-artifact", passed: true },
+      { name: "image-pre-creates-key-directory", passed: true },
+      {
+        name: "key-directory-owned-by-runtime-user",
+        passed: keyDirectoryOwner === RUNTIME_OWNER_UID,
+      },
       {
         name: "image-size-stays-within-budget",
         passed: footprint.accepted,

@@ -3,6 +3,15 @@ import { DeploymentContractError } from "./contract.mjs";
 export const RUNTIME_TARGET = "runtime";
 export const HOST_ENTRYPOINT = "Legivum.Host.dll";
 export const MIGRATOR_ENTRYPOINT = "Legivum.Migrator.dll";
+export const MANAGEMENT_ENTRYPOINT = "Legivum.Management.dll";
+// The Management artifact is published to a segregated `management/` path so the
+// admin one-shot service invokes it without colliding with the Host or Migrator.
+export const MANAGEMENT_ARTIFACT_PATH = "app/management/Legivum.Management.dll";
+// The runtime image pre-creates this directory owned by the shipped non-root
+// user so the Data Protection named volume inherits UID 1654 ownership on first
+// mount and the read-only-rootfs app can still write its key ring.
+export const DATA_PROTECTION_KEY_DIRECTORY = "var/lib/legivum/data-protection-keys";
+export const RUNTIME_OWNER_UID = "1654";
 
 const FORBIDDEN_RUNTIME_EXECUTABLES = Object.freeze([
   "dotnet-sdk",
@@ -225,6 +234,81 @@ export function assertLicenseBundle(runtimeFileListing) {
     );
   }
   return true;
+}
+
+function normalizeListing(runtimeFileListing) {
+  if (typeof runtimeFileListing !== "string") {
+    throw new DeploymentContractError(
+      "A runtime file listing string is required.",
+    );
+  }
+  return runtimeFileListing
+    .split("\n")
+    .map((entry) => entry.trim().replace(/^\.?\//, "").replace(/\/+$/, ""))
+    .filter((entry) => entry.length > 0);
+}
+
+// The Management executable must ship at its own segregated runtime path so the
+// admin one-shot service can invoke it. A Management dll under any other path
+// (for example the Migrator directory) does not satisfy the contract.
+export function assertManagementArtifact(runtimeFileListing) {
+  const entries = new Set(normalizeListing(runtimeFileListing));
+  if (!entries.has(MANAGEMENT_ARTIFACT_PATH)) {
+    throw new DeploymentContractError(
+      "The runtime image must ship the segregated Management artifact.",
+    );
+  }
+  return true;
+}
+
+// The runtime image must pre-create the Data Protection key directory so the
+// mounted named volume inherits its non-root ownership.
+export function assertDataProtectionKeyDirectory(runtimeFileListing) {
+  const entries = normalizeListing(runtimeFileListing);
+  const present = entries.some(
+    (entry) =>
+      entry === DATA_PROTECTION_KEY_DIRECTORY ||
+      entry.startsWith(`${DATA_PROTECTION_KEY_DIRECTORY}/`),
+  );
+  if (!present) {
+    throw new DeploymentContractError(
+      "The runtime image must pre-create the Data Protection key directory.",
+    );
+  }
+  return true;
+}
+
+// Reads the numeric owner of a directory inside the built image as root, so the
+// pre-created key directory can be proven to belong to the shipped non-root UID.
+export function createDirectoryOwnerArguments(tag, directory) {
+  if (typeof tag !== "string" || tag.length === 0 || /\s/.test(tag)) {
+    throw new DeploymentContractError("A safe image tag is required.");
+  }
+  if (typeof directory !== "string" || directory.length === 0) {
+    throw new DeploymentContractError("A directory path is required.");
+  }
+  return [
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "stat",
+    tag,
+    "-c",
+    "%u",
+    directory,
+  ];
+}
+
+export function parseDirectoryOwnerUid(rawStatOutput) {
+  const match = /^\s*(\d+)\s*$/.exec(String(rawStatOutput ?? ""));
+  if (match === null) {
+    throw new DeploymentContractError(
+      "The directory owner uid is unreadable.",
+    );
+  }
+  return match[1];
 }
 
 export function assertImageLicenseLabel(value) {

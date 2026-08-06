@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
+using Legivum.Host.Security;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Endpoints;
 using Microsoft.OpenApi;
@@ -20,6 +21,7 @@ internal static class HostApplication
         var builder = WebApplication.CreateBuilder(args);
         builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
+        builder.Services.AddLegivumDataProtection(builder.Configuration);
         builder.Services.AddIdentityAccessModule();
         builder.Services.AddLegivumObservability(
             builder.Configuration,

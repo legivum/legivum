@@ -12,6 +12,8 @@
 #   LEGIVUM_DB_PASSWORD_FILE      path to the PostgreSQL password secret
 # Optional environment:
 #   LEGIVUM_APP_PORT (default 8080)        loopback host port for the application
+#   LEGIVUM_ORIGIN   (default http://127.0.0.1:8080)  canonical origin the
+#                                          opt-in admin setup link is built from
 
 name: legivum
 
@@ -52,8 +54,17 @@ services:
       database:
         condition: service_healthy
 
+  admin:
+    extends:
+      file: compose.runtime.yaml
+      service: admin
+    depends_on:
+      database:
+        condition: service_healthy
+
 volumes:
   database-data:
+  data-protection-keys:
 
 secrets:
   database_connection:

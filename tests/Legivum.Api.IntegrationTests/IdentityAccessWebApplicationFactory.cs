@@ -65,5 +65,12 @@ public sealed class IdentityAccessWebApplicationFactory
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+        // The fixed runtime key-ring path is not writable in tests; redirect the
+        // Data Protection key ring to a per-instance temporary directory.
+        builder.UseSetting(
+            "Legivum:DataProtection:KeyRingPath",
+            Path.Combine(
+                Path.GetTempPath(),
+                $"legivum-dp-tests-{Guid.NewGuid():N}"));
     }
 }
