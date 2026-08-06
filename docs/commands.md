@@ -71,18 +71,31 @@ so a failed, skipped, or cancelled gate — or a workflow that fails to parse at
 all — cannot leave the merge gate green. Enabling that ruleset is a separate
 package (`M0-GOV-001`); this repository only produces the check today.
 
-`scripts/tests/workflow.test.mjs` holds the workflow to this contract: every
-file under `.github/workflows/` must stay read-only, pin every action to a
-commit SHA, avoid `pull_request_target` and untrusted fork checkouts, and call
-only `./scripts/legivum` or the narrow browser-provisioning allowlist. A
-separate assertion cross-references `.legivum/verification/M0-CI-001.json` so
-a required command silently dropped from the workflow fails the suite. Those
-assertions are line-oriented rather than a full YAML parse, because the
-repository ships no YAML parser and adding one would touch the lockfile that
-feeds the production image and the security inventory; `test-security` closes
-the resulting gap with a digest-pinned `actionlint` pass over every workflow
-file, so a workflow that does not parse — and therefore never produces a check
-at all — fails the gate instead of merging silently.
+`scripts/deployment/workflow.mjs` holds every workflow file to this contract:
+read-only permissions at both the workflow and job level, every action pinned
+to a commit SHA, no `pull_request_target` or untrusted fork checkout, every
+non-orchestration job step matching an exact `./scripts/legivum <command>`
+invocation (not merely starting with one — nothing may be chained onto it)
+or the narrow browser-provisioning allowlist, and a broad denylist as defense
+in depth for the one job that legitimately runs free-form shell: the aggregate
+itself, which cannot be reduced to a single canonical command because it
+evaluates the other jobs' results. That exemption is scoped to the exact
+(file, job) pair `(ci.yml, required)`, not to the job name alone, so a
+same-named job in a different workflow file cannot inherit it. A separate
+check cross-references `.legivum/verification/M0-CI-001.json` so a required
+command silently dropped from the workflow fails the suite.
+
+These checks run against real parsed structure, not workflow text: a pinned,
+sandboxed `yq` container converts each file to JSON first, inside
+`test-security`'s `auditWorkflowPolicy`, so syntax variants a text-based check
+could miss — a quoted key versus an unquoted one, a flow mapping versus a
+block mapping — collapse to the identical object before any policy check
+runs. `scripts/tests/workflow.test.mjs` exercises the same pure functions
+against hand-built fixtures for a fast, Docker-free pre-flight; the real
+enforcement against the real files is what runs in `test-security`, alongside
+a digest-pinned `actionlint` grammar pass so a workflow that fails to parse —
+and therefore never produces a check at all — fails the gate instead of
+merging silently.
 
 The browser binary and Linux system-library prerequisites for `test-fast` and
 `test-e2e`, including the pinned official container alternative, are documented

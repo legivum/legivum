@@ -8,12 +8,32 @@ import { DeploymentContractError } from "./contract.mjs";
 // trailing whitespace before end-of-line. None of those constructs exist once
 // real YAML has been parsed — a quoted key and an unquoted key become the same
 // object property, a flow mapping and a block mapping become the same nested
-// object — so operating on the parsed structure closes the whole class rather
-// than the three reported instances of it.
+// object — so operating on the parsed structure closes that class rather than
+// the three reported instances of it.
+//
+// A separate round found a second class the parser rewrite did not touch,
+// because it was never a YAML-syntax problem: the canonical-surface check
+// matched a *prefix* of a run line rather than the whole line, so
+// `./scripts/legivum lint && curl … | python3 -` passed, and the
+// orchestration exemption was keyed to a job *name* rather than a specific
+// (file, job) pair, so a decoy job named "required" in any workflow file
+// inherited it. Both are closed below by matching the entire line against an
+// explicit command allowlist and by scoping the exemption to the one job it
+// actually describes.
 
-// The aggregate job only evaluates ${{ needs.*.result }} in shell; it runs no
-// gate of its own and is exempt from the canonical-surface requirement.
-export const ORCHESTRATION_JOBS = Object.freeze(["required"]);
+// The canonical workflow file, and the single job in it that only evaluates
+// ${{ needs.*.result }} in shell and runs no gate of its own. Exemption from
+// the canonical-surface requirement is keyed to this exact (file, job) pair —
+// not to the job name alone — so a decoy job named "required" in some other
+// workflow file cannot inherit it. A second review round demonstrated exactly
+// that decoy, and a live PoC confirmed it passed with zero violations before
+// this fix.
+const CANONICAL_WORKFLOW_FILE = "ci.yml";
+const AGGREGATE_JOB_NAME = "required";
+
+export function isOrchestrationJob(fileName, jobName) {
+  return fileName === CANONICAL_WORKFLOW_FILE && jobName === AGGREGATE_JOB_NAME;
+}
 
 // Provisioning is not a quality gate. Browser binaries cannot come from the
 // canonical surface, so a narrow explicit pattern is permitted; anything that
@@ -22,8 +42,43 @@ export const ORCHESTRATION_JOBS = Object.freeze(["required"]);
 const SETUP_ALLOWLIST =
   /^corepack pnpm --filter @legivum\/web exec playwright install --with-deps( [a-z]+)?$/;
 
-// Any of these appearing outside ./scripts/legivum or the setup allowlist is a
-// gate reimplemented by hand.
+// Every command a non-orchestration job step may invoke, matched by whole-line
+// identity rather than a prefix. A prefix test (`line.startsWith(...)`) let
+// `./scripts/legivum lint && curl … | python3 -` through, because the line
+// still starts with the canonical prefix even though it does not consist only
+// of it; a live PoC confirmed that exact bypass before this fix. `format`,
+// `verify`, and `verify-work-item` are deliberately excluded: the first
+// rewrites the tree and the other two would recurse or accept an argument CI
+// has no reason to pass, matching the manifest's own excluded set in
+// scripts/legivum.mjs.
+const CANONICAL_COMMAND_LINE = new RegExp(
+  "^\\./scripts/legivum (" +
+    [
+      "bootstrap",
+      "format-check",
+      "lint",
+      "typecheck",
+      "test-fast",
+      "test-integration",
+      "test-architecture",
+      "test-contract",
+      "test-e2e",
+      "test-migration",
+      "test-security",
+      "test-deployment",
+      "test-performance-smoke",
+      "build-production",
+    ].join("|") +
+    ")$",
+);
+
+// Defense in depth for the one place free-form shell remains legitimate — the
+// orchestration job itself, which cannot be reduced to a single canonical
+// invocation because it evaluates aggregated results. Every non-orchestration
+// job is now closed by whole-line identity above, which no longer depends on
+// this list being exhaustive; it stays broad anyway rather than narrow, since
+// a live PoC showed the previous 14-word list missing common exfiltration
+// tools (curl, wget, python) let a command straight through.
 const FORBIDDEN_TOOLS = Object.freeze([
   "dotnet",
   "vitest",
@@ -40,6 +95,26 @@ const FORBIDDEN_TOOLS = Object.freeze([
   "bash",
   "sh",
   "make",
+  "curl",
+  "wget",
+  "python",
+  "python3",
+  "perl",
+  "ruby",
+  "php",
+  "nc",
+  "ncat",
+  "ssh",
+  "scp",
+  "sftp",
+  "ftp",
+  "telnet",
+  "gh",
+  "aws",
+  "az",
+  "gcloud",
+  "kubectl",
+  "base64",
 ]);
 
 function requireObject(value, message) {
@@ -150,7 +225,7 @@ export function evaluateWorkflowPolicy(workflow, { fileName }) {
       violations.push(`${fileName} job "${jobName}": ${jobPermissions.reason}`);
     }
 
-    const isOrchestration = ORCHESTRATION_JOBS.includes(jobName);
+    const isOrchestration = isOrchestrationJob(fileName, jobName);
     const steps = Array.isArray(job.steps) ? job.steps : [];
     for (const [index, step] of steps.entries()) {
       requireObject(step, `${fileName} job "${jobName}" step ${index} must be an object.`);
@@ -176,9 +251,9 @@ export function evaluateWorkflowPolicy(workflow, { fileName }) {
         if (SETUP_ALLOWLIST.test(line)) {
           continue;
         }
-        if (!isOrchestration && !line.startsWith("./scripts/legivum ")) {
+        if (!isOrchestration && !CANONICAL_COMMAND_LINE.test(line)) {
           violations.push(
-            `${fileName} job "${jobName}": must call ./scripts/legivum rather than reimplementing a gate; found "${line}"`,
+            `${fileName} job "${jobName}": must be an exact ./scripts/legivum invocation with nothing chained onto it; found "${line}"`,
           );
         }
         const forbidden = tokenizeShellLine(line).find((token) =>
