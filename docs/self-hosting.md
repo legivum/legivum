@@ -54,6 +54,14 @@ HTTP and any HTTPS origin are accepted, and it should match how the browser
 reaches the application. Keep real secrets out of `.env`, command-line
 arguments, shell history, and source control.
 
+The same canonical origin is supplied to both the long-running application and
+the one-shot admin service. When it is HTTPS, Legivum marks the session and
+antiforgery cookies `Secure` even though the container itself receives HTTP
+behind a TLS-terminating reverse proxy. The application does not trust incoming
+`Forwarded` or `X-Forwarded-*` headers to make this decision. An invalid,
+non-loopback HTTP, credential-bearing, or non-root origin stops startup; the
+loopback HTTP default remains available for the documented local-only setup.
+
 Create the secret directory and two single-line UTF-8 files. The password below
 is generated as hexadecimal so it can be placed safely in an Npgsql connection
 string without quoting:

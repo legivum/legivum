@@ -16,6 +16,15 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
             table.HasCheckConstraint(
                 "ck_security_audit_events_values",
                 "event <> '' AND outcome <> '' AND reason <> ''");
+            table.HasCheckConstraint(
+                "ck_security_audit_events_retention_class",
+                "retention_class IN ('critical_security_admin', 'standard_account_library', 'pseudonymous_abuse')");
+            table.HasCheckConstraint(
+                "ck_security_audit_events_retention",
+                "retention_policy_version > 0 AND occurred_at < expires_at");
+            table.HasCheckConstraint(
+                "ck_security_audit_events_correlation_id",
+                "correlation_id ~ '^[0-9a-f]{32}$'");
         });
         builder.HasKey(auditEvent => auditEvent.Id)
             .HasName("pk_security_audit_events");
@@ -42,14 +51,29 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
             .HasColumnName("anonymous_subject_digest");
         builder.Property(auditEvent => auditEvent.OccurredAt)
             .HasColumnName("occurred_at");
+        builder.Property(auditEvent => auditEvent.RetentionClass)
+            .HasColumnName("retention_class")
+            .HasMaxLength(32)
+            .IsRequired();
+        builder.Property(auditEvent => auditEvent.RetentionPolicyVersion)
+            .HasColumnName("retention_policy_version");
+        builder.Property(auditEvent => auditEvent.ExpiresAt)
+            .HasColumnName("expires_at");
+        builder.Property(auditEvent => auditEvent.LegalOrIncidentHold)
+            .HasColumnName("legal_or_incident_hold");
         builder.Property(auditEvent => auditEvent.CorrelationId)
-            .HasColumnName("correlation_id");
+            .HasColumnName("correlation_id")
+            .HasMaxLength(32)
+            .IsRequired();
         builder.HasIndex(auditEvent => auditEvent.OccurredAt)
             .HasDatabaseName("ix_security_audit_events_occurred_at");
         builder.HasIndex(auditEvent => auditEvent.ActorAccountId)
             .HasDatabaseName("ix_security_audit_events_actor_account_id");
         builder.HasIndex(auditEvent => auditEvent.SessionId)
             .HasDatabaseName("ix_security_audit_events_session_id");
+        builder.HasIndex(auditEvent => new { auditEvent.ExpiresAt, auditEvent.Id })
+            .HasDatabaseName("ix_security_audit_events_cleanup")
+            .HasFilter("NOT legal_or_incident_hold");
         builder.HasOne<Account>()
             .WithMany()
             .HasForeignKey(auditEvent => auditEvent.ActorAccountId)

@@ -81,6 +81,53 @@ public sealed class ApiContractIntegrationTests(
         Assert.Contains("null", statusTypes);
         Assert.DoesNotContain("string", statusTypes);
         Assert.False(statusSchema.TryGetProperty("pattern", out _));
+
+        JsonElement components = document.RootElement.GetProperty("components");
+        JsonElement cookieScheme = components
+            .GetProperty("securitySchemes")
+            .GetProperty("cookieAuth");
+        Assert.Equal("apiKey", cookieScheme.GetProperty("type").GetString());
+        Assert.Equal("cookie", cookieScheme.GetProperty("in").GetString());
+        Assert.Equal("legivum_session", cookieScheme.GetProperty("name").GetString());
+
+        JsonElement paths = document.RootElement.GetProperty("paths");
+        AssertCookieSecurity(paths.GetProperty("/api/v1/auth/me").GetProperty("get"));
+        JsonElement logout = paths.GetProperty("/api/v1/auth/logout").GetProperty("post");
+        AssertCookieSecurity(logout);
+        JsonElement csrfHeader = Assert.Single(
+            logout.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token");
+        Assert.True(csrfHeader.GetProperty("required").GetBoolean());
+        Assert.Equal("header", csrfHeader.GetProperty("in").GetString());
+
+        JsonElement schemas = components.GetProperty("schemas");
+        AssertStringBounds(schemas, "CompleteSetupRequest", "credential", 46, 46);
+        AssertStringBounds(schemas, "CompleteSetupRequest", "username", 3, 64);
+        AssertStringBounds(schemas, "CompleteSetupRequest", "password", 12, 128);
+        AssertStringBounds(schemas, "LoginRequest", "username", 3, 64);
+        AssertStringBounds(schemas, "LoginRequest", "password", 1, 128);
+    }
+
+    private static void AssertCookieSecurity(JsonElement operation)
+    {
+        JsonElement requirement = Assert.Single(operation.GetProperty("security").EnumerateArray());
+        Assert.True(requirement.TryGetProperty("cookieAuth", out JsonElement scopes));
+        Assert.Empty(scopes.EnumerateArray());
+    }
+
+    private static void AssertStringBounds(
+        JsonElement schemas,
+        string schemaName,
+        string propertyName,
+        int minimum,
+        int maximum)
+    {
+        JsonElement property = schemas
+            .GetProperty(schemaName)
+            .GetProperty("properties")
+            .GetProperty(propertyName);
+        Assert.Equal(minimum, property.GetProperty("minLength").GetInt32());
+        Assert.Equal(maximum, property.GetProperty("maxLength").GetInt32());
     }
 
     [Fact]

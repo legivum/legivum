@@ -10,5 +10,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Legivum.IdentityAccess.PerformanceTests" />
     <InternalsVisibleTo Include="Legivum.IdentityAccess.UnitTests" />
+    <InternalsVisibleTo Include="Legivum.Persistence.IntegrationTests" />
   </ItemGroup>
 </Project>

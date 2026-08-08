@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.BuildingBlocks.Security;
 using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
@@ -19,10 +20,12 @@ internal static class HostApplication
             configureTelemetryExportersForTests = null)
     {
         var builder = WebApplication.CreateBuilder(args);
+        Uri canonicalOrigin = CanonicalOriginPolicy.Resolve(builder.Configuration);
         builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
         builder.Services.AddLegivumDataProtection();
-        builder.Services.AddIdentityAccessModule();
+        builder.Services.AddIdentityAccessModule(
+            forceSecureCookies: canonicalOrigin.Scheme == Uri.UriSchemeHttps);
         builder.Services.AddLegivumObservability(
             builder.Configuration,
             configureTelemetryExportersForTests);
@@ -42,6 +45,17 @@ internal static class HostApplication
         configureForTests?.Invoke(builder);
 
         var app = builder.Build();
+        if (canonicalOrigin.Scheme == Uri.UriSchemeHttps)
+        {
+            // The canonical origin is operator-owned startup configuration, not
+            // request input. It is therefore safe to project its HTTPS scheme
+            // onto internal HTTP requests from a TLS-terminating proxy.
+            app.Use(static (context, next) =>
+            {
+                context.Request.Scheme = Uri.UriSchemeHttps;
+                return next(context);
+            });
+        }
         app.UseExceptionHandler();
         app.UseLegivumHealthEndpoints();
         app.UseLegivumStaticDelivery(app.Environment);

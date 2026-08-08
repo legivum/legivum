@@ -59,6 +59,21 @@ public sealed class AuthenticationIntegrationTests(
             HttpStatusCode.BadRequest,
             "legivum.identity.csrf_invalid",
             timeout.Token);
+        Assert.False(missingCsrf.Headers.Contains("Set-Cookie"));
+
+        using HttpResponseMessage missingSessionAndCsrf = await SendAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/auth/logout",
+            cookie: string.Empty,
+            csrfToken: null,
+            timeout.Token);
+        await AssertProblemAsync(
+            missingSessionAndCsrf,
+            HttpStatusCode.BadRequest,
+            "legivum.identity.csrf_invalid",
+            timeout.Token);
+        Assert.False(missingSessionAndCsrf.Headers.Contains("Set-Cookie"));
 
         using HttpResponseMessage logout = await SendAsync(
             client,

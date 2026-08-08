@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Domain;
 using Legivum.Modules.IdentityAccess.Endpoints;
+using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
@@ -16,8 +17,12 @@ namespace Legivum.Modules.IdentityAccess;
 
 public static class ModuleRegistration
 {
+    public const string AuditRetentionMeterName =
+        "Legivum.IdentityAccess.AuditRetention";
+
     public static IServiceCollection AddIdentityAccessModule(
-        this IServiceCollection services)
+        this IServiceCollection services,
+        bool forceSecureCookies = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddEnumerable(
@@ -36,16 +41,22 @@ public static class ModuleRegistration
             options.Cookie.Name = IdentityAccessDefaults.AntiforgeryCookieName;
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.Cookie.SecurePolicy = forceSecureCookies
+                ? CookieSecurePolicy.Always
+                : CookieSecurePolicy.SameAsRequest;
         });
+        services.AddSingleton(new IdentityAccessCookiePolicy(forceSecureCookies));
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
         services.AddSingleton<PasswordVerificationSentinel>();
         services.AddSingleton<LoginAbuseGuard>();
+        services.AddSingleton<SetupCompletionAbuseGuard>();
         services.AddScoped<ISetupLinkIssuer, SetupLinkIssuer>();
         services.AddScoped<SetupStatusService>();
         services.AddScoped<SetupCompletionService>();
         services.AddScoped<LoginService>();
         services.AddScoped<SessionService>();
+        services.AddScoped<SecurityAuditCleanupService>();
+        services.AddHostedService<SecurityAuditCleanupWorker>();
         return services;
     }
 

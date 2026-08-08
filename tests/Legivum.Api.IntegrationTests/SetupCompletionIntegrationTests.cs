@@ -23,7 +23,9 @@ public sealed class SetupCompletionIntegrationTests(
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         using HttpClient client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
-            BaseAddress = new Uri("https://localhost"),
+            // Models TLS termination: TestServer sees HTTP while the canonical
+            // browser origin is HTTPS. Forwarded is intentionally untrusted.
+            BaseAddress = new Uri("http://localhost"),
             HandleCookies = false,
         });
 
@@ -104,16 +106,20 @@ public sealed class SetupCompletionIntegrationTests(
         HttpClient client,
         string credential,
         string username,
-        CancellationToken cancellationToken) =>
-        client.PostAsJsonAsync(
-            "/api/v1/setup/complete",
-            new
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/setup/complete")
+        {
+            Content = JsonContent.Create(new
             {
                 credential,
                 username,
                 password = PasswordCanary,
-            },
-            cancellationToken);
+            }),
+        };
+        request.Headers.TryAddWithoutValidation("Forwarded", "for=203.0.113.7;proto=http");
+        return client.SendAsync(request, cancellationToken);
+    }
 
     private static async Task AssertSetupFailureAsync(
         HttpResponseMessage response,

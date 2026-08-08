@@ -11,23 +11,31 @@ namespace Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 internal sealed class SetupCompletionService(
     LegivumDbContext database,
     IPasswordHasher<Account> passwordHasher,
+    SetupCompletionAbuseGuard abuseGuard,
     TimeProvider timeProvider)
 {
     private const short CredentialVersion = 1;
     private const int MinimumPasswordLength = 12;
     private const int MaximumPasswordLength = 128;
 
-    internal async Task<SetupCompletionResult?> CompleteAsync(
+    internal async Task<SetupCompletionResult> CompleteAsync(
         string credential,
         string username,
         string password,
+        string clientPartition,
         CancellationToken cancellationToken)
     {
+        using SetupCompletionAttemptLease permit = abuseGuard.Acquire(clientPartition);
+        if (!permit.IsAcquired)
+        {
+            return SetupCompletionResult.RateLimited;
+        }
+
         if (!TryParseCredential(credential, out byte[]? setupHash) ||
             password is null ||
             password.Length is < MinimumPasswordLength or > MaximumPasswordLength)
         {
-            return null;
+            return SetupCompletionResult.Invalid;
         }
 
         try
@@ -49,7 +57,7 @@ internal sealed class SetupCompletionService(
                 administratorExists ||
                 !setup.CanConsume(CredentialVersion, setupHash, now))
             {
-                return null;
+                return SetupCompletionResult.Invalid;
             }
 
             Account account;
@@ -59,7 +67,7 @@ internal sealed class SetupCompletionService(
             }
             catch (ArgumentException)
             {
-                return null;
+                return SetupCompletionResult.Invalid;
             }
 
             string passwordHash = passwordHasher.HashPassword(account, password);
@@ -76,7 +84,7 @@ internal sealed class SetupCompletionService(
                 SecurityAuditEvent.SetupCompleted(account.Id, issuedSession.Session.Id, now));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return new SetupCompletionResult(
+            return SetupCompletionResult.Success(
                 account.Id,
                 account.Username,
                 issuedSession.Token,
@@ -119,7 +127,35 @@ internal sealed class SetupCompletionService(
 }
 
 internal sealed record SetupCompletionResult(
+    SetupCompletionStatus Status,
     Guid AccountId,
     string Username,
     string SessionToken,
-    DateTimeOffset AbsoluteExpiresAt);
+    DateTimeOffset AbsoluteExpiresAt)
+{
+    internal static SetupCompletionResult Invalid { get; } = Empty(SetupCompletionStatus.Invalid);
+
+    internal static SetupCompletionResult RateLimited { get; } = Empty(SetupCompletionStatus.RateLimited);
+
+    internal static SetupCompletionResult Success(
+        Guid accountId,
+        string username,
+        string sessionToken,
+        DateTimeOffset absoluteExpiresAt) =>
+        new(
+            SetupCompletionStatus.Success,
+            accountId,
+            username,
+            sessionToken,
+            absoluteExpiresAt);
+
+    private static SetupCompletionResult Empty(SetupCompletionStatus status) =>
+        new(status, Guid.Empty, string.Empty, string.Empty, default);
+}
+
+internal enum SetupCompletionStatus
+{
+    Success,
+    Invalid,
+    RateLimited,
+}

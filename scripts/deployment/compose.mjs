@@ -361,6 +361,13 @@ function adminAndKeyRingAssertions(config, services, appImage, secretName) {
       passed: hasNonEmptyEnv(admin, ORIGIN_ENVIRONMENT_KEY),
     },
     {
+      name: "app-and-admin-share-canonical-origin",
+      passed:
+        hasNonEmptyEnv(app, ORIGIN_ENVIRONMENT_KEY) &&
+        app.environment[ORIGIN_ENVIRONMENT_KEY] ===
+          admin.environment?.[ORIGIN_ENVIRONMENT_KEY],
+    },
+    {
       name: "app-persists-data-protection-keys",
       passed: mountsDataProtectionVolume(app, config.volumes),
     },

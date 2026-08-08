@@ -1,36 +1,11 @@
+using System.Diagnostics;
+
 namespace Legivum.Modules.IdentityAccess.Domain;
 
 internal sealed class SecurityAuditEvent
 {
     private SecurityAuditEvent()
     {
-    }
-
-    private SecurityAuditEvent(
-        string reason,
-        DateTimeOffset occurredAt)
-    {
-        Id = Guid.CreateVersion7();
-        Event = "InstanceSetupLinkIssued";
-        Outcome = "Succeeded";
-        Reason = reason;
-        OccurredAt = occurredAt;
-        CorrelationId = Guid.CreateVersion7();
-    }
-
-    private SecurityAuditEvent(
-        Guid accountId,
-        Guid sessionId,
-        DateTimeOffset occurredAt)
-    {
-        Id = Guid.CreateVersion7();
-        Event = "InstanceSetupCompleted";
-        Outcome = "Succeeded";
-        Reason = "FirstAdministratorCreated";
-        ActorAccountId = accountId;
-        SessionId = sessionId;
-        OccurredAt = occurredAt;
-        CorrelationId = Guid.CreateVersion7();
     }
 
     internal Guid Id { get; private set; }
@@ -47,35 +22,42 @@ internal sealed class SecurityAuditEvent
 
     internal byte[]? AnonymousSubjectDigest { get; private set; }
 
+    internal string RetentionClass { get; private set; } = string.Empty;
+
+    internal int RetentionPolicyVersion { get; private set; }
+
     internal DateTimeOffset OccurredAt { get; private set; }
 
-    internal Guid CorrelationId { get; private set; }
+    internal DateTimeOffset ExpiresAt { get; private set; }
+
+    internal bool LegalOrIncidentHold { get; private set; }
+
+    internal string CorrelationId { get; private set; } = string.Empty;
 
     internal static SecurityAuditEvent SetupLinkIssued(
         bool rotated,
-        DateTimeOffset occurredAt)
-    {
-        if (occurredAt.Offset != TimeSpan.Zero)
-        {
-            throw new ArgumentException("Timestamp must use UTC.", nameof(occurredAt));
-        }
-
-        return new SecurityAuditEvent(
+        DateTimeOffset occurredAt) =>
+        Create(
+            "InstanceSetupLinkIssued",
+            "Succeeded",
             rotated ? "Rotated" : "Created",
+            AuditRetentionClass.CriticalSecurityAdmin,
             occurredAt);
-    }
 
     internal static SecurityAuditEvent SetupCompleted(
         Guid accountId,
         Guid sessionId,
         DateTimeOffset occurredAt)
     {
-        if (accountId == Guid.Empty || sessionId == Guid.Empty || occurredAt.Offset != TimeSpan.Zero)
-        {
-            throw new ArgumentException("Setup audit metadata is invalid.");
-        }
-
-        return new SecurityAuditEvent(accountId, sessionId, occurredAt);
+        ValidateSession(accountId, sessionId, occurredAt, "Setup audit metadata is invalid.");
+        return Create(
+            "InstanceSetupCompleted",
+            "Succeeded",
+            "FirstAdministratorCreated",
+            AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt,
+            accountId,
+            sessionId);
     }
 
     internal static SecurityAuditEvent LoginFailed(
@@ -83,21 +65,18 @@ internal sealed class SecurityAuditEvent
         DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(anonymousSubjectDigest);
-        if (anonymousSubjectDigest.Length != 32 || occurredAt.Offset != TimeSpan.Zero)
+        if (anonymousSubjectDigest.Length != 32)
         {
             throw new ArgumentException("Login audit metadata is invalid.");
         }
 
-        return new SecurityAuditEvent
-        {
-            Id = Guid.CreateVersion7(),
-            Event = "LocalLogin",
-            Outcome = "Failed",
-            Reason = "InvalidCredentials",
-            AnonymousSubjectDigest = [.. anonymousSubjectDigest],
-            OccurredAt = occurredAt,
-            CorrelationId = Guid.CreateVersion7(),
-        };
+        return Create(
+            "LocalLogin",
+            "Failed",
+            "InvalidCredentials",
+            AuditRetentionClass.PseudonymousAbuse,
+            occurredAt,
+            anonymousSubjectDigest: anonymousSubjectDigest);
     }
 
     internal static SecurityAuditEvent LoginSucceeded(
@@ -124,6 +103,14 @@ internal sealed class SecurityAuditEvent
             sessionId,
             occurredAt);
 
+    internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
+        Create(
+            "SecurityAuditRetentionCleanup",
+            "Succeeded",
+            "ExpiredEventsRemoved",
+            AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt);
+
     private static SecurityAuditEvent ForAuthenticatedSession(
         string eventName,
         string outcome,
@@ -132,9 +119,30 @@ internal sealed class SecurityAuditEvent
         Guid sessionId,
         DateTimeOffset occurredAt)
     {
-        if (accountId == Guid.Empty || sessionId == Guid.Empty || occurredAt.Offset != TimeSpan.Zero)
+        ValidateSession(accountId, sessionId, occurredAt, "Session audit metadata is invalid.");
+        return Create(
+            eventName,
+            outcome,
+            reason,
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId);
+    }
+
+    private static SecurityAuditEvent Create(
+        string eventName,
+        string outcome,
+        string reason,
+        string retentionClass,
+        DateTimeOffset occurredAt,
+        Guid? actorAccountId = null,
+        Guid? sessionId = null,
+        byte[]? anonymousSubjectDigest = null)
+    {
+        if (occurredAt.Offset != TimeSpan.Zero)
         {
-            throw new ArgumentException("Session audit metadata is invalid.");
+            throw new ArgumentException("Timestamp must use UTC.", nameof(occurredAt));
         }
 
         return new SecurityAuditEvent
@@ -143,10 +151,52 @@ internal sealed class SecurityAuditEvent
             Event = eventName,
             Outcome = outcome,
             Reason = reason,
-            ActorAccountId = accountId,
+            ActorAccountId = actorAccountId,
             SessionId = sessionId,
+            AnonymousSubjectDigest = anonymousSubjectDigest is null
+                ? null
+                : [.. anonymousSubjectDigest],
+            RetentionClass = retentionClass,
+            RetentionPolicyVersion = AuditRetentionPolicy.Version,
             OccurredAt = occurredAt,
-            CorrelationId = Guid.CreateVersion7(),
+            ExpiresAt = occurredAt.Add(AuditRetentionPolicy.Lifetime(retentionClass)),
+            LegalOrIncidentHold = false,
+            CorrelationId = Activity.Current?.TraceId.ToString()
+                ?? ActivityTraceId.CreateRandom().ToString(),
         };
     }
+
+    private static void ValidateSession(
+        Guid accountId,
+        Guid sessionId,
+        DateTimeOffset occurredAt,
+        string message)
+    {
+        if (accountId == Guid.Empty || sessionId == Guid.Empty || occurredAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException(message);
+        }
+    }
+}
+
+internal static class AuditRetentionClass
+{
+    internal const string CriticalSecurityAdmin = "critical_security_admin";
+    internal const string StandardAccountLibrary = "standard_account_library";
+    internal const string PseudonymousAbuse = "pseudonymous_abuse";
+}
+
+internal static class AuditRetentionPolicy
+{
+    internal const int Version = 1;
+
+    internal static TimeSpan Lifetime(string retentionClass) => retentionClass switch
+    {
+        AuditRetentionClass.CriticalSecurityAdmin => TimeSpan.FromDays(730),
+        AuditRetentionClass.StandardAccountLibrary => TimeSpan.FromDays(365),
+        AuditRetentionClass.PseudonymousAbuse => TimeSpan.FromDays(90),
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(retentionClass),
+            "The audit retention class is unsupported."),
+    };
 }

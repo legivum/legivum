@@ -29,6 +29,9 @@ services:
         condition: service_completed_successfully
     environment:
       ConnectionStrings__Database_FILE: /run/secrets/database_connection
+      # Shared with the admin one-shot. The Host uses this authoritative origin
+      # for cookie security when TLS terminates at the operator's reverse proxy.
+      LEGIVUM_ORIGIN: ${LEGIVUM_ORIGIN:-http://127.0.0.1:8080}
     secrets:
       - database_connection
     ports:

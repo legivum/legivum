@@ -116,7 +116,9 @@ export type LogoutResult = "success" | "error";
 export async function logout(csrfToken: string): Promise<LogoutResult> {
   try {
     const { response } = await getClient().POST("/api/v1/auth/logout", {
-      headers: { "X-CSRF-Token": csrfToken },
+      params: {
+        header: { "X-CSRF-Token": csrfToken },
+      },
     });
     return response.status === 204 ? "success" : "error";
   } catch {

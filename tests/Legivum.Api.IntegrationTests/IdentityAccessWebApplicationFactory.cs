@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
@@ -67,6 +68,9 @@ public sealed class IdentityAccessWebApplicationFactory
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+        builder.UseSetting(
+            CanonicalOriginPolicy.ConfigurationKey,
+            "https://library.example");
         // The fixed runtime key-ring path is not writable in tests and cannot be
         // redirected through configuration. Override the persistence target
         // through the test-services composition seam, which re-runs

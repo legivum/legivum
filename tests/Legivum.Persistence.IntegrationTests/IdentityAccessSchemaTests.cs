@@ -1,6 +1,7 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -50,6 +51,45 @@ public sealed class IdentityAccessSchemaTests
             timeout.Token);
         Assert.Equal(1, race.Successes);
         Assert.Equal(1, race.UniqueViolations);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AuditRetentionCleanup_IsBoundedHeldIdempotentAndConcurrencySafe()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+
+        await database.StartAsync(timeout.Token);
+        await using ServiceProvider services = BuildServices(database.GetConnectionString());
+        await MigrationRunner.RunAsync(services, timeout.Token);
+        await SeedAuditRetentionRowsAsync(database.GetConnectionString(), timeout.Token);
+
+        Task<SecurityAuditCleanupResult>[] concurrent =
+        [
+            RunCleanupAsync(services, timeout.Token),
+            RunCleanupAsync(services, timeout.Token),
+        ];
+        SecurityAuditCleanupResult[] firstResults = await Task.WhenAll(concurrent);
+        SecurityAuditCleanupResult third = await RunCleanupAsync(services, timeout.Token);
+        SecurityAuditCleanupResult idempotent = await RunCleanupAsync(services, timeout.Token);
+
+        Assert.All(firstResults, result => Assert.InRange(result.DeletedCount, 0, 100));
+        Assert.Equal(205, firstResults.Sum(result => result.DeletedCount) + third.DeletedCount);
+        Assert.Equal(0, idempotent.DeletedCount);
+
+        AuditCleanupState state = await ReadAuditCleanupStateAsync(
+            database.GetConnectionString(),
+            timeout.Token);
+        Assert.Equal(0, state.ExpiredNotHeld);
+        Assert.Equal(1, state.HeldExpired);
+        Assert.Equal(1, state.Future);
+        Assert.Equal(4, state.CleanupAudits);
+        Assert.Equal(4, state.CriticalCleanupAudits);
     }
 
     private static ServiceProvider BuildServices(string connectionString)
@@ -150,4 +190,84 @@ public sealed class IdentityAccessSchemaTests
             return false;
         }
     }
+
+    private static async Task SeedAuditRetentionRowsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            INSERT INTO identity.security_audit_events
+                (id, event, outcome, reason, occurred_at, correlation_id,
+                 retention_class, retention_policy_version, expires_at,
+                 legal_or_incident_hold)
+            SELECT md5('expired-' || value)::uuid,
+                   'LocalLogin', 'Failed', 'InvalidCredentials',
+                   NOW() - INTERVAL '91 days', md5('trace-' || value),
+                   'pseudonymous_abuse', 1, NOW() - INTERVAL '1 day', FALSE
+            FROM generate_series(1, 205) AS value;
+
+            INSERT INTO identity.security_audit_events
+                (id, event, outcome, reason, occurred_at, correlation_id,
+                 retention_class, retention_policy_version, expires_at,
+                 legal_or_incident_hold)
+            VALUES
+                (md5('held')::uuid, 'LocalLogin', 'Failed', 'InvalidCredentials',
+                 NOW() - INTERVAL '91 days', md5('held-trace'),
+                 'pseudonymous_abuse', 1, NOW() - INTERVAL '1 day', TRUE),
+                (md5('future')::uuid, 'LocalLogin', 'Succeeded', 'ValidCredentials',
+                 NOW(), md5('future-trace'),
+                 'standard_account_library', 1, NOW() + INTERVAL '365 days', FALSE);
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        Assert.Equal(207, await command.ExecuteNonQueryAsync(cancellationToken));
+    }
+
+    private static async Task<SecurityAuditCleanupResult> RunCleanupAsync(
+        ServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider
+            .GetRequiredService<SecurityAuditCleanupService>()
+            .RunBatchAsync(cancellationToken);
+    }
+
+    private static async Task<AuditCleanupState> ReadAuditCleanupStateAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT count(*) FILTER (WHERE expires_at <= NOW() AND NOT legal_or_incident_hold),
+                   count(*) FILTER (WHERE expires_at <= NOW() AND legal_or_incident_hold),
+                   count(*) FILTER (WHERE event = 'LocalLogin' AND expires_at > NOW()),
+                   count(*) FILTER (WHERE event = 'SecurityAuditRetentionCleanup'),
+                   count(*) FILTER (
+                       WHERE event = 'SecurityAuditRetentionCleanup'
+                         AND retention_class = 'critical_security_admin'
+                         AND retention_policy_version = 1
+                         AND expires_at = occurred_at + INTERVAL '730 days'
+                         AND NOT legal_or_incident_hold)
+            FROM identity.security_audit_events;
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        Assert.True(await reader.ReadAsync(cancellationToken));
+        return new AuditCleanupState(
+            reader.GetInt64(0),
+            reader.GetInt64(1),
+            reader.GetInt64(2),
+            reader.GetInt64(3),
+            reader.GetInt64(4));
+    }
+
+    private sealed record AuditCleanupState(
+        long ExpiredNotHeld,
+        long HeldExpired,
+        long Future,
+        long CleanupAudits,
+        long CriticalCleanupAudits);
 }

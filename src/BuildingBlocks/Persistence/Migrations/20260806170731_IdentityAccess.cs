@@ -139,12 +139,19 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     actor_account_id = table.Column<Guid>(type: "uuid", nullable: true),
                     session_id = table.Column<Guid>(type: "uuid", nullable: true),
                     anonymous_subject_digest = table.Column<byte[]>(type: "bytea", nullable: true),
+                    retention_class = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    retention_policy_version = table.Column<int>(type: "integer", nullable: false),
                     occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    correlation_id = table.Column<Guid>(type: "uuid", nullable: false)
+                    expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    legal_or_incident_hold = table.Column<bool>(type: "boolean", nullable: false),
+                    correlation_id = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_security_audit_events", x => x.id);
+                    table.CheckConstraint("ck_security_audit_events_correlation_id", "correlation_id ~ '^[0-9a-f]{32}$'");
+                    table.CheckConstraint("ck_security_audit_events_retention", "retention_policy_version > 0 AND occurred_at < expires_at");
+                    table.CheckConstraint("ck_security_audit_events_retention_class", "retention_class IN ('critical_security_admin', 'standard_account_library', 'pseudonymous_abuse')");
                     table.CheckConstraint("ck_security_audit_events_subject_digest", "anonymous_subject_digest IS NULL OR octet_length(anonymous_subject_digest) = 32");
                     table.CheckConstraint("ck_security_audit_events_values", "event <> '' AND outcome <> '' AND reason <> ''");
                     table.ForeignKey(
@@ -187,6 +194,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 schema: "identity",
                 table: "security_audit_events",
                 column: "actor_account_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_security_audit_events_cleanup",
+                schema: "identity",
+                table: "security_audit_events",
+                columns: new[] { "expires_at", "id" },
+                filter: "NOT legal_or_incident_hold");
 
             migrationBuilder.CreateIndex(
                 name: "ix_security_audit_events_occurred_at",

@@ -33,6 +33,7 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             .WithTags("Identity")
             .Produces<CompleteSetupResponse>()
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<IdentityAccessProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json");
         endpoints.MapPost("/api/v1/auth/login", LoginAsync)
             .WithName("loginWithLocalCredentials")
@@ -70,16 +71,26 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
         CompleteSetupRequest request,
         HttpContext context,
         [FromServices] IAntiforgery antiforgery,
+        [FromServices] IdentityAccessCookiePolicy cookiePolicy,
         [FromServices] SetupCompletionService service,
         CancellationToken cancellationToken)
     {
         SetNoStore(context);
-        SetupCompletionResult? result = await service.CompleteAsync(
+        SetupCompletionResult result = await service.CompleteAsync(
             request.Credential,
             request.Username,
             request.Password,
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             cancellationToken);
-        if (result is null)
+        if (result.Status == SetupCompletionStatus.RateLimited)
+        {
+            context.Response.Headers.RetryAfter = "60";
+            return Problem(
+                StatusCodes.Status429TooManyRequests,
+                "Too many setup attempts.",
+                "legivum.identity.setup_rate_limited");
+        }
+        if (result.Status != SetupCompletionStatus.Success)
         {
             return TypedResults.Problem(
                 title: "Setup could not be completed.",
@@ -90,7 +101,7 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
                 });
         }
 
-        AppendSessionCookie(context, result.SessionToken, result.AbsoluteExpiresAt);
+        AppendSessionCookie(context, cookiePolicy, result.SessionToken, result.AbsoluteExpiresAt);
         string csrfToken = IssueCsrfToken(context, antiforgery);
         return TypedResults.Ok(new CompleteSetupResponse(
             result.AccountId,
@@ -103,6 +114,7 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
         LoginRequest request,
         HttpContext context,
         [FromServices] IAntiforgery antiforgery,
+        [FromServices] IdentityAccessCookiePolicy cookiePolicy,
         [FromServices] LoginService service,
         CancellationToken cancellationToken)
     {
@@ -125,7 +137,7 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             return UnauthorizedProblem();
         }
 
-        AppendSessionCookie(context, result.SessionToken, result.SessionExpiresAt);
+        AppendSessionCookie(context, cookiePolicy, result.SessionToken, result.SessionExpiresAt);
         string csrfToken = IssueCsrfToken(context, antiforgery);
         return TypedResults.Ok(new AuthenticatedAccountResponse(
             result.AccountId,
@@ -162,21 +174,11 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
     private static async Task<Results<NoContent, ProblemHttpResult>> LogoutAsync(
         HttpContext context,
         [FromServices] IAntiforgery antiforgery,
+        [FromServices] IdentityAccessCookiePolicy cookiePolicy,
         [FromServices] SessionService service,
         CancellationToken cancellationToken)
     {
         SetNoStore(context);
-        AuthenticatedSession? session = await AuthenticateAsync(
-            context,
-            service,
-            touch: false,
-            cancellationToken);
-        if (session is null)
-        {
-            DeleteSessionCookie(context);
-            return TypedResults.NoContent();
-        }
-
         try
         {
             await antiforgery.ValidateRequestAsync(context);
@@ -189,16 +191,27 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
                 "legivum.identity.csrf_invalid");
         }
 
+        AuthenticatedSession? session = await AuthenticateAsync(
+            context,
+            service,
+            touch: false,
+            cancellationToken);
+        if (session is null)
+        {
+            DeleteSessionCookie(context, cookiePolicy);
+            return TypedResults.NoContent();
+        }
+
         await service.RevokeAsync(
             session.AccountId,
             session.SessionId,
             cancellationToken);
-        DeleteSessionCookie(context);
+        DeleteSessionCookie(context, cookiePolicy);
         context.Response.Cookies.Delete(
             IdentityAccessDefaults.AntiforgeryCookieName,
             new CookieOptions
             {
-                Secure = context.Request.IsHttps,
+                Secure = cookiePolicy.ShouldSecure(context.Request.IsHttps),
                 SameSite = SameSiteMode.Strict,
                 Path = "/",
             });
@@ -219,6 +232,7 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
 
     private static void AppendSessionCookie(
         HttpContext context,
+        IdentityAccessCookiePolicy cookiePolicy,
         string token,
         DateTimeOffset expiresAt)
     {
@@ -228,21 +242,23 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = context.Request.IsHttps,
+                Secure = cookiePolicy.ShouldSecure(context.Request.IsHttps),
                 SameSite = SameSiteMode.Strict,
                 Path = "/",
                 Expires = expiresAt,
             });
     }
 
-    private static void DeleteSessionCookie(HttpContext context)
+    private static void DeleteSessionCookie(
+        HttpContext context,
+        IdentityAccessCookiePolicy cookiePolicy)
     {
         context.Response.Cookies.Delete(
             IdentityAccessDefaults.SessionCookieName,
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = context.Request.IsHttps,
+                Secure = cookiePolicy.ShouldSecure(context.Request.IsHttps),
                 SameSite = SameSiteMode.Strict,
                 Path = "/",
             });
@@ -269,6 +285,11 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             {
                 ["code"] = code,
             });
+}
+
+internal sealed record IdentityAccessCookiePolicy(bool ForceSecure)
+{
+    internal bool ShouldSecure(bool requestIsHttps) => ForceSecure || requestIsHttps;
 }
 
 internal sealed class IdentityAccessProblemDetails : ProblemDetails

@@ -267,6 +267,15 @@ export interface operations {
           "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
         };
       };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
       /** @description Internal Server Error */
       500: {
         headers: {
@@ -352,7 +361,10 @@ export interface operations {
   logoutCurrentSession: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
       path?: never;
       cookie?: never;
     };

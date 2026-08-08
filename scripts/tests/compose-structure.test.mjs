@@ -94,6 +94,7 @@ function hardenedConfig(overrides = {}) {
         },
         environment: {
           ConnectionStrings__Database_FILE: SECRET_TARGET,
+          LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
         },
         secrets: [{ source: SECRET_NAME, target: SECRET_TARGET }],
       },
@@ -603,6 +604,30 @@ test("the admin service receives the secret file and the canonical origin", () =
   assert.equal(
     assertionMap(blankOrigin).get("admin-receives-canonical-origin"),
     false,
+  );
+});
+
+test("the application and admin service receive the same canonical origin", () => {
+  const noAppOrigin = hardenedConfig();
+  delete noAppOrigin.services.app.environment.LEGIVUM_ORIGIN;
+  assert.equal(
+    assertionMap(noAppOrigin).get("app-and-admin-share-canonical-origin"),
+    false,
+  );
+
+  const mismatched = hardenedConfig();
+  mismatched.services.app.environment.LEGIVUM_ORIGIN =
+    "https://hostile.example";
+  assert.equal(
+    assertionMap(mismatched).get("app-and-admin-share-canonical-origin"),
+    false,
+  );
+
+  assert.equal(
+    assertionMap(hardenedConfig()).get(
+      "app-and-admin-share-canonical-origin",
+    ),
+    true,
   );
 });
 

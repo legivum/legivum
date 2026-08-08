@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using Legivum.Modules.IdentityAccess.Domain;
 using Xunit;
@@ -25,6 +26,36 @@ public sealed class SessionAndCredentialTests
         Assert.True(session.Revoke(activityAt.AddMinutes(1)));
         Assert.False(session.Revoke(activityAt.AddMinutes(2)));
         Assert.False(session.Touch(activityAt.AddMinutes(2), TimeSpan.FromDays(30)));
+    }
+
+    [Fact]
+    public void SecurityAuditEvents_ApplyRetentionAndCurrentTraceCorrelation()
+    {
+        DateTimeOffset occurredAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);
+        using var activity = new Activity("audit-retention-test").Start();
+        Assert.NotNull(activity);
+
+        SecurityAuditEvent setup = SecurityAuditEvent.SetupLinkIssued(false, occurredAt);
+        SecurityAuditEvent login = SecurityAuditEvent.LoginSucceeded(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            occurredAt);
+        SecurityAuditEvent failure = SecurityAuditEvent.LoginFailed(
+            SHA256.HashData("anonymous-subject"u8),
+            occurredAt);
+
+        Assert.Equal("critical_security_admin", setup.RetentionClass);
+        Assert.Equal(occurredAt.AddDays(730), setup.ExpiresAt);
+        Assert.Equal("standard_account_library", login.RetentionClass);
+        Assert.Equal(occurredAt.AddDays(365), login.ExpiresAt);
+        Assert.Equal("pseudonymous_abuse", failure.RetentionClass);
+        Assert.Equal(occurredAt.AddDays(90), failure.ExpiresAt);
+        Assert.All([setup, login, failure], auditEvent =>
+        {
+            Assert.Equal(1, auditEvent.RetentionPolicyVersion);
+            Assert.False(auditEvent.LegalOrIncidentHold);
+            Assert.Equal(activity.TraceId.ToString(), auditEvent.CorrelationId);
+        });
     }
 
     [Fact]

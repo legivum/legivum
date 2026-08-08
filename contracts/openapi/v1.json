@@ -108,6 +108,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "content": {
@@ -196,7 +206,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/auth/logout": {
@@ -204,6 +219,18 @@
         "tags": ["Identity"],
         "summary": "Revoke the current browser session",
         "operationId": "logoutCurrentSession",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -218,7 +245,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     }
   },
@@ -288,12 +320,18 @@
         "type": "object",
         "properties": {
           "credential": {
+            "maxLength": 46,
+            "minLength": 46,
             "type": "string"
           },
           "username": {
+            "maxLength": 64,
+            "minLength": 3,
             "type": "string"
           },
           "password": {
+            "maxLength": 128,
+            "minLength": 12,
             "type": "string"
           }
         }
@@ -350,9 +388,13 @@
         "type": "object",
         "properties": {
           "username": {
+            "maxLength": 64,
+            "minLength": 3,
             "type": "string"
           },
           "password": {
+            "maxLength": 128,
+            "minLength": 1,
             "type": "string"
           }
         }
@@ -365,6 +407,14 @@
             "type": "boolean"
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "description": "Opaque same-origin browser session cookie.",
+        "name": "legivum_session",
+        "in": "cookie"
       }
     }
   },

@@ -1,3 +1,4 @@
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Microsoft.Extensions.Configuration;
 
@@ -5,29 +6,8 @@ namespace Legivum.Management;
 
 internal static class CanonicalOrigin
 {
-    private const string ConfigurationKey = "LEGIVUM_ORIGIN";
-
-    internal static Uri Resolve(IConfiguration configuration)
-    {
-        ArgumentNullException.ThrowIfNull(configuration);
-        string? value = configuration[ConfigurationKey];
-        if (string.IsNullOrWhiteSpace(value) || value != value.Trim())
-        {
-            throw new InvalidOperationException("The canonical origin is invalid.");
-        }
-        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? origin) ||
-            !string.IsNullOrEmpty(origin.UserInfo) ||
-            !string.IsNullOrEmpty(origin.Query) ||
-            !string.IsNullOrEmpty(origin.Fragment) ||
-            origin.AbsolutePath != "/" ||
-            origin.Port <= 0 ||
-            !IsAllowedScheme(origin))
-        {
-            throw new InvalidOperationException("The canonical origin is invalid.");
-        }
-
-        return origin;
-    }
+    internal static Uri Resolve(IConfiguration configuration) =>
+        CanonicalOriginPolicy.Resolve(configuration);
 
     internal static string CreateSetupLink(
         Uri origin,
@@ -41,8 +21,4 @@ internal static class CanonicalOrigin
         };
         return setupUri.Uri.AbsoluteUri;
     }
-
-    private static bool IsAllowedScheme(Uri origin) =>
-        string.Equals(origin.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
-        (string.Equals(origin.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) && origin.IsLoopback);
 }
