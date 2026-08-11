@@ -142,6 +142,28 @@ public sealed class ApiContractIntegrationTests(
                 .GetProperty("description")
                 .GetProperty("maxLength")
                 .GetInt32());
+
+        JsonElement listLibraries = paths
+            .GetProperty("/api/v1/libraries")
+            .GetProperty("get");
+        AssertCookieSecurity(listLibraries);
+        JsonElement[] listParameters = listLibraries
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .ToArray();
+        Assert.Equal(2, listParameters.Length);
+        Assert.Contains(
+            listParameters,
+            parameter => parameter.GetProperty("name").GetString() == "limit" &&
+                !IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("minimum").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maximum").GetInt32() == 50);
+        Assert.Contains(
+            listParameters,
+            parameter => parameter.GetProperty("name").GetString() == "cursor" &&
+                !IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 44 &&
+                parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 44);
     }
 
     private static void AssertCookieSecurity(JsonElement operation)
@@ -150,6 +172,10 @@ public sealed class ApiContractIntegrationTests(
         Assert.True(requirement.TryGetProperty("cookieAuth", out JsonElement scopes));
         Assert.Empty(scopes.EnumerateArray());
     }
+
+    private static bool IsRequired(JsonElement parameter) =>
+        parameter.TryGetProperty("required", out JsonElement required) &&
+        required.GetBoolean();
 
     private static void AssertStringBounds(
         JsonElement schemas,

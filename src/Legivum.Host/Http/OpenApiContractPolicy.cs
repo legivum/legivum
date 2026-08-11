@@ -43,7 +43,8 @@ internal static class OpenApiContractPolicy
             if (operation.OperationId is
                 "getCurrentAccount" or
                 "logoutCurrentSession" or
-                "createLibrary")
+                "createLibrary" or
+                "listLibraries")
             {
                 operation.Security =
                 [
@@ -83,6 +84,21 @@ internal static class OpenApiContractPolicy
                     Type = JsonSchemaType.String,
                     Format = "uuid",
                 };
+            }
+
+            if (operation.OperationId == "listLibraries")
+            {
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Page size between 1 and 50. Defaults to 20.";
+                OpenApiSchema limitSchema = GetMutableSchema(limit);
+                limitSchema.Minimum = "1";
+                limitSchema.Maximum = "50";
+
+                OpenApiParameter cursor = GetParameter(operation, "cursor");
+                cursor.Description = "Opaque cursor returned by the previous page.";
+                OpenApiSchema cursorSchema = GetMutableSchema(cursor);
+                cursorSchema.MinLength = 44;
+                cursorSchema.MaxLength = 44;
             }
         }
 
@@ -160,4 +176,21 @@ internal static class OpenApiContractPolicy
             },
         });
     }
+
+    private static OpenApiParameter GetParameter(
+        OpenApiOperation operation,
+        string name) =>
+        operation.Parameters?
+            .OfType<OpenApiParameter>()
+            .Single(parameter => string.Equals(
+                parameter.Name,
+                name,
+                StringComparison.OrdinalIgnoreCase))
+        ?? throw new InvalidOperationException(
+            $"The {name} parameter is missing from OpenAPI.");
+
+    private static OpenApiSchema GetMutableSchema(OpenApiParameter parameter) =>
+        parameter.Schema as OpenApiSchema
+        ?? throw new InvalidOperationException(
+            $"The {parameter.Name} parameter schema cannot be customized.");
 }

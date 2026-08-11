@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Creation;
+using Legivum.Modules.Libraries.Features.Listing;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -34,7 +35,69 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status409Conflict,
                 "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries", ListLibrariesAsync)
+            .WithName("listLibraries")
+            .WithSummary("List accessible libraries")
+            .WithDescription(
+                "Returns only libraries for which the current account has a membership.")
+            .WithTags("Libraries")
+            .Produces<LibraryListResponse>()
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json");
         return endpoints;
+    }
+
+    private static async Task<IResult> ListLibrariesAsync(
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] ListLibrariesService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+
+        int boundedLimit = limit ?? 20;
+        if (boundedLimit is < 1 or > 50)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The library list limit is invalid.",
+                "legivum.libraries.limit_invalid");
+        }
+
+        LibraryCursor? position = null;
+        if (cursor is not null)
+        {
+            if (!LibraryCursorCodec.TryDecode(cursor, out LibraryCursor decoded))
+            {
+                return Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The library list cursor is invalid.",
+                    "legivum.libraries.cursor_invalid");
+            }
+            position = decoded;
+        }
+
+        LibraryListResponse response = await service.ListAsync(
+            actor.AccountId,
+            boundedLimit,
+            position,
+            cancellationToken);
+        return TypedResults.Ok(response);
     }
 
     private static async Task<IResult> CreateLibraryAsync(

@@ -10,3 +10,15 @@ public sealed record LibraryResponse(
     string? Description,
     string Role,
     DateTimeOffset CreatedAt);
+
+public sealed record LibraryListItemResponse(
+    Guid Id,
+    string Name,
+    string? Description,
+    string Role,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset JoinedAt);
+
+public sealed record LibraryListResponse(
+    IReadOnlyList<LibraryListItemResponse> Items,
+    string? NextCursor);

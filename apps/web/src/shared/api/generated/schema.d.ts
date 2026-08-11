@@ -122,7 +122,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * List accessible libraries
+     * @description Returns only libraries for which the current account has a membership.
+     */
+    get: operations["listLibraries"];
     put?: never;
     /**
      * Create a library
@@ -195,6 +199,21 @@ export interface components {
       instance?: null | string;
       code: string;
       traceId: string;
+    };
+    LibraryListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      description: null | string;
+      role: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      joinedAt: string;
+    };
+    LibraryListResponse: {
+      items: components["schemas"]["LibraryListItemResponse"][];
+      nextCursor: null | string;
     };
     LibraryResponse: {
       /** Format: uuid */
@@ -427,6 +446,49 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraries: {
+    parameters: {
+      query?: {
+        /** @description Page size between 1 and 50. Defaults to 20. */
+        limit?: number | string;
+        /** @description Opaque cursor returned by the previous page. */
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
         };
       };
     };

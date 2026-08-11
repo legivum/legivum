@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Libraries.Features.Creation;
+using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,6 +18,7 @@ public static class ModuleRegistration
                 ILegivumModelConfiguration,
                 LibrariesModelConfiguration>());
         services.AddScoped<CreateLibraryService>();
+        services.AddScoped<ListLibrariesService>();
         return services;
     }
 
