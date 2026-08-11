@@ -1,0 +1,72 @@
+using Legivum.Modules.Libraries.Domain;
+using Xunit;
+
+namespace Legivum.Libraries.UnitTests;
+
+public sealed class LibraryMembershipTests
+{
+    private static readonly DateTimeOffset JoinedAt =
+        new(2026, 8, 11, 12, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void CreateOwner_WithValidMetadata_CreatesOwnerMembership()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        Guid accountId = Guid.CreateVersion7();
+
+        LibraryMembership membership = LibraryMembership.CreateOwner(
+            libraryId,
+            accountId,
+            JoinedAt);
+
+        Assert.Equal(libraryId, membership.LibraryId);
+        Assert.Equal(accountId, membership.AccountId);
+        Assert.Equal(LibraryRole.Owner, membership.Role);
+        Assert.Equal(JoinedAt, membership.JoinedAt);
+    }
+
+    [Fact]
+    public void LibraryRole_DefinesTheFourSupportedRoles()
+    {
+        LibraryRole[] roles = Enum.GetValues<LibraryRole>();
+
+        Assert.Equal(
+            [LibraryRole.Owner, LibraryRole.Admin, LibraryRole.Editor, LibraryRole.Viewer],
+            roles);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void CreateOwner_WithEmptyIdentity_RejectsValue(
+        bool emptyLibraryId,
+        bool emptyAccountId)
+    {
+        Guid libraryId = emptyLibraryId ? Guid.Empty : Guid.CreateVersion7();
+        Guid accountId = emptyAccountId ? Guid.Empty : Guid.CreateVersion7();
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            LibraryMembership.CreateOwner(libraryId, accountId, JoinedAt));
+
+        Assert.StartsWith(
+            "Library membership identity is invalid.",
+            exception.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CreateOwner_WithNonUtcTimestamp_RejectsValue()
+    {
+        var nonUtcJoinedAt =
+            new DateTimeOffset(2026, 8, 11, 15, 30, 0, TimeSpan.FromHours(3));
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            LibraryMembership.CreateOwner(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                nonUtcJoinedAt));
+
+        Assert.Equal("joinedAt", exception.ParamName);
+        Assert.StartsWith("Timestamp must use UTC.", exception.Message, StringComparison.Ordinal);
+    }
+}

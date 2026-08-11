@@ -1,6 +1,7 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.Libraries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
+    private const int ExpectedMigrationCount = 3;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -40,6 +42,7 @@ public sealed class MigrationRunnerTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddLibrariesModule();
 
         await using var provider = services.BuildServiceProvider();
         await AssertDatabaseIsReachableAsync(provider, timeout.Token);
@@ -55,7 +58,7 @@ public sealed class MigrationRunnerTests
                 database.GetConnectionString(),
                 timeout.Token));
         Assert.Equal(
-            2,
+            ExpectedMigrationCount,
             await MigrationHistoryCountAsync(
                 database.GetConnectionString(),
                 timeout.Token));
@@ -63,7 +66,7 @@ public sealed class MigrationRunnerTests
         await MigrationRunner.RunAsync(provider, timeout.Token);
 
         Assert.Equal(
-            2,
+            ExpectedMigrationCount,
             await MigrationHistoryCountAsync(
                 database.GetConnectionString(),
                 timeout.Token));

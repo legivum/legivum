@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
+using Legivum.Modules.Libraries;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -104,6 +105,7 @@ public sealed class IdentityAccessSchemaTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddLibrariesModule();
         return services.BuildServiceProvider();
     }
 

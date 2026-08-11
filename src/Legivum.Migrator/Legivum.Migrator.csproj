@@ -7,6 +7,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
+    <ProjectReference Include="../Modules/Libraries/Legivum.Modules.Libraries.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Legivum.Persistence.IntegrationTests" />

@@ -200,6 +200,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("anonymous_subject_digest");
 
+                    b.Property<string>("AuthorizationSummary")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("authorization_summary");
+
                     b.Property<string>("CorrelationId")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -220,6 +225,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("legal_or_incident_hold");
 
+                    b.Property<Guid?>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
@@ -235,6 +244,15 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("reason");
+
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<string>("ResourceType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("resource_type");
 
                     b.Property<string>("RetentionClass")
                         .IsRequired()
@@ -266,9 +284,17 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasDatabaseName("ix_security_audit_events_cleanup")
                         .HasFilter("NOT legal_or_incident_hold");
 
+                    b.HasIndex("LibraryId", "OccurredAt")
+                        .HasDatabaseName("ix_security_audit_events_library_id_occurred_at")
+                        .HasFilter("library_id IS NOT NULL");
+
                     b.ToTable("security_audit_events", "identity", t =>
                         {
                             t.HasCheckConstraint("ck_security_audit_events_correlation_id", "correlation_id ~ '^[0-9a-f]{32}$'");
+
+                            t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary = 'Owner')");
+
+                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary <> '')");
 
                             t.HasCheckConstraint("ck_security_audit_events_retention", "retention_policy_version > 0 AND occurred_at < expires_at");
 
@@ -346,6 +372,94 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Library", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_account_id");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_libraries");
+
+                    b.HasIndex("CreatedByAccountId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_libraries_creator_request");
+
+                    b.ToTable("libraries", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_libraries_description", "description IS NULL OR char_length(description) <= 2000");
+
+                            t.HasCheckConstraint("ck_libraries_name", "char_length(name) BETWEEN 1 AND 120 AND btrim(name) <> '' AND name !~ E'[\\r\\n]'");
+
+                            t.HasCheckConstraint("ck_libraries_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembership", b =>
+                {
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.HasKey("LibraryId", "AccountId")
+                        .HasName("pk_library_memberships");
+
+                    b.HasIndex("LibraryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_library_memberships_owner")
+                        .HasFilter("role = 'Owner'");
+
+                    b.HasIndex("AccountId", "JoinedAt", "LibraryId")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_library_memberships_account_cursor");
+
+                    b.ToTable("library_memberships", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_library_memberships_role", "role IN ('Owner', 'Admin', 'Editor', 'Viewer')");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>
                 {
                     b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
@@ -388,6 +502,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_web_sessions_accounts_account_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembership", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_memberships_libraries_library_id");
                 });
 #pragma warning restore 612, 618
         }
