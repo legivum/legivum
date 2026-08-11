@@ -40,6 +40,7 @@ public static class CSharpArchitecturePolicy
             EvaluateCrossModuleDependencies(source, module, referencedNames, violations);
             EvaluateLayerDependencies(source, module, referencedNames, violations);
             EvaluateEntityConfigurations(source, module, root, entityConfigurations, violations);
+            EvaluateCrossModuleRelationalBridges(source, module, root, violations);
         }
 
         return violations;
@@ -281,6 +282,51 @@ public static class CSharpArchitecturePolicy
             else
             {
                 entityConfigurations.Add(ownershipKey, source.Path);
+            }
+        }
+    }
+
+    private static void EvaluateCrossModuleRelationalBridges(
+        SourceFile source,
+        ModuleLocation module,
+        SyntaxNode root,
+        ICollection<ArchitectureViolation> violations)
+    {
+        if (source.Path.EndsWith("RelationalModelBridgeConfiguration.cs", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        foreach (InvocationExpressionSyntax invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            string methodName = string.Empty;
+            if (invocation.Expression is MemberAccessExpressionSyntax memberAccess)
+            {
+                methodName = memberAccess.Name.Identifier.ValueText;
+            }
+            else if (invocation.Expression is IdentifierNameSyntax identifier)
+            {
+                methodName = identifier.Identifier.ValueText;
+            }
+
+            if (methodName is "HasPrincipalKey" or "HasForeignKey" or "Entity")
+            {
+                foreach (ArgumentSyntax arg in invocation.ArgumentList.Arguments)
+                {
+                    if (arg.Expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression))
+                    {
+                        string value = literal.Token.ValueText;
+                        if (value.StartsWith("Legivum.Modules.", StringComparison.Ordinal) && !value.StartsWith($"Legivum.Modules.{module.Name}.", StringComparison.Ordinal))
+                        {
+                            AddOnce(
+                                violations,
+                                new ArchitectureViolation(
+                                    RuleIds.CrossModuleRelationalBridge,
+                                    source.Path,
+                                    $"Cross-module relational bridges must be allowlisted in RelationalModelBridgeConfiguration.cs: {value}."));
+                        }
+                    }
+                }
             }
         }
     }

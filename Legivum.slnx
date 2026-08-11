@@ -4,6 +4,7 @@
     <Project Path="src/Legivum.Host/Legivum.Host.csproj" />
     <Project Path="src/Legivum.Management/Legivum.Management.csproj" />
     <Project Path="src/Legivum.Migrator/Legivum.Migrator.csproj" />
+    <Project Path="src/Modules/Catalog/Legivum.Modules.Catalog.csproj" />
     <Project Path="src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
     <Project Path="src/Modules/Libraries/Legivum.Modules.Libraries.csproj" />
   </Folder>

@@ -22,4 +22,5 @@ public static class RuleIds
     public const string GlobalUsingBoundaryBypass = "backend.global-using-boundary-bypass";
     public const string GenericCrudAbstraction = "backend.generic-crud-abstraction";
     public const string EntityConfigurationOwnership = "backend.entity-configuration-ownership";
+    public const string CrossModuleRelationalBridge = "backend.cross-module-relational-bridge";
 }

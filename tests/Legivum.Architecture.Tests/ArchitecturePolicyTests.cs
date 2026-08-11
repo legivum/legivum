@@ -222,4 +222,50 @@ public sealed class ArchitecturePolicyTests
 
         Assert.DoesNotContain(violations, violation => violation.RuleId == RuleIds.CompositionRootInternalDependency);
     }
+
+    [Fact]
+    public void BackendPolicy_WhenCrossModuleRelationalBridgeIsOutsideAllowlist_ReportsCrossModuleRelationalBridge()
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Modules/Libraries/Infrastructure/CopyConfiguration.cs",
+            """
+            using Microsoft.EntityFrameworkCore;
+            using Microsoft.EntityFrameworkCore.Metadata.Builders;
+            namespace Legivum.Modules.Libraries.Infrastructure;
+            internal sealed class CopyConfiguration : IEntityTypeConfiguration<Domain.Copy>
+            {
+                public void Configure(EntityTypeBuilder<Domain.Copy> builder)
+                {
+                    builder.HasOne().WithMany().HasPrincipalKey("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", "Id", "LibraryId");
+                }
+            }
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations = CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(violations, violation => violation.RuleId == RuleIds.CrossModuleRelationalBridge);
+    }
+
+    [Fact]
+    public void BackendPolicy_WhenCrossModuleRelationalBridgeIsInsideAllowlist_AllowsBridge()
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Modules/Libraries/Infrastructure/RelationalModelBridgeConfiguration.cs",
+            """
+            using Microsoft.EntityFrameworkCore;
+            using Microsoft.EntityFrameworkCore.Metadata.Builders;
+            namespace Legivum.Modules.Libraries.Infrastructure;
+            internal static class RelationalModelBridgeConfiguration
+            {
+                public static void ConfigureCrossModuleBoundaries(ModelBuilder modelBuilder)
+                {
+                    modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy").HasOne().WithMany().HasPrincipalKey("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", "Id", "LibraryId");
+                }
+            }
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations = CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.DoesNotContain(violations, violation => violation.RuleId == RuleIds.CrossModuleRelationalBridge);
+    }
 }
