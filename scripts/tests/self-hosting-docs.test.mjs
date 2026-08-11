@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { validateManifest } from "../legivum.mjs";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testDirectory, "../..");
+const execFileAsync = promisify(execFile);
 
 const expectedEnvironment = Object.freeze({
   LEGIVUM_IMAGE: "legivum:0.0.0-local",
@@ -100,6 +103,17 @@ test("self-host environment example has only the supported non-secret keys", asy
     ),
     false,
   );
+});
+
+test("self-host credential files are excluded from Git by repository policy", async () => {
+  for (const secretPath of [
+    "secrets/database-connection",
+    "secrets/postgres-password",
+  ]) {
+    await execFileAsync("git", ["check-ignore", "--no-index", "--quiet", secretPath], {
+      cwd: repositoryRoot,
+    });
+  }
 });
 
 test("M0-OPS manifest requires the complete gate set without skips", async () => {
