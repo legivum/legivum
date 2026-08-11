@@ -11,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj" />
     <Project Path="tests/Legivum.Architecture.Tests/Legivum.Architecture.Tests.csproj" />
+    <Project Path="tests/Legivum.Catalog.UnitTests/Legivum.Catalog.UnitTests.csproj" />
     <Project Path="tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj" />
     <Project Path="tests/Legivum.IdentityAccess.PerformanceTests/Legivum.IdentityAccess.PerformanceTests.csproj" />
     <Project Path="tests/Legivum.IdentityAccess.UnitTests/Legivum.IdentityAccess.UnitTests.csproj" />

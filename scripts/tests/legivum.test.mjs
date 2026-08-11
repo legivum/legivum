@@ -332,6 +332,19 @@ test("dotnet test suites target isolated projects and fail on zero tests", () =>
       ],
     },
     {
+      name: "dotnet-test-catalog-unit",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Catalog.UnitTests/Legivum.Catalog.UnitTests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-not-trait",
+        "Category=Integration",
+      ],
+    },
+    {
       name: "dotnet-test-libraries-unit",
       arguments: [
         "test",

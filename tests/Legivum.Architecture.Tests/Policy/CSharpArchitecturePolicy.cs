@@ -6,6 +6,11 @@ namespace Legivum.Architecture.Tests.Policy;
 
 public static class CSharpArchitecturePolicy
 {
+    private const string CatalogCopyBridgePath =
+        "src/Modules/Libraries/Infrastructure/RelationalModelBridgeConfiguration.cs";
+    private const string CatalogLibraryEditionBindingType =
+        "Legivum.Modules.Catalog.Domain.LibraryEditionBinding";
+
     private static readonly string[] DomainForbiddenNamespaces =
     [
         "Microsoft.AspNetCore",
@@ -292,11 +297,6 @@ public static class CSharpArchitecturePolicy
         SyntaxNode root,
         ICollection<ArchitectureViolation> violations)
     {
-        if (source.Path.EndsWith("RelationalModelBridgeConfiguration.cs", StringComparison.Ordinal))
-        {
-            return;
-        }
-
         foreach (InvocationExpressionSyntax invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
             string methodName = string.Empty;
@@ -309,7 +309,7 @@ public static class CSharpArchitecturePolicy
                 methodName = identifier.Identifier.ValueText;
             }
 
-            if (methodName is "HasPrincipalKey" or "HasForeignKey" or "Entity")
+            if (methodName is "HasOne" or "HasMany" or "HasPrincipalKey" or "HasForeignKey" or "Entity")
             {
                 foreach (ArgumentSyntax arg in invocation.ArgumentList.Arguments)
                 {
@@ -318,6 +318,14 @@ public static class CSharpArchitecturePolicy
                         string value = literal.Token.ValueText;
                         if (value.StartsWith("Legivum.Modules.", StringComparison.Ordinal) && !value.StartsWith($"Legivum.Modules.{module.Name}.", StringComparison.Ordinal))
                         {
+                            bool isApprovedCatalogCopyBridge =
+                                string.Equals(source.Path, CatalogCopyBridgePath, StringComparison.Ordinal) &&
+                                string.Equals(value, CatalogLibraryEditionBindingType, StringComparison.Ordinal);
+                            if (isApprovedCatalogCopyBridge)
+                            {
+                                continue;
+                            }
+
                             AddOnce(
                                 violations,
                                 new ArchitectureViolation(
