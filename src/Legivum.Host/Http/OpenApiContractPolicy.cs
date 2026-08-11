@@ -40,7 +40,10 @@ internal static class OpenApiContractPolicy
             .SelectMany(path =>
                 (path.Operations ?? new Dictionary<HttpMethod, OpenApiOperation>()).Values))
         {
-            if (operation.OperationId is "getCurrentAccount" or "logoutCurrentSession")
+            if (operation.OperationId is
+                "getCurrentAccount" or
+                "logoutCurrentSession" or
+                "createLibrary")
             {
                 operation.Security =
                 [
@@ -54,21 +57,32 @@ internal static class OpenApiContractPolicy
                 ];
             }
 
-            if (operation.OperationId == "logoutCurrentSession")
+            if (operation.OperationId is "logoutCurrentSession" or "createLibrary")
             {
-                operation.Parameters ??= [];
-                operation.Parameters.Add(new OpenApiParameter
+                AddRequiredHeader(
+                    operation,
+                    "X-CSRF-Token",
+                    "Antiforgery request token issued for the current session.");
+            }
+
+            if (operation.OperationId == "createLibrary")
+            {
+                OpenApiParameter idempotencyKey = operation.Parameters?
+                    .OfType<OpenApiParameter>()
+                    .Single(parameter => string.Equals(
+                        parameter.Name,
+                        "Idempotency-Key",
+                        StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidOperationException(
+                        "The library idempotency header is missing from OpenAPI.");
+                idempotencyKey.Required = true;
+                idempotencyKey.Description =
+                    "Actor-scoped UUID used to safely replay this create request.";
+                idempotencyKey.Schema = new OpenApiSchema
                 {
-                    Name = "X-CSRF-Token",
-                    In = ParameterLocation.Header,
-                    Required = true,
-                    Description = "Antiforgery request token issued for the current session.",
-                    Schema = new OpenApiSchema
-                    {
-                        Type = JsonSchemaType.String,
-                        MinLength = 1,
-                    },
-                });
+                    Type = JsonSchemaType.String,
+                    Format = "uuid",
+                };
             }
         }
 
@@ -87,6 +101,26 @@ internal static class OpenApiContractPolicy
             schema.Pattern = null;
         }
 
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            {
+                DeclaringType: { } declaringType,
+                Name: { } propertyName,
+            } && string.Equals(
+                declaringType.FullName,
+                "Legivum.Modules.Libraries.Contracts.CreateLibraryRequest",
+                StringComparison.Ordinal))
+        {
+            if (propertyName == "Name")
+            {
+                schema.MinLength = 1;
+                schema.MaxLength = 120;
+            }
+            else if (propertyName == "Description")
+            {
+                schema.MaxLength = 2_000;
+            }
+        }
+
         return Task.CompletedTask;
     }
 
@@ -98,4 +132,32 @@ internal static class OpenApiContractPolicy
             DeclaringType: { } declaringType,
         }
         && typeof(ProblemDetails).IsAssignableFrom(declaringType);
+
+    private static void AddRequiredHeader(
+        OpenApiOperation operation,
+        string name,
+        string description)
+    {
+        operation.Parameters ??= [];
+        if (operation.Parameters.Any(parameter => string.Equals(
+            parameter.Name,
+            name,
+            StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        operation.Parameters.Add(new OpenApiParameter
+        {
+            Name = name,
+            In = ParameterLocation.Header,
+            Required = true,
+            Description = description,
+            Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                MinLength = 1,
+            },
+        });
+    }
 }

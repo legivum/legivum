@@ -7,6 +7,7 @@ using Legivum.Host.Security;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Endpoints;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Libraries.Endpoints;
 using Microsoft.OpenApi;
 using OpenTelemetry;
 
@@ -65,6 +66,7 @@ internal static class HostApplication
         app.UseStatusCodePages();
         app.MapApiContract();
         app.MapIdentityAccessEndpoints();
+        app.MapLibrariesEndpoints();
         return app;
     }
 }
