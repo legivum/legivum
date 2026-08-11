@@ -164,9 +164,8 @@ describe("libraries", () => {
     );
     expect(createCalls).toBe(0);
 
-    await userEvent.clear(name);
-    await userEvent.type(name, "Valid library");
-    await userEvent.type(description, "a".repeat(2_001));
+    await userEvent.fill(name, "Valid library");
+    await userEvent.fill(description, "a".repeat(2_001));
     await userEvent.click(
       screen.getByRole("button", { name: "Create library" }),
     );

@@ -136,6 +136,14 @@ const meta = {
   args: { state: "empty", language: "en", theme: "light" },
   parameters: {
     layout: "fullscreen",
+    viewport: {
+      options: {
+        legivumNarrow: {
+          name: "Legivum narrow",
+          styles: { width: "390px", height: "844px" },
+        },
+      },
+    },
   },
 } satisfies Meta<typeof LibrariesStory>;
 
@@ -213,10 +221,14 @@ export const RetryableCreateError: Story = {
 
 export const TurkishNarrow: Story = {
   args: { state: "populated", language: "tr" },
-  parameters: {
-    viewport: { defaultViewport: "mobile1" },
+  globals: {
+    viewport: { value: "legivumNarrow", isRotated: false },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, globals }) => {
+    await expect(globals.viewport).toEqual({
+      value: "legivumNarrow",
+      isRotated: false,
+    });
     await expect(
       await canvas.findByRole("heading", {
         name: "Felsefe ve düşünce tarihi",
