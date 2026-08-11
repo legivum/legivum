@@ -20,6 +20,14 @@ internal sealed class SecurityAuditEvent
 
     internal Guid? SessionId { get; private set; }
 
+    internal string? ResourceType { get; private set; }
+
+    internal Guid? ResourceId { get; private set; }
+
+    internal Guid? LibraryId { get; private set; }
+
+    internal string? AuthorizationSummary { get; private set; }
+
     internal byte[]? AnonymousSubjectDigest { get; private set; }
 
     internal string RetentionClass { get; private set; } = string.Empty;
@@ -103,6 +111,32 @@ internal sealed class SecurityAuditEvent
             sessionId,
             occurredAt);
 
+    internal static SecurityAuditEvent LibraryCreatorOwnerAssigned(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Library audit metadata is invalid.");
+        if (libraryId == Guid.Empty)
+        {
+            throw new ArgumentException("Library audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryMembershipChanged",
+            "Succeeded",
+            "CreatorOwnerAssigned",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Library",
+            resourceId: libraryId,
+            libraryId: libraryId,
+            authorizationSummary: "Owner");
+    }
+
     internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
         Create(
             "SecurityAuditRetentionCleanup",
@@ -138,7 +172,11 @@ internal sealed class SecurityAuditEvent
         DateTimeOffset occurredAt,
         Guid? actorAccountId = null,
         Guid? sessionId = null,
-        byte[]? anonymousSubjectDigest = null)
+        byte[]? anonymousSubjectDigest = null,
+        string? resourceType = null,
+        Guid? resourceId = null,
+        Guid? libraryId = null,
+        string? authorizationSummary = null)
     {
         if (occurredAt.Offset != TimeSpan.Zero)
         {
@@ -153,6 +191,10 @@ internal sealed class SecurityAuditEvent
             Reason = reason,
             ActorAccountId = actorAccountId,
             SessionId = sessionId,
+            ResourceType = resourceType,
+            ResourceId = resourceId,
+            LibraryId = libraryId,
+            AuthorizationSummary = authorizationSummary,
             AnonymousSubjectDigest = anonymousSubjectDigest is null
                 ? null
                 : [.. anonymousSubjectDigest],

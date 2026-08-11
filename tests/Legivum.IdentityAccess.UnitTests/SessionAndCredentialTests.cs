@@ -8,6 +8,45 @@ namespace Legivum.IdentityAccess.UnitTests;
 public sealed class SessionAndCredentialTests
 {
     [Fact]
+    public void LibraryCreatorOwnerAudit_CapturesTypedTargetWithoutContent()
+    {
+        Guid accountId = Guid.CreateVersion7();
+        Guid sessionId = Guid.CreateVersion7();
+        Guid libraryId = Guid.CreateVersion7();
+        DateTimeOffset occurredAt = new(2026, 8, 11, 12, 0, 0, TimeSpan.Zero);
+
+        SecurityAuditEvent auditEvent = SecurityAuditEvent.LibraryCreatorOwnerAssigned(
+            accountId,
+            sessionId,
+            libraryId,
+            occurredAt);
+
+        Assert.Equal("LibraryMembershipChanged", auditEvent.Event);
+        Assert.Equal("Succeeded", auditEvent.Outcome);
+        Assert.Equal("CreatorOwnerAssigned", auditEvent.Reason);
+        Assert.Equal(accountId, auditEvent.ActorAccountId);
+        Assert.Equal(sessionId, auditEvent.SessionId);
+        Assert.Equal("Library", auditEvent.ResourceType);
+        Assert.Equal(libraryId, auditEvent.ResourceId);
+        Assert.Equal(libraryId, auditEvent.LibraryId);
+        Assert.Equal("Owner", auditEvent.AuthorizationSummary);
+        Assert.Equal(occurredAt, auditEvent.OccurredAt);
+    }
+
+    [Fact]
+    public void LibraryCreatorOwnerAudit_WhenLibraryIdIsEmpty_RejectsMetadata()
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            SecurityAuditEvent.LibraryCreatorOwnerAssigned(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                Guid.Empty,
+                DateTimeOffset.UtcNow));
+
+        Assert.Equal("Library audit metadata is invalid.", exception.Message);
+    }
+
+    [Fact]
     public void WebSession_TouchAndRevoke_EnforceLifecycle()
     {
         DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);

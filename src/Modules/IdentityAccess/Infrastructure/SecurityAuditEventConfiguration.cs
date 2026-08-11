@@ -17,6 +17,16 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
                 "ck_security_audit_events_values",
                 "event <> '' AND outcome <> '' AND reason <> ''");
             table.HasCheckConstraint(
+                "ck_security_audit_events_resource_target",
+                "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR " +
+                "(resource_type <> '' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary <> '')");
+            table.HasCheckConstraint(
+                "ck_security_audit_events_library_membership_target",
+                "event <> 'LibraryMembershipChanged' OR " +
+                "(resource_type IS NOT NULL AND resource_type = 'Library' AND " +
+                "resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND " +
+                "authorization_summary IS NOT NULL AND authorization_summary = 'Owner')");
+            table.HasCheckConstraint(
                 "ck_security_audit_events_retention_class",
                 "retention_class IN ('critical_security_admin', 'standard_account_library', 'pseudonymous_abuse')");
             table.HasCheckConstraint(
@@ -47,6 +57,16 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
             .HasColumnName("actor_account_id");
         builder.Property(auditEvent => auditEvent.SessionId)
             .HasColumnName("session_id");
+        builder.Property(auditEvent => auditEvent.ResourceType)
+            .HasColumnName("resource_type")
+            .HasMaxLength(32);
+        builder.Property(auditEvent => auditEvent.ResourceId)
+            .HasColumnName("resource_id");
+        builder.Property(auditEvent => auditEvent.LibraryId)
+            .HasColumnName("library_id");
+        builder.Property(auditEvent => auditEvent.AuthorizationSummary)
+            .HasColumnName("authorization_summary")
+            .HasMaxLength(32);
         builder.Property(auditEvent => auditEvent.AnonymousSubjectDigest)
             .HasColumnName("anonymous_subject_digest");
         builder.Property(auditEvent => auditEvent.OccurredAt)
@@ -71,6 +91,9 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
             .HasDatabaseName("ix_security_audit_events_actor_account_id");
         builder.HasIndex(auditEvent => auditEvent.SessionId)
             .HasDatabaseName("ix_security_audit_events_session_id");
+        builder.HasIndex(auditEvent => new { auditEvent.LibraryId, auditEvent.OccurredAt })
+            .HasDatabaseName("ix_security_audit_events_library_id_occurred_at")
+            .HasFilter("library_id IS NOT NULL");
         builder.HasIndex(auditEvent => new { auditEvent.ExpiresAt, auditEvent.Id })
             .HasDatabaseName("ix_security_audit_events_cleanup")
             .HasFilter("NOT legal_or_incident_hold");
