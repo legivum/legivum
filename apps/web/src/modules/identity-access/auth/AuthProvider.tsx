@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -25,14 +24,33 @@ import {
   type SignOutResultKind,
 } from "./authContext";
 import { clearSetupToken, readSetupToken } from "./setupToken";
+import { createAuthenticatedApiClient } from "./authenticatedApiClient";
 
 interface AuthState {
   readonly status: AuthStatus;
   readonly account: AuthAccount | null;
 }
 
+class PrivateCsrfToken {
+  #value: string | null = null;
+  #authenticationGeneration = 0;
+
+  read = (): string | null => this.#value;
+  readAuthenticationGeneration = (): number => this.#authenticationGeneration;
+
+  replace(value: string): void {
+    this.#value = value;
+    this.#authenticationGeneration += 1;
+  }
+
+  clear(): void {
+    this.#value = null;
+    this.#authenticationGeneration += 1;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const csrfToken = useRef<string | null>(null);
+  const [csrfToken] = useState(() => new PrivateCsrfToken());
 
   // Parsed once during the first render; the fragment is cleared immediately
   // and the token lives only in this component's memory until it is consumed.
@@ -45,23 +63,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     account: null,
   });
   const [reloadKey, setReloadKey] = useState(0);
-
-  const applyAuthenticated = useCallback((account: AuthenticatedAccount) => {
-    csrfToken.current = account.csrfToken;
-    setState({
-      status: "authenticated",
-      account: {
-        accountId: account.accountId,
-        username: account.username,
-        isInstanceAdmin: account.isInstanceAdmin,
+  const [apiClient] = useState(() =>
+    createAuthenticatedApiClient({
+      baseUrl: window.location.origin,
+      getCsrfToken: csrfToken.read,
+      getAuthenticationGeneration: csrfToken.readAuthenticationGeneration,
+      onUnauthorized: () => {
+        csrfToken.clear();
+        setState({ status: "unauthenticated", account: null });
       },
-    });
-  }, []);
+    }),
+  );
+
+  const applyAuthenticated = useCallback(
+    (account: AuthenticatedAccount) => {
+      csrfToken.replace(account.csrfToken);
+      setState({
+        status: "authenticated",
+        account: {
+          accountId: account.accountId,
+          username: account.username,
+          isInstanceAdmin: account.isInstanceAdmin,
+        },
+      });
+    },
+    [csrfToken],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     const cancelled = () => controller.signal.aborted;
-    csrfToken.current = null;
+    csrfToken.clear();
 
     const load = async () => {
       const me = await fetchCurrentAccount();
@@ -95,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       controller.abort();
     };
-  }, [applyAuthenticated, reloadKey]);
+  }, [applyAuthenticated, csrfToken, reloadKey]);
 
   const retry = useCallback(() => {
     setState({ status: "loading", account: null });
@@ -137,7 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (): Promise<SignOutResultKind> => {
-    const token = csrfToken.current;
+    const token = csrfToken.read();
     const result = token === null ? "error" : await logoutRequest(token);
     if (result !== "success") {
       // The server session may still be valid, so keep the authenticated state
@@ -145,16 +177,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return "error";
     }
     // Only a confirmed 204 revocation clears the local session.
-    csrfToken.current = null;
+    csrfToken.clear();
     setState({ status: "unauthenticated", account: null });
     return "success";
-  }, []);
+  }, [csrfToken]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       status: state.status,
       account: state.account,
       setupTokenPresent,
+      apiClient,
       retry,
       signIn,
       completeSetup,
@@ -164,6 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       state.status,
       state.account,
       setupTokenPresent,
+      apiClient,
       retry,
       signIn,
       completeSetup,

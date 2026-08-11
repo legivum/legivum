@@ -269,6 +269,11 @@ export function dotnetTestInvocations(testSuite) {
         project:
           "tests/Legivum.IdentityAccess.UnitTests/Legivum.IdentityAccess.UnitTests.csproj",
       },
+      {
+        name: "dotnet-test-libraries-unit",
+        project:
+          "tests/Legivum.Libraries.UnitTests/Legivum.Libraries.UnitTests.csproj",
+      },
     ],
     integration: [
       {

@@ -1,0 +1,202 @@
+using System.ComponentModel.DataAnnotations;
+using Legivum.Modules.IdentityAccess.Contracts;
+using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Features.Creation;
+using Legivum.Modules.Libraries.Features.Listing;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+
+namespace Legivum.Modules.Libraries.Endpoints;
+
+public static class LibrariesEndpointRouteBuilderExtensions
+{
+    public static IEndpointRouteBuilder MapLibrariesEndpoints(
+        this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapPost("/api/v1/libraries", CreateLibraryAsync)
+            .WithName("createLibrary")
+            .WithSummary("Create a library")
+            .WithDescription(
+                "Creates a private library and assigns its creator as owner.")
+            .WithTags("Libraries")
+            .Produces<LibraryResponse>(StatusCodes.Status201Created)
+            .Produces<LibraryResponse>(StatusCodes.Status200OK)
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status409Conflict,
+                "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries", ListLibrariesAsync)
+            .WithName("listLibraries")
+            .WithSummary("List accessible libraries")
+            .WithDescription(
+                "Returns only libraries for which the current account has a membership.")
+            .WithTags("Libraries")
+            .Produces<LibraryListResponse>()
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json");
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListLibrariesAsync(
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] ListLibrariesService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+
+        int boundedLimit = limit ?? 20;
+        if (boundedLimit is < 1 or > 50)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The library list limit is invalid.",
+                "legivum.libraries.limit_invalid");
+        }
+
+        LibraryCursor? position = null;
+        if (cursor is not null)
+        {
+            if (!LibraryCursorCodec.TryDecode(cursor, out LibraryCursor decoded))
+            {
+                return Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The library list cursor is invalid.",
+                    "legivum.libraries.cursor_invalid");
+            }
+            position = decoded;
+        }
+
+        LibraryListResponse response = await service.ListAsync(
+            actor.AccountId,
+            boundedLimit,
+            position,
+            cancellationToken);
+        return TypedResults.Ok(response);
+    }
+
+    private static async Task<IResult> CreateLibraryAsync(
+        CreateLibraryRequest request,
+        [FromHeader(Name = "Idempotency-Key"), Required]
+        string? idempotencyKey,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] CreateLibraryService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The request could not be validated.",
+                "legivum.libraries.csrf_invalid");
+        }
+
+        if (!TryReadRequestId(context, idempotencyKey, out Guid requestId))
+        {
+            return InvalidRequestProblem();
+        }
+
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+
+        CreateLibraryResult result = await service.CreateAsync(
+            actor,
+            requestId,
+            request.Name,
+            request.Description,
+            cancellationToken);
+        return result.Status switch
+        {
+            CreateLibraryStatus.Created => Results.Json(
+                result.Library,
+                statusCode: StatusCodes.Status201Created),
+            CreateLibraryStatus.Replayed => TypedResults.Ok(result.Library),
+            CreateLibraryStatus.Conflict => Problem(
+                StatusCodes.Status409Conflict,
+                "The idempotency key was already used with different input.",
+                "legivum.libraries.idempotency_conflict"),
+            CreateLibraryStatus.Invalid => InvalidRequestProblem(),
+            _ => throw new InvalidOperationException(
+                "The library creation result is invalid."),
+        };
+    }
+
+    private static bool TryReadRequestId(
+        HttpContext context,
+        string? boundValue,
+        out Guid requestId)
+    {
+        requestId = Guid.Empty;
+        Microsoft.Extensions.Primitives.StringValues values =
+            context.Request.Headers["Idempotency-Key"];
+        return boundValue is not null &&
+            values.Count == 1 &&
+            string.Equals(values[0], boundValue, StringComparison.Ordinal) &&
+            Guid.TryParseExact(values[0], "D", out requestId) &&
+            requestId != Guid.Empty;
+    }
+
+    private static ProblemHttpResult InvalidRequestProblem() =>
+        Problem(
+            StatusCodes.Status400BadRequest,
+            "The library request is invalid.",
+            "legivum.libraries.invalid_request");
+
+    private static ProblemHttpResult Problem(
+        int status,
+        string title,
+        string code) =>
+        TypedResults.Problem(
+            title: title,
+            statusCode: status,
+            extensions: new Dictionary<string, object?>
+            {
+                ["code"] = code,
+            });
+}
+
+internal sealed class LibrariesProblemDetails : ProblemDetails
+{
+    public required string Code { get; init; }
+
+    public required string TraceId { get; init; }
+}

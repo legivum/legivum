@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 
 import { AuthMessage } from "../components/AuthMessage";
 import { AuthPending } from "../components/AuthPending";
@@ -112,6 +112,13 @@ function AuthenticatedHome() {
           </button>
         </div>
       </div>
+
+      <Link
+        to="/libraries"
+        className="inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-brand px-7 text-sm font-semibold text-brand-contrast shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+      >
+        {t("home.openLibraries")}
+      </Link>
     </section>
   );
 }

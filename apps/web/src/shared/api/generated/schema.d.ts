@@ -115,6 +115,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List accessible libraries
+     * @description Returns only libraries for which the current account has a membership.
+     */
+    get: operations["listLibraries"];
+    put?: never;
+    /**
+     * Create a library
+     * @description Creates a private library and assigns its creator as owner.
+     */
+    post: operations["createLibrary"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -152,6 +176,10 @@ export interface components {
       isInstanceAdmin: boolean;
       csrfToken: string;
     };
+    CreateLibraryRequest: {
+      name: string;
+      description?: null | string;
+    };
     IdentityAccessProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -161,6 +189,40 @@ export interface components {
       instance?: null | string;
       code: string;
       traceId: string;
+    };
+    LibrariesProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
+    };
+    LibraryListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      description: null | string;
+      role: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      joinedAt: string;
+    };
+    LibraryListResponse: {
+      items: components["schemas"]["LibraryListItemResponse"][];
+      nextCursor: null | string;
+    };
+    LibraryResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      description: null | string;
+      role: string;
+      /** Format: date-time */
+      createdAt: string;
     };
     LoginRequest: {
       username: string;
@@ -384,6 +446,114 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraries: {
+    parameters: {
+      query?: {
+        /** @description Page size between 1 and 50. Defaults to 20. */
+        limit?: number | string;
+        /** @description Opaque cursor returned by the previous page. */
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  createLibrary: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Actor-scoped UUID used to safely replay this create request. */
+        "Idempotency-Key": string;
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateLibraryRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
         };
       };
     };

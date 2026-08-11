@@ -100,12 +100,70 @@ public sealed class ApiContractIntegrationTests(
         Assert.True(csrfHeader.GetProperty("required").GetBoolean());
         Assert.Equal("header", csrfHeader.GetProperty("in").GetString());
 
+        JsonElement createLibrary = paths
+            .GetProperty("/api/v1/libraries")
+            .GetProperty("post");
+        AssertCookieSecurity(createLibrary);
+        JsonElement[] createHeaders = createLibrary
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .ToArray();
+        Assert.Equal(2, createHeaders.Length);
+        JsonElement createCsrf = Assert.Single(
+            createHeaders,
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token");
+        Assert.True(createCsrf.GetProperty("required").GetBoolean());
+        JsonElement idempotencyKey = Assert.Single(
+            createHeaders,
+            parameter => parameter.GetProperty("name").GetString() == "Idempotency-Key");
+        Assert.True(idempotencyKey.GetProperty("required").GetBoolean());
+        Assert.Equal(
+            "uuid",
+            idempotencyKey.GetProperty("schema").GetProperty("format").GetString());
+
         JsonElement schemas = components.GetProperty("schemas");
         AssertStringBounds(schemas, "CompleteSetupRequest", "credential", 46, 46);
         AssertStringBounds(schemas, "CompleteSetupRequest", "username", 3, 64);
         AssertStringBounds(schemas, "CompleteSetupRequest", "password", 12, 128);
         AssertStringBounds(schemas, "LoginRequest", "username", 3, 64);
         AssertStringBounds(schemas, "LoginRequest", "password", 1, 128);
+        JsonElement createRequest = schemas.GetProperty("CreateLibraryRequest");
+        string[] requiredCreateProperties = createRequest
+            .GetProperty("required")
+            .EnumerateArray()
+            .Select(element => Assert.IsType<string>(element.GetString()))
+            .ToArray();
+        Assert.Equal(["name"], requiredCreateProperties);
+        AssertStringBounds(schemas, "CreateLibraryRequest", "name", 1, 120);
+        Assert.Equal(
+            2_000,
+            createRequest
+                .GetProperty("properties")
+                .GetProperty("description")
+                .GetProperty("maxLength")
+                .GetInt32());
+
+        JsonElement listLibraries = paths
+            .GetProperty("/api/v1/libraries")
+            .GetProperty("get");
+        AssertCookieSecurity(listLibraries);
+        JsonElement[] listParameters = listLibraries
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .ToArray();
+        Assert.Equal(2, listParameters.Length);
+        Assert.Contains(
+            listParameters,
+            parameter => parameter.GetProperty("name").GetString() == "limit" &&
+                !IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("minimum").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maximum").GetInt32() == 50);
+        Assert.Contains(
+            listParameters,
+            parameter => parameter.GetProperty("name").GetString() == "cursor" &&
+                !IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 44 &&
+                parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 44);
     }
 
     private static void AssertCookieSecurity(JsonElement operation)
@@ -114,6 +172,10 @@ public sealed class ApiContractIntegrationTests(
         Assert.True(requirement.TryGetProperty("cookieAuth", out JsonElement scopes));
         Assert.Empty(scopes.EnumerateArray());
     }
+
+    private static bool IsRequired(JsonElement parameter) =>
+        parameter.TryGetProperty("required", out JsonElement required) &&
+        required.GetBoolean();
 
     private static void AssertStringBounds(
         JsonElement schemas,

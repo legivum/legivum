@@ -66,11 +66,53 @@ export const resources = {
         titleAccent: "Remember the reading.",
         description:
           "A calm home for every edition, reading note, list, and session—wherever your books happen to be.",
+        openLibraries: "Open libraries",
         bookTitle: "A library shaped around you.",
         traits: {
           private: "Private by default",
           selfHosted: "Self-hostable",
           openSource: "Open source",
+        },
+      },
+      libraries: {
+        eyebrow: "Your spaces",
+        title: "Libraries",
+        description:
+          "Create a separate library for each home, collection, or shared shelf.",
+        backHome: "Back home",
+        create: {
+          title: "Create a library",
+          description: "Start with a name. You can add books in the next step.",
+          nameLabel: "Library name",
+          descriptionLabel: "Description (optional)",
+          submit: "Create library",
+          submitting: "Creating…",
+          nameValidation:
+            "Enter a name between 1 and 120 characters without line breaks.",
+          descriptionValidation:
+            "Use no more than 2,000 characters for the description.",
+          conflict:
+            "This request conflicted with an earlier attempt. Try again.",
+          error: "The library could not be created. Try again.",
+          success: "Library created.",
+          refreshError:
+            "Library created, but the list could not be refreshed. Try loading it again.",
+        },
+        list: {
+          loading: "Loading libraries…",
+          loadingMore: "Loading…",
+          loadMore: "Load more",
+          emptyTitle: "No libraries yet",
+          emptyDescription:
+            "Create your first library to start organizing your books.",
+          errorTitle: "Libraries could not be loaded.",
+          errorDescription:
+            "Check your connection and try loading the list again.",
+          retry: "Try again",
+          noDescription: "No description",
+        },
+        roles: {
+          owner: "Owner",
         },
       },
       language: {
@@ -153,11 +195,53 @@ export const resources = {
         titleAccent: "Okumayı hatırla.",
         description:
           "Nerede olurlarsa olsunlar her baskı, okuma notu, liste ve seans için sakin bir yuva.",
+        openLibraries: "Kütüphaneleri aç",
         bookTitle: "Sana göre şekillenen bir kütüphane.",
         traits: {
           private: "Varsayılan olarak gizli",
           selfHosted: "Kendi sunucunda çalışır",
           openSource: "Açık kaynak",
+        },
+      },
+      libraries: {
+        eyebrow: "Alanların",
+        title: "Kütüphaneler",
+        description:
+          "Her ev, koleksiyon veya ortak raf için ayrı bir kütüphane oluştur.",
+        backHome: "Ana sayfaya dön",
+        create: {
+          title: "Kütüphane oluştur",
+          description:
+            "Bir adla başla. Kitapları sonraki adımda ekleyebilirsin.",
+          nameLabel: "Kütüphane adı",
+          descriptionLabel: "Açıklama (isteğe bağlı)",
+          submit: "Kütüphane oluştur",
+          submitting: "Oluşturuluyor…",
+          nameValidation:
+            "Satır sonu kullanmadan 1 ile 120 karakter arasında bir ad gir.",
+          descriptionValidation:
+            "Açıklama için en fazla 2.000 karakter kullan.",
+          conflict: "Bu istek önceki bir denemeyle çakıştı. Tekrar dene.",
+          error: "Kütüphane oluşturulamadı. Tekrar dene.",
+          success: "Kütüphane oluşturuldu.",
+          refreshError:
+            "Kütüphane oluşturuldu ancak liste yenilenemedi. Tekrar yüklemeyi dene.",
+        },
+        list: {
+          loading: "Kütüphaneler yükleniyor…",
+          loadingMore: "Yükleniyor…",
+          loadMore: "Daha fazla yükle",
+          emptyTitle: "Henüz kütüphane yok",
+          emptyDescription:
+            "Kitaplarını düzenlemeye başlamak için ilk kütüphaneni oluştur.",
+          errorTitle: "Kütüphaneler yüklenemedi.",
+          errorDescription:
+            "Bağlantını kontrol edip listeyi yeniden yüklemeyi dene.",
+          retry: "Tekrar dene",
+          noDescription: "Açıklama yok",
+        },
+        roles: {
+          owner: "Sahip",
         },
       },
       language: {

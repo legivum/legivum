@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Domain;
 using Legivum.Modules.IdentityAccess.Endpoints;
+using Legivum.Modules.IdentityAccess.Features.Auditing;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
@@ -45,6 +46,7 @@ public static class ModuleRegistration
                 ? CookieSecurePolicy.Always
                 : CookieSecurePolicy.SameAsRequest;
         });
+        services.AddHttpContextAccessor();
         services.AddSingleton(new IdentityAccessCookiePolicy(forceSecureCookies));
         services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
         services.AddSingleton<PasswordVerificationSentinel>();
@@ -55,6 +57,12 @@ public static class ModuleRegistration
         services.AddScoped<SetupCompletionService>();
         services.AddScoped<LoginService>();
         services.AddScoped<SessionService>();
+        services.AddScoped<
+            IAuthenticatedRequestActorAccessor,
+            HttpContextAuthenticatedRequestActorAccessor>();
+        services.AddScoped<
+            ILibraryMembershipAuditRecorder,
+            LibraryMembershipAuditRecorder>();
         services.AddScoped<SecurityAuditCleanupService>();
         services.AddHostedService<SecurityAuditCleanupWorker>();
         return services;
