@@ -1,0 +1,111 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  createAuthenticatedApiClient,
+  createAuthenticatedApiFetch,
+} from "./authenticatedApiClient";
+
+const origin = "https://legivum.example";
+
+function fakeFetch(
+  handler: (request: Request) => Response | Promise<Response>,
+): typeof globalThis.fetch {
+  return async (input: RequestInfo | URL, init?: RequestInit) =>
+    handler(new Request(input, init));
+}
+
+describe("authenticated API client", () => {
+  it("rejects cross-origin and non-versioned requests before I/O", async () => {
+    const transport = vi.fn<typeof globalThis.fetch>();
+    const guardedFetch = createAuthenticatedApiFetch({
+      baseUrl: origin,
+      getCsrfToken: () => "private-token",
+      onUnauthorized: vi.fn(),
+      fetch: transport,
+    });
+
+    await expect(
+      guardedFetch("https://outside.example/api/v1/libraries"),
+    ).rejects.toThrow(/versioned API/i);
+    await expect(guardedFetch(`${origin}/libraries`)).rejects.toThrow(
+      /versioned API/i,
+    );
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("rejects a mutation when no private CSRF token is available", async () => {
+    const transport = vi.fn<typeof globalThis.fetch>();
+    const guardedFetch = createAuthenticatedApiFetch({
+      baseUrl: origin,
+      getCsrfToken: () => null,
+      onUnauthorized: vi.fn(),
+      fetch: transport,
+    });
+
+    await expect(
+      guardedFetch(`${origin}/api/v1/libraries`, { method: "POST" }),
+    ).rejects.toThrow(/cannot be started/i);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("overrides caller CSRF and forces same-origin no-redirect transport", async () => {
+    let sentRequest: Request | undefined;
+    const client = createAuthenticatedApiClient({
+      baseUrl: origin,
+      getCsrfToken: () => "private-token",
+      onUnauthorized: vi.fn(),
+      fetch: fakeFetch((request) => {
+        sentRequest = request;
+        return Response.json(
+          {
+            id: crypto.randomUUID(),
+            name: "Istanbul",
+            description: null,
+            role: "Owner",
+            createdAt: new Date().toISOString(),
+          },
+          { status: 201 },
+        );
+      }),
+    });
+
+    await client.POST("/api/v1/libraries", {
+      body: { name: "Istanbul", description: null },
+      params: {
+        header: {
+          "Idempotency-Key": crypto.randomUUID(),
+          "X-CSRF-Token": "caller-token",
+        },
+      },
+    });
+
+    expect(sentRequest?.headers.get("x-csrf-token")).toBe("private-token");
+    expect(sentRequest?.credentials).toBe("same-origin");
+    expect(sentRequest?.redirect).toBe("error");
+  });
+
+  it("rejects a redirected response and invalidates a rejected session", async () => {
+    const onUnauthorized = vi.fn();
+    const redirected = new Response(null, { status: 200 });
+    Object.defineProperty(redirected, "redirected", { value: true });
+    const redirectedFetch = createAuthenticatedApiFetch({
+      baseUrl: origin,
+      getCsrfToken: () => "private-token",
+      onUnauthorized,
+      fetch: fakeFetch(() => redirected),
+    });
+
+    await expect(redirectedFetch(`${origin}/api/v1/libraries`)).rejects.toThrow(
+      /redirects are not allowed/i,
+    );
+
+    const unauthorizedFetch = createAuthenticatedApiFetch({
+      baseUrl: origin,
+      getCsrfToken: () => "private-token",
+      onUnauthorized,
+      fetch: fakeFetch(() => new Response(null, { status: 401 })),
+    });
+    await unauthorizedFetch(`${origin}/api/v1/libraries`);
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+});

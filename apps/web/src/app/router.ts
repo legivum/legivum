@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 
 import { HomeRoute, LoginRoute, SetupRoute } from "../modules/identity-access";
+import { LibrariesRoute } from "../modules/libraries";
 import { AppShell } from "./shell/AppShell";
 import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
 import { RoutePending } from "./shell/RoutePending";
@@ -22,6 +23,10 @@ export const appRoutes = [
       {
         path: "setup",
         Component: SetupRoute,
+      },
+      {
+        path: "libraries",
+        Component: LibrariesRoute,
       },
       {
         path: "*",

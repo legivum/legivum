@@ -1,5 +1,7 @@
 import { createContext, useContext } from "react";
 
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
+
 export type AuthStatus =
   "loading" | "authenticated" | "unauthenticated" | "setup-required" | "error";
 
@@ -20,6 +22,7 @@ export interface AuthContextValue {
   readonly status: AuthStatus;
   readonly account: AuthAccount | null;
   readonly setupTokenPresent: boolean;
+  readonly apiClient: LegivumApiClient;
   readonly retry: () => void;
   readonly signIn: (
     username: string,
@@ -40,4 +43,8 @@ export function useAuth(): AuthContextValue {
     throw new Error("useAuth must be used within an AuthProvider.");
   }
   return value;
+}
+
+export function useAuthenticatedApiClient(): LegivumApiClient {
+  return useAuth().apiClient;
 }
