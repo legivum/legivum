@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
-import { useAuthenticatedApiClient, useAuth } from "../../identity-access";
+import { useAuth } from "../../identity-access";
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
   createLibrary,
   listLibraries,
@@ -22,8 +23,18 @@ type RetryableCreate = Readonly<{
   idempotencyKey: string;
 }>;
 
+type CreateValidationErrors = Readonly<{
+  name: string | null;
+  description: string | null;
+}>;
+
+const noCreateValidationErrors: CreateValidationErrors = {
+  name: null,
+  description: null,
+};
+
 export function LibrariesRoute() {
-  const { status } = useAuth();
+  const { status, apiClient } = useAuth();
 
   if (status === "loading") {
     return <LibrariesPending />;
@@ -37,11 +48,14 @@ export function LibrariesRoute() {
   if (status === "error") {
     return <Navigate to="/" replace />;
   }
-  return <AuthenticatedLibraries />;
+  return <AuthenticatedLibraries client={apiClient} />;
 }
 
-function AuthenticatedLibraries() {
-  const client = useAuthenticatedApiClient();
+export function AuthenticatedLibraries({
+  client,
+}: {
+  client: LegivumApiClient;
+}) {
   const { t } = useTranslation();
   const [items, setItems] = useState<readonly LibraryListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -110,7 +124,7 @@ function AuthenticatedLibraries() {
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:items-start">
-        <CreateLibraryForm onCreated={() => load()} />
+        <CreateLibraryForm client={client} onCreated={() => load()} />
         <div aria-live="polite">
           {listState === "loading" ? (
             <LibrariesPending />
@@ -147,34 +161,47 @@ function AuthenticatedLibraries() {
 }
 
 function CreateLibraryForm({
+  client,
   onCreated,
 }: {
+  client: LegivumApiClient;
   onCreated: () => Promise<boolean>;
 }) {
-  const client = useAuthenticatedApiClient();
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] =
+    useState<CreateValidationErrors>(noCreateValidationErrors);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const descriptionInput = useRef<HTMLTextAreaElement>(null);
   const retryable = useRef<RetryableCreate | null>(null);
 
   const submit = async () => {
     const canonicalName = name.trim();
     const nameLength = Array.from(canonicalName).length;
     const descriptionLength = Array.from(description).length;
-    if (
-      nameLength < 1 ||
-      nameLength > 120 ||
-      /[\r\n\0]/u.test(canonicalName) ||
-      descriptionLength > 2_000 ||
-      description.includes("\0")
-    ) {
+    const nameIsInvalid =
+      nameLength < 1 || nameLength > 120 || /[\r\n\0]/u.test(canonicalName);
+    const descriptionIsInvalid =
+      descriptionLength > 2_000 || description.includes("\0");
+    if (nameIsInvalid || descriptionIsInvalid) {
       retryable.current = null;
-      setMessage(t("libraries.create.validation"));
+      setMessage(null);
+      setValidationErrors({
+        name: nameIsInvalid ? t("libraries.create.nameValidation") : null,
+        description: descriptionIsInvalid
+          ? t("libraries.create.descriptionValidation")
+          : null,
+      });
+      queueMicrotask(() => {
+        (nameIsInvalid ? nameInput : descriptionInput).current?.focus();
+      });
       return;
     }
 
+    setValidationErrors(noCreateValidationErrors);
     const canonicalDescription = description.length === 0 ? null : description;
     const fingerprint = JSON.stringify([canonicalName, canonicalDescription]);
     const idempotencyKey =
@@ -240,14 +267,28 @@ function CreateLibraryForm({
       </label>
       <input
         id="library-name"
+        ref={nameInput}
         value={name}
         onChange={(event) => {
           setName(event.target.value);
+          setValidationErrors((current) => ({ ...current, name: null }));
         }}
         required
         autoComplete="off"
+        aria-invalid={validationErrors.name !== null}
+        aria-describedby={
+          validationErrors.name === null ? undefined : "library-name-error"
+        }
         className="mt-2 min-h-12 w-full rounded-xl border border-line bg-canvas px-4 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
       />
+      {validationErrors.name === null ? null : (
+        <p
+          id="library-name-error"
+          className="mt-2 text-sm leading-6 text-brand"
+        >
+          {validationErrors.name}
+        </p>
+      )}
       <label
         className="mt-5 block text-sm font-semibold text-ink"
         htmlFor="library-description"
@@ -256,13 +297,32 @@ function CreateLibraryForm({
       </label>
       <textarea
         id="library-description"
+        ref={descriptionInput}
         value={description}
         onChange={(event) => {
           setDescription(event.target.value);
+          setValidationErrors((current) => ({
+            ...current,
+            description: null,
+          }));
         }}
         rows={4}
+        aria-invalid={validationErrors.description !== null}
+        aria-describedby={
+          validationErrors.description === null
+            ? undefined
+            : "library-description-error"
+        }
         className="mt-2 w-full resize-y rounded-xl border border-line bg-canvas px-4 py-3 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
       />
+      {validationErrors.description === null ? null : (
+        <p
+          id="library-description-error"
+          className="mt-2 text-sm leading-6 text-brand"
+        >
+          {validationErrors.description}
+        </p>
+      )}
       {message === null ? null : (
         <p className="mt-4 text-sm leading-6 text-muted" role="status">
           {message}

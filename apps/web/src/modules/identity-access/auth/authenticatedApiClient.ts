@@ -8,6 +8,7 @@ const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 export type AuthenticatedApiClientOptions = Readonly<{
   baseUrl: string;
   getCsrfToken: () => string | null;
+  getAuthenticationGeneration: () => number;
   onUnauthorized: () => void;
   fetch?: typeof globalThis.fetch;
 }>;
@@ -15,12 +16,14 @@ export type AuthenticatedApiClientOptions = Readonly<{
 export function createAuthenticatedApiClient({
   baseUrl,
   getCsrfToken,
+  getAuthenticationGeneration,
   onUnauthorized,
   fetch = globalThis.fetch,
 }: AuthenticatedApiClientOptions): LegivumApiClient {
   const guardedFetch = createAuthenticatedApiFetch({
     baseUrl,
     getCsrfToken,
+    getAuthenticationGeneration,
     onUnauthorized,
     fetch,
   });
@@ -33,12 +36,14 @@ export function createAuthenticatedApiClient({
 export function createAuthenticatedApiFetch({
   baseUrl,
   getCsrfToken,
+  getAuthenticationGeneration,
   onUnauthorized,
   fetch = globalThis.fetch,
 }: AuthenticatedApiClientOptions): typeof globalThis.fetch {
   const origin = new URL(baseUrl).origin;
 
   const guardedFetch: typeof globalThis.fetch = async (input, init) => {
+    const requestAuthenticationGeneration = getAuthenticationGeneration();
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (
@@ -68,7 +73,10 @@ export function createAuthenticatedApiFetch({
     if (response.redirected) {
       throw new Error("Authenticated API redirects are not allowed.");
     }
-    if (response.status === 401) {
+    if (
+      response.status === 401 &&
+      getAuthenticationGeneration() === requestAuthenticationGeneration
+    ) {
       onUnauthorized();
     }
     return response;

@@ -143,6 +143,9 @@ describe("libraries", () => {
     await renderApplication();
     await screen.findByRole("heading", { name: "No libraries yet" });
 
+    const name = screen.getByLabelText("Library name");
+    const description = screen.getByLabelText("Description (optional)");
+
     await userEvent.click(
       screen.getByRole("button", { name: "Create library" }),
     );
@@ -150,12 +153,31 @@ describe("libraries", () => {
     expect(
       await screen.findByText(/enter a name between 1 and 120/i),
     ).toBeVisible();
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAttribute("aria-describedby", "library-name-error");
     expect(createCalls).toBe(0);
 
-    const name = screen.getByLabelText("Library name");
     await userEvent.type(name, "a".repeat(121));
     await userEvent.click(
       screen.getByRole("button", { name: "Create library" }),
+    );
+    expect(createCalls).toBe(0);
+
+    await userEvent.clear(name);
+    await userEvent.type(name, "Valid library");
+    await userEvent.type(description, "a".repeat(2_001));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create library" }),
+    );
+    expect(
+      await screen.findByText(/no more than 2,000 characters/i),
+    ).toBeVisible();
+    expect(description).toHaveFocus();
+    expect(description).toHaveAttribute("aria-invalid", "true");
+    expect(description).toHaveAttribute(
+      "aria-describedby",
+      "library-description-error",
     );
     expect(createCalls).toBe(0);
 

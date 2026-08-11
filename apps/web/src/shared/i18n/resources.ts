@@ -87,8 +87,10 @@ export const resources = {
           descriptionLabel: "Description (optional)",
           submit: "Create library",
           submitting: "Creating…",
-          validation:
-            "Enter a name between 1 and 120 characters and keep the description under 2,000 characters.",
+          nameValidation:
+            "Enter a name between 1 and 120 characters without line breaks.",
+          descriptionValidation:
+            "Use no more than 2,000 characters for the description.",
           conflict:
             "This request conflicted with an earlier attempt. Try again.",
           error: "The library could not be created. Try again.",
@@ -215,8 +217,10 @@ export const resources = {
           descriptionLabel: "Açıklama (isteğe bağlı)",
           submit: "Kütüphane oluştur",
           submitting: "Oluşturuluyor…",
-          validation:
-            "1 ile 120 karakter arasında bir ad gir ve açıklamayı 2.000 karakterin altında tut.",
+          nameValidation:
+            "Satır sonu kullanmadan 1 ile 120 karakter arasında bir ad gir.",
+          descriptionValidation:
+            "Açıklama için en fazla 2.000 karakter kullan.",
           conflict: "Bu istek önceki bir denemeyle çakıştı. Tekrar dene.",
           error: "Kütüphane oluşturulamadı. Tekrar dene.",
           success: "Kütüphane oluşturuldu.",

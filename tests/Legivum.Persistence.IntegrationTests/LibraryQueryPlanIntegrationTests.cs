@@ -1,11 +1,17 @@
+using System.Data.Common;
 using System.Text.Json;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Features.Listing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using NpgsqlTypes;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -37,9 +43,25 @@ public sealed class LibraryQueryPlanIntegrationTests
             actorId,
             otherId,
             timeout.Token);
+        var commandRecorder = new QueryCommandRecorder();
+        await using LegivumDbContext context = CreateQueryContext(
+            services,
+            connectionString,
+            commandRecorder);
+        var service = new ListLibrariesService(context);
+        LibraryListResponse response = await service.ListAsync(
+            actorId,
+            20,
+            new LibraryCursor(
+                new DateTimeOffset(2026, 8, 11, 11, 59, 55, TimeSpan.Zero),
+                Guid.CreateVersion7()),
+            timeout.Token);
+
+        Assert.Equal(20, response.Items.Count);
+        Assert.NotNull(response.NextCursor);
         string planJson = await ExplainAsync(
             connectionString,
-            actorId,
+            commandRecorder.SingleCommand,
             timeout.Token);
         using JsonDocument document = JsonDocument.Parse(planJson);
         JsonElement rootPlan = document.RootElement[0].GetProperty("Plan");
@@ -56,6 +78,19 @@ public sealed class LibraryQueryPlanIntegrationTests
                 relation.GetString() is "library_memberships" or "libraries");
         Assert.InRange(rootPlan.GetProperty("Actual Rows").GetDouble(), 1, 21);
         Assert.True(document.RootElement[0].GetProperty("Execution Time").GetDouble() >= 0);
+    }
+
+    private static LegivumDbContext CreateQueryContext(
+        ServiceProvider services,
+        string connectionString,
+        QueryCommandRecorder commandRecorder)
+    {
+        var options = new DbContextOptionsBuilder<LegivumDbContext>();
+        PersistenceOptions.Configure(options, connectionString);
+        options.AddInterceptors(commandRecorder);
+        return new LegivumDbContext(
+            options.Options,
+            services.GetServices<ILegivumModelConfiguration>());
     }
 
     private static ServiceProvider BuildServices(string connectionString)
@@ -123,29 +158,24 @@ public sealed class LibraryQueryPlanIntegrationTests
 
     private static async Task<string> ExplainAsync(
         string connectionString,
-        Guid actorId,
+        CapturedCommand capturedCommand,
         CancellationToken cancellationToken)
     {
-        const string sql = """
-            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
-            SELECT l.id, l.name, l.description, m.role, l.created_at, m.joined_at
-            FROM libraries.library_memberships AS m
-            INNER JOIN libraries.libraries AS l ON l.id = m.library_id
-            WHERE m.account_id = @actor_id
-              AND (m.joined_at < @cursor_joined_at
-                   OR (m.joined_at = @cursor_joined_at
-                       AND m.library_id < @cursor_library_id))
-            ORDER BY m.joined_at DESC, m.library_id DESC
-            LIMIT 21;
-            """;
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand(sql, connection);
-        command.Parameters.AddWithValue("actor_id", actorId);
-        command.Parameters.AddWithValue(
-            "cursor_joined_at",
-            new DateTimeOffset(2026, 8, 11, 11, 59, 55, TimeSpan.Zero));
-        command.Parameters.AddWithValue("cursor_library_id", Guid.CreateVersion7());
+        await using var command = new NpgsqlCommand(
+            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n{capturedCommand.CommandText}",
+            connection);
+        foreach (CapturedParameter parameter in capturedCommand.Parameters)
+        {
+            command.Parameters.Add(new NpgsqlParameter
+            {
+                ParameterName = parameter.Name,
+                NpgsqlDbType = parameter.Type,
+                Value = parameter.Value,
+            });
+        }
+
         return Assert.IsType<string>(
             await command.ExecuteScalarAsync(cancellationToken));
     }
@@ -166,4 +196,41 @@ public sealed class LibraryQueryPlanIntegrationTests
             }
         }
     }
+
+    private sealed class QueryCommandRecorder : DbCommandInterceptor
+    {
+        private CapturedCommand? capturedCommand;
+
+        internal CapturedCommand SingleCommand =>
+            Assert.IsType<CapturedCommand>(capturedCommand);
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Assert.Null(capturedCommand);
+            capturedCommand = new CapturedCommand(
+                command.CommandText,
+                [
+                    .. command.Parameters
+                        .Cast<NpgsqlParameter>()
+                        .Select(parameter => new CapturedParameter(
+                            parameter.ParameterName,
+                            parameter.NpgsqlDbType,
+                            parameter.Value ?? DBNull.Value)),
+                ]);
+            return new ValueTask<InterceptionResult<DbDataReader>>(result);
+        }
+    }
+
+    private sealed record CapturedCommand(
+        string CommandText,
+        IReadOnlyList<CapturedParameter> Parameters);
+
+    private sealed record CapturedParameter(
+        string Name,
+        NpgsqlDbType Type,
+        object Value);
 }

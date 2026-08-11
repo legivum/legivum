@@ -33,15 +33,19 @@ interface AuthState {
 
 class PrivateCsrfToken {
   #value: string | null = null;
+  #authenticationGeneration = 0;
 
   read = (): string | null => this.#value;
+  readAuthenticationGeneration = (): number => this.#authenticationGeneration;
 
   replace(value: string): void {
     this.#value = value;
+    this.#authenticationGeneration += 1;
   }
 
   clear(): void {
     this.#value = null;
+    this.#authenticationGeneration += 1;
   }
 }
 
@@ -63,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     createAuthenticatedApiClient({
       baseUrl: window.location.origin,
       getCsrfToken: csrfToken.read,
+      getAuthenticationGeneration: csrfToken.readAuthenticationGeneration,
       onUnauthorized: () => {
         csrfToken.clear();
         setState({ status: "unauthenticated", account: null });

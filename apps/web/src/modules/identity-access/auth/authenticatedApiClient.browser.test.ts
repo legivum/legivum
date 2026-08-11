@@ -20,6 +20,7 @@ describe("authenticated API client", () => {
     const guardedFetch = createAuthenticatedApiFetch({
       baseUrl: origin,
       getCsrfToken: () => "private-token",
+      getAuthenticationGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: transport,
     });
@@ -38,6 +39,7 @@ describe("authenticated API client", () => {
     const guardedFetch = createAuthenticatedApiFetch({
       baseUrl: origin,
       getCsrfToken: () => null,
+      getAuthenticationGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: transport,
     });
@@ -53,6 +55,7 @@ describe("authenticated API client", () => {
     const client = createAuthenticatedApiClient({
       baseUrl: origin,
       getCsrfToken: () => "private-token",
+      getAuthenticationGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: fakeFetch((request) => {
         sentRequest = request;
@@ -91,6 +94,7 @@ describe("authenticated API client", () => {
     const redirectedFetch = createAuthenticatedApiFetch({
       baseUrl: origin,
       getCsrfToken: () => "private-token",
+      getAuthenticationGeneration: () => 1,
       onUnauthorized,
       fetch: fakeFetch(() => redirected),
     });
@@ -102,10 +106,37 @@ describe("authenticated API client", () => {
     const unauthorizedFetch = createAuthenticatedApiFetch({
       baseUrl: origin,
       getCsrfToken: () => "private-token",
+      getAuthenticationGeneration: () => 1,
       onUnauthorized,
       fetch: fakeFetch(() => new Response(null, { status: 401 })),
     });
     await unauthorizedFetch(`${origin}/api/v1/libraries`);
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a stale unauthorized response after authentication changes", async () => {
+    let releaseResponse!: () => void;
+    const responseGate = new Promise<void>((resolve) => {
+      releaseResponse = resolve;
+    });
+    let authenticationGeneration = 1;
+    const onUnauthorized = vi.fn();
+    const guardedFetch = createAuthenticatedApiFetch({
+      baseUrl: origin,
+      getCsrfToken: () => "private-token",
+      getAuthenticationGeneration: () => authenticationGeneration,
+      onUnauthorized,
+      fetch: fakeFetch(async () => {
+        await responseGate;
+        return new Response(null, { status: 401 });
+      }),
+    });
+
+    const staleRequest = guardedFetch(`${origin}/api/v1/libraries`);
+    authenticationGeneration = 2;
+    releaseResponse();
+    await staleRequest;
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });
