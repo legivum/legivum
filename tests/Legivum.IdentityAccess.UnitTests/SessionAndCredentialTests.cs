@@ -1,0 +1,79 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using Legivum.Modules.IdentityAccess.Domain;
+using Xunit;
+
+namespace Legivum.IdentityAccess.UnitTests;
+
+public sealed class SessionAndCredentialTests
+{
+    [Fact]
+    public void WebSession_TouchAndRevoke_EnforceLifecycle()
+    {
+        DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);
+        WebSession session = WebSession.Create(
+            Guid.CreateVersion7(),
+            SHA256.HashData("session"u8),
+            tokenVersion: 1,
+            createdAt,
+            createdAt.AddDays(30),
+            createdAt.AddDays(90));
+
+        DateTimeOffset activityAt = createdAt.AddMinutes(10);
+        Assert.True(session.Touch(activityAt, TimeSpan.FromDays(30)));
+        Assert.Equal(activityAt, session.LastSeenAt);
+        Assert.Equal(activityAt.AddDays(30), session.IdleExpiresAt);
+        Assert.True(session.Revoke(activityAt.AddMinutes(1)));
+        Assert.False(session.Revoke(activityAt.AddMinutes(2)));
+        Assert.False(session.Touch(activityAt.AddMinutes(2), TimeSpan.FromDays(30)));
+    }
+
+    [Fact]
+    public void SecurityAuditEvents_ApplyRetentionAndCurrentTraceCorrelation()
+    {
+        DateTimeOffset occurredAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);
+        using var activity = new Activity("audit-retention-test").Start();
+        Assert.NotNull(activity);
+
+        SecurityAuditEvent setup = SecurityAuditEvent.SetupLinkIssued(false, occurredAt);
+        SecurityAuditEvent login = SecurityAuditEvent.LoginSucceeded(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            occurredAt);
+        SecurityAuditEvent failure = SecurityAuditEvent.LoginFailed(
+            SHA256.HashData("anonymous-subject"u8),
+            occurredAt);
+
+        Assert.Equal("critical_security_admin", setup.RetentionClass);
+        Assert.Equal(occurredAt.AddDays(730), setup.ExpiresAt);
+        Assert.Equal("standard_account_library", login.RetentionClass);
+        Assert.Equal(occurredAt.AddDays(365), login.ExpiresAt);
+        Assert.Equal("pseudonymous_abuse", failure.RetentionClass);
+        Assert.Equal(occurredAt.AddDays(90), failure.ExpiresAt);
+        Assert.All([setup, login, failure], auditEvent =>
+        {
+            Assert.Equal(1, auditEvent.RetentionPolicyVersion);
+            Assert.False(auditEvent.LegalOrIncidentHold);
+            Assert.Equal(activity.TraceId.ToString(), auditEvent.CorrelationId);
+        });
+    }
+
+    [Fact]
+    public void LocalCredential_Upgrade_ReplacesVersionedHashWithoutChangingCreationTime()
+    {
+        DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);
+        LocalCredential credential = LocalCredential.Create(
+            Guid.CreateVersion7(),
+            "legacy-hash",
+            createdAt);
+
+        DateTimeOffset upgradedAt = createdAt.AddDays(1);
+        credential.UpgradePasswordHash("current-hash", upgradedAt);
+
+        Assert.Equal("current-hash", credential.PasswordHash);
+        Assert.Equal("AspNetIdentityV3-PBKDF2-SHA512", credential.HashAlgorithm);
+        Assert.Equal(1, credential.HashVersion);
+        Assert.Equal(createdAt, credential.CreatedAt);
+        Assert.Equal(upgradedAt, credential.UpdatedAt);
+    }
+}

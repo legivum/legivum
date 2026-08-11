@@ -10,6 +10,11 @@ import {
 
 const SECRET_NAME = "database_connection";
 const SECRET_TARGET = "/run/secrets/database_connection";
+const DATA_PROTECTION_MOUNT = "/var/lib/legivum/data-protection-keys";
+const MANAGEMENT_ENTRYPOINT = [
+  "dotnet",
+  "management/Legivum.Management.dll",
+];
 
 function hardenedConfig(overrides = {}) {
   const base = {
@@ -19,6 +24,7 @@ function hardenedConfig(overrides = {}) {
     },
     volumes: {
       "database-data": { name: "legivum_database-data" },
+      "data-protection-keys": { name: "legivum_data-protection-keys" },
     },
     services: {
       database: {
@@ -72,6 +78,13 @@ function hardenedConfig(overrides = {}) {
             protocol: "tcp",
           },
         ],
+        volumes: [
+          {
+            type: "volume",
+            source: "data-protection-keys",
+            target: DATA_PROTECTION_MOUNT,
+          },
+        ],
         depends_on: {
           database: { condition: "service_healthy", required: true },
           migrate: {
@@ -81,6 +94,26 @@ function hardenedConfig(overrides = {}) {
         },
         environment: {
           ConnectionStrings__Database_FILE: SECRET_TARGET,
+          LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
+        },
+        secrets: [{ source: SECRET_NAME, target: SECRET_TARGET }],
+      },
+      admin: {
+        image: "legivum:0.0.0",
+        profiles: ["admin"],
+        entrypoint: [...MANAGEMENT_ENTRYPOINT],
+        restart: "no",
+        user: "1654",
+        read_only: true,
+        cap_drop: ["ALL"],
+        security_opt: ["no-new-privileges:true"],
+        tmpfs: ["/tmp:size=16m"],
+        depends_on: {
+          database: { condition: "service_healthy", required: true },
+        },
+        environment: {
+          ConnectionStrings__Database_FILE: SECRET_TARGET,
+          LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
         },
         secrets: [{ source: SECRET_NAME, target: SECRET_TARGET }],
       },
@@ -100,6 +133,7 @@ function externalDatabaseConfig() {
   delete config.services.database;
   delete config.services.migrate.depends_on.database;
   delete config.services.app.depends_on.database;
+  delete config.services.admin.depends_on;
   delete config.volumes["database-data"];
   return config;
 }
@@ -456,6 +490,272 @@ test("the secret file must reach the app and migrator", () => {
   assert.equal(
     assertionMap(noFile).get("secret-is-sourced-from-a-file"),
     false,
+  );
+});
+
+test("the admin one-shot service is present in both topologies", () => {
+  const missing = hardenedConfig();
+  delete missing.services.admin;
+  assert.equal(assertionMap(missing).get("admin-service-is-present"), false);
+
+  const externalMissing = externalDatabaseConfig();
+  delete externalMissing.services.admin;
+  assert.equal(
+    externalAssertionMap(externalMissing).get("admin-service-is-present"),
+    false,
+  );
+});
+
+test("the admin service is opt-in through a compose profile", () => {
+  const noProfile = hardenedConfig();
+  delete noProfile.services.admin.profiles;
+  assert.equal(assertionMap(noProfile).get("admin-is-opt-in"), false);
+
+  const wrongProfile = hardenedConfig();
+  wrongProfile.services.admin.profiles = ["debug"];
+  assert.equal(assertionMap(wrongProfile).get("admin-is-opt-in"), false);
+
+  assert.equal(assertionMap(hardenedConfig()).get("admin-is-opt-in"), true);
+});
+
+test("the admin entrypoint runs Management and preserves the user argument", () => {
+  // `docker compose run --rm admin setup-link` appends `setup-link` to the
+  // service entrypoint, so the entrypoint must be exactly the Management
+  // invocation. A default Host entrypoint would swallow or misroute the verb.
+  const hostEntrypoint = hardenedConfig();
+  hostEntrypoint.services.admin.entrypoint = ["dotnet", "Legivum.Host.dll"];
+  assert.equal(
+    assertionMap(hostEntrypoint).get(
+      "admin-entrypoint-preserves-user-argument",
+    ),
+    false,
+  );
+
+  const bakedVerb = hardenedConfig();
+  bakedVerb.services.admin.entrypoint = [
+    "dotnet",
+    "management/Legivum.Management.dll",
+    "setup-link",
+  ];
+  assert.equal(
+    assertionMap(bakedVerb).get("admin-entrypoint-preserves-user-argument"),
+    false,
+  );
+
+  const shellForm = hardenedConfig();
+  shellForm.services.admin.entrypoint =
+    "dotnet management/Legivum.Management.dll";
+  assert.equal(
+    assertionMap(shellForm).get("admin-entrypoint-preserves-user-argument"),
+    false,
+  );
+
+  assert.equal(
+    assertionMap(hardenedConfig()).get(
+      "admin-entrypoint-preserves-user-argument",
+    ),
+    true,
+  );
+});
+
+test("the admin service is a one-shot on the shared immutable image", () => {
+  const restarting = hardenedConfig();
+  restarting.services.admin.restart = "always";
+  assert.equal(assertionMap(restarting).get("admin-is-one-shot"), false);
+
+  const otherImage = hardenedConfig();
+  otherImage.services.admin.image = "legivum:other";
+  assert.equal(assertionMap(otherImage).get("admin-shares-image"), false);
+});
+
+test("the admin service exposes no ports", () => {
+  const published = hardenedConfig();
+  published.services.admin.ports = [
+    { host_ip: "0.0.0.0", target: 8080, published: "8080", protocol: "tcp" },
+  ];
+  assert.equal(assertionMap(published).get("admin-has-no-ports"), false);
+
+  const loopbackPort = hardenedConfig();
+  loopbackPort.services.admin.ports = [
+    { host_ip: "127.0.0.1", target: 8080, published: "9000", protocol: "tcp" },
+  ];
+  assert.equal(assertionMap(loopbackPort).get("admin-has-no-ports"), false);
+
+  assert.equal(assertionMap(hardenedConfig()).get("admin-has-no-ports"), true);
+});
+
+test("the admin service receives the secret file and the canonical origin", () => {
+  const noSecret = hardenedConfig();
+  delete noSecret.services.admin.environment.ConnectionStrings__Database_FILE;
+  assert.equal(
+    assertionMap(noSecret).get("admin-receives-secret-file"),
+    false,
+  );
+
+  const noOrigin = hardenedConfig();
+  delete noOrigin.services.admin.environment.LEGIVUM_ORIGIN;
+  assert.equal(
+    assertionMap(noOrigin).get("admin-receives-canonical-origin"),
+    false,
+  );
+
+  const blankOrigin = hardenedConfig();
+  blankOrigin.services.admin.environment.LEGIVUM_ORIGIN = "";
+  assert.equal(
+    assertionMap(blankOrigin).get("admin-receives-canonical-origin"),
+    false,
+  );
+});
+
+test("the application and admin service receive the same canonical origin", () => {
+  const noAppOrigin = hardenedConfig();
+  delete noAppOrigin.services.app.environment.LEGIVUM_ORIGIN;
+  assert.equal(
+    assertionMap(noAppOrigin).get("app-and-admin-share-canonical-origin"),
+    false,
+  );
+
+  const mismatched = hardenedConfig();
+  mismatched.services.app.environment.LEGIVUM_ORIGIN =
+    "https://hostile.example";
+  assert.equal(
+    assertionMap(mismatched).get("app-and-admin-share-canonical-origin"),
+    false,
+  );
+
+  assert.equal(
+    assertionMap(hardenedConfig()).get(
+      "app-and-admin-share-canonical-origin",
+    ),
+    true,
+  );
+});
+
+test("the admin service keeps the full hardening model", () => {
+  const mutations = [
+    ["admin-runs-as-non-root", (admin) => (admin.user = "0")],
+    ["admin-root-filesystem-is-read-only", (admin) => (admin.read_only = false)],
+    ["admin-forbids-new-privileges", (admin) => (admin.security_opt = [])],
+    ["admin-drops-all-capabilities", (admin) => (admin.cap_drop = [])],
+    ["admin-has-bounded-tmpfs", (admin) => (admin.tmpfs = ["/tmp"])],
+  ];
+  for (const [assertion, mutate] of mutations) {
+    const config = hardenedConfig();
+    mutate(config.services.admin);
+    assert.equal(
+      assertionMap(config).get(assertion),
+      false,
+      `expected ${assertion} to reject the weakened admin service`,
+    );
+  }
+});
+
+test("the bundled admin service waits for database health", () => {
+  const started = hardenedConfig();
+  started.services.admin.depends_on.database.condition = "service_started";
+  assert.equal(
+    assertionMap(started).get("admin-waits-for-database-health"),
+    false,
+  );
+  assert.equal(
+    assertionMap(hardenedConfig()).get("admin-waits-for-database-health"),
+    true,
+  );
+});
+
+test("the external admin service carries no bundled database dependency", () => {
+  const dependent = externalDatabaseConfig();
+  dependent.services.admin.depends_on = {
+    database: { condition: "service_healthy", required: true },
+  };
+  assert.equal(
+    externalAssertionMap(dependent).get(
+      "admin-has-no-bundled-database-dependency",
+    ),
+    false,
+  );
+  assert.equal(
+    externalAssertionMap(externalDatabaseConfig()).get(
+      "admin-has-no-bundled-database-dependency",
+    ),
+    true,
+  );
+});
+
+test("the application persists the Data Protection key ring on a named volume", () => {
+  const missing = hardenedConfig();
+  delete missing.services.app.volumes;
+  assert.equal(
+    assertionMap(missing).get("app-persists-data-protection-keys"),
+    false,
+  );
+
+  const bindMount = hardenedConfig();
+  bindMount.services.app.volumes = [
+    { type: "bind", source: "/host/keys", target: DATA_PROTECTION_MOUNT },
+  ];
+  assert.equal(
+    assertionMap(bindMount).get("app-persists-data-protection-keys"),
+    false,
+  );
+
+  const wrongPath = hardenedConfig();
+  wrongPath.services.app.volumes[0].target = "/tmp/keys";
+  assert.equal(
+    assertionMap(wrongPath).get("app-persists-data-protection-keys"),
+    false,
+  );
+
+  assert.equal(
+    assertionMap(hardenedConfig()).get("app-persists-data-protection-keys"),
+    true,
+  );
+  assert.equal(
+    externalAssertionMap(externalDatabaseConfig()).get(
+      "app-persists-data-protection-keys",
+    ),
+    true,
+  );
+});
+
+test("the Data Protection volume is mounted into the application only", () => {
+  // A key ring shared into the migrator or the admin one-shot would widen the
+  // blast radius of a compromise; only the long-lived app may mount it.
+  const migrateMounts = hardenedConfig();
+  migrateMounts.services.migrate.volumes = [
+    {
+      type: "volume",
+      source: "data-protection-keys",
+      target: DATA_PROTECTION_MOUNT,
+    },
+  ];
+  assert.equal(
+    assertionMap(migrateMounts).get("data-protection-volume-is-app-only"),
+    false,
+  );
+
+  const adminMounts = hardenedConfig();
+  adminMounts.services.admin.volumes = [
+    {
+      type: "volume",
+      source: "data-protection-keys",
+      target: DATA_PROTECTION_MOUNT,
+    },
+  ];
+  assert.equal(
+    assertionMap(adminMounts).get("data-protection-volume-is-app-only"),
+    false,
+  );
+
+  assert.equal(
+    assertionMap(hardenedConfig()).get("data-protection-volume-is-app-only"),
+    true,
+  );
+  assert.equal(
+    externalAssertionMap(externalDatabaseConfig()).get(
+      "data-protection-volume-is-app-only",
+    ),
+    true,
   );
 });
 

@@ -1,10 +1,12 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.IdentityAccess;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddLegivumPersistence(builder.Configuration);
+builder.Services.AddIdentityAccessModule();
 
 using var host = builder.Build();
 await host.StartAsync();

@@ -51,8 +51,9 @@ public static class CSharpArchitecturePolicy
         ICollection<ArchitectureViolation> violations)
     {
         bool isHost = source.Path.StartsWith("src/Legivum.Host/", StringComparison.Ordinal);
+        bool isManagement = source.Path.StartsWith("src/Legivum.Management/", StringComparison.Ordinal);
         bool isMigrator = source.Path.StartsWith("src/Legivum.Migrator/", StringComparison.Ordinal);
-        if (!isHost && !isMigrator)
+        if (!isHost && !isManagement && !isMigrator)
         {
             return;
         }
@@ -69,7 +70,8 @@ public static class CSharpArchitecturePolicy
 
             string[] parts = normalized[(start + prefix.Length)..].Split('.', StringSplitOptions.RemoveEmptyEntries);
             bool isPublicCompositionSurface = parts.Length == 1 ||
-                (isHost && parts.Length == 2 && parts[1] == "Endpoints");
+                (isHost && parts.Length == 2 && parts[1] == "Endpoints") ||
+                (isManagement && parts.Length == 2 && parts[1] == "Contracts");
             if (!isPublicCompositionSurface)
             {
                 AddOnce(

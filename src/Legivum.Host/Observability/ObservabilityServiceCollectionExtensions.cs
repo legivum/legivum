@@ -1,4 +1,5 @@
 using System.Reflection;
+using Legivum.Modules.IdentityAccess;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry;
@@ -65,6 +66,7 @@ internal static class ObservabilityServiceCollectionExtensions
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
                 .AddMeter("System.Runtime")
+                .AddMeter(ModuleRegistration.AuditRetentionMeterName)
                 .SetExemplarFilter(ExemplarFilterType.AlwaysOff)
                 .AddView(
                     ServerRequestDurationMetric,

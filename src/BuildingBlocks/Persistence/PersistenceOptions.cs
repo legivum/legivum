@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
 namespace Legivum.BuildingBlocks.Persistence;
 
-internal static class PersistenceOptions
+public static class PersistenceOptions
 {
     internal const string HistorySchema = "operations";
     internal const string HistoryTable = "__EFMigrationsHistory";
@@ -16,7 +16,7 @@ internal static class PersistenceOptions
         options.UseNpgsql(dataSource, ConfigureProvider);
     }
 
-    internal static void Configure(
+    public static void Configure(
         DbContextOptionsBuilder options,
         string connectionString)
     {

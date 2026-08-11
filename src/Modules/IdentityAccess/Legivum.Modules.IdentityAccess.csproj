@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Legivum.IdentityAccess.PerformanceTests" />
+    <InternalsVisibleTo Include="Legivum.IdentityAccess.UnitTests" />
+    <InternalsVisibleTo Include="Legivum.Persistence.IntegrationTests" />
+  </ItemGroup>
+</Project>

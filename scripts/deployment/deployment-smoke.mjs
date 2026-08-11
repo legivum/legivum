@@ -19,11 +19,25 @@ import {
 } from "./contract.mjs";
 import { createSecretRegistry } from "./secrets.mjs";
 import {
+  decodeJsonBody,
+  formatCookieHeader,
+  parseSetCookies,
+  parseSetupLink,
+  selectCookie,
+  sendHttp,
+} from "./lifecycle.mjs";
+import {
+  DATA_PROTECTION_KEY_DIRECTORY,
+  RUNTIME_OWNER_UID,
+  assertDataProtectionKeyDirectory,
   assertHostIsDefaultEntrypoint,
   assertImageLicenseLabel,
   assertLicenseBundle,
+  assertManagementArtifact,
   assertNoBuildTooling,
+  createDirectoryOwnerArguments,
   evaluateImageSize,
+  parseDirectoryOwnerUid,
   parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
@@ -79,6 +93,15 @@ const EXTERNAL_DATABASE_OWNER_LABEL = "com.legivum.smoke.owner";
 const SHELL_MARKER = '<div id="root">';
 const HISTORY_QUERY =
   'SELECT count(*) FROM operations."__EFMigrationsHistory";';
+
+// First-administrator lifecycle contract surface.
+const SESSION_COOKIE_NAME = "legivum_session";
+const ANTIFORGERY_COOKIE_NAME = "legivum_antiforgery";
+const CSRF_HEADER_NAME = "X-CSRF-Token";
+// A deterministic synthetic administrator username (3–64 chars, normalizes to
+// itself); the password is registry-minted, never a literal.
+const LIFECYCLE_USERNAME = "lifecycleadmin";
+const DATA_PROTECTION_VOLUME_SUFFIX = "data-protection-keys";
 
 async function docker(
   args,
@@ -179,6 +202,15 @@ async function listImageFiles(tag) {
 async function measureImageFootprint(tag) {
   const result = await docker(createImageFootprintArguments(tag));
   return parseUnpackedImageSize(result.stdout);
+}
+
+// Reads the numeric owner of the pre-created key directory inside the image so
+// a fresh named volume mounted there inherits the shipped non-root ownership.
+async function measureKeyDirectoryOwner(tag) {
+  const result = await docker(
+    createDirectoryOwnerArguments(tag, `/${DATA_PROTECTION_KEY_DIRECTORY}`),
+  );
+  return parseDirectoryOwnerUid(result.stdout);
 }
 
 async function readMappedPort(container) {
@@ -361,10 +393,14 @@ async function renderComposeConfig({
   format,
   extraEnv = {},
   composeFiles = ["compose.yaml"],
+  profiles = [],
 }) {
   const args = ["compose"];
   for (const composeFile of composeFiles) {
     args.push("--file", composeFile);
+  }
+  for (const profile of profiles) {
+    args.push("--profile", profile);
   }
   args.push("--project-name", projectName, "config");
   if (format !== null) {
@@ -421,6 +457,9 @@ async function validateComposeConfig(image) {
         passwordSecretPath,
         image,
       };
+      // Default `up` render: the admin one-shot service is profile-gated and
+      // must NOT appear here. The full structural contract (which includes the
+      // admin service) is evaluated against the profile-enabled render below.
       const jsonRender = await renderComposeConfig({
         ...renderArguments,
         format: "json",
@@ -429,12 +468,26 @@ async function validateComposeConfig(image) {
         ...renderArguments,
         format: null,
       });
+      const adminJsonRender = await renderComposeConfig({
+        ...renderArguments,
+        format: "json",
+        profiles: ["admin"],
+      });
+      const adminTextRender = await renderComposeConfig({
+        ...renderArguments,
+        format: null,
+        profiles: ["admin"],
+      });
 
       assertNoSecretCanary(jsonRender, canary);
       assertNoSecretCanary(textRender, canary);
+      assertNoSecretCanary(adminJsonRender, canary);
+      assertNoSecretCanary(adminTextRender, canary);
 
-      const model = parseComposeModel(jsonRender);
-      const structure = evaluateComposeStructure(model);
+      const defaultModel = parseComposeModel(jsonRender);
+      const structure = evaluateComposeStructure(
+        parseComposeModel(adminJsonRender),
+      );
 
       // The supported external-PostgreSQL entrypoint must render without the
       // bundled database password setting and must not retain a database
@@ -454,10 +507,17 @@ async function validateComposeConfig(image) {
         ...externalRenderArguments,
         format: null,
       });
+      const externalAdminJsonRender = await renderComposeConfig({
+        ...externalRenderArguments,
+        format: "json",
+        profiles: ["admin"],
+      });
       assertNoSecretCanary(externalJsonRender, canary);
       assertNoSecretCanary(externalTextRender, canary);
+      assertNoSecretCanary(externalAdminJsonRender, canary);
+      const externalDefaultModel = parseComposeModel(externalJsonRender);
       const externalStructure = evaluateExternalDatabaseComposeStructure(
-        parseComposeModel(externalJsonRender),
+        parseComposeModel(externalAdminJsonRender),
       ).map((assertion) => ({
         name: `external-${assertion.name}`,
         passed: assertion.passed,
@@ -480,6 +540,14 @@ async function validateComposeConfig(image) {
         ...structure,
         ...externalStructure,
         { name: "app-bind-ignores-hostile-override", passed: bindIsPinned },
+        {
+          // Opt-in proof: without its profile the admin service must not be part
+          // of the default `docker compose up` set in either topology.
+          name: "admin-is-absent-without-profile",
+          passed:
+            !Object.hasOwn(defaultModel.services ?? {}, "admin") &&
+            !Object.hasOwn(externalDefaultModel.services ?? {}, "admin"),
+        },
       ];
     },
   );
@@ -1784,6 +1852,418 @@ async function externalDatabaseScenario(image) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// First-administrator lifecycle smoke.
+//
+// Proves the real product slice end to end against the running bundled stack:
+// admin `setup-link` → /setup shell → POST /api/v1/setup/complete →
+// GET /auth/me → restart + container replacement (retaining the database and
+// data-protection volumes) → POST /auth/logout → POST /api/v1/auth/login. Every
+// secret it touches (database password, admin password, generated setup
+// credential, session cookie value, CSRF token) is a registered canary scanned
+// across all accumulated logs/inspect/config. The admin stdout is captured only
+// in bounded process memory and is deliberately never added to that scan.
+// ---------------------------------------------------------------------------
+
+// One strict JSON/HTTP call against the running app. It bounds the timeout and
+// body, checks the exact status (and content type when given), and never logs a
+// header, cookie, or body. The failure message carries only the non-secret path
+// and the observed/expected status.
+async function callApi(
+  baseUrl,
+  requestPath,
+  {
+    method = "GET",
+    cookies = null,
+    csrfToken = undefined,
+    json = undefined,
+    expectedStatus,
+    expectContentType = null,
+  },
+) {
+  const headers = { accept: "application/json" };
+  if (cookies !== null) {
+    headers.cookie = formatCookieHeader(cookies);
+  }
+  if (csrfToken !== undefined) {
+    headers[CSRF_HEADER_NAME] = csrfToken;
+  }
+  let body;
+  if (json !== undefined) {
+    headers["content-type"] = "application/json";
+    body = JSON.stringify(json);
+  }
+  const result = await sendHttp({
+    url: new URL(requestPath, baseUrl),
+    method,
+    headers,
+    body,
+    timeoutMs: PROBE_TIMEOUT_MS,
+  });
+  if (result.status !== expectedStatus) {
+    throw new DeploymentContractError(
+      `Lifecycle ${requestPath} returned status ${result.status}, expected ${expectedStatus}.`,
+    );
+  }
+  if (
+    expectContentType !== null &&
+    !result.contentType.startsWith(expectContentType)
+  ) {
+    throw new DeploymentContractError(
+      `Lifecycle ${requestPath} returned an unexpected content type.`,
+    );
+  }
+  return result;
+}
+
+// Reads the session cookie, antiforgery cookie, and CSRF request token from an
+// authenticated response body + Set-Cookie set. Registers the session cookie
+// value and CSRF token as canaries under a phase-scoped label so a later scan
+// covers them. Never logs any of the three.
+function captureAuthMaterial(registry, phase, result) {
+  const account = decodeJsonBody(result.text);
+  const cookies = parseSetCookies(result.setCookies);
+  const session = selectCookie(cookies, SESSION_COOKIE_NAME);
+  const antiforgery = selectCookie(cookies, ANTIFORGERY_COOKIE_NAME);
+  if (typeof account.csrfToken !== "string" || account.csrfToken.length === 0) {
+    throw new DeploymentContractError(
+      "The authenticated response did not carry a CSRF token.",
+    );
+  }
+  registry.register(`${phase}-session-cookie`, session);
+  registry.register(`${phase}-csrf-token`, account.csrfToken);
+  registry.register(`${phase}-antiforgery-cookie`, antiforgery);
+  return {
+    account,
+    session,
+    antiforgery,
+    csrfToken: account.csrfToken,
+  };
+}
+
+// A stable, non-secret fingerprint of a named volume: its name plus creation
+// timestamp. If the volume is not recreated across container replacement the
+// fingerprint is identical. It never reads volume contents.
+async function volumeFingerprint(volumeName) {
+  const result = await docker([
+    "volume",
+    "inspect",
+    "--format",
+    "{{.Name}}|{{.CreatedAt}}",
+    volumeName,
+  ]);
+  return result.stdout.trim();
+}
+
+// Counts the key-ring files on the data-protection volume without reading any
+// key material: a throwaway, network-isolated, read-only container lists the
+// directory and only the resulting count (never a filename) reaches stdout.
+async function countDataProtectionKeys(image, volumeName) {
+  const result = await docker([
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--read-only",
+    "--entrypoint",
+    "sh",
+    "--volume",
+    `${volumeName}:/keys:ro`,
+    image,
+    "-c",
+    "ls -1 /keys | wc -l",
+  ]);
+  const count = Number.parseInt(result.stdout.trim(), 10);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new DeploymentContractError(
+      "The data-protection key count could not be read.",
+    );
+  }
+  return count;
+}
+
+async function firstAdminLifecycleScenario(image) {
+  return withTemporaryDirectory(
+    "legivum-stack-lifecycle-",
+    async (directory) => {
+      const registry = createSecretRegistry();
+      // The database password and the first-admin account password are both
+      // registry-minted canaries, never literals.
+      const databasePassword = registry.mint("lifecycle-database-password");
+      const accountPassword = registry.mint("lifecycle-account-password");
+      const secrets = await writeStackSecrets(directory, {
+        canary: databasePassword,
+      });
+      const env = stackEnvironment({ image, ...secrets });
+      const projectName = uniqueProjectName();
+      const volumeName = `${projectName}_${DATA_PROTECTION_VOLUME_SUFFIX}`;
+      const disclosures = [];
+
+      return runStackScenario(projectName, env, async () => {
+        const assertions = [];
+
+        // Bring the bundled stack up: database healthy → migrate exit 0 → app
+        // healthy, all under one end-to-end budget.
+        const { migrate } = await runWithinDeadline(
+          READINESS_TIMEOUT_MS,
+          async (deadline) => {
+            await compose(projectName, ["up", "--detach"], {
+              env,
+              timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+            });
+            await waitForHealthy(projectName, "database", env, deadline);
+            const migrate = await waitForExit(
+              projectName,
+              "migrate",
+              env,
+              deadline,
+            );
+            await waitForHealthy(projectName, "app", env, deadline);
+            return { migrate };
+          },
+        );
+        assertions.push({
+          name: "lifecycle-migrate-completes-successfully",
+          passed: migrate.exitCode === 0,
+        });
+
+        const baseUrl = await appBaseUrl(projectName, env);
+
+        // Mint the setup link through the real opt-in admin one-shot with a
+        // LEGIVUM_ORIGIN that matches the mapped loopback port. The stdout is
+        // captured only in bounded process memory and is NEVER added to the
+        // disclosure scan.
+        const adminEnv = { ...env, LEGIVUM_ORIGIN: baseUrl };
+        const adminRun = await compose(
+          projectName,
+          ["run", "--rm", "admin", "setup-link"],
+          { env: adminEnv, timeoutMs: STAGE_TIMEOUT_MS },
+        );
+        const setupLink = parseSetupLink(adminRun.stdout, { origin: baseUrl });
+        // The generated credential/token is a live secret: register it as a
+        // canary before it is ever used.
+        registry.register("setup-credential", setupLink.credential);
+        assertions.push({
+          name: "lifecycle-setup-link-origin-and-shape-are-safe",
+          passed:
+            setupLink.setupUrl === `${baseUrl}/setup` &&
+            setupLink.fragment.startsWith("token="),
+        });
+
+        // The /setup URL path serves the real production shell. The credential
+        // lives only in the fragment, which an HTTP request never transmits, so
+        // requesting the bare path proves the shell is served without the token
+        // reaching the server.
+        const setupShell = await probe(baseUrl, "/setup");
+        assertions.push({
+          name: "lifecycle-setup-path-serves-production-shell",
+          passed:
+            setupShell.status === 200 &&
+            setupShell.contentType.startsWith("text/html") &&
+            setupShell.body.includes(SHELL_MARKER),
+        });
+
+        // Complete the first administrator through the real Host/DB.
+        const completed = await callApi(baseUrl, "/api/v1/setup/complete", {
+          method: "POST",
+          json: {
+            credential: setupLink.credential,
+            username: LIFECYCLE_USERNAME,
+            password: accountPassword,
+          },
+          expectedStatus: 200,
+          expectContentType: "application/json",
+        });
+        const setup = captureAuthMaterial(registry, "setup", completed);
+        assertions.push({
+          name: "lifecycle-setup-complete-creates-instance-admin",
+          passed:
+            setup.account.username === LIFECYCLE_USERNAME &&
+            setup.account.isInstanceAdmin === true &&
+            typeof setup.account.accountId === "string" &&
+            setup.account.accountId.length > 0,
+        });
+
+        const sessionCookies = [[SESSION_COOKIE_NAME, setup.session]];
+
+        // The real session cookie authenticates before any restart.
+        const meBefore = await callApi(baseUrl, "/api/v1/auth/me", {
+          cookies: sessionCookies,
+          expectedStatus: 200,
+          expectContentType: "application/json",
+        });
+        assertions.push({
+          name: "lifecycle-authenticated-projection-before-restart",
+          passed:
+            decodeJsonBody(meBefore.text).username === LIFECYCLE_USERNAME,
+        });
+
+        // Key-ring fingerprint before restart/replacement: at least one key
+        // exists (setup-complete issued antiforgery material) and the named
+        // volume identity is captured.
+        const keyCountBefore = await countDataProtectionKeys(image, volumeName);
+        const fingerprintBefore = await volumeFingerprint(volumeName);
+        assertions.push({
+          name: "lifecycle-key-ring-has-persisted-keys",
+          passed: keyCountBefore >= 1,
+        });
+
+        const appIdBefore = await serviceContainerId(
+          projectName,
+          "app",
+          env,
+          DOCKER_TIMEOUT_MS,
+        );
+        disclosures.push(await collectProjectDisclosure(projectName, env));
+
+        // Restart the application, then fully replace its container while
+        // retaining both the database and data-protection named volumes.
+        const restartDeadline = Deadline.after(RESTART_TIMEOUT_MS);
+        await compose(projectName, ["restart", "app"], {
+          env,
+          timeoutMs: restartDeadline.timeoutFor(COMPOSE_TIMEOUT_MS),
+        });
+        await waitForHealthy(projectName, "app", env, restartDeadline);
+
+        await runWithinDeadline(READINESS_TIMEOUT_MS, async (deadline) => {
+          await compose(
+            projectName,
+            ["up", "--detach", "--force-recreate", "--no-deps", "app"],
+            { env, timeoutMs: deadline.timeoutFor(COMPOSE_TIMEOUT_MS) },
+          );
+          await waitForHealthy(projectName, "app", env, deadline);
+        });
+        const appIdAfter = await serviceContainerId(
+          projectName,
+          "app",
+          env,
+          DOCKER_TIMEOUT_MS,
+        );
+        assertions.push({
+          name: "lifecycle-app-container-is-replaced",
+          passed:
+            appIdBefore.length > 0 &&
+            appIdAfter.length > 0 &&
+            appIdBefore !== appIdAfter,
+        });
+
+        // Key-ring continuity: the named volume was not recreated and no key was
+        // lost across the replacement.
+        const keyCountAfter = await countDataProtectionKeys(image, volumeName);
+        const fingerprintAfter = await volumeFingerprint(volumeName);
+        assertions.push({
+          name: "lifecycle-key-ring-volume-survives-replacement",
+          passed:
+            fingerprintAfter === fingerprintBefore &&
+            keyCountAfter >= keyCountBefore &&
+            keyCountAfter >= 1,
+        });
+
+        // The app URL may map to a new loopback port after replacement.
+        const replacedBaseUrl = await appBaseUrl(projectName, env);
+
+        // The original session still authenticates against the replaced app.
+        const meAfter = await callApi(replacedBaseUrl, "/api/v1/auth/me", {
+          cookies: sessionCookies,
+          expectedStatus: 200,
+          expectContentType: "application/json",
+        });
+        assertions.push({
+          name: "lifecycle-original-session-authenticates-after-replacement",
+          passed: decodeJsonBody(meAfter.text).username === LIFECYCLE_USERNAME,
+        });
+        disclosures.push(await collectProjectDisclosure(projectName, env));
+
+        // Logout with the PRE-restart antiforgery cookie + CSRF token. Its
+        // acceptance proves the Data-Protection key ring persisted across the
+        // container replacement (the antiforgery material was protected with the
+        // original keys).
+        await callApi(replacedBaseUrl, "/api/v1/auth/logout", {
+          method: "POST",
+          cookies: [
+            [SESSION_COOKIE_NAME, setup.session],
+            [ANTIFORGERY_COOKIE_NAME, setup.antiforgery],
+          ],
+          csrfToken: setup.csrfToken,
+          expectedStatus: 204,
+        });
+        assertions.push({
+          name: "lifecycle-logout-accepts-pre-restart-antiforgery-material",
+          passed: true,
+        });
+
+        // After logout the session is revoked.
+        await callApi(replacedBaseUrl, "/api/v1/auth/me", {
+          cookies: sessionCookies,
+          expectedStatus: 401,
+        });
+        assertions.push({
+          name: "lifecycle-session-is-unauthorized-after-logout",
+          passed: true,
+        });
+
+        // Log in again with the real username/password: a fresh session and CSRF
+        // token, then an authenticated projection.
+        const loggedIn = await callApi(replacedBaseUrl, "/api/v1/auth/login", {
+          method: "POST",
+          json: {
+            username: LIFECYCLE_USERNAME,
+            password: accountPassword,
+          },
+          expectedStatus: 200,
+          expectContentType: "application/json",
+        });
+        const login = captureAuthMaterial(registry, "login", loggedIn);
+        assertions.push({
+          name: "lifecycle-login-issues-fresh-session-and-csrf",
+          passed:
+            login.account.username === LIFECYCLE_USERNAME &&
+            login.account.isInstanceAdmin === true &&
+            login.session !== setup.session &&
+            login.csrfToken !== setup.csrfToken,
+        });
+
+        const meLoggedIn = await callApi(replacedBaseUrl, "/api/v1/auth/me", {
+          cookies: [[SESSION_COOKIE_NAME, login.session]],
+          expectedStatus: 200,
+          expectContentType: "application/json",
+        });
+        assertions.push({
+          name: "lifecycle-authenticated-projection-after-login",
+          passed:
+            decodeJsonBody(meLoggedIn.text).username === LIFECYCLE_USERNAME,
+        });
+
+        // Final disclosure phase plus the compose config render, then the
+        // end-of-lifecycle scan of every registered canary. The admin stdout is
+        // intentionally absent from this bundle.
+        disclosures.push(await collectProjectDisclosure(projectName, env));
+        disclosures.push(
+          await renderComposeConfig({
+            projectName,
+            connectionSecretPath: secrets.connectionSecretPath,
+            passwordSecretPath: secrets.passwordSecretPath,
+            image,
+            format: "json",
+            extraEnv: { LEGIVUM_ORIGIN: baseUrl },
+            profiles: ["admin"],
+          }),
+        );
+        const { scanned } = registry.assertNotDisclosed(
+          disclosures.join("\n"),
+          "first-admin-lifecycle",
+        );
+        assertions.push({
+          name: "lifecycle-every-canary-stays-out-of-logs-inspect-and-config",
+          passed: scanned === registry.size && scanned >= 8,
+        });
+
+        return assertions;
+      });
+    },
+  );
+}
+
 async function run() {
   await assertRequiredRepositoryPaths(repositoryRoot, [
     "Dockerfile",
@@ -1805,6 +2285,9 @@ async function run() {
     const runtimeFiles = await listImageFiles(tag);
     assertNoBuildTooling(runtimeFiles);
     assertLicenseBundle(runtimeFiles);
+    assertManagementArtifact(runtimeFiles);
+    assertDataProtectionKeyDirectory(runtimeFiles);
+    const keyDirectoryOwner = await measureKeyDirectoryOwner(tag);
     const footprint = evaluateImageSize(await measureImageFootprint(tag));
 
     const inspectionAssertions = [
@@ -1815,6 +2298,12 @@ async function run() {
       },
       { name: "image-carries-license-bundle", passed: true },
       { name: "image-license-label-matches-repository", passed: true },
+      { name: "image-ships-management-artifact", passed: true },
+      { name: "image-pre-creates-key-directory", passed: true },
+      {
+        name: "key-directory-owned-by-runtime-user",
+        passed: keyDirectoryOwner === RUNTIME_OWNER_UID,
+      },
       {
         name: "image-size-stays-within-budget",
         passed: footprint.accepted,
@@ -1826,6 +2315,8 @@ async function run() {
     const unmigratedAssertions = await unmigratedReadinessScenario(tag);
     const failedMigratorAssertions = await failedMigratorScenario(tag);
     const externalDatabaseAssertions = await externalDatabaseScenario(tag);
+    const firstAdminLifecycleAssertions =
+      await firstAdminLifecycleScenario(tag);
 
     completeScenarioRun([
       ...inspectionAssertions,
@@ -1835,6 +2326,7 @@ async function run() {
       ...unmigratedAssertions,
       ...failedMigratorAssertions,
       ...externalDatabaseAssertions,
+      ...firstAdminLifecycleAssertions,
     ]);
   } finally {
     await docker(["image", "rm", "--force", tag]).catch(() => {});

@@ -2,12 +2,14 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Legivum.BuildingBlocks.Security;
 using Legivum.Host;
 using Legivum.Host.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -95,6 +97,38 @@ public sealed class HostApplicationTests
         Assert.Equal(
             "The Database connection string is required.",
             exception.Message);
+    }
+
+    [Fact]
+    public void CanonicalOrigin_DefaultsToLoopbackHttpAndRejectsUnsafeConfiguration()
+    {
+        IConfiguration defaults = new ConfigurationBuilder().Build();
+        Assert.Equal(
+            CanonicalOriginPolicy.DefaultOrigin,
+            CanonicalOriginPolicy.Resolve(defaults).AbsoluteUri.TrimEnd('/'));
+
+        IConfiguration hostile = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [CanonicalOriginPolicy.ConfigurationKey] = "http://public.example",
+            })
+            .Build();
+        Assert.Throws<InvalidOperationException>(() =>
+            CanonicalOriginPolicy.Resolve(hostile));
+    }
+
+    [Fact]
+    public void HostApplication_WithInvalidCanonicalOrigin_FailsBeforeStartup()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => HostApplication.Build(
+            [
+                "--ConnectionStrings:Database=Host=127.0.0.1;Database=legivum",
+                "--LEGIVUM_ORIGIN=http://hostile.example",
+            ]));
+
+        Assert.Equal("The canonical origin is invalid.", exception.Message);
+        Assert.DoesNotContain("hostile.example", exception.Message, StringComparison.Ordinal);
     }
 
     private static WebApplication CreateApplication() =>

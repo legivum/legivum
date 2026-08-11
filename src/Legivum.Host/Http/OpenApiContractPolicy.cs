@@ -7,6 +7,8 @@ namespace Legivum.Host.Http;
 
 internal static class OpenApiContractPolicy
 {
+    private const string CookieAuthenticationScheme = "cookieAuth";
+
     internal static Task CustomizeDocument(
         OpenApiDocument document,
         OpenApiDocumentTransformerContext _,
@@ -22,6 +24,53 @@ internal static class OpenApiContractPolicy
                 Url = "/",
             },
         ];
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[CookieAuthenticationScheme] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Cookie,
+                Name = "legivum_session",
+                Description = "Opaque same-origin browser session cookie.",
+            };
+
+        foreach (OpenApiOperation operation in document.Paths.Values
+            .SelectMany(path =>
+                (path.Operations ?? new Dictionary<HttpMethod, OpenApiOperation>()).Values))
+        {
+            if (operation.OperationId is "getCurrentAccount" or "logoutCurrentSession")
+            {
+                operation.Security =
+                [
+                    new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference(
+                            CookieAuthenticationScheme,
+                            document,
+                            externalResource: null)] = [],
+                    },
+                ];
+            }
+
+            if (operation.OperationId == "logoutCurrentSession")
+            {
+                operation.Parameters ??= [];
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "X-CSRF-Token",
+                    In = ParameterLocation.Header,
+                    Required = true,
+                    Description = "Antiforgery request token issued for the current session.",
+                    Schema = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MinLength = 1,
+                    },
+                });
+            }
+        }
 
         return Task.CompletedTask;
     }

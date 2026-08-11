@@ -3,16 +3,23 @@ import test from "node:test";
 
 import { DeploymentContractError } from "../deployment/contract.mjs";
 import {
+  DATA_PROTECTION_KEY_DIRECTORY,
   HOST_ENTRYPOINT,
   IMAGE_SIZE_BASELINE,
+  MANAGEMENT_ENTRYPOINT,
   MIGRATOR_ENTRYPOINT,
+  RUNTIME_OWNER_UID,
   RUNTIME_TARGET,
+  assertDataProtectionKeyDirectory,
   assertHostIsDefaultEntrypoint,
   assertImageLicenseLabel,
   assertLicenseBundle,
+  assertManagementArtifact,
   assertNoBuildTooling,
+  createDirectoryOwnerArguments,
   createImageFootprintArguments,
   evaluateImageSize,
+  parseDirectoryOwnerUid,
   parseUnpackedImageSize,
   assertRunsAsNonRoot,
   createImageBuildArguments,
@@ -118,6 +125,85 @@ test("runtime listing must not contain build tooling", () => {
     () => assertNoBuildTooling("/usr/lib/dotnet-sdk/dotnet-sdk\n"),
     DeploymentContractError,
   );
+});
+
+test("runtime image ships the segregated Management artifact", () => {
+  assert.equal(
+    assertManagementArtifact(
+      [
+        "/app/Legivum.Host.dll",
+        "/app/migrator/Legivum.Migrator.dll",
+        `/app/management/${MANAGEMENT_ENTRYPOINT}`,
+      ].join("\n"),
+    ),
+    true,
+  );
+  // The Host directory alone, without a segregated management/ path, must fail.
+  assert.throws(
+    () =>
+      assertManagementArtifact(
+        "/app/Legivum.Host.dll\n/app/migrator/Legivum.Migrator.dll\n",
+      ),
+    DeploymentContractError,
+  );
+  // The Migrator path must not satisfy the Management assertion.
+  assert.throws(
+    () =>
+      assertManagementArtifact(
+        `/app/migrator/${MANAGEMENT_ENTRYPOINT}\n`,
+      ),
+    DeploymentContractError,
+  );
+});
+
+test("runtime image pre-creates the Data Protection key directory", () => {
+  assert.equal(
+    assertDataProtectionKeyDirectory(
+      [
+        "/app/Legivum.Host.dll",
+        `${DATA_PROTECTION_KEY_DIRECTORY}/`,
+      ].join("\n"),
+    ),
+    true,
+  );
+  assert.throws(
+    () => assertDataProtectionKeyDirectory("/app/Legivum.Host.dll\n"),
+    DeploymentContractError,
+  );
+});
+
+test("the key directory owner probe reads the fixed runtime uid", () => {
+  const args = createDirectoryOwnerArguments(
+    "legivum-smoke:abc",
+    `/${DATA_PROTECTION_KEY_DIRECTORY}`,
+  );
+  assert.deepEqual(args.slice(0, 6), [
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "--entrypoint",
+    "stat",
+  ]);
+  assert.ok(args.includes("-c"));
+  assert.ok(args.includes("%u"));
+
+  assert.equal(parseDirectoryOwnerUid("1654\n"), RUNTIME_OWNER_UID);
+  assert.equal(parseDirectoryOwnerUid("  1654  "), RUNTIME_OWNER_UID);
+  for (const unusable of ["", "root\n", "abc", null]) {
+    assert.throws(
+      () => parseDirectoryOwnerUid(unusable),
+      DeploymentContractError,
+      `must reject ${JSON.stringify(unusable)}`,
+    );
+  }
+
+  for (const unsafe of ["", "tag space", 42, null]) {
+    assert.throws(
+      () => createDirectoryOwnerArguments(unsafe, "/x"),
+      DeploymentContractError,
+    );
+  }
 });
 
 test("runtime image carries the canonical Legivum license bundle", () => {

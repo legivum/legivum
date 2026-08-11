@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # Multi-stage build for the Legivum self-host image. The final runtime stage
-# ships only the ASP.NET runtime, the published Host and Migrator, and the
-# built frontend. No SDK, Node.js, pnpm, source, or tests reach the runtime.
+# ships only the ASP.NET runtime, the published Host, Migrator, and Management
+# executables, and the built frontend. No SDK, Node.js, pnpm, source, or tests
+# reach the runtime.
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the production frontend bundle with pinned Node.js and pnpm.
@@ -28,7 +29,8 @@ WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props Legivum.slnx ./
 COPY src src
 RUN dotnet restore src/Legivum.Host/Legivum.Host.csproj \
-    && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj
+    && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj \
+    && dotnet restore src/Legivum.Management/Legivum.Management.csproj
 
 # The Host serves the frontend from its web root; place the built bundle there
 # before publish so the static assets travel inside the published output.
@@ -40,7 +42,11 @@ RUN dotnet publish src/Legivum.Host/Legivum.Host.csproj \
     && dotnet publish src/Legivum.Migrator/Legivum.Migrator.csproj \
         --configuration Release \
         --no-restore \
-        --output /publish/migrator
+        --output /publish/migrator \
+    && dotnet publish src/Legivum.Management/Legivum.Management.csproj \
+        --configuration Release \
+        --no-restore \
+        --output /publish/management
 
 # ---------------------------------------------------------------------------
 # Stage 3: the minimal runtime image. Default command starts the Host.
@@ -57,8 +63,16 @@ LABEL org.opencontainers.image.title="Legivum" \
 WORKDIR /app
 COPY --from=dotnet-build /publish/app ./
 COPY --from=dotnet-build /publish/migrator ./migrator
+COPY --from=dotnet-build /publish/management ./management
 COPY LICENSE NOTICE /licenses/legivum/
 COPY LICENSES /licenses/legivum/LICENSES
+
+# The Host persists its ASP.NET Core Data Protection key ring here. The read-only
+# rootfs makes this the mount point for a persistent named volume, so pre-create
+# it owned by the shipped non-root user (UID 1654): a fresh named volume inherits
+# this ownership on first mount and the app can write its keys without root.
+RUN mkdir -p /var/lib/legivum/data-protection-keys \
+    && chown -R $APP_UID:$APP_UID /var/lib/legivum
 
 # Run as the non-root user shipped by the .NET runtime image.
 USER $APP_UID

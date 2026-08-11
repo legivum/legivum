@@ -1,0 +1,356 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { I18nextProvider } from "react-i18next";
+import { createMemoryRouter, RouterProvider } from "react-router";
+
+import { createAppI18n } from "../../shared/i18n/i18n";
+import { appRoutes } from "../../app/router";
+import { apiWorker } from "../../test/mocks/apiWorker";
+import {
+  authenticatedMe,
+  erroringMe,
+  loginInvalid,
+  loginRateLimited,
+  loginSucceeds,
+  logoutFails,
+  logoutSucceeds,
+  setupCompletes,
+  setupRejected,
+  setupStatus,
+  unauthenticatedMe,
+} from "../../test/mocks/identityHandlers";
+import { readSetupToken, resetSetupTokenForTesting } from "./auth/setupToken";
+
+const validToken = `v1.${"A".repeat(43)}`;
+
+function clearFragment() {
+  window.history.replaceState(null, "", window.location.pathname);
+}
+
+beforeEach(() => {
+  resetSetupTokenForTesting();
+  clearFragment();
+});
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  clearFragment();
+  document.documentElement.lang = "en";
+});
+
+async function renderApplication(path = "/", storedLanguage?: "en" | "tr") {
+  if (storedLanguage !== undefined) {
+    window.localStorage.setItem("legivum.language", storedLanguage);
+  }
+  const i18n = await createAppI18n({ storage: window.localStorage });
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <RouterProvider router={router} />
+    </I18nextProvider>,
+  );
+}
+
+describe("identity access bootstrap", () => {
+  it("shows the loading state while the session is resolved", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false));
+    await renderApplication("/login");
+
+    // The loading state is present synchronously, before the bootstrap settles.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /checking your session/i,
+    );
+    // Let the bootstrap finish so no request leaks into the next test.
+    await screen.findByRole("button", { name: /^sign in$/i });
+  });
+
+  it("redirects an authenticated visit to the signed-in shell", async () => {
+    apiWorker.use(authenticatedMe());
+    await renderApplication("/");
+
+    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(screen.getByText(/instance administrator/i)).toBeVisible();
+  });
+
+  it("surfaces a recoverable error and retries on demand", async () => {
+    apiWorker.use(erroringMe());
+    await renderApplication("/");
+
+    expect(
+      await screen.findByRole("heading", { name: /something went wrong/i }),
+    ).toBeVisible();
+
+    apiWorker.use(authenticatedMe());
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+  });
+});
+
+describe("first administrator setup", () => {
+  it("completes setup from a memory-only fragment token and clears the URL", async () => {
+    window.location.hash = `#token=${validToken}`;
+    let sentCredential: unknown;
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(true),
+      setupCompletes((body) => {
+        sentCredential = (body as { credential?: string }).credential;
+      }),
+    );
+    await renderApplication("/setup");
+
+    const form = await screen.findByRole("heading", {
+      name: /create the first administrator/i,
+    });
+    expect(form).toBeVisible();
+    // The fragment is stripped immediately after the single parse.
+    expect(window.location.hash).toBe("");
+
+    await userEvent.type(screen.getByLabelText(/username/i), "FirstAdmin");
+    await userEvent.type(
+      screen.getByLabelText(/password/i),
+      "correct horse battery staple",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /create administrator/i }),
+    );
+
+    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(sentCredential).toBe(validToken);
+
+    // The token never lands in web storage.
+    expect(window.localStorage.getItem("token")).toBeNull();
+    expect(readAllStorage()).not.toContain(validToken);
+  });
+
+  it("erases the setup credential from process memory after success", async () => {
+    window.location.hash = `#token=${validToken}`;
+    apiWorker.use(unauthenticatedMe(), setupStatus(true), setupCompletes());
+    await renderApplication("/setup");
+
+    await userEvent.type(
+      await screen.findByLabelText(/username/i),
+      "FirstAdmin",
+    );
+    await userEvent.type(
+      screen.getByLabelText(/password/i),
+      "correct horse battery staple",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /create administrator/i }),
+    );
+    await screen.findByText(/signed in as FirstAdmin/i);
+
+    // Every retained in-process copy of the one-time credential is gone: the
+    // module cache is null, the fragment stays cleared, and storage is empty.
+    expect(readSetupToken()).toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(readAllStorage()).not.toContain(validToken);
+  });
+
+  it("shows the invalid-link state when no token is present", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(true));
+    await renderApplication("/setup");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /this setup link is not valid/i,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /create administrator/i }),
+    ).toBeNull();
+  });
+
+  it("reports an expired or invalid submission without leaving setup", async () => {
+    window.location.hash = `#token=${validToken}`;
+    apiWorker.use(unauthenticatedMe(), setupStatus(true), setupRejected());
+    await renderApplication("/setup");
+
+    await userEvent.type(
+      await screen.findByLabelText(/username/i),
+      "FirstAdmin",
+    );
+    await userEvent.type(
+      screen.getByLabelText(/password/i),
+      "correct horse battery staple",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /create administrator/i }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /the link may have expired/i,
+    );
+    expect(
+      screen.getByRole("heading", { name: /create the first administrator/i }),
+    ).toBeVisible();
+  });
+});
+
+describe("sign in", () => {
+  it("signs in and reaches the authenticated shell", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false), loginSucceeds());
+    await renderApplication("/login");
+
+    await userEvent.type(
+      await screen.findByLabelText(/username/i),
+      "FirstAdmin",
+    );
+    await userEvent.type(
+      screen.getByLabelText(/password/i),
+      "correct horse battery staple",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+  });
+
+  it("shows a uniform error for invalid credentials", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false), loginInvalid());
+    await renderApplication("/login");
+
+    await userEvent.type(
+      await screen.findByLabelText(/username/i),
+      "FirstAdmin",
+    );
+    await userEvent.type(screen.getByLabelText(/password/i), "wrong-password");
+    await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /username or password is incorrect/i,
+    );
+  });
+
+  it("communicates rate limiting", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false), loginRateLimited());
+    await renderApplication("/login");
+
+    await userEvent.type(
+      await screen.findByLabelText(/username/i),
+      "FirstAdmin",
+    );
+    await userEvent.type(screen.getByLabelText(/password/i), "wrong-password");
+    await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /too many attempts/i,
+    );
+  });
+
+  it("moves focus through the fields with the keyboard", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false));
+    await renderApplication("/login");
+
+    const username = await screen.findByLabelText(/username/i);
+    username.focus();
+    expect(username).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByLabelText(/password/i)).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: /^sign in$/i })).toHaveFocus();
+  });
+});
+
+describe("sign out", () => {
+  it("revokes the session with the memory-only CSRF token", async () => {
+    let sentCsrf: string | null = "unset";
+    apiWorker.use(
+      authenticatedMe(),
+      setupStatus(false),
+      logoutSucceeds((csrf) => {
+        sentCsrf = csrf;
+      }),
+    );
+    await renderApplication("/");
+
+    await screen.findByText(/signed in as FirstAdmin/i);
+    await userEvent.click(screen.getByRole("button", { name: /sign out/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /^sign in$/i }),
+    ).toBeVisible();
+    expect(sentCsrf).toBe("csrf-token-value");
+  });
+
+  it("keeps the user signed in and reports a failed sign-out", async () => {
+    apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
+    await renderApplication("/");
+
+    await screen.findByText(/signed in as FirstAdmin/i);
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /couldn.t sign you out/i,
+    );
+    // The valid server session is not falsely discarded on a transport failure.
+    expect(screen.getByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: /^sign out$/i })).toBeEnabled();
+  });
+
+  it("signs out after a failed attempt is retried", async () => {
+    let retryCsrf: string | null = "unset";
+    apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
+    await renderApplication("/");
+
+    await screen.findByText(/signed in as FirstAdmin/i);
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await screen.findByRole("alert");
+
+    // The retained CSRF token lets the retry succeed.
+    apiWorker.use(
+      logoutSucceeds((csrf) => {
+        retryCsrf = csrf;
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /^sign in$/i }),
+    ).toBeVisible();
+    expect(retryCsrf).toBe("csrf-token-value");
+  });
+});
+
+describe("localization", () => {
+  it("renders the login screen in Turkish", async () => {
+    apiWorker.use(unauthenticatedMe(), setupStatus(false));
+    await renderApplication("/login", "tr");
+
+    expect(
+      await screen.findByRole("heading", { name: "Giriş yap" }),
+    ).toBeVisible();
+    expect(screen.getByLabelText("Kullanıcı adı")).toBeVisible();
+    expect(document.documentElement).toHaveAttribute("lang", "tr");
+  });
+
+  it("renders the setup screen in Turkish", async () => {
+    window.location.hash = `#token=${validToken}`;
+    apiWorker.use(unauthenticatedMe(), setupStatus(true));
+    await renderApplication("/setup", "tr");
+
+    expect(
+      await screen.findByRole("heading", { name: "İlk yöneticiyi oluştur" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Yöneticiyi oluştur" }),
+    ).toBeVisible();
+  });
+});
+
+function readAllStorage(): string {
+  const parts: string[] = [];
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key !== null) {
+        parts.push(key, storage.getItem(key) ?? "");
+      }
+    }
+  }
+  return parts.join(" ");
+}

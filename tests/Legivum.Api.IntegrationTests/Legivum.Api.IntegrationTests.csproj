@@ -9,10 +9,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Legivum.Host/Legivum.Host.csproj" />
+    <ProjectReference Include="../../src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None

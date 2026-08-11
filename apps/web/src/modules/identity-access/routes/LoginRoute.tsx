@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Navigate, useNavigate } from "react-router";
+
+import { AuthPending } from "../components/AuthPending";
+import { AuthScreen } from "../components/AuthScreen";
+import { LoginForm } from "../components/LoginForm";
+import { useAuth } from "../auth/authContext";
+
+export function LoginRoute() {
+  const { status, signIn } = useAuth();
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const [pending, setPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>(
+    undefined,
+  );
+
+  const handleSubmit = async (username: string, password: string) => {
+    setPending(true);
+    setErrorMessage(undefined);
+    const kind = await signIn(username, password);
+    if (kind === "authenticated") {
+      await navigate("/", { replace: true });
+      return;
+    }
+    setErrorMessage(
+      kind === "invalid"
+        ? t("auth.login.invalid")
+        : kind === "rateLimited"
+          ? t("auth.login.rateLimited")
+          : t("auth.login.genericError"),
+    );
+    setPending(false);
+  };
+
+  if (status === "loading") {
+    return <AuthPending />;
+  }
+  if (status === "authenticated") {
+    return <Navigate to="/" replace />;
+  }
+  if (status === "setup-required") {
+    return <Navigate to="/setup" replace />;
+  }
+
+  return (
+    <AuthScreen
+      title={t("auth.login.title")}
+      subtitle={t("auth.login.subtitle")}
+    >
+      <LoginForm
+        pending={pending}
+        errorMessage={errorMessage}
+        onSubmit={(username, password) => {
+          void handleSubmit(username, password);
+        }}
+      />
+    </AuthScreen>
+  );
+}

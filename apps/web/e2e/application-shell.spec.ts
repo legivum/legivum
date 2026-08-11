@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("application shell starts in English without horizontal overflow", async ({
+test("signed-in shell starts in English without horizontal overflow", async ({
   page,
 }) => {
   await page.goto("/");

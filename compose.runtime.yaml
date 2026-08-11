@@ -29,6 +29,9 @@ services:
         condition: service_completed_successfully
     environment:
       ConnectionStrings__Database_FILE: /run/secrets/database_connection
+      # Shared with the admin one-shot. The Host uses this authoritative origin
+      # for cookie security when TLS terminates at the operator's reverse proxy.
+      LEGIVUM_ORIGIN: ${LEGIVUM_ORIGIN:-http://127.0.0.1:8080}
     secrets:
       - database_connection
     ports:
@@ -41,6 +44,11 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:size=16m,mode=1777
+    # The read-only rootfs makes this named volume the only writable location for
+    # the ASP.NET Core Data Protection key ring. Mounted into the app alone so a
+    # compromise of the one-shot migrator or admin service cannot reach the keys.
+    volumes:
+      - data-protection-keys:/var/lib/legivum/data-protection-keys
     # The runtime image ships no curl or wget, so the Host binary probes its own
     # readiness endpoint. The app only reports healthy once migrations applied.
     healthcheck:
@@ -49,3 +57,29 @@ services:
       timeout: 10s
       retries: 12
       start_period: 40s
+
+  # Opt-in one-shot administrative entrypoint. It is gated behind the `admin`
+  # Compose profile so it never starts with `docker compose up`; it is invoked
+  # explicitly, e.g. `docker compose run --rm admin setup-link`. The entrypoint
+  # is the Management executable so the trailing verb (setup-link) is preserved
+  # as its argument. Same immutable image and full hardening as app/migrate; no
+  # published port. It receives the connection secret and the canonical origin.
+  admin:
+    image: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+    profiles:
+      - admin
+    entrypoint: ["dotnet", "management/Legivum.Management.dll"]
+    restart: "no"
+    environment:
+      ConnectionStrings__Database_FILE: /run/secrets/database_connection
+      LEGIVUM_ORIGIN: ${LEGIVUM_ORIGIN:-http://127.0.0.1:8080}
+    secrets:
+      - database_connection
+    read_only: true
+    user: "1654"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777

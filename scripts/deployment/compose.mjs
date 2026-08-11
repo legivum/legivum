@@ -3,11 +3,27 @@ import { DeploymentContractError } from "./contract.mjs";
 export const DATABASE_SERVICE = "database";
 export const MIGRATE_SERVICE = "migrate";
 export const APP_SERVICE = "app";
+export const ADMIN_SERVICE = "admin";
 export const SECRET_ENVIRONMENT_KEY = "ConnectionStrings__Database_FILE";
+export const ORIGIN_ENVIRONMENT_KEY = "LEGIVUM_ORIGIN";
 // The published Migrator artifact lives under `migrator/` in the image, so the
 // one-shot command must target that exact path. A bare `Legivum.Migrator.dll`
 // resolves against the Host working directory and fails at runtime.
 export const MIGRATOR_COMMAND = "migrator/Legivum.Migrator.dll";
+// The published Management artifact lives under `management/` in the image. The
+// admin one-shot service uses this as its entrypoint so that
+// `docker compose run --rm admin setup-link` appends the user verb (`setup-link`)
+// to a fixed Management invocation. A Host entrypoint would misroute the verb.
+export const MANAGEMENT_ENTRYPOINT = Object.freeze([
+  "dotnet",
+  "management/Legivum.Management.dll",
+]);
+export const ADMIN_PROFILE = "admin";
+// The Host persists the ASP.NET Core Data Protection key ring here so issued
+// cookies and antiforgery tokens survive container replacement and restarts.
+// The named volume is mounted at exactly this path and only into the app.
+export const DATA_PROTECTION_MOUNT_PATH =
+  "/var/lib/legivum/data-protection-keys";
 // PostgreSQL 18+ images store data in a major-version subdirectory and refuse
 // a volume mounted directly at `/var/lib/postgresql/data`; the named volume is
 // mounted one level up so it captures the versioned data directory.
@@ -140,6 +156,13 @@ export function evaluateComposeStructure(config) {
         consumesSecret(app, secretName) &&
         consumesSecret(migrate, secretName),
     },
+    ...adminAndKeyRingAssertions(config, services, appImage, secretName),
+    {
+      name: "admin-waits-for-database-health",
+      passed:
+        dependencyCondition(services[ADMIN_SERVICE] ?? {}, DATABASE_SERVICE) ===
+        "service_healthy",
+    },
   ];
 }
 
@@ -242,6 +265,11 @@ export function evaluateExternalDatabaseComposeStructure(config) {
         consumesSecret(app, secretName) &&
         consumesSecret(migrate, secretName),
     },
+    ...adminAndKeyRingAssertions(config, services, appImage, secretName),
+    {
+      name: "admin-has-no-bundled-database-dependency",
+      passed: hasNoDependency(services[ADMIN_SERVICE] ?? {}, DATABASE_SERVICE),
+    },
   ];
 }
 
@@ -262,6 +290,126 @@ export function assertNoSecretCanary(rendered, canary) {
     );
   }
   return true;
+}
+
+// The opt-in one-shot admin service and the persisted Data Protection key ring
+// share one contract across both topologies. The admin service reuses the same
+// immutable image and full hardening model, exposes no ports, carries the
+// connection secret and canonical origin, and is entered through the fixed
+// Management entrypoint so the user verb is preserved. The key-ring volume is
+// mounted at the exact runtime path and, to keep a compromise from spreading,
+// only into the long-lived app.
+function adminAndKeyRingAssertions(config, services, appImage, secretName) {
+  const admin = services[ADMIN_SERVICE] ?? {};
+  const adminImage = typeof admin.image === "string" ? admin.image : "";
+  const app = services[APP_SERVICE] ?? {};
+
+  return [
+    {
+      name: "admin-service-is-present",
+      passed: isObject(services[ADMIN_SERVICE]),
+    },
+    {
+      name: "admin-is-opt-in",
+      passed: toArray(admin.profiles).includes(ADMIN_PROFILE),
+    },
+    {
+      name: "admin-entrypoint-preserves-user-argument",
+      passed: arraysEqual(admin.entrypoint, MANAGEMENT_ENTRYPOINT),
+    },
+    {
+      name: "admin-is-one-shot",
+      passed: admin.restart === "no",
+    },
+    {
+      name: "admin-shares-image",
+      passed:
+        adminImage.length > 0 &&
+        adminImage === appImage &&
+        isImmutableImageReference(adminImage),
+    },
+    {
+      name: "admin-has-no-ports",
+      passed: publishedPorts(admin).length === 0,
+    },
+    {
+      name: "admin-runs-as-non-root",
+      passed: isNonRootUser(admin.user),
+    },
+    {
+      name: "admin-root-filesystem-is-read-only",
+      passed: admin.read_only === true,
+    },
+    {
+      name: "admin-forbids-new-privileges",
+      passed: toArray(admin.security_opt).includes("no-new-privileges:true"),
+    },
+    {
+      name: "admin-drops-all-capabilities",
+      passed: dropsAllCapabilities(admin.cap_drop),
+    },
+    {
+      name: "admin-has-bounded-tmpfs",
+      passed: hasBoundedTmpfs(admin.tmpfs),
+    },
+    {
+      name: "admin-receives-secret-file",
+      passed: secretName !== null && consumesSecret(admin, secretName),
+    },
+    {
+      name: "admin-receives-canonical-origin",
+      passed: hasNonEmptyEnv(admin, ORIGIN_ENVIRONMENT_KEY),
+    },
+    {
+      name: "app-and-admin-share-canonical-origin",
+      passed:
+        hasNonEmptyEnv(app, ORIGIN_ENVIRONMENT_KEY) &&
+        app.environment[ORIGIN_ENVIRONMENT_KEY] ===
+          admin.environment?.[ORIGIN_ENVIRONMENT_KEY],
+    },
+    {
+      name: "app-persists-data-protection-keys",
+      passed: mountsDataProtectionVolume(app, config.volumes),
+    },
+    {
+      name: "data-protection-volume-is-app-only",
+      passed: dataProtectionMountedOnlyByApp(services),
+    },
+  ];
+}
+
+function hasNonEmptyEnv(service, key) {
+  const environment = service.environment;
+  return (
+    isObject(environment) &&
+    typeof environment[key] === "string" &&
+    environment[key].length > 0
+  );
+}
+
+function mountsDataProtectionVolume(service, volumes) {
+  const named = isObject(volumes) ? volumes : {};
+  return toArray(service.volumes).some(
+    (mount) =>
+      isObject(mount) &&
+      mount.type === "volume" &&
+      mount.target === DATA_PROTECTION_MOUNT_PATH &&
+      typeof mount.source === "string" &&
+      Object.hasOwn(named, mount.source),
+  );
+}
+
+function targetsDataProtectionPath(service) {
+  return toArray(service.volumes).some(
+    (mount) => isObject(mount) && mount.target === DATA_PROTECTION_MOUNT_PATH,
+  );
+}
+
+function dataProtectionMountedOnlyByApp(services) {
+  return Object.entries(services).every(
+    ([name, service]) =>
+      name === APP_SERVICE || !targetsDataProtectionPath(service ?? {}),
+  );
 }
 
 function isObject(value) {

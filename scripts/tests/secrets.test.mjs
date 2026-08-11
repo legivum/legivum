@@ -81,6 +81,63 @@ test("assertNotDisclosed refuses to pass when no canary was registered", () => {
   );
 });
 
+test("a registered runtime secret is counted, scanned, and detected when leaked", () => {
+  const registry = createSecretRegistry();
+  const minted = registry.mint("database-password");
+  const credential = registry.register("setup-credential", "v1.AAAABBBBCCCC");
+  const csrf = registry.register("csrf-token", "CfDJ8-example-request-token");
+  assert.equal(credential, "v1.AAAABBBBCCCC");
+  assert.equal(registry.size, 3);
+  assert.deepEqual(
+    new Set(registry.values()),
+    new Set([minted, credential, csrf]),
+  );
+  assert.throws(
+    () => registry.assertNotDisclosed(`admin log token=${credential}`, "lifecycle"),
+    (error) => {
+      assert.ok(error instanceof DeploymentContractError);
+      assert.ok(!error.message.includes(credential));
+      return true;
+    },
+  );
+});
+
+test("register rejects a blank, non-path-safe, or duplicate label", () => {
+  const registry = createSecretRegistry();
+  registry.register("session-cookie", "opaque-value");
+  assert.throws(() => registry.register("", "x"), DeploymentContractError);
+  assert.throws(
+    () => registry.register("bad label", "x"),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => registry.register("session-cookie", "y"),
+    DeploymentContractError,
+  );
+  // A label already used by mint must also be rejected.
+  registry.mint("database-password");
+  assert.throws(
+    () => registry.register("database-password", "z"),
+    DeploymentContractError,
+  );
+});
+
+test("register rejects a non-string, empty, or oversize value", () => {
+  const registry = createSecretRegistry();
+  assert.throws(
+    () => registry.register("session-cookie", null),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => registry.register("session-cookie", ""),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () => registry.register("session-cookie", "x".repeat(8 * 1024 + 1)),
+    DeploymentContractError,
+  );
+});
+
 test("assertNotDisclosed rejects a non-string disclosure and never leaks a path context", () => {
   const registry = createSecretRegistry();
   const value = registry.mint("database-password");
