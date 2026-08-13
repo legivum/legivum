@@ -17,6 +17,7 @@ public static class ModuleRegistration
                 CatalogModelConfiguration>());
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<ICatalogDraftWriter, CatalogDraftWriter>();
+        services.AddScoped<ICatalogBookProjectionReader, CatalogBookProjectionReader>();
         return services;
     }
 

@@ -72,7 +72,90 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status409Conflict,
                 "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/books", ListBooksAsync)
+            .WithName("listLibraryBooks")
+            .WithSummary("List books in a library")
+            .WithDescription(
+                "Returns a bounded cursor page for a library membership.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<BookListResponse>()
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status403Forbidden,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status404NotFound,
+                "application/problem+json");
         return endpoints;
+    }
+
+    private static async Task<IResult> ListBooksAsync(
+        Guid libraryId,
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] ListLibraryBooksService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+
+        int boundedLimit = limit ?? 20;
+        if (libraryId == Guid.Empty || boundedLimit is < 1 or > 50)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The book list limit is invalid.",
+                "legivum.libraries.book_limit_invalid");
+        }
+
+        BookCursor? position = null;
+        if (cursor is not null)
+        {
+            if (!BookCursorCodec.TryDecode(cursor, out BookCursor decoded))
+            {
+                return Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The book list cursor is invalid.",
+                    "legivum.libraries.book_cursor_invalid");
+            }
+            position = decoded;
+        }
+
+        ListLibraryBooksResult result = await service.ListAsync(
+            actor.AccountId,
+            libraryId,
+            boundedLimit,
+            position,
+            cancellationToken);
+        return result.Status switch
+        {
+            ListLibraryBooksStatus.Found => TypedResults.Ok(result.Response),
+            ListLibraryBooksStatus.NotFound => Problem(
+                StatusCodes.Status404NotFound,
+                "The library was not found.",
+                "legivum.libraries.not_found"),
+            ListLibraryBooksStatus.Forbidden => Problem(
+                StatusCodes.Status403Forbidden,
+                "The library role cannot list books.",
+                "legivum.libraries.book_list_forbidden"),
+            _ => throw new InvalidOperationException(
+                "The book list result is invalid."),
+        };
     }
 
     private static async Task<IResult> AddBookAsync(

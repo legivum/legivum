@@ -3,9 +3,11 @@ using System.Text.Json;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
+using Legivum.Modules.Catalog.Infrastructure;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Listing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -81,10 +83,85 @@ public sealed class LibraryQueryPlanIntegrationTests
         Assert.True(document.RootElement[0].GetProperty("Execution Time").GetDouble() >= 0);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task BookList_UsesBoundedCommandsAndCopyCursorIndex()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using PostgreSqlContainer database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using ServiceProvider services = BuildServices(connectionString);
+        await MigrationRunner.RunAsync(services, timeout.Token);
+
+        Guid actorId = Guid.CreateVersion7();
+        Guid otherId = Guid.CreateVersion7();
+        Guid libraryId = await SeedBookCopiesAsync(
+            connectionString,
+            actorId,
+            otherId,
+            timeout.Token);
+        var commandRecorder = new MultipleQueryCommandRecorder();
+        await using LegivumDbContext context = CreateQueryContext(
+            services,
+            connectionString,
+            commandRecorder);
+        var service = new ListLibraryBooksService(
+            context,
+            new CatalogBookProjectionReader(context));
+
+        ListLibraryBooksResult result = await service.ListAsync(
+            actorId,
+            libraryId,
+            20,
+            null,
+            timeout.Token);
+
+        Assert.Equal(ListLibraryBooksStatus.Found, result.Status);
+        Assert.Equal(20, result.Response!.Items.Count);
+        Assert.NotNull(result.Response.NextCursor);
+        Assert.Equal(2, commandRecorder.Commands.Count);
+        CapturedCommand copyCommand = Assert.Single(
+            commandRecorder.Commands,
+            command => command.CommandText.Contains(
+                "libraries.copies",
+                StringComparison.Ordinal));
+        CapturedCommand catalogCommand = Assert.Single(
+            commandRecorder.Commands,
+            command => command.CommandText.Contains(
+                "catalog.library_editions",
+                StringComparison.Ordinal));
+        Guid[] catalogIds = Assert.IsType<Guid[]>(
+            Assert.Single(catalogCommand.Parameters).Value);
+        Assert.InRange(catalogIds.Length, 1, 50);
+
+        string planJson = await ExplainAsync(
+            connectionString,
+            copyCommand,
+            timeout.Token);
+        using JsonDocument document = JsonDocument.Parse(planJson);
+        JsonElement rootPlan = document.RootElement[0].GetProperty("Plan");
+        JsonElement[] nodes = Traverse(rootPlan).ToArray();
+        Assert.Contains(
+            nodes,
+            node => node.TryGetProperty("Index Name", out JsonElement indexName) &&
+                indexName.GetString() == "ix_copies_library_created_id_desc");
+        Assert.DoesNotContain(
+            nodes,
+            node => node.GetProperty("Node Type").GetString() == "Seq Scan" &&
+                node.TryGetProperty("Relation Name", out JsonElement relation) &&
+                relation.GetString() == "copies");
+        Assert.InRange(rootPlan.GetProperty("Actual Rows").GetDouble(), 1, 21);
+    }
+
     private static LegivumDbContext CreateQueryContext(
         ServiceProvider services,
         string connectionString,
-        QueryCommandRecorder commandRecorder)
+        DbCommandInterceptor commandRecorder)
     {
         var options = new DbContextOptionsBuilder<LegivumDbContext>();
         PersistenceOptions.Configure(options, connectionString);
@@ -158,6 +235,118 @@ public sealed class LibraryQueryPlanIntegrationTests
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    private static async Task<Guid> SeedBookCopiesAsync(
+        string connectionString,
+        Guid actorId,
+        Guid otherId,
+        CancellationToken cancellationToken)
+    {
+        Guid libraryId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        Guid otherLibraryId = Guid.Parse("10000000-0000-0000-0000-000000000002");
+        const string sql = """
+            INSERT INTO identity.accounts
+                (id, username, normalized_username, status, is_instance_admin,
+                 security_stamp, created_at, updated_at)
+            VALUES
+                (@actor_id, 'BookPlanActor', 'BOOKPLANACTOR', 'Active', FALSE,
+                 gen_random_uuid(), NOW(), NOW()),
+                (@other_id, 'BookPlanOther', 'BOOKPLANOTHER', 'Active', FALSE,
+                 gen_random_uuid(), NOW(), NOW());
+
+            INSERT INTO libraries.libraries
+                (id, name, created_by_account_id, creation_request_id,
+                 created_at, updated_at)
+            VALUES
+                (@library_id, 'Book Plan Target', @actor_id,
+                 '20000000-0000-0000-0000-000000000001', NOW(), NOW()),
+                (@other_library_id, 'Book Plan Other', @other_id,
+                 '20000000-0000-0000-0000-000000000002', NOW(), NOW());
+
+            INSERT INTO libraries.library_memberships
+                (library_id, account_id, role, joined_at)
+            VALUES
+                (@library_id, @actor_id, 'Owner', NOW()),
+                (@other_library_id, @other_id, 'Owner', NOW());
+
+            INSERT INTO catalog.works
+                (id, scope, owner_library_id, scope_key, provenance, created_at, updated_at)
+            VALUES
+                ('30000000-0000-0000-0000-000000000001', 'Library',
+                 @library_id, @library_id, 'Manual', NOW(), NOW()),
+                ('30000000-0000-0000-0000-000000000002', 'Library',
+                 @other_library_id, @other_library_id, 'Manual', NOW(), NOW());
+
+            INSERT INTO catalog.editions
+                (id, work_id, scope, owner_library_id, scope_key, provenance,
+                 printed_title, format, created_at, updated_at)
+            VALUES
+                ('40000000-0000-0000-0000-000000000001',
+                 '30000000-0000-0000-0000-000000000001', 'Library',
+                 @library_id, @library_id, 'Manual', 'Target Book', 'Print', NOW(), NOW()),
+                ('40000000-0000-0000-0000-000000000002',
+                 '30000000-0000-0000-0000-000000000002', 'Library',
+                 @other_library_id, @other_library_id, 'Manual', 'Other Book', 'Print', NOW(), NOW());
+
+            INSERT INTO catalog.library_editions
+                (id, library_id, edition_id, edition_scope_key, edition_format, created_at)
+            VALUES
+                ('50000000-0000-0000-0000-000000000001', @library_id,
+                 '40000000-0000-0000-0000-000000000001', @library_id, 'Print', NOW()),
+                ('50000000-0000-0000-0000-000000000002', @other_library_id,
+                 '40000000-0000-0000-0000-000000000002', @other_library_id, 'Print', NOW());
+
+            INSERT INTO libraries.copies
+                (id, library_id, catalog_entry_id, catalog_format,
+                 created_by_account_id, creation_request_id, request_fingerprint,
+                 medium, created_at, updated_at)
+            SELECT
+                md5('target-copy-' || value)::uuid,
+                @library_id,
+                '50000000-0000-0000-0000-000000000001',
+                'Print',
+                @actor_id,
+                md5('target-request-' || value)::uuid,
+                decode(md5('target-fingerprint-' || value) || md5('target-fingerprint-2-' || value), 'hex'),
+                'Physical',
+                TIMESTAMPTZ '2026-08-13 12:00:00+00' - value * INTERVAL '1 millisecond',
+                TIMESTAMPTZ '2026-08-13 12:00:00+00' - value * INTERVAL '1 millisecond'
+            FROM generate_series(1, 10000) AS value;
+
+            INSERT INTO libraries.copies
+                (id, library_id, catalog_entry_id, catalog_format,
+                 created_by_account_id, creation_request_id, request_fingerprint,
+                 medium, created_at, updated_at)
+            SELECT
+                md5('other-copy-' || value)::uuid,
+                @other_library_id,
+                '50000000-0000-0000-0000-000000000002',
+                'Print',
+                @other_id,
+                md5('other-request-' || value)::uuid,
+                decode(md5('other-fingerprint-' || value) || md5('other-fingerprint-2-' || value), 'hex'),
+                'Physical',
+                TIMESTAMPTZ '2026-08-13 12:00:00+00' - value * INTERVAL '1 millisecond',
+                TIMESTAMPTZ '2026-08-13 12:00:00+00' - value * INTERVAL '1 millisecond'
+            FROM generate_series(1, 10000) AS value;
+
+            ANALYZE libraries.copies;
+            ANALYZE libraries.library_memberships;
+            ANALYZE catalog.library_editions;
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection)
+        {
+            CommandTimeout = 90,
+        };
+        command.Parameters.AddWithValue("actor_id", actorId);
+        command.Parameters.AddWithValue("other_id", otherId);
+        command.Parameters.AddWithValue("library_id", libraryId);
+        command.Parameters.AddWithValue("other_library_id", otherLibraryId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        return libraryId;
+    }
+
     private static async Task<string> ExplainAsync(
         string connectionString,
         CapturedCommand capturedCommand,
@@ -223,6 +412,30 @@ public sealed class LibraryQueryPlanIntegrationTests
                             parameter.NpgsqlDbType,
                             parameter.Value ?? DBNull.Value)),
                 ]);
+            return new ValueTask<InterceptionResult<DbDataReader>>(result);
+        }
+    }
+
+    private sealed class MultipleQueryCommandRecorder : DbCommandInterceptor
+    {
+        internal List<CapturedCommand> Commands { get; } = [];
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Commands.Add(new CapturedCommand(
+                command.CommandText,
+                [
+                    .. command.Parameters
+                        .Cast<NpgsqlParameter>()
+                        .Select(parameter => new CapturedParameter(
+                            parameter.ParameterName,
+                            parameter.NpgsqlDbType,
+                            parameter.Value ?? DBNull.Value)),
+                ]));
             return new ValueTask<InterceptionResult<DbDataReader>>(result);
         }
     }

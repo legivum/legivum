@@ -27,3 +27,19 @@ public sealed record BookCopyResponse(
     string Medium,
     string State,
     DateTimeOffset CreatedAt);
+
+public sealed record BookListItemResponse(
+    Guid Id,
+    Guid CatalogEntryId,
+    string Title,
+    string? Subtitle,
+    string? Isbn,
+    string Format,
+    string Medium,
+    IReadOnlyList<string> Authors,
+    IReadOnlyList<string> Translators,
+    DateTimeOffset CreatedAt);
+
+public sealed record BookListResponse(
+    IReadOnlyList<BookListItemResponse> Items,
+    string? NextCursor);
