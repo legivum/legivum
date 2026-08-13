@@ -139,10 +139,59 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/books": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List books in a library
+     * @description Returns a bounded cursor page for a library membership.
+     */
+    get: operations["listLibraryBooks"];
+    put?: never;
+    /**
+     * Add a book copy to a library
+     * @description Atomically creates manual catalog metadata and one active copy.
+     */
+    post: operations["addLibraryBook"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AddBookRequest: {
+      title: string;
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
+      /** @enum {string} */
+      copyMedium: "Physical" | "Digital";
+      titleLanguage?: null | string;
+      originalTitle?: null | string;
+      originalTitleLanguage?: null | string;
+      subtitle?: null | string;
+      editionLanguage?: null | string;
+      publisher?: null | string;
+      /** Format: int32 */
+      publicationYear?: null | number | string;
+      /** Format: int32 */
+      editionNumber?: null | number | string;
+      editionStatement?: null | string;
+      isbn?: null | string;
+      /** Format: int32 */
+      pageCount?: null | number | string;
+      /** Format: int32 */
+      durationSeconds?: null | number | string;
+      authors?: null | string[];
+      translators?: null | string[];
+    };
     ApiProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -163,6 +212,43 @@ export interface components {
       username: string;
       isInstanceAdmin: boolean;
       csrfToken: string;
+    };
+    BookCopyResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      libraryId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
+      /** @enum {string} */
+      medium: "Physical" | "Digital";
+      /** @enum {string} */
+      state: "Active";
+      /** Format: date-time */
+      createdAt: string;
+    };
+    BookListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      title: string;
+      subtitle: null | string;
+      isbn: null | string;
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
+      /** @enum {string} */
+      medium: "Physical" | "Digital";
+      authors: string[];
+      translators: string[];
+      /** Format: date-time */
+      createdAt: string;
+    };
+    BookListResponse: {
+      items: components["schemas"]["BookListItemResponse"][];
+      nextCursor: null | string;
     };
     CompleteSetupRequest: {
       credential: string;
@@ -540,6 +626,154 @@ export interface operations {
       };
       /** @description Unauthorized */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraryBooks: {
+    parameters: {
+      query?: {
+        /** @description Page size between 1 and 50. Defaults to 20. */
+        limit?: number | string;
+        /** @description Opaque cursor returned by the previous page. */
+        cursor?: string;
+      };
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  addLibraryBook: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Actor-scoped UUID used to safely replay this create request. */
+        "Idempotency-Key": string;
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddBookRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCopyResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCopyResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
         headers: {
           [name: string]: unknown;
         };

@@ -1,0 +1,45 @@
+namespace Legivum.Modules.Libraries.Contracts;
+
+public sealed record AddBookRequest(
+    string Title,
+    string Format,
+    string CopyMedium,
+    string? TitleLanguage = null,
+    string? OriginalTitle = null,
+    string? OriginalTitleLanguage = null,
+    string? Subtitle = null,
+    string? EditionLanguage = null,
+    string? Publisher = null,
+    int? PublicationYear = null,
+    int? EditionNumber = null,
+    string? EditionStatement = null,
+    string? Isbn = null,
+    int? PageCount = null,
+    int? DurationSeconds = null,
+    IReadOnlyList<string>? Authors = null,
+    IReadOnlyList<string>? Translators = null);
+
+public sealed record BookCopyResponse(
+    Guid Id,
+    Guid LibraryId,
+    Guid CatalogEntryId,
+    string Format,
+    string Medium,
+    string State,
+    DateTimeOffset CreatedAt);
+
+public sealed record BookListItemResponse(
+    Guid Id,
+    Guid CatalogEntryId,
+    string Title,
+    string? Subtitle,
+    string? Isbn,
+    string Format,
+    string Medium,
+    IReadOnlyList<string> Authors,
+    IReadOnlyList<string> Translators,
+    DateTimeOffset CreatedAt);
+
+public sealed record BookListResponse(
+    IReadOnlyList<BookListItemResponse> Items,
+    string? NextCursor);

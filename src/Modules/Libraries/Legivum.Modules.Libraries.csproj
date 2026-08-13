@@ -7,6 +7,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql" />
     <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Catalog/Legivum.Modules.Catalog.csproj" />
     <ProjectReference Include="../IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
   </ItemGroup>
 </Project>

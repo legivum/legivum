@@ -1,0 +1,26 @@
+using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Catalog.Contracts;
+using Legivum.Modules.Catalog.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Legivum.Modules.Catalog;
+
+public static class ModuleRegistration
+{
+    public static IServiceCollection AddCatalogModule(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<
+                ILegivumModelConfiguration,
+                CatalogModelConfiguration>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ICatalogDraftWriter, CatalogDraftWriter>();
+        services.AddScoped<ICatalogBookProjectionReader, CatalogBookProjectionReader>();
+        return services;
+    }
+
+    public static ILegivumModelConfiguration CreateModelConfiguration() =>
+        new CatalogModelConfiguration();
+}

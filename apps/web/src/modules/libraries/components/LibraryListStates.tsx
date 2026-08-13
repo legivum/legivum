@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import type { LibraryListItem } from "../api/libraryApi";
 
@@ -59,9 +60,16 @@ export function LibraryList({ items }: { items: readonly LibraryListItem[] }) {
           className="min-w-0 rounded-2xl border border-line bg-paper/80 p-5 shadow-sm"
         >
           <div className="flex items-start justify-between gap-3">
-            <h2 className="min-w-0 [overflow-wrap:anywhere] font-display text-xl font-semibold text-ink">
-              {library.name}
-            </h2>
+            <Link
+              to={`/libraries/${library.id}/books`}
+              state={{ libraryName: library.name }}
+              aria-label={t("libraries.list.open", { name: library.name })}
+              className="min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+            >
+              <h2 className="[overflow-wrap:anywhere] font-display text-xl font-semibold text-ink underline-offset-4 hover:underline">
+                {library.name}
+              </h2>
+            </Link>
             <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
               {library.role === "Owner"
                 ? t("libraries.roles.owner")

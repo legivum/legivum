@@ -4,12 +4,14 @@
     <Project Path="src/Legivum.Host/Legivum.Host.csproj" />
     <Project Path="src/Legivum.Management/Legivum.Management.csproj" />
     <Project Path="src/Legivum.Migrator/Legivum.Migrator.csproj" />
+    <Project Path="src/Modules/Catalog/Legivum.Modules.Catalog.csproj" />
     <Project Path="src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
     <Project Path="src/Modules/Libraries/Legivum.Modules.Libraries.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj" />
     <Project Path="tests/Legivum.Architecture.Tests/Legivum.Architecture.Tests.csproj" />
+    <Project Path="tests/Legivum.Catalog.UnitTests/Legivum.Catalog.UnitTests.csproj" />
     <Project Path="tests/Legivum.Foundation.Tests/Legivum.Foundation.Tests.csproj" />
     <Project Path="tests/Legivum.IdentityAccess.PerformanceTests/Legivum.IdentityAccess.PerformanceTests.csproj" />
     <Project Path="tests/Legivum.IdentityAccess.UnitTests/Legivum.IdentityAccess.UnitTests.csproj" />

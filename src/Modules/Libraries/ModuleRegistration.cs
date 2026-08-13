@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Infrastructure;
@@ -18,6 +19,8 @@ public static class ModuleRegistration
                 ILegivumModelConfiguration,
                 LibrariesModelConfiguration>());
         services.AddScoped<CreateLibraryService>();
+        services.AddScoped<AddLibraryBookService>();
+        services.AddScoped<ListLibraryBooksService>();
         services.AddScoped<ListLibrariesService>();
         return services;
     }

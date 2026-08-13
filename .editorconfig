@@ -28,6 +28,10 @@ dotnet_style_qualification_for_method = false:suggestion
 dotnet_style_qualification_for_event = false:suggestion
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 
+# EF Core migration sources are generated and use inline metadata arrays.
+[src/BuildingBlocks/Persistence/Migrations/*.cs]
+dotnet_diagnostic.CA1861.severity = none
+
 [*.{json,jsonc,yml,yaml}]
 indent_style = space
 indent_size = 2

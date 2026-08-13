@@ -5,6 +5,8 @@ namespace Legivum.Modules.IdentityAccess.Infrastructure;
 
 internal sealed class IdentityAccessModelConfiguration : ILegivumModelConfiguration
 {
+    public int Order => 100;
+
     public void Configure(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

@@ -26,7 +26,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.100@sha256:c7445f141c04f1a6b454181bd098dc
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props Legivum.slnx ./
+COPY .editorconfig global.json Directory.Build.props Directory.Packages.props Legivum.slnx ./
 COPY src src
 RUN dotnet restore src/Legivum.Host/Legivum.Host.csproj \
     && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj \
@@ -51,7 +51,7 @@ RUN dotnet publish src/Legivum.Host/Legivum.Host.csproj \
 # ---------------------------------------------------------------------------
 # Stage 3: the minimal runtime image. Default command starts the Host.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:1fa23fc4872d95fd71c2833ebe65d7e84a43b2d51a31d119516852f13d9505a7 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.11@sha256:207cc51496778557731c81ff670333d8ade4a4fec22768fd1be8e78474a84ecf AS runtime
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_URLS=http://+:8080 \
     DOTNET_NOLOGO=1
