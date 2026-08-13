@@ -25,13 +25,16 @@ afterEach(() => {
   document.documentElement.lang = "en";
 });
 
-async function renderApplication(storedLanguage?: "en" | "tr") {
+async function renderApplication(
+  storedLanguage?: "en" | "tr",
+  initialEntry = "/libraries",
+) {
   if (storedLanguage !== undefined) {
     window.localStorage.setItem("legivum.language", storedLanguage);
   }
   const i18n = await createAppI18n({ storage: window.localStorage });
   const router = createMemoryRouter(appRoutes, {
-    initialEntries: ["/libraries"],
+    initialEntries: [initialEntry],
   });
   render(
     <I18nextProvider i18n={i18n}>
@@ -268,5 +271,140 @@ describe("libraries", () => {
     expect(
       await screen.findByRole("button", { name: /^sign in$/i }),
     ).toBeVisible();
+  });
+});
+
+describe("library books", () => {
+  const booksPath = `/libraries/${library.id}/books`;
+  const book = {
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df1",
+    catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df2",
+    title: "A History of Philosophy",
+    subtitle: null,
+    isbn: "9780192854188",
+    format: "Print",
+    medium: "Physical",
+    authors: ["Frederick Copleston"],
+    translators: [],
+    createdAt: "2026-08-13T13:30:00Z",
+  } as const;
+
+  it("opens a library, lists its books, and loads the next cursor page", async () => {
+    const second = {
+      ...book,
+      id: `${book.id.slice(0, -1)}2`,
+      title: "The Presocratics",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: null }),
+      ),
+      http.get("/api/v1/libraries/:libraryId/books", ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        return HttpResponse.json(
+          cursor === null
+            ? { items: [book], nextCursor: "next-books" }
+            : { items: [second], nextCursor: null },
+        );
+      }),
+    );
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("link", { name: `Open ${library.name}` }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: book.title }),
+    ).toBeVisible();
+    expect(screen.getByText(book.authors[0])).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(
+      await screen.findByRole("heading", { name: second.title }),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: book.title })).toBeVisible();
+  });
+
+  it("adds a manual book with the authenticated client and refreshes the list", async () => {
+    let listCalls = 0;
+    let sentBody: unknown;
+    let sentCsrf: string | null = null;
+    let sentIdempotency: string | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () => {
+        listCalls += 1;
+        return HttpResponse.json({
+          items: listCalls === 1 ? [] : [book],
+          nextCursor: null,
+        });
+      }),
+      http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
+        sentBody = await request.clone().json();
+        sentCsrf = request.headers.get("x-csrf-token");
+        sentIdempotency = request.headers.get("idempotency-key");
+        return HttpResponse.json(
+          {
+            id: book.id,
+            libraryId: library.id,
+            catalogEntryId: book.catalogEntryId,
+            format: "Print",
+            medium: "Physical",
+            state: "Available",
+            createdAt: book.createdAt,
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    await renderApplication(undefined, booksPath);
+    expect(
+      await screen.findByRole("heading", { name: "No books here yet" }),
+    ).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText("Title"), book.title);
+    await userEvent.type(
+      screen.getByLabelText("Authors (optional)"),
+      book.authors[0],
+    );
+    await userEvent.type(screen.getByLabelText("ISBN (optional)"), book.isbn);
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+
+    expect(
+      await screen.findByRole("heading", { name: book.title }),
+    ).toBeVisible();
+    expect(sentCsrf).toBe("csrf-token-value");
+    expect(sentIdempotency).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(sentBody).toMatchObject({
+      title: book.title,
+      authors: [book.authors[0]],
+      isbn: book.isbn,
+      format: "Print",
+      copyMedium: "Physical",
+    });
+    expect(listCalls).toBe(2);
+  });
+
+  it("validates the title locally and renders the Turkish empty state", async () => {
+    let createCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books", () => {
+        createCalls += 1;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    await renderApplication("tr", booksPath);
+    expect(
+      await screen.findByRole("heading", { name: "Burada henüz kitap yok" }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Kitap ekle" }));
+    const title = screen.getByLabelText("Başlık");
+    expect(title).toHaveFocus();
+    expect(title).toHaveAttribute("aria-invalid", "true");
+    expect(createCalls).toBe(0);
   });
 });

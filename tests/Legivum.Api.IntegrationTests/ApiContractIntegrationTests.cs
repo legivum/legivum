@@ -164,6 +164,79 @@ public sealed class ApiContractIntegrationTests(
                 !IsRequired(parameter) &&
                 parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 44 &&
                 parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 44);
+
+        JsonElement bookPath = paths.GetProperty(
+            "/api/v1/libraries/{libraryId}/books");
+        JsonElement addBook = bookPath.GetProperty("post");
+        AssertCookieSecurity(addBook);
+        JsonElement[] addBookHeaders = addBook
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .Where(parameter => parameter.GetProperty("in").GetString() == "header")
+            .ToArray();
+        Assert.Equal(2, addBookHeaders.Length);
+        Assert.Contains(
+            addBookHeaders,
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                IsRequired(parameter));
+        Assert.Contains(
+            addBookHeaders,
+            parameter => parameter.GetProperty("name").GetString() == "Idempotency-Key" &&
+                IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("format").GetString() == "uuid");
+
+        JsonElement listBooks = bookPath.GetProperty("get");
+        AssertCookieSecurity(listBooks);
+        JsonElement[] listBookParameters = listBooks
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .Where(parameter => parameter.GetProperty("in").GetString() == "query")
+            .ToArray();
+        Assert.Equal(2, listBookParameters.Length);
+        Assert.Contains(
+            listBookParameters,
+            parameter => parameter.GetProperty("name").GetString() == "limit" &&
+                parameter.GetProperty("schema").GetProperty("minimum").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maximum").GetInt32() == 50);
+        Assert.Contains(
+            listBookParameters,
+            parameter => parameter.GetProperty("name").GetString() == "cursor" &&
+                parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 44 &&
+                parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 44);
+
+        JsonElement addBookRequest = schemas.GetProperty("AddBookRequest");
+        string[] requiredBookProperties = addBookRequest
+            .GetProperty("required")
+            .EnumerateArray()
+            .Select(element => Assert.IsType<string>(element.GetString()))
+            .ToArray();
+        Assert.Contains("title", requiredBookProperties);
+        Assert.Contains("format", requiredBookProperties);
+        Assert.Contains("copyMedium", requiredBookProperties);
+        AssertStringBounds(schemas, "AddBookRequest", "title", 1, 500);
+        Assert.Equal(
+            16,
+            addBookRequest.GetProperty("properties").GetProperty("authors")
+                .GetProperty("maxItems").GetInt32());
+        Assert.Equal(
+            16,
+            addBookRequest.GetProperty("properties").GetProperty("translators")
+                .GetProperty("maxItems").GetInt32());
+        AssertNumericBounds(addBookRequest, "publicationYear", 1, 9_999);
+        AssertNumericBounds(addBookRequest, "editionNumber", 1, 1_000_000);
+        AssertNumericBounds(addBookRequest, "pageCount", 1, 10_000_000);
+        AssertNumericBounds(addBookRequest, "durationSeconds", 1, 10_000_000);
+        AssertStringEnum(
+            addBookRequest,
+            "format",
+            "Print",
+            "EBook",
+            "Audiobook");
+        AssertStringEnum(
+            addBookRequest,
+            "copyMedium",
+            "Physical",
+            "Digital");
     }
 
     private static void AssertCookieSecurity(JsonElement operation)
@@ -190,6 +263,34 @@ public sealed class ApiContractIntegrationTests(
             .GetProperty(propertyName);
         Assert.Equal(minimum, property.GetProperty("minLength").GetInt32());
         Assert.Equal(maximum, property.GetProperty("maxLength").GetInt32());
+    }
+
+    private static void AssertNumericBounds(
+        JsonElement schema,
+        string propertyName,
+        int minimum,
+        int maximum)
+    {
+        JsonElement property = schema
+            .GetProperty("properties")
+            .GetProperty(propertyName);
+        Assert.Equal(minimum, property.GetProperty("minimum").GetInt32());
+        Assert.Equal(maximum, property.GetProperty("maximum").GetInt32());
+    }
+
+    private static void AssertStringEnum(
+        JsonElement schema,
+        string propertyName,
+        params string[] expected)
+    {
+        string[] actual = schema
+            .GetProperty("properties")
+            .GetProperty(propertyName)
+            .GetProperty("enum")
+            .EnumerateArray()
+            .Select(element => Assert.IsType<string>(element.GetString()))
+            .ToArray();
+        Assert.Equal(expected, actual);
     }
 
     [Fact]

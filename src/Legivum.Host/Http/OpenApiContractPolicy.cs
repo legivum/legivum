@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -44,7 +45,9 @@ internal static class OpenApiContractPolicy
                 "getCurrentAccount" or
                 "logoutCurrentSession" or
                 "createLibrary" or
-                "listLibraries")
+                "listLibraries" or
+                "addLibraryBook" or
+                "listLibraryBooks")
             {
                 operation.Security =
                 [
@@ -58,7 +61,10 @@ internal static class OpenApiContractPolicy
                 ];
             }
 
-            if (operation.OperationId is "logoutCurrentSession" or "createLibrary")
+            if (operation.OperationId is
+                "logoutCurrentSession" or
+                "createLibrary" or
+                "addLibraryBook")
             {
                 AddRequiredHeader(
                     operation,
@@ -66,7 +72,7 @@ internal static class OpenApiContractPolicy
                     "Antiforgery request token issued for the current session.");
             }
 
-            if (operation.OperationId == "createLibrary")
+            if (operation.OperationId is "createLibrary" or "addLibraryBook")
             {
                 OpenApiParameter idempotencyKey = operation.Parameters?
                     .OfType<OpenApiParameter>()
@@ -75,7 +81,7 @@ internal static class OpenApiContractPolicy
                         "Idempotency-Key",
                         StringComparison.OrdinalIgnoreCase))
                     ?? throw new InvalidOperationException(
-                        "The library idempotency header is missing from OpenAPI.");
+                        "The idempotency header is missing from OpenAPI.");
                 idempotencyKey.Required = true;
                 idempotencyKey.Description =
                     "Actor-scoped UUID used to safely replay this create request.";
@@ -86,7 +92,7 @@ internal static class OpenApiContractPolicy
                 };
             }
 
-            if (operation.OperationId == "listLibraries")
+            if (operation.OperationId is "listLibraries" or "listLibraryBooks")
             {
                 OpenApiParameter limit = GetParameter(operation, "limit");
                 limit.Description = "Page size between 1 and 50. Defaults to 20.";
@@ -137,6 +143,30 @@ internal static class OpenApiContractPolicy
             }
         }
 
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            {
+                DeclaringType: { } bookRequestType,
+                Name: { } bookPropertyName,
+            } && string.Equals(
+                bookRequestType.FullName,
+                "Legivum.Modules.Libraries.Contracts.AddBookRequest",
+                StringComparison.Ordinal))
+        {
+            ConfigureBookRequestProperty(schema, bookPropertyName);
+        }
+
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            {
+                DeclaringType: { } responseType,
+                Name: { } responsePropertyName,
+            })
+        {
+            ConfigureBookResponseProperty(
+                schema,
+                responseType.FullName,
+                responsePropertyName);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -148,6 +178,89 @@ internal static class OpenApiContractPolicy
             DeclaringType: { } declaringType,
         }
         && typeof(ProblemDetails).IsAssignableFrom(declaringType);
+
+    private static void ConfigureBookRequestProperty(
+        OpenApiSchema schema,
+        string propertyName)
+    {
+        switch (propertyName)
+        {
+            case "Title":
+                schema.MinLength = 1;
+                schema.MaxLength = 500;
+                break;
+            case "TitleLanguage":
+            case "OriginalTitleLanguage":
+            case "EditionLanguage":
+                schema.MaxLength = 35;
+                break;
+            case "OriginalTitle":
+            case "Subtitle":
+                schema.MaxLength = 500;
+                break;
+            case "Publisher":
+                schema.MaxLength = 300;
+                break;
+            case "EditionStatement":
+                schema.MaxLength = 120;
+                break;
+            case "PublicationYear":
+                schema.Minimum = "1";
+                schema.Maximum = "9999";
+                break;
+            case "EditionNumber":
+                schema.Minimum = "1";
+                schema.Maximum = "1000000";
+                break;
+            case "PageCount":
+            case "DurationSeconds":
+                schema.Minimum = "1";
+                schema.Maximum = "10000000";
+                break;
+            case "Authors":
+            case "Translators":
+                schema.MaxItems = 16;
+                break;
+            case "Format":
+                SetStringEnum(schema, "Print", "EBook", "Audiobook");
+                break;
+            case "CopyMedium":
+                SetStringEnum(schema, "Physical", "Digital");
+                break;
+        }
+    }
+
+    private static void ConfigureBookResponseProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        bool isBookResponse = declaringType is
+            "Legivum.Modules.Libraries.Contracts.BookCopyResponse" or
+            "Legivum.Modules.Libraries.Contracts.BookListItemResponse";
+        if (!isBookResponse)
+        {
+            return;
+        }
+
+        if (propertyName == "Format")
+        {
+            SetStringEnum(schema, "Print", "EBook", "Audiobook");
+        }
+        else if (propertyName == "Medium")
+        {
+            SetStringEnum(schema, "Physical", "Digital");
+        }
+        else if (propertyName == "State")
+        {
+            SetStringEnum(schema, "Active");
+        }
+    }
+
+    private static void SetStringEnum(
+        OpenApiSchema schema,
+        params string[] values) =>
+        schema.Enum = [.. values.Select(value => JsonValue.Create(value))];
 
     private static void AddRequiredHeader(
         OpenApiOperation operation,

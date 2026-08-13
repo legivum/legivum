@@ -30,6 +30,39 @@ export interface LibrariesController {
   createIdempotencyKey: string | null;
 }
 
+interface AddBookBody {
+  title: string;
+  subtitle: string | null;
+  isbn: string | null;
+  authors: string[] | null;
+  translators: string[] | null;
+  format: string;
+  copyMedium: string;
+}
+
+interface BookListItem {
+  id: string;
+  catalogEntryId: string;
+  title: string;
+  subtitle: string | null;
+  isbn: string | null;
+  format: string;
+  medium: string;
+  authors: string[];
+  translators: string[];
+  createdAt: string;
+}
+
+export interface BooksController {
+  itemsByLibrary: Record<string, BookListItem[]>;
+  creates: {
+    libraryId: string;
+    csrf: string | null;
+    idempotencyKey: string | null;
+    body: AddBookBody;
+  }[];
+}
+
 function json(route: Route, status: number, body: unknown) {
   return route.fulfill({
     status,
@@ -48,6 +81,7 @@ export const test = base.extend<{
   blockExternalRequests: boolean;
   identity: IdentityController;
   libraries: LibrariesController;
+  books: BooksController;
 }>({
   blockExternalRequests: [
     async ({ context }, use) => {
@@ -137,6 +171,71 @@ export const test = base.extend<{
           };
           controller.items = [created];
           return json(route, 201, created);
+        }
+        return problem(route, 405, "legivum.method_not_allowed");
+      });
+
+      await use(controller);
+    },
+    { auto: true },
+  ],
+  books: [
+    async ({ page }, use) => {
+      const controller: BooksController = {
+        itemsByLibrary: {},
+        creates: [],
+      };
+      await page.route("**/api/v1/libraries/*/books**", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const match = /^\/api\/v1\/libraries\/([^/]+)\/books$/.exec(
+          url.pathname,
+        );
+        if (match === null) {
+          return route.fallback();
+        }
+
+        const libraryId = match[1];
+        if (request.method() === "GET") {
+          return json(route, 200, {
+            items: controller.itemsByLibrary[libraryId] ?? [],
+            nextCursor: null,
+          });
+        }
+        if (request.method() === "POST") {
+          const body = request.postDataJSON() as AddBookBody;
+          controller.creates.push({
+            libraryId,
+            csrf: request.headers()["x-csrf-token"] ?? null,
+            idempotencyKey: request.headers()["idempotency-key"] ?? null,
+            body,
+          });
+          const ordinal = controller.creates.length;
+          const item: BookListItem = {
+            id: `01989d56-e1db-7d8f-8f38-${ordinal.toString().padStart(12, "0")}`,
+            catalogEntryId: `01989d56-e1db-7d8f-9f38-${ordinal.toString().padStart(12, "0")}`,
+            title: body.title,
+            subtitle: body.subtitle,
+            isbn: body.isbn,
+            format: body.format,
+            medium: body.copyMedium,
+            authors: body.authors ?? [],
+            translators: body.translators ?? [],
+            createdAt: `2026-08-13T15:30:0${String(ordinal)}Z`,
+          };
+          controller.itemsByLibrary[libraryId] = [
+            item,
+            ...(controller.itemsByLibrary[libraryId] ?? []),
+          ];
+          return json(route, 201, {
+            id: item.id,
+            libraryId,
+            catalogEntryId: item.catalogEntryId,
+            format: item.format,
+            medium: item.medium,
+            state: "Active",
+            createdAt: item.createdAt,
+          });
         }
         return problem(route, 405, "legivum.method_not_allowed");
       });
