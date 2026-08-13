@@ -32,6 +32,10 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(value => value.ScopeKey).HasColumnName("scope_key");
         builder.Property(value => value.Provenance).HasColumnName("provenance").HasMaxLength(16).HasConversion<string>();
         builder.Property(value => value.PrintedTitle).HasColumnName("printed_title").HasMaxLength(500);
+        builder.Property<string>("SearchTitle")
+            .HasColumnName("search_title")
+            .HasMaxLength(500)
+            .HasComputedColumnSql("lower(printed_title)", stored: true);
         builder.Property(value => value.Subtitle).HasColumnName("subtitle").HasMaxLength(500);
         builder.Property(value => value.Language).HasColumnName("language").HasMaxLength(35);
         builder.Property(value => value.Publisher).HasColumnName("publisher").HasMaxLength(300);
@@ -53,5 +57,8 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.HasIndex(value => value.OwnerLibraryId).HasFilter("owner_library_id IS NOT NULL").HasDatabaseName("ix_editions_owner_library_id");
         builder.HasIndex(value => new { value.WorkId, value.ScopeKey })
             .HasDatabaseName("ix_editions_work_scope");
+        builder.HasIndex("Scope", "SearchTitle", "Id")
+            .HasDatabaseName("ix_editions_shared_search_title")
+            .HasOperators("text_ops", "text_pattern_ops", "uuid_ops");
     }
 }

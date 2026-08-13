@@ -19,6 +19,9 @@ public static class ModuleRegistration
         services.AddScoped<ICatalogDraftWriter, CatalogDraftWriter>();
         services.AddScoped<ICatalogPromotionService, CatalogPromotionService>();
         services.AddScoped<ISharedCatalogBindingWriter, SharedCatalogBindingWriter>();
+        services.AddScoped<
+            ISharedCatalogEditionSearchReader,
+            SharedCatalogEditionSearchReader>();
         services.AddScoped<ICatalogBookProjectionReader, CatalogBookProjectionReader>();
         return services;
     }

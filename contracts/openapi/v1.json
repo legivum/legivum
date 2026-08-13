@@ -253,6 +253,64 @@
         ]
       }
     },
+    "/api/v1/catalog/editions": {
+      "get": {
+        "tags": ["Catalog"],
+        "summary": "Search shared catalog editions",
+        "description": "Returns bounded shared bibliographic metadata without library or copy presence.",
+        "operationId": "searchSharedCatalogEditions",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedCatalogEditionSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries": {
       "post": {
         "tags": ["Libraries"],
@@ -638,6 +696,205 @@
           }
         ]
       }
+    },
+    "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/promote": {
+      "post": {
+        "tags": ["Libraries", "Catalog"],
+        "summary": "Promote a library catalog entry",
+        "description": "Promotes local catalog metadata to the shared catalog without changing the source binding.",
+        "operationId": "promoteLibraryCatalogEntry",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "catalogEntryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPromotionResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPromotionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/libraries/{libraryId}/books/from-shared": {
+      "post": {
+        "tags": ["Libraries", "Catalog"],
+        "summary": "Add a copy from the shared catalog",
+        "description": "Atomically reuses a shared edition binding and creates one active copy.",
+        "operationId": "reuseSharedLibraryBook",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReuseSharedBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookCopyResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookCopyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -848,6 +1105,8 @@
           "isbn",
           "format",
           "medium",
+          "scope",
+          "sharedEditionId",
           "authors",
           "translators",
           "createdAt"
@@ -879,6 +1138,13 @@
             "enum": ["Physical", "Digital"],
             "type": "string"
           },
+          "scope": {
+            "type": "string"
+          },
+          "sharedEditionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
           "authors": {
             "type": "array",
             "items": {
@@ -909,6 +1175,52 @@
           },
           "nextCursor": {
             "type": ["null", "string"]
+          }
+        }
+      },
+      "CatalogProblemDetails": {
+        "required": ["code", "traceId"],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogPromotionResponse": {
+        "required": ["catalogEntryId", "sharedEditionId", "sharedWorkId"],
+        "type": "object",
+        "properties": {
+          "catalogEntryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sharedEditionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sharedWorkId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1111,12 +1423,79 @@
           }
         }
       },
+      "ReuseSharedBookRequest": {
+        "required": ["sharedEditionId", "copyMedium"],
+        "type": "object",
+        "properties": {
+          "sharedEditionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "copyMedium": {
+            "type": "string"
+          }
+        }
+      },
       "SetupStatusResponse": {
         "required": ["setupRequired"],
         "type": "object",
         "properties": {
           "setupRequired": {
             "type": "boolean"
+          }
+        }
+      },
+      "SharedCatalogEditionSearchItem": {
+        "required": [
+          "sharedEditionId",
+          "title",
+          "subtitle",
+          "isbn",
+          "format",
+          "authors",
+          "translators"
+        ],
+        "type": "object",
+        "properties": {
+          "sharedEditionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "format": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SharedCatalogEditionSearchResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedCatalogEditionSearchItem"
+            }
           }
         }
       }
@@ -1138,10 +1517,10 @@
       "name": "Identity"
     },
     {
-      "name": "Libraries"
+      "name": "Catalog"
     },
     {
-      "name": "Catalog"
+      "name": "Libraries"
     }
   ]
 }

@@ -84,7 +84,9 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 Isbn = identifier == null ? null : identifier.Value,
                 Format = (string?)edition.Format,
                 Scope = (string?)edition.Scope.ToString(),
-                SharedEditionId = (Guid?)promotion.SharedEditionId,
+                SharedEditionId = edition.Scope == CatalogScope.Shared
+                    ? edition.Id
+                    : (Guid?)promotion.SharedEditionId,
                 Kind = CatalogProjectionRow.BookKind,
                 CreditedAs = (string?)null,
                 Position = -1,

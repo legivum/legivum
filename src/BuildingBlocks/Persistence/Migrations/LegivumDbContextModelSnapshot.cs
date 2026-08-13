@@ -310,6 +310,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("scope_key");
 
+                    b.Property<string>("SearchTitle")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("search_title")
+                        .HasComputedColumnSql("lower(printed_title)", true);
+
                     b.Property<string>("Subtitle")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -341,6 +348,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.HasIndex("WorkId", "ScopeKey")
                         .HasDatabaseName("ix_editions_work_scope");
+
+                    b.HasIndex("Scope", "SearchTitle", "Id")
+                        .HasDatabaseName("ix_editions_shared_search_title");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Scope", "SearchTitle", "Id"), new[] { "text_ops", "text_pattern_ops", "uuid_ops" });
 
                     b.ToTable("editions", "catalog", t =>
                         {
@@ -449,6 +461,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.HasIndex("EditionId", "ScopeKey")
                         .HasDatabaseName("ix_edition_identifiers_edition_scope");
+
+                    b.HasIndex("ScopeKey", "Value", "EditionId")
+                        .HasDatabaseName("ix_edition_identifiers_shared_value");
 
                     b.ToTable("edition_identifiers", "catalog", t =>
                         {

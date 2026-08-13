@@ -5,6 +5,7 @@ using Legivum.Host.Http;
 using Legivum.Host.Observability;
 using Legivum.Host.Security;
 using Legivum.Modules.Catalog;
+using Legivum.Modules.Catalog.Endpoints;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Endpoints;
 using Legivum.Modules.Libraries;
@@ -68,6 +69,7 @@ internal static class HostApplication
         app.UseStatusCodePages();
         app.MapApiContract();
         app.MapIdentityAccessEndpoints();
+        app.MapCatalogEndpoints();
         app.MapLibrariesEndpoints();
         return app;
     }

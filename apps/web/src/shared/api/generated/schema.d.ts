@@ -115,6 +115,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/catalog/editions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search shared catalog editions
+     * @description Returns bounded shared bibliographic metadata without library or copy presence.
+     */
+    get: operations["searchSharedCatalogEditions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries": {
     parameters: {
       query?: never;
@@ -157,6 +177,46 @@ export interface paths {
      * @description Atomically creates manual catalog metadata and one active copy.
      */
     post: operations["addLibraryBook"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/promote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Promote a library catalog entry
+     * @description Promotes local catalog metadata to the shared catalog without changing the source binding.
+     */
+    post: operations["promoteLibraryCatalogEntry"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/books/from-shared": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add a copy from the shared catalog
+     * @description Atomically reuses a shared edition binding and creates one active copy.
+     */
+    post: operations["reuseSharedLibraryBook"];
     delete?: never;
     options?: never;
     head?: never;
@@ -241,6 +301,9 @@ export interface components {
       format: "Print" | "EBook" | "Audiobook";
       /** @enum {string} */
       medium: "Physical" | "Digital";
+      scope: string;
+      /** Format: uuid */
+      sharedEditionId: null | string;
       authors: string[];
       translators: string[];
       /** Format: date-time */
@@ -249,6 +312,24 @@ export interface components {
     BookListResponse: {
       items: components["schemas"]["BookListItemResponse"][];
       nextCursor: null | string;
+    };
+    CatalogProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
+    };
+    CatalogPromotionResponse: {
+      /** Format: uuid */
+      catalogEntryId: string;
+      /** Format: uuid */
+      sharedEditionId: string;
+      /** Format: uuid */
+      sharedWorkId: string;
     };
     CompleteSetupRequest: {
       credential: string;
@@ -314,8 +395,26 @@ export interface components {
       username: string;
       password: string;
     };
+    ReuseSharedBookRequest: {
+      /** Format: uuid */
+      sharedEditionId: string;
+      copyMedium: string;
+    };
     SetupStatusResponse: {
       setupRequired: boolean;
+    };
+    SharedCatalogEditionSearchItem: {
+      /** Format: uuid */
+      sharedEditionId: string;
+      title: string;
+      subtitle: null | string;
+      isbn: null | string;
+      format: string;
+      authors: string[];
+      translators: string[];
+    };
+    SharedCatalogEditionSearchResponse: {
+      items: components["schemas"]["SharedCatalogEditionSearchItem"][];
     };
   };
   responses: never;
@@ -536,6 +635,47 @@ export interface operations {
       };
     };
   };
+  searchSharedCatalogEditions: {
+    parameters: {
+      query?: {
+        query?: string;
+        limit?: number | string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SharedCatalogEditionSearchResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["CatalogProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["CatalogProblemDetails"];
+        };
+      };
+    };
+  };
   listLibraries: {
     parameters: {
       query?: {
@@ -724,6 +864,156 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["AddBookRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCopyResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCopyResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  promoteLibraryCatalogEntry: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        catalogEntryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogPromotionResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogPromotionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  reuseSharedLibraryBook: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReuseSharedBookRequest"];
       };
     };
     responses: {
