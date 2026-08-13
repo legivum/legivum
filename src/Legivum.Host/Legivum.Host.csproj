@@ -18,6 +18,7 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <ProjectReference Include="../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
+    <ProjectReference Include="../Modules/Catalog/Legivum.Modules.Catalog.csproj" />
     <ProjectReference Include="../Modules/Libraries/Legivum.Modules.Libraries.csproj" />
   </ItemGroup>
   <ItemGroup>

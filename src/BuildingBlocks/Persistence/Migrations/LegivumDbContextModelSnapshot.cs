@@ -22,6 +22,566 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("OwnerLibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_library_id");
+
+                    b.Property<string>("Provenance")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("provenance");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contributors");
+
+                    b.HasAlternateKey("Id", "ScopeKey")
+                        .HasName("ak_contributors_id_scope_key");
+
+                    b.HasIndex("OwnerLibraryId")
+                        .HasDatabaseName("ix_contributors_owner_library_id")
+                        .HasFilter("owner_library_id IS NOT NULL");
+
+                    b.ToTable("contributors", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_contributors_provenance", "provenance = 'Manual'");
+
+                            t.HasCheckConstraint("ck_contributors_scope_owner", "(scope = 'Shared' AND owner_library_id IS NULL AND scope_key = '00000000-0000-0000-0000-000000000000'::uuid) OR (scope = 'Library' AND owner_library_id IS NOT NULL AND scope_key = owner_library_id AND owner_library_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_contributors_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.ContributorName", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContributorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contributor_id");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("IsPreferred")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_preferred");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("language");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.Property<string>("Script")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("script");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contributor_names");
+
+                    b.HasIndex("ContributorId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contributor_names_preferred")
+                        .HasFilter("is_preferred");
+
+                    b.HasIndex("ContributorId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contributor_names_contributor_position");
+
+                    b.HasIndex("ContributorId", "ScopeKey")
+                        .HasDatabaseName("ix_contributor_names_contributor_scope");
+
+                    b.ToTable("contributor_names", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_contributor_names_display_name", "char_length(display_name) BETWEEN 1 AND 300 AND display_name !~ E'[\\r\\n]'");
+
+                            t.HasCheckConstraint("ck_contributor_names_language", "language IS NULL OR (char_length(language) BETWEEN 1 AND 35 AND language ~ '^[a-z]{2,8}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$')");
+
+                            t.HasCheckConstraint("ck_contributor_names_position", "position BETWEEN 0 AND 15");
+
+                            t.HasCheckConstraint("ck_contributor_names_script", "script IS NULL OR (char_length(script) BETWEEN 1 AND 8 AND script ~ '^[A-Za-z]+$')");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Edition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_seconds");
+
+                    b.Property<int?>("EditionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("edition_number");
+
+                    b.Property<string>("EditionStatement")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("edition_statement");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("format");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("language");
+
+                    b.Property<Guid?>("OwnerLibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_library_id");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("page_count");
+
+                    b.Property<string>("PrintedTitle")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("printed_title");
+
+                    b.Property<string>("Provenance")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("provenance");
+
+                    b.Property<int?>("PublicationYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("publication_year");
+
+                    b.Property<string>("Publisher")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("publisher");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.Property<string>("Subtitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("subtitle");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_editions");
+
+                    b.HasAlternateKey("Id", "ScopeKey")
+                        .HasName("ak_editions_id_scope_key");
+
+                    b.HasAlternateKey("Id", "ScopeKey", "Format")
+                        .HasName("ak_editions_id_scope_key_format");
+
+                    b.HasIndex("OwnerLibraryId")
+                        .HasDatabaseName("ix_editions_owner_library_id")
+                        .HasFilter("owner_library_id IS NOT NULL");
+
+                    b.HasIndex("WorkId", "ScopeKey")
+                        .HasDatabaseName("ix_editions_work_scope");
+
+                    b.ToTable("editions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_editions_duration", "(duration_seconds IS NULL OR duration_seconds BETWEEN 1 AND 10000000) AND (format = 'Audiobook' OR duration_seconds IS NULL)");
+
+                            t.HasCheckConstraint("ck_editions_edition_number", "edition_number IS NULL OR edition_number BETWEEN 1 AND 1000000");
+
+                            t.HasCheckConstraint("ck_editions_format", "format IN ('Print', 'EBook', 'Audiobook')");
+
+                            t.HasCheckConstraint("ck_editions_language", "language IS NULL OR (char_length(language) BETWEEN 1 AND 35 AND language ~ '^[a-z]{2,8}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$')");
+
+                            t.HasCheckConstraint("ck_editions_page_count", "page_count IS NULL OR page_count BETWEEN 1 AND 10000000");
+
+                            t.HasCheckConstraint("ck_editions_printed_title", "char_length(printed_title) BETWEEN 1 AND 500 AND printed_title !~ E'[\\r\\n]'");
+
+                            t.HasCheckConstraint("ck_editions_provenance", "provenance = 'Manual'");
+
+                            t.HasCheckConstraint("ck_editions_publication_year", "publication_year IS NULL OR publication_year BETWEEN 1 AND 9999");
+
+                            t.HasCheckConstraint("ck_editions_publisher", "publisher IS NULL OR (char_length(publisher) BETWEEN 1 AND 300 AND publisher !~ E'[\\r\\n]')");
+
+                            t.HasCheckConstraint("ck_editions_scope_owner", "(scope = 'Shared' AND owner_library_id IS NULL AND scope_key = '00000000-0000-0000-0000-000000000000'::uuid) OR (scope = 'Library' AND owner_library_id IS NOT NULL AND scope_key = owner_library_id AND owner_library_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_editions_statement", "edition_statement IS NULL OR (char_length(edition_statement) BETWEEN 1 AND 120 AND edition_statement !~ E'[\\r\\n]')");
+
+                            t.HasCheckConstraint("ck_editions_subtitle", "subtitle IS NULL OR (char_length(subtitle) BETWEEN 1 AND 500 AND subtitle !~ E'[\\r\\n]')");
+
+                            t.HasCheckConstraint("ck_editions_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.EditionContribution", b =>
+                {
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_id");
+
+                    b.Property<Guid>("ContributorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contributor_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("CreditedAs")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("credited_as");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.HasKey("EditionId", "ContributorId", "Role")
+                        .HasName("pk_edition_contributions");
+
+                    b.HasIndex("ContributorId", "ScopeKey")
+                        .HasDatabaseName("ix_edition_contributions_contributor_scope");
+
+                    b.HasIndex("EditionId", "ScopeKey")
+                        .HasDatabaseName("ix_edition_contributions_edition_scope");
+
+                    b.HasIndex("EditionId", "Role", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ux_edition_contributions_edition_role_position");
+
+                    b.ToTable("edition_contributions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_edition_contributions_credited_as", "char_length(credited_as) BETWEEN 1 AND 300 AND credited_as !~ E'[\\r\\n]'");
+
+                            t.HasCheckConstraint("ck_edition_contributions_position", "position BETWEEN 0 AND 15");
+
+                            t.HasCheckConstraint("ck_edition_contributions_role", "role = 'Translator'");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.EditionIdentifier", b =>
+                {
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_id");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("Value")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.HasKey("EditionId", "Type", "Value")
+                        .HasName("pk_edition_identifiers");
+
+                    b.HasIndex("EditionId", "ScopeKey")
+                        .HasDatabaseName("ix_edition_identifiers_edition_scope");
+
+                    b.ToTable("edition_identifiers", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_edition_identifiers_type_value", "CASE WHEN type = 'Isbn10' AND value ~ '^[0-9]{9}[0-9X]$' THEN (substring(value, 1, 1)::integer * 10 + substring(value, 2, 1)::integer * 9 + substring(value, 3, 1)::integer * 8 + substring(value, 4, 1)::integer * 7 + substring(value, 5, 1)::integer * 6 + substring(value, 6, 1)::integer * 5 + substring(value, 7, 1)::integer * 4 + substring(value, 8, 1)::integer * 3 + substring(value, 9, 1)::integer * 2 + CASE right(value, 1) WHEN 'X' THEN 10 ELSE right(value, 1)::integer END) % 11 = 0 ELSE FALSE END OR CASE WHEN type = 'Isbn13' AND value ~ '^97[89][0-9]{10}$' THEN (10 - (substring(value, 1, 1)::integer + substring(value, 2, 1)::integer * 3 + substring(value, 3, 1)::integer + substring(value, 4, 1)::integer * 3 + substring(value, 5, 1)::integer + substring(value, 6, 1)::integer * 3 + substring(value, 7, 1)::integer + substring(value, 8, 1)::integer * 3 + substring(value, 9, 1)::integer + substring(value, 10, 1)::integer * 3 + substring(value, 11, 1)::integer + substring(value, 12, 1)::integer * 3) % 10) % 10 = right(value, 1)::integer ELSE FALSE END");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EditionFormat")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("edition_format");
+
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_id");
+
+                    b.Property<Guid>("EditionScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_scope_key");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_library_editions");
+
+                    b.HasAlternateKey("Id", "LibraryId")
+                        .HasName("ak_library_editions_id_library_id");
+
+                    b.HasAlternateKey("Id", "LibraryId", "EditionFormat")
+                        .HasName("ak_library_editions_id_library_id_format");
+
+                    b.HasIndex("LibraryId", "EditionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_library_editions_library_edition");
+
+                    b.HasIndex("EditionId", "EditionScopeKey", "EditionFormat")
+                        .HasDatabaseName("ix_library_editions_edition_scope_format");
+
+                    b.ToTable("library_editions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_library_editions_scope", "edition_scope_key = '00000000-0000-0000-0000-000000000000'::uuid OR edition_scope_key = library_id");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("OwnerLibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_library_id");
+
+                    b.Property<string>("Provenance")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("provenance");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_works");
+
+                    b.HasAlternateKey("Id", "ScopeKey")
+                        .HasName("ak_works_id_scope_key");
+
+                    b.HasIndex("OwnerLibraryId")
+                        .HasDatabaseName("ix_works_owner_library_id")
+                        .HasFilter("owner_library_id IS NOT NULL");
+
+                    b.ToTable("works", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_works_provenance", "provenance = 'Manual'");
+
+                            t.HasCheckConstraint("ck_works_scope_owner", "(scope = 'Shared' AND owner_library_id IS NULL AND scope_key = '00000000-0000-0000-0000-000000000000'::uuid) OR (scope = 'Library' AND owner_library_id IS NOT NULL AND scope_key = owner_library_id AND owner_library_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_works_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.WorkContribution", b =>
+                {
+                    b.Property<Guid>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.Property<Guid>("ContributorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contributor_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("CreditedAs")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("credited_as");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.HasKey("WorkId", "ContributorId", "Role")
+                        .HasName("pk_work_contributions");
+
+                    b.HasIndex("ContributorId", "ScopeKey")
+                        .HasDatabaseName("ix_work_contributions_contributor_scope");
+
+                    b.HasIndex("WorkId", "ScopeKey")
+                        .HasDatabaseName("ix_work_contributions_work_scope");
+
+                    b.HasIndex("WorkId", "Role", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_contributions_work_role_position");
+
+                    b.ToTable("work_contributions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_work_contributions_credited_as", "char_length(credited_as) BETWEEN 1 AND 300 AND credited_as !~ E'[\\r\\n]'");
+
+                            t.HasCheckConstraint("ck_work_contributions_position", "position BETWEEN 0 AND 15");
+
+                            t.HasCheckConstraint("ck_work_contributions_role", "role = 'Author'");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.WorkTitle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("language");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_key");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_titles");
+
+                    b.HasIndex("WorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_titles_original")
+                        .HasFilter("kind = 'Original'");
+
+                    b.HasIndex("WorkId", "Language")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_titles_preferred_language")
+                        .HasFilter("kind = 'Preferred'");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("WorkId", "Language"), false);
+
+                    b.HasIndex("WorkId", "ScopeKey")
+                        .HasDatabaseName("ix_work_titles_work_scope");
+
+                    b.HasIndex("WorkId", "Kind", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_titles_work_kind_position");
+
+                    b.ToTable("work_titles", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_work_titles_kind", "kind IN ('Preferred', 'Original', 'Alternative')");
+
+                            t.HasCheckConstraint("ck_work_titles_language", "language IS NULL OR (char_length(language) BETWEEN 1 AND 35 AND language ~ '^[a-z]{2,8}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$')");
+
+                            t.HasCheckConstraint("ck_work_titles_position", "position BETWEEN 0 AND 15");
+
+                            t.HasCheckConstraint("ck_work_titles_value", "char_length(value) BETWEEN 1 AND 500 AND value !~ E'[\\r\\n]'");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -372,6 +932,92 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CatalogEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_entry_id");
+
+                    b.Property<string>("CatalogFormat")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("catalog_format");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_account_id");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Medium")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("medium");
+
+                    b.Property<byte[]>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Active")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_copies");
+
+                    b.HasIndex("CreatedByAccountId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_copies_creator_request");
+
+                    b.HasIndex("CatalogEntryId", "LibraryId", "CatalogFormat")
+                        .HasDatabaseName("ix_copies_catalog_entry_library_format");
+
+                    b.HasIndex("LibraryId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_copies_library_created_id_desc");
+
+                    b.ToTable("copies", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_copies_catalog_format", "catalog_format IN ('Print', 'EBook', 'Audiobook')");
+
+                            t.HasCheckConstraint("ck_copies_fingerprint", "octet_length(request_fingerprint) = 32");
+
+                            t.HasCheckConstraint("ck_copies_format_medium", "(catalog_format = 'Print' AND medium = 'Physical') OR (catalog_format = 'EBook' AND medium = 'Digital') OR (catalog_format = 'Audiobook' AND medium IN ('Physical', 'Digital'))");
+
+                            t.HasCheckConstraint("ck_copies_medium", "medium IN ('Physical', 'Digital')");
+
+                            t.HasCheckConstraint("ck_copies_state", "state = 'Active'");
+
+                            t.HasCheckConstraint("ck_copies_timestamps", "created_at <= updated_at");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Library", b =>
                 {
                     b.Property<Guid>("Id")
@@ -460,6 +1106,130 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerLibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contributors_libraries_owner_library_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.ContributorName", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Contributor", null)
+                        .WithMany("Names")
+                        .HasForeignKey("ContributorId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contributor_names_contributors_contributor_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Edition", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerLibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_editions_libraries_owner_library_id");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Work", null)
+                        .WithMany()
+                        .HasForeignKey("WorkId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_editions_works_work_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.EditionContribution", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Contributor", null)
+                        .WithMany()
+                        .HasForeignKey("ContributorId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_edition_contributions_contributors_contributor_scope");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Edition", null)
+                        .WithMany()
+                        .HasForeignKey("EditionId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_edition_contributions_editions_edition_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.EditionIdentifier", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Edition", null)
+                        .WithMany()
+                        .HasForeignKey("EditionId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_edition_identifiers_editions_edition_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_editions_libraries_library_id");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Edition", null)
+                        .WithMany()
+                        .HasForeignKey("EditionId", "EditionScopeKey", "EditionFormat")
+                        .HasPrincipalKey("Id", "ScopeKey", "Format")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_editions_editions_edition_scope_format");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerLibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_works_libraries_owner_library_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.WorkContribution", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Contributor", null)
+                        .WithMany()
+                        .HasForeignKey("ContributorId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_contributions_contributors_contributor_scope");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Work", null)
+                        .WithMany()
+                        .HasForeignKey("WorkId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_contributions_works_work_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.WorkTitle", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Work", null)
+                        .WithMany("Titles")
+                        .HasForeignKey("WorkId", "ScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_titles_works_work_scope");
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>
                 {
                     b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
@@ -504,6 +1274,39 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasConstraintName("fk_web_sessions_accounts_account_id");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_copies_accounts_created_by_account_id");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_copies_libraries_library_id");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogEntryId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_copies_library_editions_catalog_entry_library");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogEntryId", "LibraryId", "CatalogFormat")
+                        .HasPrincipalKey("Id", "LibraryId", "EditionFormat")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_copies_library_editions_catalog_entry_library_format");
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembership", b =>
                 {
                     b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
@@ -512,6 +1315,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_library_memberships_libraries_library_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>
+                {
+                    b.Navigation("Names");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
+                {
+                    b.Navigation("Titles");
                 });
 #pragma warning restore 612, 618
         }

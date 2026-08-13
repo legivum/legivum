@@ -1,0 +1,88 @@
+namespace Legivum.Modules.Catalog.Domain;
+
+internal sealed class Edition
+{
+    private Edition()
+    {
+    }
+
+    internal Guid Id { get; private set; }
+    internal Guid WorkId { get; private set; }
+    internal CatalogScope Scope { get; private set; }
+    internal Guid? OwnerLibraryId { get; private set; }
+    internal Guid ScopeKey { get; private set; }
+    internal CatalogProvenance Provenance { get; private set; }
+    internal string PrintedTitle { get; private set; } = string.Empty;
+    internal string? Subtitle { get; private set; }
+    internal string? Language { get; private set; }
+    internal string? Publisher { get; private set; }
+    internal int? PublicationYear { get; private set; }
+    internal int? EditionNumber { get; private set; }
+    internal string? EditionStatement { get; private set; }
+    internal string Format { get; private set; } = string.Empty;
+    internal int? PageCount { get; private set; }
+    internal int? DurationSeconds { get; private set; }
+    internal DateTimeOffset CreatedAt { get; private set; }
+    internal DateTimeOffset UpdatedAt { get; private set; }
+
+    internal static Edition Create(
+        Guid workId,
+        CatalogOwnership ownership,
+        string printedTitle,
+        EditionFormat format,
+        int? pageCount,
+        int? durationSeconds,
+        DateTimeOffset now,
+        string? subtitle = null,
+        string? language = null,
+        string? publisher = null,
+        int? publicationYear = null,
+        int? editionNumber = null,
+        string? editionStatement = null)
+    {
+        ArgumentNullException.ThrowIfNull(ownership);
+        if (!Enum.IsDefined(format))
+        {
+            throw new ArgumentOutOfRangeException(nameof(format));
+        }
+        if (workId == Guid.Empty ||
+            pageCount is <= 0 or > 10_000_000 ||
+            durationSeconds is <= 0 or > 10_000_000 ||
+            publicationYear is <= 0 or > 9999 ||
+            editionNumber is <= 0 or > 1_000_000 ||
+            (format is not EditionFormat.Audiobook && durationSeconds is not null))
+        {
+            throw new ArgumentException("Edition values are invalid.");
+        }
+        CatalogGuard.Utc(now);
+
+        return new Edition
+        {
+            Id = Guid.CreateVersion7(),
+            WorkId = workId,
+            Scope = ownership.Scope,
+            OwnerLibraryId = ownership.OwnerLibraryId,
+            ScopeKey = ownership.ScopeKey,
+            Provenance = CatalogProvenance.Manual,
+            PrintedTitle = CatalogText.RequiredSingleLine(printedTitle, 500, nameof(printedTitle)),
+            Subtitle = CatalogText.OptionalSingleLine(subtitle, 500, nameof(subtitle)),
+            Language = CatalogLanguage.Canonicalize(language, nameof(language)),
+            Publisher = CatalogText.OptionalSingleLine(publisher, 300, nameof(publisher)),
+            PublicationYear = publicationYear,
+            EditionNumber = editionNumber,
+            EditionStatement = CatalogText.OptionalSingleLine(editionStatement, 120, nameof(editionStatement)),
+            Format = format.ToString(),
+            PageCount = pageCount,
+            DurationSeconds = durationSeconds,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
+}
+
+internal enum EditionFormat
+{
+    Print,
+    EBook,
+    Audiobook,
+}

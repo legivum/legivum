@@ -1,0 +1,278 @@
+using Legivum.Modules.Catalog.Domain;
+using Xunit;
+
+namespace Legivum.Catalog.UnitTests;
+
+public sealed class CatalogDomainTests
+{
+    [Fact]
+    public void LocalOwnership_UsesTheOwningLibraryAsItsDurableScopeKey()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(libraryId);
+
+        Assert.Equal(CatalogScope.Library, ownership.Scope);
+        Assert.Equal(libraryId, ownership.OwnerLibraryId);
+        Assert.Equal(libraryId, ownership.ScopeKey);
+    }
+
+    [Fact]
+    public void SharedOwnership_UsesTheReservedEmptyScopeKey()
+    {
+        CatalogOwnership ownership = CatalogOwnership.Shared;
+
+        Assert.Equal(CatalogScope.Shared, ownership.Scope);
+        Assert.Null(ownership.OwnerLibraryId);
+        Assert.Equal(Guid.Empty, ownership.ScopeKey);
+    }
+
+    [Fact]
+    public void WorkTitle_RejectsMultilineOrOversizedVisibleText()
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        var work = Work.Create(ownership, "Title", null, DateTimeOffset.UtcNow);
+
+        Assert.Throws<ArgumentException>(() => work.AddTitle(
+            WorkTitleKind.Preferred,
+            "line one\nline two",
+            null,
+            0));
+        Assert.Throws<ArgumentException>(() => work.AddTitle(
+            WorkTitleKind.Preferred,
+            new string('x', 501),
+            null,
+            0));
+    }
+
+    [Fact]
+    public void WorkTitle_CanonicalizesLanguageWithoutChangingVisibleText()
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        var work = Work.Create(ownership, "Başlık", "tr", DateTimeOffset.UtcNow);
+
+        WorkTitle title = work.AddTitle(
+            WorkTitleKind.Preferred,
+            "  İlyada  ",
+            "TR-latn-tr",
+            0);
+
+        Assert.Equal("İlyada", title.Value);
+        Assert.Equal("tr-Latn-TR", title.Language);
+    }
+
+    [Theory]
+    [InlineData("1n")]
+    [InlineData("en-abcdefghi")]
+    [InlineData("en--US")]
+    internal void WorkTitle_RejectsInvalidLanguageShape(string language)
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        var work = Work.Create(ownership, "Title", null, DateTimeOffset.UtcNow);
+
+        Assert.Throws<ArgumentException>(() => work.AddTitle(
+            WorkTitleKind.Preferred,
+            "Title",
+            language,
+            0));
+    }
+
+    [Fact]
+    public void Edition_EnforcesDurationBoundsAndCanonicalOptionalFields()
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        var work = Work.Create(ownership, "Title", null, DateTimeOffset.UtcNow);
+
+        Assert.Throws<ArgumentException>(() => Edition.Create(
+            work.Id,
+            ownership,
+            "Printed",
+            EditionFormat.Print,
+            120,
+            10,
+            DateTimeOffset.UtcNow));
+
+        Edition edition = Edition.Create(
+            work.Id,
+            ownership,
+            "Printed",
+            EditionFormat.Audiobook,
+            null,
+            3_600,
+            DateTimeOffset.UtcNow,
+            language: "EN-us",
+            publisher: "  Press  ");
+
+        Assert.Equal("en-US", edition.Language);
+        Assert.Equal("Press", edition.Publisher);
+    }
+
+    [Theory]
+    [InlineData("0-306-40615-2", "0306406152")]
+    [InlineData("978-0-306-40615-7", "9780306406157")]
+    internal void EditionIdentifier_CanonicalizesChecksumValidIsbn(
+        string input,
+        string expected)
+    {
+        EditionIdentifier identifier = EditionIdentifier.CreateIsbn(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            input);
+
+        Assert.Equal(expected, identifier.Value);
+    }
+
+    [Fact]
+    public void EditionIdentifier_RejectsChecksumValidNonBooklandIsbn13()
+    {
+        Assert.Throws<ArgumentException>(() => EditionIdentifier.CreateIsbn(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            "9770306406151"));
+    }
+
+    [Fact]
+    public void EditionIdentifier_RejectsInvalidChecksum()
+    {
+        Assert.Throws<ArgumentException>(() => EditionIdentifier.CreateIsbn(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            "9780306406158"));
+    }
+
+    [Theory]
+    [InlineData(" \n ")]
+    [InlineData("\t\r\t")]
+    [InlineData(" \0 ")]
+    internal void OptionalInputs_RejectControlCharactersBeforeWhitespaceCanonicalization(string value)
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        Work work = Work.Create(ownership, "Title", null, DateTimeOffset.UtcNow);
+
+        Assert.Throws<ArgumentException>(() => Edition.Create(
+            work.Id,
+            ownership,
+            "Printed",
+            EditionFormat.Print,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            subtitle: value));
+        Assert.Throws<ArgumentException>(() => work.AddTitle(
+            WorkTitleKind.Alternative,
+            "Other",
+            value,
+            1));
+    }
+
+    [Theory]
+    [InlineData("ZH-hans-cn", "zh-Hans-CN")]
+    [InlineData("ES-419", "es-419")]
+    internal void WorkTitle_AcceptsAndCanonicalizesStructurallyValidRfc5646Tags(
+        string input,
+        string expected)
+    {
+        Work work = Work.Create(
+            CatalogOwnership.ForLibrary(Guid.CreateVersion7()),
+            "Title",
+            input,
+            DateTimeOffset.UtcNow);
+
+        Assert.Equal(expected, Assert.Single(work.Titles).Language);
+    }
+
+    [Theory]
+    [InlineData("en-a")]
+    [InlineData("en-x")]
+    [InlineData("x")]
+    [InlineData("abcd-abc")]
+    [InlineData("en-GB-oed")]
+    [InlineData("zh-cmn-Hans-CN")]
+    [InlineData("sl-rozaj")]
+    [InlineData("en-a-myext")]
+    [InlineData("x-whatever")]
+    internal void WorkTitle_RejectsStructurallyInvalidRfc5646Tags(string input)
+    {
+        Assert.Throws<ArgumentException>(() => Work.Create(
+            CatalogOwnership.ForLibrary(Guid.CreateVersion7()),
+            "Title",
+            input,
+            DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void LibraryBinding_RejectsAnotherLibrarysLocalEdition()
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        var work = Work.Create(ownership, "Title", null, DateTimeOffset.UtcNow);
+        Edition edition = Edition.Create(
+            work.Id,
+            ownership,
+            "Printed",
+            EditionFormat.Print,
+            1,
+            null,
+            DateTimeOffset.UtcNow);
+
+        Assert.Throws<ArgumentException>(() => LibraryEditionBinding.Create(
+            Guid.CreateVersion7(),
+            edition,
+            DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void Work_CreateRequiresAndAtomicallyAddsAPreferredTitle()
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+
+        Assert.Throws<ArgumentException>(() => Work.Create(
+            ownership,
+            "   ",
+            null,
+            DateTimeOffset.UtcNow));
+
+        Work work = Work.Create(ownership, "  The Republic  ", "EN-us", DateTimeOffset.UtcNow);
+        WorkTitle preferred = Assert.Single(work.Titles);
+        Assert.Equal(WorkTitleKind.Preferred, preferred.Kind);
+        Assert.Equal("The Republic", preferred.Value);
+        Assert.Equal("en-US", preferred.Language);
+        Assert.Equal(CatalogProvenance.Manual, work.Provenance);
+    }
+
+    [Fact]
+    public void DomainFactories_RejectUndefinedEnumValues()
+    {
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(Guid.CreateVersion7());
+        Work work = Work.Create(ownership, "Title", null, DateTimeOffset.UtcNow);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => work.AddTitle(
+            (WorkTitleKind)999,
+            "Other",
+            null,
+            1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Edition.Create(
+            work.Id,
+            ownership,
+            "Printed",
+            (EditionFormat)999,
+            null,
+            null,
+            DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void DomainFactories_RejectMissingOwnershipAndHardcodeManualProvenance()
+    {
+        Assert.Throws<ArgumentNullException>(() => Work.Create(
+            null!,
+            "Title",
+            null,
+            DateTimeOffset.UtcNow));
+
+        Contributor contributor = Contributor.Create(
+            CatalogOwnership.ForLibrary(Guid.CreateVersion7()),
+            "Author",
+            DateTimeOffset.UtcNow);
+        Assert.Equal(CatalogProvenance.Manual, contributor.Provenance);
+    }
+}

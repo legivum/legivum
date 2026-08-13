@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 3;
+    private const int ExpectedMigrationCount = 4;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -42,6 +43,7 @@ public sealed class MigrationRunnerTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddCatalogModule();
         services.AddLibrariesModule();
 
         await using var provider = services.BuildServiceProvider();

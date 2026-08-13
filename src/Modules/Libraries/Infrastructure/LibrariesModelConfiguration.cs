@@ -5,10 +5,14 @@ namespace Legivum.Modules.Libraries.Infrastructure;
 
 internal sealed class LibrariesModelConfiguration : ILegivumModelConfiguration
 {
+    public int Order => 300;
+
     public void Configure(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.ApplyConfiguration(new LibraryConfiguration());
         modelBuilder.ApplyConfiguration(new LibraryMembershipConfiguration());
+        modelBuilder.ApplyConfiguration(new CopyConfiguration());
+        RelationalModelBridgeConfiguration.Configure(modelBuilder);
     }
 }

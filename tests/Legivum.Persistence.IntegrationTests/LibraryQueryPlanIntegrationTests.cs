@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Text.Json;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Contracts;
@@ -105,6 +106,7 @@ public sealed class LibraryQueryPlanIntegrationTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddCatalogModule();
         services.AddLibrariesModule();
         return services.BuildServiceProvider();
     }

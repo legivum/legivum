@@ -10,7 +10,9 @@ public sealed class LegivumDbContext(
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
-        foreach (ILegivumModelConfiguration configuration in modelConfigurations)
+        foreach (ILegivumModelConfiguration configuration in modelConfigurations
+            .OrderBy(configuration => configuration.Order)
+            .ThenBy(configuration => configuration.GetType().FullName, StringComparer.Ordinal))
         {
             configuration.Configure(modelBuilder);
         }

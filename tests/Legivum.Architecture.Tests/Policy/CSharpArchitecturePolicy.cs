@@ -8,8 +8,16 @@ public static class CSharpArchitecturePolicy
 {
     private const string CatalogCopyBridgePath =
         "src/Modules/Libraries/Infrastructure/RelationalModelBridgeConfiguration.cs";
-    private const string CatalogLibraryEditionBindingType =
-        "Legivum.Modules.Catalog.Domain.LibraryEditionBinding";
+    private static readonly BridgeRelationship[] ApprovedRelationalBridges =
+    [
+        new("Legivum.Modules.Catalog.Domain.Work", "Legivum.Modules.Libraries.Domain.Library", ["OwnerLibraryId"], [], "fk_works_libraries_owner_library_id"),
+        new("Legivum.Modules.Catalog.Domain.Contributor", "Legivum.Modules.Libraries.Domain.Library", ["OwnerLibraryId"], [], "fk_contributors_libraries_owner_library_id"),
+        new("Legivum.Modules.Catalog.Domain.Edition", "Legivum.Modules.Libraries.Domain.Library", ["OwnerLibraryId"], [], "fk_editions_libraries_owner_library_id"),
+        new("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", "Legivum.Modules.Libraries.Domain.Library", ["LibraryId"], [], "fk_library_editions_libraries_library_id"),
+        new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.IdentityAccess.Domain.Account", ["CreatedByAccountId"], [], "fk_copies_accounts_created_by_account_id"),
+        new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId"], ["Id", "LibraryId"], "fk_copies_library_editions_catalog_entry_library"),
+        new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId", "CatalogFormat"], ["Id", "LibraryId", "EditionFormat"], "fk_copies_library_editions_catalog_entry_library_format"),
+    ];
 
     private static readonly string[] DomainForbiddenNamespaces =
     [
@@ -162,7 +170,6 @@ public static class CSharpArchitecturePolicy
             {
                 continue;
             }
-
             AddOnce(
                 violations,
                 new ArchitectureViolation(
@@ -297,47 +304,199 @@ public static class CSharpArchitecturePolicy
         SyntaxNode root,
         ICollection<ArchitectureViolation> violations)
     {
+        var approvedStatements = new HashSet<ExpressionStatementSyntax>();
+        var matchedRelationships = new List<BridgeRelationship>();
+        bool isExactBridgePath = string.Equals(source.Path, CatalogCopyBridgePath, StringComparison.Ordinal);
         foreach (InvocationExpressionSyntax invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
-            string methodName = string.Empty;
-            if (invocation.Expression is MemberAccessExpressionSyntax memberAccess)
+            if (GetInvokedMethodName(invocation) is not ("Entity" or "HasOne"))
             {
-                methodName = memberAccess.Name.Identifier.ValueText;
+                continue;
             }
-            else if (invocation.Expression is IdentifierNameSyntax identifier)
+            ArgumentSyntax? firstArgument = invocation.ArgumentList.Arguments.FirstOrDefault();
+            if (firstArgument is null || firstArgument.Expression is LiteralExpressionSyntax or LambdaExpressionSyntax)
             {
-                methodName = identifier.Identifier.ValueText;
+                continue;
+            }
+            if (invocation.Expression is MemberAccessExpressionSyntax member && member.Name is GenericNameSyntax)
+            {
+                continue;
             }
 
-            if (methodName is "HasOne" or "HasMany" or "HasPrincipalKey" or "HasForeignKey" or "Entity")
+            AddOnce(
+                violations,
+                new ArchitectureViolation(
+                    RuleIds.CrossModuleRelationalBridge,
+                    source.Path,
+                    "String-metadata Entity/HasOne targets must use direct string literals."));
+        }
+        foreach (ExpressionStatementSyntax statement in root.DescendantNodes().OfType<ExpressionStatementSyntax>())
+        {
+            string[] crossModuleTypes = statement.DescendantNodes()
+                .OfType<LiteralExpressionSyntax>()
+                .Where(literal => literal.IsKind(SyntaxKind.StringLiteralExpression))
+                .Select(literal => literal.Token.ValueText)
+                .Where(value => value.StartsWith("Legivum.Modules.", StringComparison.Ordinal) &&
+                    !value.StartsWith($"Legivum.Modules.{module.Name}.", StringComparison.Ordinal))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (crossModuleTypes.Length == 0)
             {
-                foreach (ArgumentSyntax arg in invocation.ArgumentList.Arguments)
-                {
-                    if (arg.Expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression))
-                    {
-                        string value = literal.Token.ValueText;
-                        if (value.StartsWith("Legivum.Modules.", StringComparison.Ordinal) && !value.StartsWith($"Legivum.Modules.{module.Name}.", StringComparison.Ordinal))
-                        {
-                            bool isApprovedCatalogCopyBridge =
-                                string.Equals(source.Path, CatalogCopyBridgePath, StringComparison.Ordinal) &&
-                                string.Equals(value, CatalogLibraryEditionBindingType, StringComparison.Ordinal);
-                            if (isApprovedCatalogCopyBridge)
-                            {
-                                continue;
-                            }
+                continue;
+            }
 
-                            AddOnce(
-                                violations,
-                                new ArchitectureViolation(
-                                    RuleIds.CrossModuleRelationalBridge,
-                                    source.Path,
-                                    $"Cross-module relational bridges must be allowlisted in RelationalModelBridgeConfiguration.cs: {value}."));
-                        }
-                    }
-                }
+            BridgeRelationship? relationship = null;
+            bool approved = string.Equals(source.Path, CatalogCopyBridgePath, StringComparison.Ordinal) &&
+                TryReadBridgeRelationship(statement, out relationship) &&
+                ApprovedRelationalBridges.Any(candidate => BridgeRelationshipsEqual(candidate, relationship));
+            if (approved)
+            {
+                approvedStatements.Add(statement);
+                matchedRelationships.Add(relationship!);
+            }
+            else
+            {
+                AddOnce(
+                    violations,
+                    new ArchitectureViolation(
+                        RuleIds.CrossModuleRelationalBridge,
+                        source.Path,
+                        $"Cross-module relational bridge is not an exact approved relationship: {string.Join(", ", crossModuleTypes)}."));
+            }
+        }
+
+        foreach (LiteralExpressionSyntax literal in root.DescendantNodes().OfType<LiteralExpressionSyntax>())
+        {
+            if (!literal.IsKind(SyntaxKind.StringLiteralExpression))
+            {
+                continue;
+            }
+
+            string value = literal.Token.ValueText;
+            if (!value.StartsWith("Legivum.Modules.", StringComparison.Ordinal) ||
+                value.StartsWith($"Legivum.Modules.{module.Name}.", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            ExpressionStatementSyntax? containingStatement = literal.Ancestors().OfType<ExpressionStatementSyntax>().FirstOrDefault();
+            bool isRelationalArgument = literal.Ancestors()
+                .OfType<InvocationExpressionSyntax>()
+                .Any(invocation => GetInvokedMethodName(invocation) is
+                    "Entity" or "HasOne" or "HasMany" or "HasForeignKey" or "HasPrincipalKey");
+            bool isOutsideApprovedRelationship = isExactBridgePath
+                ? containingStatement is null || !approvedStatements.Contains(containingStatement)
+                : isRelationalArgument;
+            if (isOutsideApprovedRelationship)
+            {
+                AddOnce(
+                    violations,
+                    new ArchitectureViolation(
+                        RuleIds.CrossModuleRelationalBridge,
+                        source.Path,
+                        $"Cross-module relational type literal is outside an exact approved relationship: {value}."));
+            }
+        }
+
+
+        if (isExactBridgePath)
+        {
+            bool exactRelationshipSet = matchedRelationships.Count == ApprovedRelationalBridges.Length &&
+                ApprovedRelationalBridges.All(expected =>
+                    matchedRelationships.Count(actual => BridgeRelationshipsEqual(expected, actual)) == 1);
+            MethodDeclarationSyntax[] methods = root.DescendantNodes().OfType<MethodDeclarationSyntax>().ToArray();
+            bool exactMethod = methods.Length == 1 &&
+                methods[0].Identifier.ValueText == "Configure" &&
+                methods[0].ParameterList.Parameters.Count == 1 &&
+                methods[0].ParameterList.Parameters[0].Identifier.ValueText == "modelBuilder";
+            bool unsupportedSyntax = root.DescendantNodes().Any(node => node is
+                LocalDeclarationStatementSyntax or
+                InterpolatedStringExpressionSyntax or
+                LocalFunctionStatementSyntax) ||
+                root.DescendantNodes().OfType<BinaryExpressionSyntax>()
+                    .Any(binary => binary.IsKind(SyntaxKind.AddExpression));
+            bool exactStatements = root.DescendantNodes().OfType<ExpressionStatementSyntax>().All(statement =>
+                approvedStatements.Contains(statement) || IsExactNullGuard(statement));
+            if (!exactRelationshipSet || !exactMethod || unsupportedSyntax || !exactStatements)
+            {
+                AddOnce(
+                    violations,
+                    new ArchitectureViolation(
+                        RuleIds.CrossModuleRelationalBridge,
+                        source.Path,
+                        "The relational bridge file must contain only the exact approved relationship set and syntax."));
             }
         }
     }
+
+    private static bool IsExactNullGuard(ExpressionStatementSyntax statement) =>
+        string.Equals(
+            statement.Expression.WithoutTrivia().ToString(),
+            "ArgumentNullException.ThrowIfNull(modelBuilder)",
+            StringComparison.Ordinal);
+
+    private static bool TryReadBridgeRelationship(
+        ExpressionStatementSyntax statement,
+        out BridgeRelationship? relationship)
+    {
+        InvocationExpressionSyntax[] calls = statement.Expression
+            .DescendantNodesAndSelf()
+            .OfType<InvocationExpressionSyntax>()
+            .Reverse()
+            .ToArray();
+        string[] methods = calls.Select(GetInvokedMethodName).ToArray();
+        string[] expectedWithoutPrincipal = ["Entity", "HasOne", "WithMany", "HasForeignKey", "OnDelete", "HasConstraintName"];
+        string[] expectedWithPrincipal = ["Entity", "HasOne", "WithMany", "HasForeignKey", "HasPrincipalKey", "OnDelete", "HasConstraintName"];
+        bool hasPrincipal = methods.SequenceEqual(expectedWithPrincipal, StringComparer.Ordinal);
+        if (!hasPrincipal && !methods.SequenceEqual(expectedWithoutPrincipal, StringComparer.Ordinal))
+        {
+            relationship = null;
+            return false;
+        }
+
+        string[] entity = ReadStringArguments(calls[0]);
+        string[] principal = ReadStringArguments(calls[1]);
+        string[] foreignKeys = ReadStringArguments(calls[3]);
+        string[] principalKeys = hasPrincipal ? ReadStringArguments(calls[4]) : [];
+        string[] constraint = ReadStringArguments(calls[^1]);
+        if (entity.Length != 1 || principal.Length != 1 || foreignKeys.Length == 0 || constraint.Length != 1)
+        {
+            relationship = null;
+            return false;
+        }
+
+        relationship = new BridgeRelationship(
+            entity[0],
+            principal[0],
+            foreignKeys,
+            principalKeys,
+            constraint[0]);
+        return true;
+    }
+
+    private static string GetInvokedMethodName(InvocationExpressionSyntax invocation) =>
+        invocation.Expression switch
+        {
+            MemberAccessExpressionSyntax member => member.Name.Identifier.ValueText,
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            _ => string.Empty,
+        };
+
+    private static string[] ReadStringArguments(InvocationExpressionSyntax invocation) =>
+        invocation.ArgumentList.Arguments
+            .Select(argument => argument.Expression)
+            .OfType<LiteralExpressionSyntax>()
+            .Where(literal => literal.IsKind(SyntaxKind.StringLiteralExpression))
+            .Select(literal => literal.Token.ValueText)
+            .ToArray();
+
+    private static bool BridgeRelationshipsEqual(BridgeRelationship left, BridgeRelationship? right) =>
+        right is not null &&
+        string.Equals(left.DependentType, right.DependentType, StringComparison.Ordinal) &&
+        string.Equals(left.PrincipalType, right.PrincipalType, StringComparison.Ordinal) &&
+        left.ForeignKeys.SequenceEqual(right.ForeignKeys, StringComparer.Ordinal) &&
+        left.PrincipalKeys.SequenceEqual(right.PrincipalKeys, StringComparer.Ordinal) &&
+        string.Equals(left.ConstraintName, right.ConstraintName, StringComparison.Ordinal);
 
     private static IEnumerable<string> ReferencedNames(CompilationUnitSyntax root)
     {
@@ -361,7 +520,11 @@ public static class CSharpArchitecturePolicy
 
         foreach (MemberAccessExpressionSyntax memberAccess in root.DescendantNodes().OfType<MemberAccessExpressionSyntax>())
         {
-            yield return memberAccess.ToString();
+            if (!memberAccess.DescendantNodesAndSelf().OfType<LiteralExpressionSyntax>()
+                .Any(literal => literal.IsKind(SyntaxKind.StringLiteralExpression)))
+            {
+                yield return memberAccess.ToString();
+            }
         }
     }
 
@@ -395,4 +558,11 @@ public static class CSharpArchitecturePolicy
             return new ModuleLocation(parts[2], parts[3], parts.Length == 4);
         }
     }
+
+    private sealed record BridgeRelationship(
+        string DependentType,
+        string PrincipalType,
+        IReadOnlyList<string> ForeignKeys,
+        IReadOnlyList<string> PrincipalKeys,
+        string ConstraintName);
 }

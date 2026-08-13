@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Microsoft.AspNetCore.WebUtilities;
@@ -163,6 +164,7 @@ public sealed class SetupLinkManagementProcessTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddCatalogModule();
         services.AddLibrariesModule();
         return services.BuildServiceProvider();
     }

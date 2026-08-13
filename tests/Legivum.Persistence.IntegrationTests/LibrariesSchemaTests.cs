@@ -1,6 +1,7 @@
 using System.Globalization;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,7 @@ public sealed class LibrariesSchemaTests
         await MigrationRunner.RunAsync(services, timeout.Token);
 
         string[] tables = await ReadLibraryTablesAsync(connectionString, timeout.Token);
-        Assert.Equal(["libraries", "library_memberships"], tables);
+        Assert.Equal(["copies", "libraries", "library_memberships"], tables);
         Assert.Equal(
             2,
             await CountAsync(
@@ -175,7 +176,7 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("id", preservedAccountId)));
         Assert.Equal(
-            2,
+            3,
             (await ReadLibraryTablesAsync(connectionString, timeout.Token)).Length);
         Assert.Equal(
             4,
@@ -211,6 +212,7 @@ public sealed class LibrariesSchemaTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddCatalogModule();
         services.AddLibrariesModule();
         return services.BuildServiceProvider();
     }

@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
+using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.Libraries;
@@ -105,6 +106,7 @@ public sealed class IdentityAccessSchemaTests
         services.AddLogging();
         services.AddLegivumPersistence(configuration);
         services.AddIdentityAccessModule();
+        services.AddCatalogModule();
         services.AddLibrariesModule();
         return services.BuildServiceProvider();
     }
