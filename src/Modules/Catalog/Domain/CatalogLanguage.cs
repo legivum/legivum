@@ -1,4 +1,4 @@
-namespace Legivum.Modules.Catalog.Domain;
+namespace Legivum.Modules.Catalog;
 
 internal static class CatalogLanguage
 {

@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Catalog.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,6 +15,8 @@ public static class ModuleRegistration
             ServiceDescriptor.Singleton<
                 ILegivumModelConfiguration,
                 CatalogModelConfiguration>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ICatalogDraftWriter, CatalogDraftWriter>();
         return services;
     }
 

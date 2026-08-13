@@ -21,15 +21,10 @@ internal sealed class EditionIdentifier
             throw new ArgumentException("Edition identifier is invalid.");
         }
 
-        string value = isbn.Replace(" ", string.Empty, StringComparison.Ordinal)
-            .Replace("-", string.Empty, StringComparison.Ordinal)
-            .ToUpperInvariant();
-        EditionIdentifierType type = value.Length switch
-        {
-            10 when IsValidIsbn10(value) => EditionIdentifierType.Isbn10,
-            13 when IsValidIsbn13(value) => EditionIdentifierType.Isbn13,
-            _ => throw new ArgumentException("ISBN is invalid.", nameof(isbn)),
-        };
+        string value = CatalogIsbn.CanonicalizeRequired(isbn);
+        EditionIdentifierType type = value.Length == 10
+            ? EditionIdentifierType.Isbn10
+            : EditionIdentifierType.Isbn13;
 
         return new EditionIdentifier
         {
@@ -40,41 +35,20 @@ internal sealed class EditionIdentifier
         };
     }
 
-    private static bool IsValidIsbn10(string value)
+    internal static EditionIdentifier? CreateOptionalIsbn(
+        Guid editionId,
+        Guid scopeKey,
+        string? isbn)
     {
-        int total = 0;
-        for (int index = 0; index < value.Length; index++)
+        string? canonical = CatalogIsbn.CanonicalizeOptional(isbn);
+        if (canonical is null)
         {
-            int digit = index == 9 && value[index] == 'X'
-                ? 10
-                : value[index] is >= '0' and <= '9'
-                    ? value[index] - '0'
-                    : -1;
-            if (digit < 0)
-            {
-                return false;
-            }
-            total += (10 - index) * digit;
-        }
-        return total % 11 == 0;
-    }
-
-    private static bool IsValidIsbn13(string value)
-    {
-        if ((!value.StartsWith("978", StringComparison.Ordinal) &&
-             !value.StartsWith("979", StringComparison.Ordinal)) ||
-            value.Any(character => character is < '0' or > '9'))
-        {
-            return false;
+            return null;
         }
 
-        int total = 0;
-        for (int index = 0; index < 12; index++)
-        {
-            total += (value[index] - '0') * (index % 2 == 0 ? 1 : 3);
-        }
-        return (10 - total % 10) % 10 == value[12] - '0';
+        return CreateIsbn(editionId, scopeKey, canonical);
     }
+
 }
 
 internal enum EditionIdentifierType

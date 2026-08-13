@@ -60,6 +60,36 @@ internal sealed class Work
         titles.Add(title);
         return title;
     }
+
+    internal WorkTitle? AddOptionalOriginalTitle(
+        string? value,
+        string? language)
+    {
+        string? canonicalValue = CatalogText.OptionalSingleLine(
+            value,
+            500,
+            nameof(value));
+        string? canonicalLanguage = CatalogLanguage.Canonicalize(
+            language,
+            nameof(language));
+        if (canonicalValue is null)
+        {
+            if (canonicalLanguage is not null)
+            {
+                throw new ArgumentException(
+                    "Original title language requires an original title.",
+                    nameof(language));
+            }
+
+            return null;
+        }
+
+        return AddTitle(
+            WorkTitleKind.Original,
+            canonicalValue,
+            canonicalLanguage,
+            position: 0);
+    }
 }
 
 internal sealed class WorkTitle

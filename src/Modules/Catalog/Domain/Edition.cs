@@ -1,3 +1,5 @@
+using Legivum.Modules.Catalog.Contracts;
+
 namespace Legivum.Modules.Catalog.Domain;
 
 internal sealed class Edition
@@ -41,16 +43,13 @@ internal sealed class Edition
         string? editionStatement = null)
     {
         ArgumentNullException.ThrowIfNull(ownership);
-        if (!Enum.IsDefined(format))
-        {
-            throw new ArgumentOutOfRangeException(nameof(format));
-        }
-        if (workId == Guid.Empty ||
-            pageCount is <= 0 or > 10_000_000 ||
-            durationSeconds is <= 0 or > 10_000_000 ||
-            publicationYear is <= 0 or > 9999 ||
-            editionNumber is <= 0 or > 1_000_000 ||
-            (format is not EditionFormat.Audiobook && durationSeconds is not null))
+        CatalogEditionRules.Validate(
+            ToContractFormat(format),
+            pageCount,
+            durationSeconds,
+            publicationYear,
+            editionNumber);
+        if (workId == Guid.Empty)
         {
             throw new ArgumentException("Edition values are invalid.");
         }
@@ -78,6 +77,15 @@ internal sealed class Edition
             UpdatedAt = now,
         };
     }
+
+    private static CatalogEditionFormat ToContractFormat(EditionFormat format) =>
+        format switch
+        {
+            EditionFormat.Print => CatalogEditionFormat.Print,
+            EditionFormat.EBook => CatalogEditionFormat.EBook,
+            EditionFormat.Audiobook => CatalogEditionFormat.Audiobook,
+            _ => throw new ArgumentOutOfRangeException(nameof(format)),
+        };
 }
 
 internal enum EditionFormat

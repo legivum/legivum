@@ -13,24 +13,160 @@ public enum CatalogEditionFormat
     Audiobook = 3,
 }
 
-public sealed record ManualCatalogDraft(
-    Guid LibraryId,
-    string Title,
-    string? TitleLanguage,
-    string? OriginalTitle,
-    string? OriginalTitleLanguage,
-    string? Subtitle,
-    string? EditionLanguage,
-    string? Publisher,
-    int? PublicationYear,
-    int? EditionNumber,
-    string? EditionStatement,
-    string? Isbn,
-    int? PageCount,
-    int? DurationSeconds,
-    ImmutableArray<string> Authors,
-    ImmutableArray<string> Translators,
-    CatalogEditionFormat Format);
+public sealed class ManualCatalogDraft
+{
+    private ManualCatalogDraft(
+        Guid libraryId,
+        string title,
+        string? titleLanguage,
+        string? originalTitle,
+        string? originalTitleLanguage,
+        string? subtitle,
+        string? editionLanguage,
+        string? publisher,
+        int? publicationYear,
+        int? editionNumber,
+        string? editionStatement,
+        string? isbn,
+        int? pageCount,
+        int? durationSeconds,
+        ImmutableArray<string> authors,
+        ImmutableArray<string> translators,
+        CatalogEditionFormat format)
+    {
+        LibraryId = libraryId;
+        Title = title;
+        TitleLanguage = titleLanguage;
+        OriginalTitle = originalTitle;
+        OriginalTitleLanguage = originalTitleLanguage;
+        Subtitle = subtitle;
+        EditionLanguage = editionLanguage;
+        Publisher = publisher;
+        PublicationYear = publicationYear;
+        EditionNumber = editionNumber;
+        EditionStatement = editionStatement;
+        Isbn = isbn;
+        PageCount = pageCount;
+        DurationSeconds = durationSeconds;
+        Authors = authors;
+        Translators = translators;
+        Format = format;
+    }
+
+    public Guid LibraryId { get; }
+    public string Title { get; }
+    public string? TitleLanguage { get; }
+    public string? OriginalTitle { get; }
+    public string? OriginalTitleLanguage { get; }
+    public string? Subtitle { get; }
+    public string? EditionLanguage { get; }
+    public string? Publisher { get; }
+    public int? PublicationYear { get; }
+    public int? EditionNumber { get; }
+    public string? EditionStatement { get; }
+    public string? Isbn { get; }
+    public int? PageCount { get; }
+    public int? DurationSeconds { get; }
+    public ImmutableArray<string> Authors { get; }
+    public ImmutableArray<string> Translators { get; }
+    public CatalogEditionFormat Format { get; }
+
+    public static ManualCatalogDraft Create(
+        Guid libraryId,
+        string title,
+        string? titleLanguage,
+        string? originalTitle,
+        string? originalTitleLanguage,
+        string? subtitle,
+        string? editionLanguage,
+        string? publisher,
+        int? publicationYear,
+        int? editionNumber,
+        string? editionStatement,
+        string? isbn,
+        int? pageCount,
+        int? durationSeconds,
+        IEnumerable<string>? authors,
+        IEnumerable<string>? translators,
+        CatalogEditionFormat format)
+    {
+        if (libraryId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "Catalog owner library is invalid.",
+                nameof(libraryId));
+        }
+        CatalogEditionRules.Validate(
+            format,
+            pageCount,
+            durationSeconds,
+            publicationYear,
+            editionNumber);
+
+        string canonicalTitle = CatalogText.RequiredSingleLine(
+            title,
+            500,
+            nameof(title));
+        string? canonicalOriginalTitle = CatalogText.OptionalSingleLine(
+            originalTitle,
+            500,
+            nameof(originalTitle));
+        string? canonicalOriginalTitleLanguage = CatalogLanguage.Canonicalize(
+            originalTitleLanguage,
+            nameof(originalTitleLanguage));
+        if (canonicalOriginalTitle is null && canonicalOriginalTitleLanguage is not null)
+        {
+            throw new ArgumentException(
+                "Original title language requires an original title.",
+                nameof(originalTitleLanguage));
+        }
+
+        return new ManualCatalogDraft(
+            libraryId,
+            canonicalTitle,
+            CatalogLanguage.Canonicalize(titleLanguage, nameof(titleLanguage)),
+            canonicalOriginalTitle,
+            canonicalOriginalTitleLanguage,
+            CatalogText.OptionalSingleLine(subtitle, 500, nameof(subtitle)),
+            CatalogLanguage.Canonicalize(editionLanguage, nameof(editionLanguage)),
+            CatalogText.OptionalSingleLine(publisher, 300, nameof(publisher)),
+            publicationYear,
+            editionNumber,
+            CatalogText.OptionalSingleLine(
+                editionStatement,
+                120,
+                nameof(editionStatement)),
+            CatalogIsbn.CanonicalizeOptional(isbn),
+            pageCount,
+            durationSeconds,
+            CanonicalizeContributors(authors, nameof(authors)),
+            CanonicalizeContributors(translators, nameof(translators)),
+            format);
+    }
+
+    private static ImmutableArray<string> CanonicalizeContributors(
+        IEnumerable<string>? values,
+        string parameterName)
+    {
+        if (values is null)
+        {
+            return [];
+        }
+
+        var result = ImmutableArray.CreateBuilder<string>();
+        foreach (string value in values)
+        {
+            if (result.Count == 16)
+            {
+                throw new ArgumentException(
+                    "Catalog contributor collection is invalid.",
+                    parameterName);
+            }
+            result.Add(CatalogText.RequiredSingleLine(value, 300, parameterName));
+        }
+        return result.ToImmutable();
+    }
+}
 
 public sealed record CatalogDraftReference(
     CatalogLibraryEditionId CatalogEntryId,

@@ -1,0 +1,171 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text;
+using Legivum.Modules.Catalog.Contracts;
+using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Domain;
+
+namespace Legivum.Modules.Libraries.Features.Books;
+
+internal sealed record ManualBookDraft(
+    ManualCatalogDraft CatalogDraft,
+    CopyMedium Medium,
+    byte[] Fingerprint)
+{
+    internal static ManualBookDraft Create(Guid libraryId, AddBookRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        CatalogEditionFormat format = ParseFormat(request.Format);
+        CopyMedium medium = ParseMedium(request.CopyMedium);
+        ManualCatalogDraft catalogDraft = ManualCatalogDraft.Create(
+            libraryId,
+            request.Title,
+            request.TitleLanguage,
+            request.OriginalTitle,
+            request.OriginalTitleLanguage,
+            request.Subtitle,
+            request.EditionLanguage,
+            request.Publisher,
+            request.PublicationYear,
+            request.EditionNumber,
+            request.EditionStatement,
+            request.Isbn,
+            request.PageCount,
+            request.DurationSeconds,
+            request.Authors,
+            request.Translators,
+            format);
+
+        ValidateFormatMedium(format, medium);
+        return new ManualBookDraft(
+            catalogDraft,
+            medium,
+            BookRequestFingerprint.Compute(catalogDraft, medium));
+    }
+
+    private static CatalogEditionFormat ParseFormat(string? value) => value switch
+    {
+        nameof(CatalogEditionFormat.Print) => CatalogEditionFormat.Print,
+        nameof(CatalogEditionFormat.EBook) => CatalogEditionFormat.EBook,
+        nameof(CatalogEditionFormat.Audiobook) => CatalogEditionFormat.Audiobook,
+        _ => throw new ArgumentException("Book format is invalid.", nameof(value)),
+    };
+
+    private static CopyMedium ParseMedium(string? value) => value switch
+    {
+        nameof(CopyMedium.Physical) => CopyMedium.Physical,
+        nameof(CopyMedium.Digital) => CopyMedium.Digital,
+        _ => throw new ArgumentException("Copy medium is invalid.", nameof(value)),
+    };
+
+    private static void ValidateFormatMedium(
+        CatalogEditionFormat format,
+        CopyMedium medium)
+    {
+        bool valid = format switch
+        {
+            CatalogEditionFormat.Print => medium == CopyMedium.Physical,
+            CatalogEditionFormat.EBook => medium == CopyMedium.Digital,
+            CatalogEditionFormat.Audiobook =>
+                medium is CopyMedium.Physical or CopyMedium.Digital,
+            _ => false,
+        };
+        if (!valid)
+        {
+            throw new ArgumentException("Book format and copy medium are incompatible.");
+        }
+    }
+}
+
+internal static class BookRequestFingerprint
+{
+    private const byte Version = 1;
+
+    internal static byte[] Compute(ManualCatalogDraft draft, CopyMedium medium)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var writer = new ArrayBufferWriter<byte>();
+        WriteByte(writer, Version);
+        WriteGuid(writer, draft.LibraryId);
+        WriteString(writer, draft.Title);
+        WriteString(writer, draft.TitleLanguage);
+        WriteString(writer, draft.OriginalTitle);
+        WriteString(writer, draft.OriginalTitleLanguage);
+        WriteString(writer, draft.Subtitle);
+        WriteString(writer, draft.EditionLanguage);
+        WriteString(writer, draft.Publisher);
+        WriteNullableInt32(writer, draft.PublicationYear);
+        WriteNullableInt32(writer, draft.EditionNumber);
+        WriteString(writer, draft.EditionStatement);
+        WriteString(writer, draft.Isbn);
+        WriteNullableInt32(writer, draft.PageCount);
+        WriteNullableInt32(writer, draft.DurationSeconds);
+        WriteStrings(writer, draft.Authors);
+        WriteStrings(writer, draft.Translators);
+        WriteInt32(writer, (int)draft.Format);
+        WriteInt32(writer, (int)medium);
+        return SHA256.HashData(writer.WrittenSpan);
+    }
+
+    private static void WriteStrings(
+        ArrayBufferWriter<byte> writer,
+        ImmutableArray<string> values)
+    {
+        WriteInt32(writer, values.Length);
+        foreach (string value in values)
+        {
+            WriteString(writer, value);
+        }
+    }
+
+    private static void WriteString(ArrayBufferWriter<byte> writer, string? value)
+    {
+        if (value is null)
+        {
+            WriteInt32(writer, -1);
+            return;
+        }
+
+        int byteCount = Encoding.UTF8.GetByteCount(value);
+        WriteInt32(writer, byteCount);
+        Span<byte> destination = writer.GetSpan(byteCount)[..byteCount];
+        Encoding.UTF8.GetBytes(value, destination);
+        writer.Advance(byteCount);
+    }
+
+    private static void WriteNullableInt32(ArrayBufferWriter<byte> writer, int? value)
+    {
+        WriteByte(writer, value.HasValue ? (byte)1 : (byte)0);
+        if (value.HasValue)
+        {
+            WriteInt32(writer, value.Value);
+        }
+    }
+
+    private static void WriteGuid(ArrayBufferWriter<byte> writer, Guid value)
+    {
+        Span<byte> destination = writer.GetSpan(16)[..16];
+        if (!value.TryWriteBytes(destination, bigEndian: true, out int bytesWritten) ||
+            bytesWritten != 16)
+        {
+            throw new InvalidOperationException("The request identity could not be encoded.");
+        }
+        writer.Advance(16);
+    }
+
+    private static void WriteInt32(ArrayBufferWriter<byte> writer, int value)
+    {
+        Span<byte> destination = writer.GetSpan(sizeof(int))[..sizeof(int)];
+        BinaryPrimitives.WriteInt32BigEndian(destination, value);
+        writer.Advance(sizeof(int));
+    }
+
+    private static void WriteByte(ArrayBufferWriter<byte> writer, byte value)
+    {
+        Span<byte> destination = writer.GetSpan(1);
+        destination[0] = value;
+        writer.Advance(1);
+    }
+}
