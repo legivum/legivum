@@ -143,6 +143,27 @@ public sealed class LibraryBookCreationIntegrationTests(
                 otherLibraryId,
                 timeout.Token));
 
+        using HttpResponseMessage minimumBody = await SendAddAsync(
+            client,
+            otherLibraryId,
+            cookie,
+            csrf,
+            Guid.NewGuid(),
+            new
+            {
+                title = "Minimum book",
+                format = "Print",
+                copyMedium = "Physical",
+            },
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.Created, minimumBody.StatusCode);
+        Assert.Equal(
+            new GraphCounts(1, 1, 1, 0, 0, 0, 0, 1, 1),
+            await ReadGraphCountsAsync(
+                factory.ConnectionString,
+                otherLibraryId,
+                timeout.Token));
+
         using HttpResponseMessage invalid = await SendAddAsync(
             client,
             libraryId,

@@ -160,6 +160,15 @@ function AddBookForm({
 }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
+  const [titleLanguage, setTitleLanguage] = useState("");
+  const [originalTitle, setOriginalTitle] = useState("");
+  const [originalTitleLanguage, setOriginalTitleLanguage] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [editionLanguage, setEditionLanguage] = useState("");
+  const [publisher, setPublisher] = useState("");
+  const [editionNumber, setEditionNumber] = useState("");
+  const [editionStatement, setEditionStatement] = useState("");
+  const [durationSeconds, setDurationSeconds] = useState("");
   const [authors, setAuthors] = useState("");
   const [translators, setTranslators] = useState("");
   const [isbn, setIsbn] = useState("");
@@ -195,12 +204,39 @@ function AddBookForm({
     const canonicalIsbn = isbn.trim();
     const year = parseBoundedInteger(publicationYear, 9_999);
     const pages = parseBoundedInteger(pageCount, 10_000_000);
+    const edition = parseBoundedInteger(editionNumber, 1_000_000);
+    const duration = parseBoundedInteger(durationSeconds, 10_000_000);
+    const canonicalTitleLanguage = optionalLanguage(titleLanguage);
+    const canonicalOriginalTitle = optionalText(originalTitle);
+    const canonicalOriginalTitleLanguage = optionalLanguage(
+      originalTitleLanguage,
+    );
+    const canonicalSubtitle = optionalText(subtitle);
+    const canonicalEditionLanguage = optionalLanguage(editionLanguage);
+    const canonicalPublisher = optionalText(publisher);
+    const canonicalEditionStatement = optionalText(editionStatement);
     const contributorsAreInvalid =
       !contributorsAreValid(canonicalAuthors) ||
       !contributorsAreValid(canonicalTranslators);
     if (
       year === undefined ||
       pages === undefined ||
+      edition === undefined ||
+      duration === undefined ||
+      canonicalTitleLanguage === undefined ||
+      canonicalOriginalTitle === undefined ||
+      canonicalOriginalTitleLanguage === undefined ||
+      canonicalSubtitle === undefined ||
+      canonicalEditionLanguage === undefined ||
+      canonicalPublisher === undefined ||
+      canonicalEditionStatement === undefined ||
+      (canonicalOriginalTitle === null &&
+        canonicalOriginalTitleLanguage !== null) ||
+      (format !== "Audiobook" && duration !== null) ||
+      !optionalTextWithin(canonicalOriginalTitle, 500) ||
+      !optionalTextWithin(canonicalSubtitle, 500) ||
+      !optionalTextWithin(canonicalPublisher, 300) ||
+      !optionalTextWithin(canonicalEditionStatement, 120) ||
       contributorsAreInvalid ||
       /[\r\n\0]/u.test(canonicalIsbn)
     ) {
@@ -211,18 +247,18 @@ function AddBookForm({
     }
     const body: AddBookRequest = {
       title: canonicalTitle,
-      titleLanguage: null,
-      originalTitle: null,
-      originalTitleLanguage: null,
-      subtitle: null,
-      editionLanguage: null,
-      publisher: null,
+      titleLanguage: canonicalTitleLanguage,
+      originalTitle: canonicalOriginalTitle,
+      originalTitleLanguage: canonicalOriginalTitleLanguage,
+      subtitle: canonicalSubtitle,
+      editionLanguage: canonicalEditionLanguage,
+      publisher: canonicalPublisher,
       publicationYear: year,
-      editionNumber: null,
-      editionStatement: null,
+      editionNumber: edition,
+      editionStatement: canonicalEditionStatement,
       isbn: canonicalIsbn || null,
       pageCount: pages,
-      durationSeconds: null,
+      durationSeconds: format === "Audiobook" ? duration : null,
       authors: canonicalAuthors.length === 0 ? null : canonicalAuthors,
       translators:
         canonicalTranslators.length === 0 ? null : canonicalTranslators,
@@ -243,6 +279,15 @@ function AddBookForm({
     if (outcome.kind === "created") {
       retryable.current = null;
       setTitle("");
+      setTitleLanguage("");
+      setOriginalTitle("");
+      setOriginalTitleLanguage("");
+      setSubtitle("");
+      setEditionLanguage("");
+      setPublisher("");
+      setEditionNumber("");
+      setEditionStatement("");
+      setDurationSeconds("");
       setAuthors("");
       setTranslators("");
       setIsbn("");
@@ -406,6 +451,7 @@ function AddBookForm({
               setFormat(value);
               if (value === "Print") setMedium("Physical");
               if (value === "EBook") setMedium("Digital");
+              if (value !== "Audiobook") setDurationSeconds("");
             }}
             className={inputClass}
           >
@@ -431,6 +477,88 @@ function AddBookForm({
         </label>
       </div>
 
+      <details className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
+        <summary className="min-h-11 cursor-pointer content-center rounded-md text-sm font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+          {t("books.add.moreDetails")}
+        </summary>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          {t("books.add.moreDetailsDescription")}
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <OptionalInput
+            id="book-title-language"
+            label={t("books.add.titleLanguageLabel")}
+            value={titleLanguage}
+            onChange={setTitleLanguage}
+            inputClass={inputClass}
+          />
+          <OptionalInput
+            id="book-subtitle"
+            label={t("books.add.subtitleLabel")}
+            value={subtitle}
+            onChange={setSubtitle}
+            inputClass={inputClass}
+          />
+          <OptionalInput
+            id="book-original-title"
+            label={t("books.add.originalTitleLabel")}
+            value={originalTitle}
+            onChange={setOriginalTitle}
+            inputClass={inputClass}
+          />
+          <OptionalInput
+            id="book-original-title-language"
+            label={t("books.add.originalTitleLanguageLabel")}
+            value={originalTitleLanguage}
+            onChange={setOriginalTitleLanguage}
+            inputClass={inputClass}
+          />
+          <OptionalInput
+            id="book-edition-language"
+            label={t("books.add.editionLanguageLabel")}
+            value={editionLanguage}
+            onChange={setEditionLanguage}
+            inputClass={inputClass}
+          />
+          <OptionalInput
+            id="book-publisher"
+            label={t("books.add.publisherLabel")}
+            value={publisher}
+            onChange={setPublisher}
+            inputClass={inputClass}
+          />
+          <OptionalInput
+            id="book-edition-number"
+            label={t("books.add.editionNumberLabel")}
+            value={editionNumber}
+            onChange={setEditionNumber}
+            inputClass={inputClass}
+            type="number"
+            min={1}
+            max={1_000_000}
+          />
+          <OptionalInput
+            id="book-edition-statement"
+            label={t("books.add.editionStatementLabel")}
+            value={editionStatement}
+            onChange={setEditionStatement}
+            inputClass={inputClass}
+          />
+          {format === "Audiobook" ? (
+            <OptionalInput
+              id="book-duration"
+              label={t("books.add.durationLabel")}
+              value={durationSeconds}
+              onChange={setDurationSeconds}
+              inputClass={inputClass}
+              type="number"
+              min={1}
+              max={10_000_000}
+            />
+          ) : null}
+        </div>
+      </details>
+
       {detailsError === null ? null : (
         <p role="alert" className="mt-4 text-sm font-semibold text-ink">
           {detailsError}
@@ -451,6 +579,44 @@ function AddBookForm({
         </p>
       )}
     </form>
+  );
+}
+
+function OptionalInput({
+  id,
+  label,
+  value,
+  onChange,
+  inputClass,
+  type = "text",
+  min,
+  max,
+}: Readonly<{
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  inputClass: string;
+  type?: "text" | "number";
+  min?: number;
+  max?: number;
+}>) {
+  return (
+    <label className="text-sm font-semibold" htmlFor={id}>
+      {label}
+      <input
+        id={id}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        type={type}
+        {...(min === undefined ? {} : { min })}
+        {...(max === undefined ? {} : { max })}
+        autoComplete="off"
+        className={inputClass}
+      />
+    </label>
   );
 }
 
@@ -479,6 +645,49 @@ function parseBoundedInteger(
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= maximum
     ? parsed
     : undefined;
+}
+
+function optionalText(value: string): string | null | undefined {
+  if (/[\r\n\0]/u.test(value)) return undefined;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+function optionalTextWithin(
+  value: string | null | undefined,
+  maximum: number,
+): boolean {
+  return (
+    value !== undefined &&
+    (value === null || Array.from(value).length <= maximum)
+  );
+}
+
+function optionalLanguage(value: string): string | null | undefined {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > 35 || /[\r\n\0]/u.test(trimmed)) return undefined;
+  const parts = trimmed.split("-");
+  if (
+    parts.length < 1 ||
+    parts.length > 3 ||
+    !languagePartMatches(parts[0], /^[A-Za-z]{2,8}$/u)
+  ) {
+    return undefined;
+  }
+  let index = 1;
+  if (languagePartMatches(parts[index], /^[A-Za-z]{4}$/u)) index += 1;
+  if (languagePartMatches(parts[index], /^(?:[A-Za-z]{2}|[0-9]{3})$/u))
+    index += 1;
+  if (index !== parts.length) return undefined;
+  return trimmed;
+}
+
+function languagePartMatches(
+  value: string | undefined,
+  pattern: RegExp,
+): boolean {
+  return value !== undefined && pattern.test(value);
 }
 
 function BooksPending() {

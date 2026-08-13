@@ -2,22 +2,22 @@ namespace Legivum.Modules.Libraries.Contracts;
 
 public sealed record AddBookRequest(
     string Title,
-    string? TitleLanguage,
-    string? OriginalTitle,
-    string? OriginalTitleLanguage,
-    string? Subtitle,
-    string? EditionLanguage,
-    string? Publisher,
-    int? PublicationYear,
-    int? EditionNumber,
-    string? EditionStatement,
-    string? Isbn,
-    int? PageCount,
-    int? DurationSeconds,
-    IReadOnlyList<string>? Authors,
-    IReadOnlyList<string>? Translators,
     string Format,
-    string CopyMedium);
+    string CopyMedium,
+    string? TitleLanguage = null,
+    string? OriginalTitle = null,
+    string? OriginalTitleLanguage = null,
+    string? Subtitle = null,
+    string? EditionLanguage = null,
+    string? Publisher = null,
+    int? PublicationYear = null,
+    int? EditionNumber = null,
+    string? EditionStatement = null,
+    string? Isbn = null,
+    int? PageCount = null,
+    int? DurationSeconds = null,
+    IReadOnlyList<string>? Authors = null,
+    IReadOnlyList<string>? Translators = null);
 
 public sealed record BookCopyResponse(
     Guid Id,

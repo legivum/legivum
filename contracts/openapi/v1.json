@@ -643,30 +643,20 @@
   "components": {
     "schemas": {
       "AddBookRequest": {
-        "required": [
-          "title",
-          "titleLanguage",
-          "originalTitle",
-          "originalTitleLanguage",
-          "subtitle",
-          "editionLanguage",
-          "publisher",
-          "publicationYear",
-          "editionNumber",
-          "editionStatement",
-          "isbn",
-          "pageCount",
-          "durationSeconds",
-          "authors",
-          "translators",
-          "format",
-          "copyMedium"
-        ],
+        "required": ["title", "format", "copyMedium"],
         "type": "object",
         "properties": {
           "title": {
             "maxLength": 500,
             "minLength": 1,
+            "type": "string"
+          },
+          "format": {
+            "enum": ["Print", "EBook", "Audiobook"],
+            "type": "string"
+          },
+          "copyMedium": {
+            "enum": ["Physical", "Digital"],
             "type": "string"
           },
           "titleLanguage": {
@@ -732,6 +722,8 @@
             "maxItems": 16,
             "type": ["null", "array"],
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -739,16 +731,10 @@
             "maxItems": 16,
             "type": ["null", "array"],
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             }
-          },
-          "format": {
-            "enum": ["Print", "EBook", "Audiobook"],
-            "type": "string"
-          },
-          "copyMedium": {
-            "enum": ["Physical", "Digital"],
-            "type": "string"
           }
         }
       },

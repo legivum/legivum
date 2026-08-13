@@ -210,9 +210,7 @@ public sealed class ApiContractIntegrationTests(
             .EnumerateArray()
             .Select(element => Assert.IsType<string>(element.GetString()))
             .ToArray();
-        Assert.Contains("title", requiredBookProperties);
-        Assert.Contains("format", requiredBookProperties);
-        Assert.Contains("copyMedium", requiredBookProperties);
+        Assert.Equal(["title", "format", "copyMedium"], requiredBookProperties);
         AssertStringBounds(schemas, "AddBookRequest", "title", 1, 500);
         Assert.Equal(
             16,
@@ -222,6 +220,8 @@ public sealed class ApiContractIntegrationTests(
             16,
             addBookRequest.GetProperty("properties").GetProperty("translators")
                 .GetProperty("maxItems").GetInt32());
+        AssertContributorItemBounds(addBookRequest, "authors");
+        AssertContributorItemBounds(addBookRequest, "translators");
         AssertNumericBounds(addBookRequest, "publicationYear", 1, 9_999);
         AssertNumericBounds(addBookRequest, "editionNumber", 1, 1_000_000);
         AssertNumericBounds(addBookRequest, "pageCount", 1, 10_000_000);
@@ -291,6 +291,18 @@ public sealed class ApiContractIntegrationTests(
             .Select(element => Assert.IsType<string>(element.GetString()))
             .ToArray();
         Assert.Equal(expected, actual);
+    }
+
+    private static void AssertContributorItemBounds(
+        JsonElement schema,
+        string propertyName)
+    {
+        JsonElement items = schema
+            .GetProperty("properties")
+            .GetProperty(propertyName)
+            .GetProperty("items");
+        Assert.Equal(1, items.GetProperty("minLength").GetInt32());
+        Assert.Equal(300, items.GetProperty("maxLength").GetInt32());
     }
 
     [Fact]

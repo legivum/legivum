@@ -407,4 +407,186 @@ describe("library books", () => {
     expect(title).toHaveAttribute("aria-invalid", "true");
     expect(createCalls).toBe(0);
   });
+
+  it("submits and resets progressive edition details", async () => {
+    let sentBody: unknown;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
+        sentBody = await request.clone().json();
+        return HttpResponse.json(
+          {
+            id: book.id,
+            libraryId: library.id,
+            catalogEntryId: book.catalogEntryId,
+            format: "Audiobook",
+            medium: "Digital",
+            state: "Active",
+            createdAt: book.createdAt,
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await userEvent.type(screen.getByLabelText("Title"), "Poetics");
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "Audiobook");
+    await userEvent.selectOptions(screen.getByLabelText("Medium"), "Digital");
+    await userEvent.click(screen.getByText("More edition details"));
+    await userEvent.type(
+      screen.getByLabelText("Title language (optional)"),
+      "tr",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Original title (optional)"),
+      "Περὶ ποιητικῆς",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Original title language (optional)"),
+      "grc",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Subtitle (optional)"),
+      "A new translation",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Edition language (optional)"),
+      "en-GB",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Publisher (optional)"),
+      "Legivum Press",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Edition number (optional)"),
+      "2",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Edition statement (optional)"),
+      "Second edition",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Duration in seconds (optional)"),
+      "7200",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+
+    expect(await screen.findByText("Book added.")).toBeVisible();
+    expect(sentBody).toMatchObject({
+      title: "Poetics",
+      titleLanguage: "tr",
+      originalTitle: "Περὶ ποιητικῆς",
+      originalTitleLanguage: "grc",
+      subtitle: "A new translation",
+      editionLanguage: "en-GB",
+      publisher: "Legivum Press",
+      editionNumber: 2,
+      editionStatement: "Second edition",
+      durationSeconds: 7200,
+      format: "Audiobook",
+      copyMedium: "Digital",
+    });
+    expect(screen.getByLabelText("Original title (optional)")).toHaveValue("");
+    expect(screen.getByLabelText("Edition number (optional)")).toHaveValue(
+      null,
+    );
+    expect(screen.getByLabelText("Duration in seconds (optional)")).toHaveValue(
+      null,
+    );
+  });
+
+  it("rejects invalid language, original-title dependency, and numeric details locally", async () => {
+    let createCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books", () => {
+        createCalls += 1;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await userEvent.type(screen.getByLabelText("Title"), "Poetics");
+    await userEvent.click(screen.getByText("More edition details"));
+    await userEvent.type(
+      screen.getByLabelText("Original title language (optional)"),
+      "grc",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    expect(await screen.findByText(/valid whole numbers/i)).toBeVisible();
+    expect(createCalls).toBe(0);
+
+    await userEvent.type(
+      screen.getByLabelText("Original title (optional)"),
+      "Poetica",
+    );
+    await userEvent.clear(
+      screen.getByLabelText("Original title language (optional)"),
+    );
+    await userEvent.type(
+      screen.getByLabelText("Original title language (optional)"),
+      "bad_tag",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Edition number (optional)"),
+      "1.5",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    expect(createCalls).toBe(0);
+  });
+
+  it("reuses a key for a network retry and rotates it when input changes", async () => {
+    const keys: string[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books", ({ request }) => {
+        keys.push(request.headers.get("idempotency-key") ?? "");
+        return HttpResponse.json({}, { status: 503 });
+      }),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    const title = screen.getByLabelText("Title");
+    await userEvent.type(title, "Poetics");
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await screen.findByText("The book could not be added. Try again.");
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.type(title, " revised");
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it("shows conflict and forbidden create outcomes", async () => {
+    let status = 409;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({}, { status }),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await userEvent.type(screen.getByLabelText("Title"), "Poetics");
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    expect(await screen.findByText(/retry conflicted/i)).toBeVisible();
+    status = 403;
+    await userEvent.type(screen.getByLabelText("Title"), " revised");
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    expect(await screen.findByText(/role cannot add books/i)).toBeVisible();
+  });
 });

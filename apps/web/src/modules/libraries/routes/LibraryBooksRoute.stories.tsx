@@ -8,7 +8,8 @@ import { createLegivumApiClient } from "../../../shared/api/apiClient";
 import { createAppI18n } from "../../../shared/i18n/i18n";
 import { AuthenticatedLibraryBooks } from "./LibraryBooksRoute";
 
-type StoryState = "empty" | "populated" | "error" | "forbidden";
+type StoryState =
+  "empty" | "populated" | "error" | "forbidden" | "create-error";
 type StoryLanguage = "en" | "tr";
 type StoryTheme = "light" | "dark";
 type StoryProps = Readonly<{
@@ -68,6 +69,14 @@ function createStoryFetch(state: StoryState): typeof globalThis.fetch {
           items: state === "populated" ? [book] : [],
           nextCursor: null,
         }),
+      );
+    }
+    if (state === "create-error") {
+      return Promise.resolve(
+        Response.json(
+          { status: 503, code: "legivum.unavailable", traceId: "story" },
+          { status: 503 },
+        ),
       );
     }
     return Promise.resolve(
@@ -163,6 +172,31 @@ export const Validation: Story = {
     await canvas.findByRole("heading", { name: "No books here yet" });
     await userEvent.click(canvas.getByRole("button", { name: "Add book" }));
     await expect(canvas.getByLabelText("Title")).toHaveFocus();
+  },
+};
+
+export const ProgressiveDetails: Story = {
+  play: async ({ canvas }) => {
+    await canvas.findByRole("heading", { name: "No books here yet" });
+    await userEvent.click(canvas.getByText("More edition details"));
+    await expect(
+      canvas.getByLabelText("Original title (optional)"),
+    ).toBeVisible();
+    await expect(
+      canvas.getByLabelText("Edition number (optional)"),
+    ).toBeVisible();
+  },
+};
+
+export const RetryableCreateError: Story = {
+  args: { state: "create-error" },
+  play: async ({ canvas }) => {
+    await canvas.findByRole("heading", { name: "No books here yet" });
+    await userEvent.type(canvas.getByLabelText("Title"), "Poetics");
+    await userEvent.click(canvas.getByRole("button", { name: "Add book" }));
+    await expect(
+      canvas.getByText("The book could not be added. Try again."),
+    ).toBeVisible();
   },
 };
 

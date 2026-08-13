@@ -169,28 +169,28 @@ export interface components {
   schemas: {
     AddBookRequest: {
       title: string;
-      titleLanguage: null | string;
-      originalTitle: null | string;
-      originalTitleLanguage: null | string;
-      subtitle: null | string;
-      editionLanguage: null | string;
-      publisher: null | string;
-      /** Format: int32 */
-      publicationYear: null | number | string;
-      /** Format: int32 */
-      editionNumber: null | number | string;
-      editionStatement: null | string;
-      isbn: null | string;
-      /** Format: int32 */
-      pageCount: null | number | string;
-      /** Format: int32 */
-      durationSeconds: null | number | string;
-      authors: null | string[];
-      translators: null | string[];
       /** @enum {string} */
       format: "Print" | "EBook" | "Audiobook";
       /** @enum {string} */
       copyMedium: "Physical" | "Digital";
+      titleLanguage?: null | string;
+      originalTitle?: null | string;
+      originalTitleLanguage?: null | string;
+      subtitle?: null | string;
+      editionLanguage?: null | string;
+      publisher?: null | string;
+      /** Format: int32 */
+      publicationYear?: null | number | string;
+      /** Format: int32 */
+      editionNumber?: null | number | string;
+      editionStatement?: null | string;
+      isbn?: null | string;
+      /** Format: int32 */
+      pageCount?: null | number | string;
+      /** Format: int32 */
+      durationSeconds?: null | number | string;
+      authors?: null | string[];
+      translators?: null | string[];
     };
     ApiProblemDetails: {
       type?: null | string;

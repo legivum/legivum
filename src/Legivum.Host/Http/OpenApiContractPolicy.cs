@@ -220,6 +220,12 @@ internal static class OpenApiContractPolicy
             case "Authors":
             case "Translators":
                 schema.MaxItems = 16;
+                schema.Items = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    MinLength = 1,
+                    MaxLength = 300,
+                };
                 break;
             case "Format":
                 SetStringEnum(schema, "Print", "EBook", "Audiobook");
