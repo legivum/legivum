@@ -93,21 +93,14 @@ public sealed class ManualBookDraftTests
         string medium = "Physical",
         int? durationSeconds = null) =>
         new(
-            title,
-            titleLanguage,
+            Title: title,
+            Format: format,
+            CopyMedium: medium,
+            TitleLanguage: titleLanguage,
             OriginalTitle: null,
-            originalTitleLanguage,
-            Subtitle: null,
-            EditionLanguage: null,
-            Publisher: null,
-            PublicationYear: null,
-            EditionNumber: null,
-            EditionStatement: null,
-            isbn,
-            PageCount: null,
-            durationSeconds,
-            authors,
-            translators,
-            format,
-            medium);
+            OriginalTitleLanguage: originalTitleLanguage,
+            Isbn: isbn,
+            DurationSeconds: durationSeconds,
+            Authors: authors,
+            Translators: translators);
 }
