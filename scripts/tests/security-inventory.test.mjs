@@ -663,7 +663,7 @@ test("a moved base image is caught through the shared framework version", () => 
   const input = inventoryInput();
   input.imageReport.Results = input.imageReport.Results.map((result) => ({
     ...result,
-    Target: result.Target.replace(`/${RUNTIME_FRAMEWORK_VERSION}/`, "/10.0.11/"),
+    Target: result.Target.replace(`/${RUNTIME_FRAMEWORK_VERSION}/`, "/10.0.12/"),
   }));
 
   assert.throws(
