@@ -29,7 +29,7 @@ test("sign in, open a library, and keep books in all supported formats", async (
 
   await expect(page).toHaveURL(`/libraries/${libraryId}/books`);
 
-  await page.getByLabel("Title").fill("The Republic");
+  await page.getByLabel("Title", { exact: true }).fill("The Republic");
   await page.getByLabel("Authors (optional)").fill("Plato");
   await page.getByLabel("Publication year (optional)").fill("1992");
   await page.getByLabel("Page count (optional)").fill("416");
@@ -39,7 +39,7 @@ test("sign in, open a library, and keep books in all supported formats", async (
     page.getByRole("heading", { name: "The Republic" }),
   ).toBeVisible();
 
-  await page.getByLabel("Title").fill("Meditations");
+  await page.getByLabel("Title", { exact: true }).fill("Meditations");
   await page.getByLabel("Authors (optional)").fill("Marcus Aurelius");
   await page.getByLabel("Format").selectOption({ label: "E-book" });
   await page.getByRole("button", { name: "Add book" }).click();
@@ -47,7 +47,7 @@ test("sign in, open a library, and keep books in all supported formats", async (
     page.getByRole("heading", { name: "Meditations" }),
   ).toBeVisible();
 
-  await page.getByLabel("Title").fill("The Odyssey");
+  await page.getByLabel("Title", { exact: true }).fill("The Odyssey");
   await page.getByLabel("Authors (optional)").fill("Homer");
   await page.getByLabel("Format").selectOption({ label: "Audiobook" });
   await page.getByLabel("Medium").selectOption({ label: "Digital" });
