@@ -70,6 +70,9 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 .ThenBy(value => value.Value)
                 .Take(1)
                 .DefaultIfEmpty()
+            join promotionCandidate in database.Set<CatalogEditionPromotion>().AsNoTracking()
+                on edition.Id equals promotionCandidate.LocalEditionId into promotions
+            from promotion in promotions.DefaultIfEmpty()
             where entryIds.Contains(binding.Id)
             select new
             {
@@ -80,6 +83,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 edition.Subtitle,
                 Isbn = identifier == null ? null : identifier.Value,
                 Format = (string?)edition.Format,
+                Scope = (string?)edition.Scope.ToString(),
+                SharedEditionId = (Guid?)promotion.SharedEditionId,
                 Kind = CatalogProjectionRow.BookKind,
                 CreditedAs = (string?)null,
                 Position = -1,
@@ -131,6 +136,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 Subtitle = (string?)null,
                 Isbn = (string?)null,
                 Format = (string?)null,
+                Scope = (string?)null,
+                SharedEditionId = (Guid?)null,
                 Kind = CatalogProjectionRow.Author,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -182,6 +189,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 Subtitle = (string?)null,
                 Isbn = (string?)null,
                 Format = (string?)null,
+                Scope = (string?)null,
+                SharedEditionId = (Guid?)null,
                 Kind = CatalogProjectionRow.Translator,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -201,6 +210,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 row.Subtitle,
                 row.Isbn,
                 row.Format,
+                row.Scope,
+                row.SharedEditionId,
                 row.Kind,
                 row.CreditedAs,
                 row.Position));
@@ -236,6 +247,10 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 book.Subtitle,
                 book.Isbn,
                 MapFormat(book.Format),
+                MapScope(book.Scope),
+                book.SharedEditionId is Guid sharedEditionId
+                    ? new CatalogEditionId(sharedEditionId)
+                    : null,
                 ContributorNames(entryRows, CatalogProjectionRow.Author),
                 ContributorNames(entryRows, CatalogProjectionRow.Translator)));
         }
@@ -262,6 +277,14 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
             _ => throw InvalidPersistedProjection(),
         };
 
+    private static CatalogRecordScope MapScope(string? value) =>
+        value switch
+        {
+            "Shared" => CatalogRecordScope.Shared,
+            "Library" => CatalogRecordScope.Library,
+            _ => throw InvalidPersistedProjection(),
+        };
+
     private static InvalidOperationException InvalidPersistedProjection() =>
         new("Catalog projection data is invalid.");
 }
@@ -274,6 +297,8 @@ internal sealed record CatalogProjectionRow(
     string? Subtitle,
     string? Isbn,
     string? Format,
+    string? Scope,
+    Guid? SharedEditionId,
     int Kind,
     string? CreditedAs,
     int Position)
@@ -289,7 +314,9 @@ internal sealed record CatalogProjectionRow(
         string printedTitle,
         string? subtitle,
         string? isbn,
-        string format) =>
+        string format,
+        string scope = "Library",
+        Guid? sharedEditionId = null) =>
         new(
             catalogEntryId,
             editionId,
@@ -298,6 +325,8 @@ internal sealed record CatalogProjectionRow(
             subtitle,
             isbn,
             format,
+            scope,
+            sharedEditionId,
             BookKind,
             null,
             -1);
@@ -311,6 +340,8 @@ internal sealed record CatalogProjectionRow(
             catalogEntryId,
             Guid.Empty,
             Guid.Empty,
+            null,
+            null,
             null,
             null,
             null,

@@ -22,6 +22,102 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogEditionPromotion", b =>
+                {
+                    b.Property<Guid>("LocalEditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_edition_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LocalScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_scope_key");
+
+                    b.Property<Guid>("LocalWorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_work_id");
+
+                    b.Property<Guid>("SharedEditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_edition_id");
+
+                    b.Property<Guid>("SharedScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_scope_key");
+
+                    b.Property<Guid>("SharedWorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_work_id");
+
+                    b.HasKey("LocalEditionId")
+                        .HasName("pk_edition_promotions");
+
+                    b.HasIndex("SharedEditionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_edition_promotions_shared_edition");
+
+                    b.HasIndex("LocalWorkId", "SharedWorkId")
+                        .HasDatabaseName("ix_edition_promotions_work_promotion");
+
+                    b.HasIndex("LocalEditionId", "LocalScopeKey", "LocalWorkId")
+                        .HasDatabaseName("ix_edition_promotions_local_scope");
+
+                    b.HasIndex("SharedEditionId", "SharedScopeKey", "SharedWorkId")
+                        .HasDatabaseName("ix_edition_promotions_shared_scope");
+
+                    b.ToTable("edition_promotions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_edition_promotions_scopes", "local_scope_key <> '00000000-0000-0000-0000-000000000000'::uuid AND shared_scope_key = '00000000-0000-0000-0000-000000000000'::uuid AND local_edition_id <> shared_edition_id");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogWorkPromotion", b =>
+                {
+                    b.Property<Guid>("LocalWorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_work_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LocalScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_scope_key");
+
+                    b.Property<Guid>("SharedScopeKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_scope_key");
+
+                    b.Property<Guid>("SharedWorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_work_id");
+
+                    b.HasKey("LocalWorkId")
+                        .HasName("pk_work_promotions");
+
+                    b.HasAlternateKey("LocalWorkId", "SharedWorkId")
+                        .HasName("ak_work_promotions_local_shared");
+
+                    b.HasIndex("SharedWorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_promotions_shared_work");
+
+                    b.HasIndex("LocalWorkId", "LocalScopeKey")
+                        .HasDatabaseName("ix_work_promotions_local_scope");
+
+                    b.HasIndex("SharedWorkId", "SharedScopeKey")
+                        .HasDatabaseName("ix_work_promotions_shared_scope");
+
+                    b.ToTable("work_promotions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_work_promotions_scopes", "local_scope_key <> '00000000-0000-0000-0000-000000000000'::uuid AND shared_scope_key = '00000000-0000-0000-0000-000000000000'::uuid AND local_work_id <> shared_work_id");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -235,6 +331,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.HasAlternateKey("Id", "ScopeKey", "Format")
                         .HasName("ak_editions_id_scope_key_format");
+
+                    b.HasAlternateKey("Id", "ScopeKey", "WorkId")
+                        .HasName("ak_editions_id_scope_key_work_id");
 
                     b.HasIndex("OwnerLibraryId")
                         .HasDatabaseName("ix_editions_owner_library_id")
@@ -1104,6 +1203,52 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_library_memberships_role", "role IN ('Owner', 'Admin', 'Editor', 'Viewer')");
                         });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogEditionPromotion", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.CatalogWorkPromotion", null)
+                        .WithMany()
+                        .HasForeignKey("LocalWorkId", "SharedWorkId")
+                        .HasPrincipalKey("LocalWorkId", "SharedWorkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_edition_promotions_work_promotion");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Edition", null)
+                        .WithMany()
+                        .HasForeignKey("LocalEditionId", "LocalScopeKey", "LocalWorkId")
+                        .HasPrincipalKey("Id", "ScopeKey", "WorkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_edition_promotions_editions_local_scope");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Edition", null)
+                        .WithMany()
+                        .HasForeignKey("SharedEditionId", "SharedScopeKey", "SharedWorkId")
+                        .HasPrincipalKey("Id", "ScopeKey", "WorkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_edition_promotions_editions_shared_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogWorkPromotion", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Work", null)
+                        .WithMany()
+                        .HasForeignKey("LocalWorkId", "LocalScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_promotions_works_local_scope");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.Work", null)
+                        .WithMany()
+                        .HasForeignKey("SharedWorkId", "SharedScopeKey")
+                        .HasPrincipalKey("Id", "ScopeKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_promotions_works_shared_scope");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>

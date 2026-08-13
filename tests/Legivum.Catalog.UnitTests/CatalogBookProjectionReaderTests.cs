@@ -42,6 +42,7 @@ public sealed class CatalogBookProjectionReaderTests
         Assert.Contains("catalog.editions", sql, StringComparison.Ordinal);
         Assert.Contains("catalog.works", sql, StringComparison.Ordinal);
         Assert.Contains("catalog.edition_identifiers", sql, StringComparison.Ordinal);
+        Assert.Contains("catalog.edition_promotions", sql, StringComparison.Ordinal);
         Assert.Contains("catalog.work_contributions", sql, StringComparison.Ordinal);
         Assert.Contains("catalog.edition_contributions", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("catalog.contributors", sql, StringComparison.Ordinal);
@@ -59,6 +60,7 @@ public sealed class CatalogBookProjectionReaderTests
         Guid secondEditionId = Guid.CreateVersion7();
         Guid firstWorkId = Guid.CreateVersion7();
         Guid secondWorkId = Guid.CreateVersion7();
+        Guid promotedEditionId = Guid.CreateVersion7();
         CatalogProjectionRow[] rows =
         [
             CatalogProjectionRow.Book(
@@ -68,7 +70,8 @@ public sealed class CatalogBookProjectionReaderTests
                 "First",
                 null,
                 null,
-                "Print"),
+                "Print",
+                sharedEditionId: promotedEditionId),
             CatalogProjectionRow.Contributor(first.Value, CatalogProjectionRow.Author, "Second author", 1),
             CatalogProjectionRow.Contributor(first.Value, CatalogProjectionRow.Author, "First author", 0),
             CatalogProjectionRow.Contributor(first.Value, CatalogProjectionRow.Translator, "Translator", 0),
@@ -93,12 +96,16 @@ public sealed class CatalogBookProjectionReaderTests
                 Assert.Equal(secondEditionId, projection.EditionId.Value);
                 Assert.Equal(secondWorkId, projection.WorkId.Value);
                 Assert.Equal(CatalogEditionFormat.EBook, projection.Format);
+                Assert.Equal(CatalogRecordScope.Library, projection.Scope);
+                Assert.Null(projection.SharedEditionId);
                 Assert.Empty(projection.Authors);
                 Assert.Empty(projection.Translators);
             },
             projection =>
             {
                 Assert.Equal(first, projection.CatalogEntryId);
+                Assert.Equal(CatalogRecordScope.Library, projection.Scope);
+                Assert.Equal(promotedEditionId, projection.SharedEditionId?.Value);
                 Assert.Equal(["First author", "Second author"], projection.Authors);
                 Assert.Equal(["Translator"], projection.Translators);
             });

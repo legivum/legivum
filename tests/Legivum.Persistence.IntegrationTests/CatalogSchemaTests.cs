@@ -18,7 +18,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class CatalogSchemaTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const string LibrariesMigration = "20260811152248_LibrariesFoundation";
+    private const string CatalogBookMigration = "20260813125236_CatalogBookFoundation";
 
     private static readonly string[] ExpectedCatalogTables =
     [
@@ -26,9 +26,11 @@ public sealed class CatalogSchemaTests
         "contributors",
         "edition_contributions",
         "edition_identifiers",
+        "edition_promotions",
         "editions",
         "library_editions",
         "work_contributions",
+        "work_promotions",
         "work_titles",
         "works",
     ];
@@ -42,19 +44,26 @@ public sealed class CatalogSchemaTests
         "ix_edition_contributions_contributor_scope",
         "ix_edition_contributions_edition_scope",
         "ix_edition_identifiers_edition_scope",
+        "ix_edition_promotions_local_scope",
+        "ix_edition_promotions_shared_scope",
+        "ix_edition_promotions_work_promotion",
         "ix_editions_owner_library_id",
         "ix_editions_work_scope",
         "ix_library_editions_edition_scope_format",
         "ix_work_contributions_contributor_scope",
         "ix_work_contributions_work_scope",
+        "ix_work_promotions_local_scope",
+        "ix_work_promotions_shared_scope",
         "ix_work_titles_work_scope",
         "ix_works_owner_library_id",
         "ux_contributor_names_contributor_position",
         "ux_contributor_names_preferred",
         "ux_copies_creator_request",
         "ux_edition_contributions_edition_role_position",
+        "ux_edition_promotions_shared_edition",
         "ux_library_editions_library_edition",
         "ux_work_contributions_work_role_position",
+        "ux_work_promotions_shared_work",
         "ux_work_titles_original",
         "ux_work_titles_preferred_language",
         "ux_work_titles_work_kind_position",
@@ -65,8 +74,10 @@ public sealed class CatalogSchemaTests
         "ak_contributors_id_scope_key",
         "ak_editions_id_scope_key",
         "ak_editions_id_scope_key_format",
+        "ak_editions_id_scope_key_work_id",
         "ak_library_editions_id_library_id",
         "ak_library_editions_id_library_id_format",
+        "ak_work_promotions_local_shared",
         "ak_works_id_scope_key",
         "ck_contributor_names_display_name",
         "ck_contributor_names_language",
@@ -85,6 +96,7 @@ public sealed class CatalogSchemaTests
         "ck_edition_contributions_position",
         "ck_edition_contributions_role",
         "ck_edition_identifiers_type_value",
+        "ck_edition_promotions_scopes",
         "ck_editions_duration",
         "ck_editions_edition_number",
         "ck_editions_format",
@@ -102,6 +114,7 @@ public sealed class CatalogSchemaTests
         "ck_work_contributions_credited_as",
         "ck_work_contributions_position",
         "ck_work_contributions_role",
+        "ck_work_promotions_scopes",
         "ck_work_titles_kind",
         "ck_work_titles_language",
         "ck_work_titles_position",
@@ -118,12 +131,17 @@ public sealed class CatalogSchemaTests
         "fk_edition_contributions_contributors_contributor_scope",
         "fk_edition_contributions_editions_edition_scope",
         "fk_edition_identifiers_editions_edition_scope",
+        "fk_edition_promotions_editions_local_scope",
+        "fk_edition_promotions_editions_shared_scope",
+        "fk_edition_promotions_work_promotion",
         "fk_editions_libraries_owner_library_id",
         "fk_editions_works_work_scope",
         "fk_library_editions_editions_edition_scope_format",
         "fk_library_editions_libraries_library_id",
         "fk_work_contributions_contributors_contributor_scope",
         "fk_work_contributions_works_work_scope",
+        "fk_work_promotions_works_local_scope",
+        "fk_work_promotions_works_shared_scope",
         "fk_work_titles_works_work_scope",
         "fk_works_libraries_owner_library_id",
         "pk_contributor_names",
@@ -131,9 +149,11 @@ public sealed class CatalogSchemaTests
         "pk_copies",
         "pk_edition_contributions",
         "pk_edition_identifiers",
+        "pk_edition_promotions",
         "pk_editions",
         "pk_library_editions",
         "pk_work_contributions",
+        "pk_work_promotions",
         "pk_work_titles",
         "pk_works",
     ];
@@ -297,7 +317,7 @@ public sealed class CatalogSchemaTests
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task UpgradeRollbackAndReapply_PreserveTheExistingLibraryWithoutDestructiveReset()
+    public async Task CatalogPromotionUpgradeRollbackAndReapply_PreserveTheExistingLocalGraph()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await using PostgreSqlContainer database = CreateDatabase();
@@ -308,22 +328,22 @@ public sealed class CatalogSchemaTests
         var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
         var migrator = context.Database.GetService<IMigrator>();
 
-        await migrator.MigrateAsync(LibrariesMigration, timeout.Token);
-        Guid accountId = Guid.CreateVersion7();
-        Guid libraryId = Guid.CreateVersion7();
-        await SeedLibraryAsync(connectionString, accountId, libraryId, Guid.NewGuid(), timeout.Token);
+        await migrator.MigrateAsync(CatalogBookMigration, timeout.Token);
+        SeedIds ids = await SeedLocalGraphAsync(connectionString, timeout.Token);
 
         await migrator.MigrateAsync(cancellationToken: timeout.Token);
-        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM libraries.libraries WHERE id=@id;", timeout.Token, ("id", libraryId)));
+        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM catalog.editions WHERE id=@id;", timeout.Token, ("id", ids.Edition)));
+        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM catalog.library_editions WHERE id=@id;", timeout.Token, ("id", ids.Binding)));
         Assert.Equal(ExpectedCatalogTables, await ReadStringsAsync(connectionString, "SELECT table_name FROM information_schema.tables WHERE table_schema='catalog' ORDER BY table_name;", timeout.Token));
 
-        await migrator.MigrateAsync(LibrariesMigration, timeout.Token);
-        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM libraries.libraries WHERE id=@id;", timeout.Token, ("id", libraryId)));
-        Assert.Equal(0, await CountAsync(connectionString, "SELECT count(*) FROM information_schema.tables WHERE table_schema='catalog';", timeout.Token));
-        Assert.Equal(0, await CountAsync(connectionString, "SELECT count(*) FROM information_schema.tables WHERE table_schema='libraries' AND table_name='copies';", timeout.Token));
+        await migrator.MigrateAsync(CatalogBookMigration, timeout.Token);
+        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM catalog.editions WHERE id=@id;", timeout.Token, ("id", ids.Edition)));
+        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM catalog.library_editions WHERE id=@id;", timeout.Token, ("id", ids.Binding)));
+        Assert.Equal(0, await CountAsync(connectionString, "SELECT count(*) FROM information_schema.tables WHERE table_schema='catalog' AND table_name IN ('work_promotions','edition_promotions');", timeout.Token));
 
         await migrator.MigrateAsync(cancellationToken: timeout.Token);
-        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM libraries.libraries WHERE id=@id;", timeout.Token, ("id", libraryId)));
+        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM catalog.editions WHERE id=@id;", timeout.Token, ("id", ids.Edition)));
+        Assert.Equal(1, await CountAsync(connectionString, "SELECT count(*) FROM catalog.library_editions WHERE id=@id;", timeout.Token, ("id", ids.Binding)));
         Assert.Equal(ExpectedCatalogTables.Length, await CountAsync(connectionString, "SELECT count(*) FROM information_schema.tables WHERE table_schema='catalog';", timeout.Token));
     }
 

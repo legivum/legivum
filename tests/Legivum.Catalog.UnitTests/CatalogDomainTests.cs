@@ -6,6 +6,59 @@ namespace Legivum.Catalog.UnitTests;
 public sealed class CatalogDomainTests
 {
     [Fact]
+    public void Promotion_CreatesOneWayLocalToSharedMappingsWithoutMutatingSource()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        DateTimeOffset now = new(2026, 8, 13, 16, 30, 0, TimeSpan.Zero);
+        Work localWork = Work.Create(CatalogOwnership.ForLibrary(libraryId), "Republic", "en", now);
+        Edition localEdition = Edition.Create(
+            localWork.Id,
+            CatalogOwnership.ForLibrary(libraryId),
+            "Republic",
+            EditionFormat.Print,
+            416,
+            null,
+            now);
+        Work sharedWork = Work.Create(CatalogOwnership.Shared, "Republic", "en", now);
+        Edition sharedEdition = Edition.Create(
+            sharedWork.Id,
+            CatalogOwnership.Shared,
+            "Republic",
+            EditionFormat.Print,
+            416,
+            null,
+            now);
+
+        CatalogWorkPromotion workPromotion = CatalogWorkPromotion.Create(localWork, sharedWork, now);
+        CatalogEditionPromotion editionPromotion = CatalogEditionPromotion.Create(
+            localEdition,
+            sharedEdition,
+            workPromotion,
+            now);
+
+        Assert.Equal(localWork.Id, workPromotion.LocalWorkId);
+        Assert.Equal(sharedWork.Id, workPromotion.SharedWorkId);
+        Assert.Equal(localEdition.Id, editionPromotion.LocalEditionId);
+        Assert.Equal(sharedEdition.Id, editionPromotion.SharedEditionId);
+        Assert.Equal(CatalogScope.Library, localWork.Scope);
+        Assert.Equal(CatalogScope.Library, localEdition.Scope);
+        Assert.Equal(CatalogScope.Shared, sharedWork.Scope);
+        Assert.Equal(CatalogScope.Shared, sharedEdition.Scope);
+    }
+
+    [Fact]
+    public void Promotion_DefaultDeniesNonLocalSourceAndNonSharedTarget()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        DateTimeOffset now = new(2026, 8, 13, 16, 30, 0, TimeSpan.Zero);
+        Work sharedSource = Work.Create(CatalogOwnership.Shared, "Republic", "en", now);
+        Work localTarget = Work.Create(CatalogOwnership.ForLibrary(libraryId), "Republic", "en", now);
+
+        Assert.Throws<ArgumentException>(() =>
+            CatalogWorkPromotion.Create(sharedSource, localTarget, now));
+    }
+
+    [Fact]
     public void LocalOwnership_UsesTheOwningLibraryAsItsDurableScopeKey()
     {
         Guid libraryId = Guid.CreateVersion7();

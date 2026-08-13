@@ -19,5 +19,7 @@ internal sealed class CatalogModelConfiguration : ILegivumModelConfiguration
         modelBuilder.ApplyConfiguration(new EditionContributionConfiguration());
         modelBuilder.ApplyConfiguration(new EditionIdentifierConfiguration());
         modelBuilder.ApplyConfiguration(new LibraryEditionBindingConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogWorkPromotionConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogEditionPromotionConfiguration());
     }
 }

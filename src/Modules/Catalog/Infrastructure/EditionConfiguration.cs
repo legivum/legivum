@@ -45,6 +45,7 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(value => value.UpdatedAt).HasColumnName("updated_at");
         builder.HasAlternateKey(value => new { value.Id, value.ScopeKey }).HasName("ak_editions_id_scope_key");
         builder.HasAlternateKey(value => new { value.Id, value.ScopeKey, value.Format }).HasName("ak_editions_id_scope_key_format");
+        builder.HasAlternateKey(value => new { value.Id, value.ScopeKey, value.WorkId }).HasName("ak_editions_id_scope_key_work_id");
         builder.HasOne<Work>().WithMany()
             .HasForeignKey(value => new { value.WorkId, value.ScopeKey })
             .HasPrincipalKey(value => new { value.Id, value.ScopeKey })
