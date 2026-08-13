@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M1-CAT-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-architecture",
+    "test-integration",
+    "test-migration",
+    "test-contract",
+    "test-e2e",
+    "test-security",
+    "test-deployment",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}
