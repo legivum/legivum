@@ -750,47 +750,89 @@ function BooksUnavailable() {
 function BookList({ items }: { items: readonly BookListItem[] }) {
   const { t } = useTranslation();
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {items.map((book) => (
-        <li
-          key={book.id}
-          className="min-w-0 rounded-2xl border border-line bg-paper/80 p-5 shadow-sm"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="min-w-0 [overflow-wrap:anywhere] font-display text-xl font-semibold">
-              {book.title}
-            </h2>
-            <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
-              {book.format === "EBook"
-                ? t("books.formats.ebook")
-                : book.format === "Audiobook"
-                  ? t("books.formats.audiobook")
-                  : t("books.formats.print")}
-            </span>
-          </div>
-          {book.subtitle === null ? null : (
-            <p className="mt-1 text-sm text-muted">{book.subtitle}</p>
-          )}
-          <p className="mt-4 text-sm font-medium text-ink">
-            {book.authors.length === 0
-              ? t("books.unknownAuthor")
-              : book.authors.join(", ")}
-          </p>
-          {book.translators.length === 0 ? null : (
-            <p className="mt-2 text-sm text-muted">
-              {t("books.translatedBy", { names: book.translators.join(", ") })}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted">
-            <span>
-              {book.medium === "Digital"
-                ? t("books.media.digital")
-                : t("books.media.physical")}
-            </span>
-            {book.isbn === null ? null : <span>· ISBN {book.isbn}</span>}
-          </div>
-        </li>
-      ))}
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5">
+      {items.map((book) => {
+        const titleId = `book-title-${book.id}`;
+        const formatLabel =
+          book.format === "EBook"
+            ? t("books.formats.ebook")
+            : book.format === "Audiobook"
+              ? t("books.formats.audiobook")
+              : t("books.formats.print");
+        const authorLabel =
+          book.authors.length === 0
+            ? t("books.unknownAuthor")
+            : book.authors.join(", ");
+
+        return (
+          <li key={book.id} className="min-w-0">
+            <article aria-labelledby={titleId} className="min-w-0">
+              <div
+                data-book-cover
+                className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md ${bookCoverTone(book.format)}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-3 rounded-r-lg rounded-l-sm border border-line/50"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-canvas/60"
+                />
+                <div className="relative flex h-full min-w-0 flex-col px-4 py-4 pl-5 sm:px-5 sm:py-5 sm:pl-6">
+                  <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink backdrop-blur-sm">
+                    {formatLabel}
+                  </span>
+                  <div className="my-auto min-w-0 py-3 text-center">
+                    <h2
+                      id={titleId}
+                      className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-lg font-semibold leading-tight text-ink sm:text-xl"
+                    >
+                      {book.title}
+                    </h2>
+                    {book.subtitle === null ? null : (
+                      <p className="mt-2 overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-xs leading-5 text-ink">
+                        {book.subtitle}
+                      </p>
+                    )}
+                  </div>
+                  <p className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-center text-xs font-semibold leading-5 text-ink">
+                    {authorLabel}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 min-w-0 px-1">
+                {book.translators.length === 0 ? null : (
+                  <p className="[overflow-wrap:anywhere] text-xs leading-5 text-muted">
+                    {t("books.translatedBy", {
+                      names: book.translators.join(", "),
+                    })}
+                  </p>
+                )}
+                <div className="mt-1 flex flex-wrap gap-x-1 text-xs text-muted">
+                  <span>
+                    {book.medium === "Digital"
+                      ? t("books.media.digital")
+                      : t("books.media.physical")}
+                  </span>
+                  {book.isbn === null ? null : <span>· ISBN {book.isbn}</span>}
+                </div>
+              </div>
+            </article>
+          </li>
+        );
+      })}
     </ul>
   );
+}
+
+function bookCoverTone(format: BookListItem["format"]): string {
+  if (format === "EBook") return "bg-accent-soft";
+  if (format === "Audiobook") return "bg-paper-warm";
+  return "bg-brand-soft";
 }

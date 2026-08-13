@@ -33,6 +33,32 @@ const book = {
   translators: [],
   createdAt: "2026-08-13T13:30:00Z",
 };
+const storyBooks = [
+  book,
+  {
+    ...book,
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+    catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+    title: "Meditations",
+    subtitle: null,
+    isbn: null,
+    format: "EBook",
+    medium: "Digital",
+    authors: ["Marcus Aurelius"],
+  },
+  {
+    ...book,
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df5",
+    catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df6",
+    title: "The Odyssey",
+    subtitle: "A new translation",
+    isbn: null,
+    format: "Audiobook",
+    medium: "Digital",
+    authors: ["Homer"],
+    translators: ["Emily Wilson"],
+  },
+];
 const darkTheme = {
   "--canvas": "#111815",
   "--paper": "#1b2521",
@@ -66,7 +92,7 @@ function createStoryFetch(state: StoryState): typeof globalThis.fetch {
     if (request.method === "GET") {
       return Promise.resolve(
         Response.json({
-          items: state === "populated" ? [book] : [],
+          items: state === "populated" ? storyBooks : [],
           nextCursor: null,
         }),
       );

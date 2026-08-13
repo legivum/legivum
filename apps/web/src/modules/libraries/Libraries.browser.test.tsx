@@ -317,6 +317,7 @@ describe("library books", () => {
     expect(
       await screen.findByRole("heading", { name: book.title }),
     ).toBeVisible();
+    expect(screen.getByRole("article", { name: book.title })).toBeVisible();
     expect(screen.getByText(book.authors[0])).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(
