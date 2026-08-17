@@ -83,6 +83,8 @@ internal sealed class ListLibraryBooksService(
                     catalog.Isbn,
                     catalog.Format.ToString(),
                     row.Medium.ToString(),
+                    catalog.Scope.ToString(),
+                    catalog.SharedEditionId?.Value,
                     catalog.Authors,
                     catalog.Translators,
                     row.CreatedAt);

@@ -10,12 +10,18 @@ import {
   type AddBookRequest,
   type BookListItem,
 } from "../api/libraryApi";
+import { BookCardActions } from "../components/BookCardActions";
+import { SharedCatalogForm } from "../components/SharedCatalogForm";
 
 type ListState = "loading" | "ready" | "error" | "unavailable";
+type AddMode = "manual" | "shared";
 type RetryableCreate = Readonly<{ fingerprint: string; key: string }>;
 
+const inputClass =
+  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
 export function LibraryBooksRoute() {
-  const { status, apiClient } = useAuth();
+  const { status, account, apiClient } = useAuth();
   const { libraryId } = useParams();
   const location = useLocation();
   const libraryName = readLibraryName(location.state);
@@ -30,6 +36,7 @@ export function LibraryBooksRoute() {
     <AuthenticatedLibraryBooks
       client={apiClient}
       libraryId={libraryId}
+      isInstanceAdmin={account?.isInstanceAdmin ?? false}
       {...(libraryName === undefined ? {} : { libraryName })}
     />
   );
@@ -38,10 +45,12 @@ export function LibraryBooksRoute() {
 export function AuthenticatedLibraryBooks({
   client,
   libraryId,
+  isInstanceAdmin,
   libraryName,
 }: {
   client: LegivumApiClient;
   libraryId: string;
+  isInstanceAdmin: boolean;
   libraryName?: string;
 }) {
   const { t } = useTranslation();
@@ -52,15 +61,18 @@ export function AuthenticatedLibraryBooks({
   const requestVersion = useRef(0);
 
   const load = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, preserveVisibleItems = false) => {
       const version = ++requestVersion.current;
-      if (cursor === undefined) setState("loading");
-      else setLoadingMore(true);
+      if (cursor === undefined) {
+        if (!preserveVisibleItems) setState("loading");
+      } else {
+        setLoadingMore(true);
+      }
       const outcome = await listLibraryBooks(client, libraryId, cursor);
       if (version !== requestVersion.current) return false;
       setLoadingMore(false);
       if (outcome.kind !== "ok") {
-        if (outcome.kind !== "unauthorized") {
+        if (outcome.kind !== "unauthorized" && !preserveVisibleItems) {
           setState(
             outcome.kind === "forbidden" || outcome.kind === "not-found"
               ? "unavailable"
@@ -86,6 +98,8 @@ export function AuthenticatedLibraryBooks({
     };
   }, [load]);
 
+  const refreshVisibleItems = useCallback(() => load(undefined, true), [load]);
+
   return (
     <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
       <div className="border-b border-line pb-7">
@@ -107,7 +121,7 @@ export function AuthenticatedLibraryBooks({
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(19rem,25rem)_1fr] lg:items-start">
-        <AddBookForm client={client} libraryId={libraryId} onCreated={load} />
+        <AddBookPanel client={client} libraryId={libraryId} onCreated={load} />
         <div aria-live="polite">
           {state === "loading" ? (
             <BooksPending />
@@ -118,7 +132,13 @@ export function AuthenticatedLibraryBooks({
           ) : items.length === 0 ? (
             <EmptyBooks />
           ) : (
-            <BookList items={items} />
+            <BookList
+              items={items}
+              client={client}
+              libraryId={libraryId}
+              isInstanceAdmin={isInstanceAdmin}
+              onPromoted={refreshVisibleItems}
+            />
           )}
           {state === "ready" && nextCursor !== null ? (
             <button
@@ -147,6 +167,88 @@ function readLibraryName(state: unknown): string | undefined {
     return undefined;
   }
   return state.libraryName;
+}
+
+function AddBookPanel({
+  client,
+  libraryId,
+  onCreated,
+}: {
+  client: LegivumApiClient;
+  libraryId: string;
+  onCreated: () => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<AddMode>("manual");
+
+  return (
+    <div className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm backdrop-blur-sm sm:p-6">
+      <h2 className="font-display text-2xl font-semibold text-ink">
+        {t("books.add.title")}
+      </h2>
+      <fieldset className="mt-4 min-w-0">
+        <legend className="text-sm font-semibold text-ink">
+          {t("books.add.modeLegend")}
+        </legend>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <AddModeOption
+            value="manual"
+            label={t("books.add.modeManual")}
+            mode={mode}
+            onSelect={setMode}
+          />
+          <AddModeOption
+            value="shared"
+            label={t("books.add.modeShared")}
+            mode={mode}
+            onSelect={setMode}
+          />
+        </div>
+      </fieldset>
+      {mode === "manual" ? (
+        <AddBookForm
+          client={client}
+          libraryId={libraryId}
+          onCreated={onCreated}
+        />
+      ) : (
+        <SharedCatalogForm
+          client={client}
+          libraryId={libraryId}
+          onCreated={onCreated}
+          inputClass={inputClass}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddModeOption({
+  value,
+  label,
+  mode,
+  onSelect,
+}: Readonly<{
+  value: AddMode;
+  label: string;
+  mode: AddMode;
+  onSelect: (mode: AddMode) => void;
+}>) {
+  return (
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-canvas px-4 text-sm font-semibold text-ink has-[:checked]:border-brand has-[:checked]:bg-brand-soft/40">
+      <input
+        type="radio"
+        name="book-add-mode"
+        value={value}
+        checked={mode === value}
+        onChange={() => {
+          onSelect(value);
+        }}
+        className="size-4 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      />
+      {label}
+    </label>
+  );
 }
 
 function AddBookForm({
@@ -316,9 +418,6 @@ function AddBookForm({
     setPending(false);
   };
 
-  const inputClass =
-    "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-
   return (
     <form
       noValidate
@@ -326,12 +425,9 @@ function AddBookForm({
         event.preventDefault();
         void submit();
       }}
-      className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm backdrop-blur-sm sm:p-6"
+      className="mt-5"
     >
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("books.add.title")}
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-muted">
+      <p className="text-sm leading-6 text-muted">
         {t("books.add.description")}
       </p>
 
@@ -747,7 +843,19 @@ function BooksUnavailable() {
   );
 }
 
-function BookList({ items }: { items: readonly BookListItem[] }) {
+function BookList({
+  items,
+  client,
+  libraryId,
+  isInstanceAdmin,
+  onPromoted,
+}: {
+  items: readonly BookListItem[];
+  client: LegivumApiClient;
+  libraryId: string;
+  isInstanceAdmin: boolean;
+  onPromoted: () => Promise<boolean>;
+}) {
   const { t } = useTranslation();
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5">
@@ -822,6 +930,13 @@ function BookList({ items }: { items: readonly BookListItem[] }) {
                   </span>
                   {book.isbn === null ? null : <span>· ISBN {book.isbn}</span>}
                 </div>
+                <BookCardActions
+                  client={client}
+                  libraryId={libraryId}
+                  book={book}
+                  isInstanceAdmin={isInstanceAdmin}
+                  onPromoted={onPromoted}
+                />
               </div>
             </article>
           </li>

@@ -72,6 +72,53 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status409Conflict,
                 "application/problem+json");
+        endpoints.MapPost(
+                "/api/v1/libraries/{libraryId:guid}/catalog-entries/{catalogEntryId:guid}/promote",
+                PromoteCatalogEntryAsync)
+            .WithName("promoteLibraryCatalogEntry")
+            .WithSummary("Promote a library catalog entry")
+            .WithDescription(
+                "Promotes local catalog metadata to the shared catalog without changing the source binding.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<CatalogPromotionResponse>(StatusCodes.Status201Created)
+            .Produces<CatalogPromotionResponse>(StatusCodes.Status200OK)
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status403Forbidden,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status404NotFound,
+                "application/problem+json");
+        endpoints.MapPost(
+                "/api/v1/libraries/{libraryId:guid}/books/from-shared",
+                ReuseSharedBookAsync)
+            .WithName("reuseSharedLibraryBook")
+            .WithSummary("Add a copy from the shared catalog")
+            .WithDescription(
+                "Atomically reuses a shared edition binding and creates one active copy.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<BookCopyResponse>(StatusCodes.Status201Created)
+            .Produces<BookCopyResponse>(StatusCodes.Status200OK)
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status403Forbidden,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status404NotFound,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status409Conflict,
+                "application/problem+json");
         endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/books", ListBooksAsync)
             .WithName("listLibraryBooks")
             .WithSummary("List books in a library")
@@ -92,6 +139,116 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 StatusCodes.Status404NotFound,
                 "application/problem+json");
         return endpoints;
+    }
+
+    private static async Task<IResult> PromoteCatalogEntryAsync(
+        Guid libraryId,
+        Guid catalogEntryId,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] PromoteLibraryCatalogEntryService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        if (libraryId == Guid.Empty || catalogEntryId == Guid.Empty)
+        {
+            return InvalidBookRequestProblem();
+        }
+
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        PromoteLibraryCatalogEntryResult result = await service.PromoteAsync(
+            actor,
+            libraryId,
+            catalogEntryId,
+            cancellationToken);
+        return result.Status switch
+        {
+            PromoteLibraryCatalogEntryStatus.Promoted => Results.Json(
+                result.Response,
+                statusCode: StatusCodes.Status201Created),
+            PromoteLibraryCatalogEntryStatus.Replayed => TypedResults.Ok(result.Response),
+            PromoteLibraryCatalogEntryStatus.NotFound => Problem(
+                StatusCodes.Status404NotFound,
+                "The catalog entry was not found.",
+                "legivum.catalog.entry_not_found"),
+            PromoteLibraryCatalogEntryStatus.Forbidden => Problem(
+                StatusCodes.Status403Forbidden,
+                "Catalog promotion is not allowed.",
+                "legivum.catalog.promotion_forbidden"),
+            _ => throw new InvalidOperationException("The catalog promotion result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> ReuseSharedBookAsync(
+        Guid libraryId,
+        ReuseSharedBookRequest request,
+        [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] ReuseSharedLibraryBookService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        if (libraryId == Guid.Empty ||
+            request.SharedEditionId == Guid.Empty ||
+            !TryReadRequestId(context, idempotencyKey, out Guid requestId))
+        {
+            return InvalidBookRequestProblem();
+        }
+
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        ReuseSharedLibraryBookResult result = await service.AddAsync(
+            actor,
+            libraryId,
+            requestId,
+            request.SharedEditionId,
+            request.CopyMedium,
+            cancellationToken);
+        return result.Status switch
+        {
+            ReuseSharedLibraryBookStatus.Created => Results.Json(
+                result.Book,
+                statusCode: StatusCodes.Status201Created),
+            ReuseSharedLibraryBookStatus.Replayed => TypedResults.Ok(result.Book),
+            ReuseSharedLibraryBookStatus.Conflict => Problem(
+                StatusCodes.Status409Conflict,
+                "The idempotency key was already used with different input.",
+                "legivum.libraries.idempotency_conflict"),
+            ReuseSharedLibraryBookStatus.Invalid => InvalidBookRequestProblem(),
+            ReuseSharedLibraryBookStatus.NotFound => Problem(
+                StatusCodes.Status404NotFound,
+                "The library was not found.",
+                "legivum.libraries.not_found"),
+            ReuseSharedLibraryBookStatus.Forbidden => Problem(
+                StatusCodes.Status403Forbidden,
+                "The library role cannot add books.",
+                "legivum.libraries.book_add_forbidden"),
+            ReuseSharedLibraryBookStatus.SharedEditionNotFound => Problem(
+                StatusCodes.Status404NotFound,
+                "The shared edition was not found.",
+                "legivum.catalog.shared_edition_not_found"),
+            _ => throw new InvalidOperationException("The shared book result is invalid."),
+        };
     }
 
     private static async Task<IResult> ListBooksAsync(
@@ -372,6 +529,33 @@ public static class LibrariesEndpointRouteBuilderExtensions
             StatusCodes.Status400BadRequest,
             "The book request is invalid.",
             "legivum.libraries.book_invalid");
+
+    private static async Task<bool> ValidateCsrfAsync(
+        HttpContext context,
+        IAntiforgery antiforgery)
+    {
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return true;
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return false;
+        }
+    }
+
+    private static ProblemHttpResult InvalidCsrfProblem() =>
+        Problem(
+            StatusCodes.Status400BadRequest,
+            "The request could not be validated.",
+            "legivum.libraries.csrf_invalid");
+
+    private static ProblemHttpResult UnauthorizedProblem() =>
+        Problem(
+            StatusCodes.Status401Unauthorized,
+            "Authentication is required.",
+            "legivum.identity.unauthorized");
 
     private static ProblemHttpResult Problem(
         int status,

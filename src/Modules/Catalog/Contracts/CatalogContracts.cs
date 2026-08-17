@@ -6,11 +6,43 @@ public readonly record struct CatalogLibraryEditionId(Guid Value);
 public readonly record struct CatalogEditionId(Guid Value);
 public readonly record struct CatalogWorkId(Guid Value);
 
+public sealed record CatalogPromotionRequest(
+    Guid SourceLibraryId,
+    CatalogLibraryEditionId SourceCatalogEntryId);
+
+public enum CatalogPromotionStatus
+{
+    Promoted = 1,
+    AlreadyPromoted = 2,
+    SourceNotFound = 3,
+    SourceNotLocal = 4,
+}
+
+public sealed record CatalogPromotionResult(
+    CatalogPromotionStatus Status,
+    CatalogEditionId? SharedEditionId,
+    CatalogWorkId? SharedWorkId);
+
+public sealed record SharedCatalogBindingRequest(
+    Guid TargetLibraryId,
+    CatalogEditionId SharedEditionId);
+
+public sealed record SharedCatalogBindingReference(
+    CatalogLibraryEditionId CatalogEntryId,
+    CatalogEditionFormat Format,
+    bool WasStaged);
+
 public enum CatalogEditionFormat
 {
     Print = 1,
     EBook = 2,
     Audiobook = 3,
+}
+
+public enum CatalogRecordScope
+{
+    Shared = 1,
+    Library = 2,
 }
 
 public sealed class ManualCatalogDraft
@@ -181,6 +213,8 @@ public sealed record CatalogBookProjection(
     string? Subtitle,
     string? Isbn,
     CatalogEditionFormat Format,
+    CatalogRecordScope Scope,
+    CatalogEditionId? SharedEditionId,
     ImmutableArray<string> Authors,
     ImmutableArray<string> Translators);
 
@@ -207,6 +241,20 @@ public sealed record CatalogProjectionQuery
 public interface ICatalogDraftWriter
 {
     CatalogDraftReference StageManualDraft(ManualCatalogDraft draft);
+}
+
+public interface ICatalogPromotionService
+{
+    Task<CatalogPromotionResult> PromoteAsync(
+        CatalogPromotionRequest request,
+        CancellationToken cancellationToken);
+}
+
+public interface ISharedCatalogBindingWriter
+{
+    Task<SharedCatalogBindingReference?> StageAsync(
+        SharedCatalogBindingRequest request,
+        CancellationToken cancellationToken);
 }
 
 public interface ICatalogBookProjectionReader

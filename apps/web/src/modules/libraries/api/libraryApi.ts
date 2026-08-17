@@ -4,6 +4,10 @@ import type { components } from "../../../shared/api/generated/schema";
 export type LibraryListItem = components["schemas"]["LibraryListItemResponse"];
 export type BookListItem = components["schemas"]["BookListItemResponse"];
 export type AddBookRequest = components["schemas"]["AddBookRequest"];
+export type SharedEditionSearchItem =
+  components["schemas"]["SharedCatalogEditionSearchItem"];
+export type ReuseSharedBookRequest =
+  components["schemas"]["ReuseSharedBookRequest"];
 
 export type ListLibrariesOutcome =
   | {
@@ -165,6 +169,107 @@ export async function addLibraryBook(
     if (response.status === 403) return { kind: "forbidden" };
     if (response.status === 404) return { kind: "not-found" };
     if (response.status === 409) return { kind: "conflict" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type SearchSharedEditionsOutcome =
+  | {
+      readonly kind: "ok";
+      readonly items: readonly SharedEditionSearchItem[];
+    }
+  | { readonly kind: "unauthorized" }
+  | { readonly kind: "invalid" | "error" };
+
+export async function searchSharedEditions(
+  client: LegivumApiClient,
+  query: string,
+): Promise<SearchSharedEditionsOutcome> {
+  try {
+    const { data, response } = await client.GET("/api/v1/catalog/editions", {
+      params: { query: { query, limit: 10 } },
+    });
+    if (data !== undefined) return { kind: "ok", items: data.items };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type ReuseSharedBookOutcome =
+  | { readonly kind: "created" }
+  | {
+      readonly kind:
+        | "invalid"
+        | "unauthorized"
+        | "forbidden"
+        | "not-found"
+        | "edition-missing"
+        | "conflict"
+        | "error";
+    };
+
+export async function reuseSharedBook(
+  client: LegivumApiClient,
+  libraryId: string,
+  idempotencyKey: string,
+  request: ReuseSharedBookRequest,
+): Promise<ReuseSharedBookOutcome> {
+  try {
+    const { data, error, response } = await client.POST(
+      "/api/v1/libraries/{libraryId}/books/from-shared",
+      {
+        body: request,
+        params: {
+          path: { libraryId },
+          header: { "Idempotency-Key": idempotencyKey },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "created" };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 403) return { kind: "forbidden" };
+    if (response.status === 404) {
+      // A stale search result and a removed library both answer 404, but only
+      // the first one is recoverable by searching again.
+      return error.code === "legivum.catalog.shared_edition_not_found"
+        ? { kind: "edition-missing" }
+        : { kind: "not-found" };
+    }
+    if (response.status === 409) return { kind: "conflict" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type PromoteCatalogEntryOutcome =
+  | { readonly kind: "promoted" }
+  | {
+      readonly kind:
+        "invalid" | "unauthorized" | "forbidden" | "not-found" | "error";
+    };
+
+export async function promoteCatalogEntry(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+): Promise<PromoteCatalogEntryOutcome> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/promote",
+      { params: { path: { libraryId, catalogEntryId } } },
+    );
+    if (data !== undefined) return { kind: "promoted" };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 403) return { kind: "forbidden" };
+    if (response.status === 404) return { kind: "not-found" };
     return { kind: "error" };
   } catch {
     return { kind: "error" };

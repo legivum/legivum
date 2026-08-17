@@ -28,6 +28,15 @@ public sealed record BookCopyResponse(
     string State,
     DateTimeOffset CreatedAt);
 
+public sealed record ReuseSharedBookRequest(
+    Guid SharedEditionId,
+    string CopyMedium);
+
+public sealed record CatalogPromotionResponse(
+    Guid CatalogEntryId,
+    Guid SharedEditionId,
+    Guid SharedWorkId);
+
 public sealed record BookListItemResponse(
     Guid Id,
     Guid CatalogEntryId,
@@ -36,6 +45,8 @@ public sealed record BookListItemResponse(
     string? Isbn,
     string Format,
     string Medium,
+    string Scope,
+    Guid? SharedEditionId,
     IReadOnlyList<string> Authors,
     IReadOnlyList<string> Translators,
     DateTimeOffset CreatedAt);

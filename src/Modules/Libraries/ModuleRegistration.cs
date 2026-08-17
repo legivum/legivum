@@ -20,6 +20,8 @@ public static class ModuleRegistration
                 LibrariesModelConfiguration>());
         services.AddScoped<CreateLibraryService>();
         services.AddScoped<AddLibraryBookService>();
+        services.AddScoped<PromoteLibraryCatalogEntryService>();
+        services.AddScoped<ReuseSharedLibraryBookService>();
         services.AddScoped<ListLibraryBooksService>();
         services.AddScoped<ListLibrariesService>();
         return services;

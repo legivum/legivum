@@ -23,5 +23,7 @@ internal sealed class EditionIdentifierConfiguration : IEntityTypeConfiguration<
             .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_edition_identifiers_editions_edition_scope");
         builder.HasIndex(value => new { value.EditionId, value.ScopeKey })
             .HasDatabaseName("ix_edition_identifiers_edition_scope");
+        builder.HasIndex(value => new { value.ScopeKey, value.Value, value.EditionId })
+            .HasDatabaseName("ix_edition_identifiers_shared_value");
     }
 }

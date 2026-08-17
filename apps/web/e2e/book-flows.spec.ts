@@ -99,3 +99,104 @@ test("sign in, open a library, and keep books in all supported formats", async (
   );
   expect(hasHorizontalOverflow).toBe(false);
 });
+
+test("promote a local edition and reuse it as an independent copy elsewhere", async ({
+  page,
+  libraries,
+  books,
+  catalog,
+}) => {
+  await page.goto("/libraries");
+  await page.getByLabel("Library name").fill("Istanbul");
+  await page.getByRole("button", { name: "Create library" }).click();
+  await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
+
+  await page.getByLabel("Library name").fill("Ankara");
+  await page.getByRole("button", { name: "Create library" }).click();
+  await expect(page.getByRole("heading", { name: "Ankara" })).toBeVisible();
+  expect(libraries.items).toHaveLength(2);
+
+  const [source, target] = libraries.items;
+
+  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await expect(page).toHaveURL(`/libraries/${source.id}/books`);
+  await page.getByLabel("Title", { exact: true }).fill("The Republic");
+  await page.getByLabel("Authors (optional)").fill("Plato");
+  await page.getByLabel("Format").selectOption({ label: "Print" });
+  await page.getByRole("button", { name: "Add book" }).click();
+
+  const sourceCard = page.getByRole("article", { name: "The Republic" });
+  await expect(sourceCard).toBeVisible();
+  await expect(
+    sourceCard.getByText("Shared catalog", { exact: true }),
+  ).toHaveCount(0);
+
+  await sourceCard.getByRole("button", { name: "Share with catalog" }).click();
+  await expect(
+    page.getByText("This edition is now in the shared catalog."),
+  ).toBeVisible();
+  await expect(
+    sourceCard.getByText("Shared catalog", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    sourceCard.getByRole("button", { name: "Share with catalog" }),
+  ).toBeDisabled();
+  expect(catalog.promotions).toHaveLength(1);
+  expect(catalog.promotions[0].libraryId).toBe(source.id);
+  expect(catalog.promotions[0].csrf).toBe("csrf-token-value");
+
+  await page.getByRole("link", { name: "Back to libraries" }).click();
+  await page.getByRole("link", { name: "Open Ankara" }).click();
+  await expect(page).toHaveURL(`/libraries/${target.id}/books`);
+  await expect(
+    page.getByRole("heading", { name: "No books here yet" }),
+  ).toBeVisible();
+
+  await page.getByRole("radio", { name: "Use shared catalog" }).click();
+  await page.getByLabel("Search the shared catalog").fill("Republic");
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("radio", { name: /Plato · Print/ }).click();
+
+  const medium = page.getByLabel("Medium");
+  await expect(medium).toBeDisabled();
+  await expect(medium).toHaveValue("Physical");
+  await page.getByRole("button", { name: "Add copy" }).click();
+
+  await expect(
+    page.getByText("Copy added from the shared catalog."),
+  ).toBeVisible();
+  const targetCard = page.getByRole("article", { name: "The Republic" });
+  await expect(targetCard).toBeVisible();
+  await expect(
+    targetCard.getByText("Shared catalog", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    targetCard.getByRole("button", { name: "Share with catalog" }),
+  ).toHaveCount(0);
+
+  expect(catalog.searches).toEqual(["Republic"]);
+  expect(catalog.reuses).toHaveLength(1);
+  expect(catalog.reuses[0].libraryId).toBe(target.id);
+  expect(catalog.reuses[0].csrf).toBe("csrf-token-value");
+  expect(catalog.reuses[0].idempotencyKey).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  );
+  expect(catalog.reuses[0].body).toEqual({
+    sharedEditionId: catalog.editions[0].sharedEditionId,
+    copyMedium: "Physical",
+  });
+
+  // The two libraries hold separate copies of one shared edition.
+  const sourceCopies = books.itemsByLibrary[source.id];
+  const targetCopies = books.itemsByLibrary[target.id];
+  expect(sourceCopies).toHaveLength(1);
+  expect(targetCopies).toHaveLength(1);
+  expect(sourceCopies[0].id).not.toBe(targetCopies[0].id);
+  expect(sourceCopies[0].sharedEditionId).toBe(targetCopies[0].sharedEditionId);
+
+  await page.getByRole("link", { name: "Back to libraries" }).click();
+  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await expect(
+    page.getByRole("article", { name: "The Republic" }),
+  ).toBeVisible();
+});
