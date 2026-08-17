@@ -18,6 +18,7 @@ public sealed class SharedCatalogEditionSearchReaderTests
             new(
                 editionId,
                 workId,
+                workId,
                 "Republic",
                 "A dialogue",
                 "9780306406157",
@@ -35,6 +36,7 @@ public sealed class SharedCatalogEditionSearchReaderTests
 
         SharedCatalogEditionSearchItem item = Assert.Single(result);
         Assert.Equal(editionId, item.SharedEditionId);
+        Assert.Equal(workId, item.WorkId);
         Assert.Equal(["First", "Second"], item.Authors);
         Assert.Equal(["Translator"], item.Translators);
     }

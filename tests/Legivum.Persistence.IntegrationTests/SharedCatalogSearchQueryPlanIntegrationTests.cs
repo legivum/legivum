@@ -7,6 +7,7 @@ using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Catalog.Infrastructure;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Reading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -96,6 +97,7 @@ public sealed class SharedCatalogSearchQueryPlanIntegrationTests
         services.AddIdentityAccessModule();
         services.AddCatalogModule();
         services.AddLibrariesModule();
+        services.AddReadingModule();
         return services.BuildServiceProvider();
     }
 

@@ -1486,6 +1486,460 @@
           }
         ]
       }
+    },
+    "/api/v1/readings": {
+      "post": {
+        "tags": ["Reading"],
+        "summary": "Start or record a reading attempt",
+        "description": "Starts a personal reading independently of copy ownership.",
+        "operationId": "startReading",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartReadingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "get": {
+        "tags": ["Reading"],
+        "summary": "List personal readings",
+        "description": "Returns a bounded activity-ordered page owned by the current account.",
+        "operationId": "listReadings",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size between 1 and 50. Defaults to 20.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque cursor returned by the previous page.",
+            "schema": {
+              "maxLength": 44,
+              "minLength": 44,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/readings/{readingId}": {
+      "get": {
+        "tags": ["Reading"],
+        "summary": "Get personal reading history",
+        "operationId": "getReading",
+        "parameters": [
+          {
+            "name": "readingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reading-states": {
+      "get": {
+        "tags": ["Reading"],
+        "summary": "Get personal reading states for works",
+        "description": "Returns personal state for at most 50 comma-separated work IDs.",
+        "operationId": "getReadingStates",
+        "parameters": [
+          {
+            "name": "workIds",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingStateListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reading-attempts/{attemptId}/status": {
+      "put": {
+        "tags": ["Reading"],
+        "summary": "Change a reading attempt status",
+        "operationId": "changeReadingStatus",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeReadingStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingAttemptResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reading-attempts/{attemptId}/progress": {
+      "post": {
+        "tags": ["Reading"],
+        "summary": "Append a reading progress observation",
+        "operationId": "appendReadingProgress",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppendReadingProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingAttemptResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1626,6 +2080,30 @@
           }
         }
       },
+      "AppendReadingProgressRequest": {
+        "required": ["expectedRevision", "unit", "value"],
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "unit": {
+            "enum": ["Page", "Percent", "Location", "Seconds"],
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["number", "string"],
+            "format": "double"
+          },
+          "occurredAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
       "AuthenticatedAccountResponse": {
         "required": ["accountId", "username", "isInstanceAdmin", "csrfToken"],
         "type": "object",
@@ -1691,6 +2169,7 @@
         "required": [
           "id",
           "catalogEntryId",
+          "workId",
           "title",
           "subtitle",
           "isbn",
@@ -1711,6 +2190,10 @@
             "format": "uuid"
           },
           "catalogEntryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
             "type": "string",
             "format": "uuid"
           },
@@ -1823,6 +2306,25 @@
           "sharedWorkId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ChangeReadingStatusRequest": {
+        "required": ["expectedRevision", "status"],
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "status": {
+            "enum": ["Reading", "Paused", "Completed", "Abandoned"],
+            "type": "string"
+          },
+          "finishedOn": {
+            "type": ["null", "string"],
+            "format": "date"
           }
         }
       },
@@ -2254,6 +2756,268 @@
           }
         }
       },
+      "ReadingAttemptResponse": {
+        "required": [
+          "id",
+          "editionId",
+          "copyId",
+          "status",
+          "startedOn",
+          "finishedOn",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "latestProgress",
+          "progress",
+          "isProgressTruncated"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "editionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "copyId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "status": {
+            "enum": ["Reading", "Paused", "Completed", "Abandoned"],
+            "type": "string"
+          },
+          "startedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "finishedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latestProgress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadingProgressResponse"
+              }
+            ]
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingProgressResponse"
+            }
+          },
+          "isProgressTruncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReadingDetailResponse": {
+        "required": [
+          "id",
+          "workId",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "attempts",
+          "isHistoryTruncated"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingAttemptResponse"
+            }
+          },
+          "isHistoryTruncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReadingListItemResponse": {
+        "required": ["id", "workId", "title", "activityAt", "currentAttempt"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "activityAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentAttempt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadingAttemptResponse"
+              }
+            ]
+          }
+        }
+      },
+      "ReadingListResponse": {
+        "required": ["items", "nextCursor"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingListItemResponse"
+            }
+          },
+          "nextCursor": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "ReadingProblemDetails": {
+        "required": ["code", "traceId"],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingProgressResponse": {
+        "required": [
+          "id",
+          "ordinal",
+          "unit",
+          "value",
+          "occurredAt",
+          "recordedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ordinal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "unit": {
+            "enum": ["Page", "Percent", "Location", "Seconds"],
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["number", "string"],
+            "format": "double"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReadingStateListResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingStateResponse"
+            }
+          }
+        }
+      },
+      "ReadingStateResponse": {
+        "required": ["workId", "readingId", "currentStatus", "hasCompleted"],
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currentStatus": {
+            "type": ["null", "string"]
+          },
+          "hasCompleted": {
+            "type": "boolean"
+          }
+        }
+      },
       "ReuseSharedBookRequest": {
         "required": ["sharedEditionId", "copyMedium"],
         "type": "object",
@@ -2279,6 +3043,7 @@
       "SharedCatalogEditionSearchItem": {
         "required": [
           "sharedEditionId",
+          "workId",
           "title",
           "subtitle",
           "isbn",
@@ -2289,6 +3054,10 @@
         "type": "object",
         "properties": {
           "sharedEditionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
             "type": "string",
             "format": "uuid"
           },
@@ -2327,6 +3096,36 @@
             "items": {
               "$ref": "#/components/schemas/SharedCatalogEditionSearchItem"
             }
+          }
+        }
+      },
+      "StartReadingRequest": {
+        "required": ["targetKind", "targetId"],
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "enum": ["LibraryCatalogEntry", "SharedEdition"],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "copyId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "startedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "status": {
+            "enum": ["Reading", "Completed"],
+            "type": ["null", "string"]
+          },
+          "finishedOn": {
+            "type": ["null", "string"],
+            "format": "date"
           }
         }
       },
@@ -2380,6 +3179,9 @@
     },
     {
       "name": "Libraries"
+    },
+    {
+      "name": "Reading"
     }
   ]
 }

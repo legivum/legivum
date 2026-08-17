@@ -1,0 +1,143 @@
+using Legivum.Modules.Reading.Domain;
+using Xunit;
+
+namespace Legivum.Reading.UnitTests;
+
+public sealed class ReadingTests
+{
+    private static readonly DateTimeOffset Now =
+        new(2026, 8, 17, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Create_WithValidPersonalTarget_CreatesReadingRoot()
+    {
+        Guid accountId = Guid.CreateVersion7();
+        Guid workId = Guid.CreateVersion7();
+
+        ReadingRecord reading = ReadingRecord.Create(accountId, workId, "The Republic", Now);
+
+        Assert.NotEqual(Guid.Empty, reading.Id);
+        Assert.Equal(accountId, reading.AccountId);
+        Assert.Equal(workId, reading.WorkId);
+        Assert.Equal("The Republic", reading.TitleSnapshot);
+        Assert.Empty(reading.Attempts);
+    }
+
+    [Fact]
+    public void StartAttempt_WhenAnotherAttemptIsOpen_RejectsDuplicateOpenAttempt()
+    {
+        ReadingRecord reading = CreateReading();
+        reading.StartAttempt(null, null, new DateOnly(2026, 8, 1), Now);
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            reading.StartAttempt(null, null, null, Now.AddMinutes(1)));
+
+        Assert.Equal("The reading already has an open attempt.", error.Message);
+    }
+
+    [Fact]
+    public void StartAttempt_AfterCompletion_PreservesOldAttemptAndCreatesReread()
+    {
+        ReadingRecord reading = CreateReading();
+        ReadingAttempt first = reading.StartAttempt(null, null, null, Now);
+        first.ChangeStatus(
+            ReadingAttemptStatus.Completed,
+            new DateOnly(2026, 8, 17),
+            Now.AddMinutes(1));
+
+        ReadingAttempt second = reading.StartAttempt(
+            Guid.CreateVersion7(),
+            null,
+            new DateOnly(2026, 8, 17),
+            Now.AddMinutes(2));
+
+        Assert.Equal(2, reading.Attempts.Count);
+        Assert.Equal(ReadingAttemptStatus.Completed, first.Status);
+        Assert.Equal(ReadingAttemptStatus.Reading, second.Status);
+    }
+
+    [Theory]
+    [InlineData((int)ReadingProgressUnit.Page, 42)]
+    [InlineData((int)ReadingProgressUnit.Percent, 37.5)]
+    [InlineData((int)ReadingProgressUnit.Location, 812)]
+    [InlineData((int)ReadingProgressUnit.Seconds, 3600)]
+    public void AppendProgress_WithSupportedUnit_PreservesHistoryAndLatest(
+        int unitValue,
+        double value)
+    {
+        var unit = (ReadingProgressUnit)unitValue;
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+
+        ProgressObservation first = attempt.AppendProgress(
+            unit,
+            (decimal)value,
+            Now.AddMinutes(1),
+            Now.AddMinutes(2));
+        ProgressObservation second = attempt.AppendProgress(
+            unit,
+            (decimal)value + 1,
+            Now.AddMinutes(3),
+            Now.AddMinutes(4));
+
+        Assert.Equal(2, attempt.Progress.Count);
+        Assert.Equal(1, first.Ordinal);
+        Assert.Equal(2, second.Ordinal);
+        Assert.Equal(2, attempt.ProgressSequence);
+        Assert.Same(second, attempt.LatestProgress);
+        Assert.Equal(3, attempt.Revision);
+    }
+
+    [Fact]
+    public void AppendProgress_AfterCompletion_RemainsAllowed()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(1));
+
+        ProgressObservation observation = attempt.AppendProgress(
+            ReadingProgressUnit.Percent,
+            100m,
+            Now,
+            Now.AddMinutes(2));
+
+        Assert.Equal(100m, observation.Value);
+    }
+
+    [Theory]
+    [InlineData((int)ReadingProgressUnit.Page, -1)]
+    [InlineData((int)ReadingProgressUnit.Page, 1.5)]
+    [InlineData((int)ReadingProgressUnit.Percent, 100.001)]
+    [InlineData((int)ReadingProgressUnit.Location, 1.1)]
+    [InlineData((int)ReadingProgressUnit.Seconds, 100000001)]
+    public void AppendProgress_WithInvalidValue_RejectsObservation(
+        int unitValue,
+        double value)
+    {
+        var unit = (ReadingProgressUnit)unitValue;
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => attempt.AppendProgress(
+            unit,
+            (decimal)value,
+            Now,
+            Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void ChangeStatus_FromTerminalState_RejectsMutation()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Abandoned, null, Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(() => attempt.ChangeStatus(
+            ReadingAttemptStatus.Reading,
+            null,
+            Now.AddMinutes(2)));
+    }
+
+    private static ReadingRecord CreateReading() =>
+        ReadingRecord.Create(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            "The Republic",
+            Now);
+}

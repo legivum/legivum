@@ -4,6 +4,7 @@ using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Reading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -216,6 +217,7 @@ public sealed class LibrariesSchemaTests
         services.AddIdentityAccessModule();
         services.AddCatalogModule();
         services.AddLibrariesModule();
+        services.AddReadingModule();
         return services.BuildServiceProvider();
     }
 

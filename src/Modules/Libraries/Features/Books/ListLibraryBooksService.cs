@@ -84,6 +84,7 @@ internal sealed class ListLibraryBooksService(
                 return new BookListItemResponse(
                     row.CopyId,
                     row.CatalogEntryId,
+                    catalog.WorkId.Value,
                     catalog.PrintedTitle,
                     catalog.Subtitle,
                     catalog.Isbn,

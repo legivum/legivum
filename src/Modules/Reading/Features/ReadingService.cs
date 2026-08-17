@@ -1,0 +1,675 @@
+using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Catalog.Contracts;
+using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Reading.Contracts;
+using Legivum.Modules.Reading.Domain;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Legivum.Modules.Reading.Features;
+
+internal sealed class ReadingService(
+    LegivumDbContext database,
+    ICatalogReadingTargetReader catalogTargets,
+    ILibraryReadingAccessReader libraryAccess,
+    TimeProvider timeProvider)
+{
+    private const int MaximumPageSize = 50;
+    private const int MaximumAttemptHistory = 100;
+    private const int MaximumProgressHistory = 500;
+
+    internal async Task<ReadingResult> StartAsync(
+        Guid accountId,
+        StartReadingRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!TryParseTarget(request, out CatalogReadingTargetQuery? query) ||
+            !TryParseStatus(request.Status ?? "Reading", out ReadingAttemptStatus status) ||
+            status is not ReadingAttemptStatus.Reading and not ReadingAttemptStatus.Completed)
+        {
+            return ReadingResult.Invalid;
+        }
+
+        CatalogReadingTarget? target = await catalogTargets.ReadAsync(query!, cancellationToken);
+        if (target is null ||
+            !await CanAccessTargetAsync(accountId, request, target, cancellationToken))
+        {
+            return ReadingResult.NotFound;
+        }
+
+        ReadingRecord? reading = await database.Set<ReadingRecord>()
+            .Include(candidate => candidate.Attempts.Where(attempt =>
+                attempt.Status == ReadingAttemptStatus.Reading ||
+                attempt.Status == ReadingAttemptStatus.Paused))
+            .SingleOrDefaultAsync(candidate =>
+                candidate.AccountId == accountId &&
+                candidate.WorkId == target.WorkId,
+                cancellationToken);
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        reading ??= ReadingRecord.Create(accountId, target.WorkId, target.Title, now);
+        if (database.Entry(reading).State == EntityState.Detached)
+        {
+            database.Add(reading);
+        }
+
+        try
+        {
+            ReadingAttempt attempt = reading.StartAttempt(
+                target.EditionId,
+                request.CopyId,
+                request.StartedOn,
+                now);
+            if (status == ReadingAttemptStatus.Completed)
+            {
+                attempt.ChangeStatus(status, request.FinishedOn, now);
+            }
+            else if (request.FinishedOn is not null)
+            {
+                return ReadingResult.Invalid;
+            }
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.Invalid;
+        }
+        catch (InvalidOperationException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.StateConflict;
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.StateConflict;
+        }
+
+        ReadingDetailResponse detail = await ReadDetailAsync(
+            accountId,
+            reading.Id,
+            cancellationToken)
+            ?? throw new InvalidOperationException("The created reading could not be read.");
+        return ReadingResult.Created(detail);
+    }
+
+    internal async Task<ReadingResult> GetAsync(
+        Guid accountId,
+        Guid readingId,
+        CancellationToken cancellationToken)
+    {
+        ReadingDetailResponse? detail = await ReadDetailAsync(
+            accountId,
+            readingId,
+            cancellationToken);
+        return detail is null ? ReadingResult.NotFound : ReadingResult.Found(detail);
+    }
+
+    internal async Task<ReadingResult> ListAsync(
+        Guid accountId,
+        int limit,
+        string? cursorValue,
+        CancellationToken cancellationToken)
+    {
+        if (limit is < 1 or > MaximumPageSize ||
+            !ReadingCursorCodec.TryDecode(cursorValue, out ReadingCursor cursor))
+        {
+            return ReadingResult.Invalid;
+        }
+
+        IQueryable<ReadingRecord> query = database.Set<ReadingRecord>()
+            .AsNoTracking()
+            .Where(reading => reading.AccountId == accountId);
+        if (cursorValue is not null)
+        {
+            query = query.Where(reading =>
+                reading.UpdatedAt < cursor.ActivityAt ||
+                reading.UpdatedAt == cursor.ActivityAt &&
+                reading.Id.CompareTo(cursor.ReadingId) < 0);
+        }
+
+        List<ReadingListRow> rows = await query
+            .OrderByDescending(reading => reading.UpdatedAt)
+            .ThenByDescending(reading => reading.Id)
+            .Select(reading => new ReadingListRow(
+                reading.Id,
+                reading.WorkId,
+                reading.TitleSnapshot,
+                reading.UpdatedAt))
+            .Take(limit + 1)
+            .ToListAsync(cancellationToken);
+        bool hasMore = rows.Count > limit;
+        if (hasMore)
+        {
+            rows.RemoveAt(rows.Count - 1);
+        }
+
+        Guid[] readingIds = [.. rows.Select(row => row.Id)];
+        List<ReadingAttemptRow> currentAttempts = await database.Set<ReadingAttempt>()
+            .AsNoTracking()
+            .Where(attempt =>
+                readingIds.Contains(attempt.ReadingId) &&
+                (attempt.Status == ReadingAttemptStatus.Reading ||
+                 attempt.Status == ReadingAttemptStatus.Paused))
+            .Select(attempt => ReadingAttemptRow.From(attempt))
+            .ToListAsync(cancellationToken);
+        Dictionary<Guid, ReadingProgressResponse> latestProgress = currentAttempts.Count == 0
+            ? []
+            : await ReadLatestProgressAsync(
+                currentAttempts.Select(attempt => attempt.Id),
+                cancellationToken);
+        Dictionary<Guid, ReadingAttemptRow> attemptByReading = currentAttempts
+            .ToDictionary(attempt => attempt.ReadingId);
+
+        IReadOnlyList<ReadingListItemResponse> items = [.. rows.Select(row =>
+        {
+            ReadingAttemptResponse? attempt = attemptByReading.TryGetValue(row.Id, out ReadingAttemptRow? value)
+                ? ToAttemptResponse(value, latestProgress.GetValueOrDefault(value.Id), [], false)
+                : null;
+            return new ReadingListItemResponse(
+                row.Id,
+                row.WorkId,
+                row.Title,
+                row.ActivityAt,
+                attempt);
+        })];
+        string? nextCursor = hasMore && rows.Count != 0
+            ? ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
+            : null;
+        return ReadingResult.Listed(new ReadingListResponse(items, nextCursor));
+    }
+
+    internal async Task<ReadingResult> GetStatesAsync(
+        Guid accountId,
+        string? workIdsValue,
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseWorkIds(workIdsValue, out Guid[] workIds))
+        {
+            return ReadingResult.Invalid;
+        }
+
+        List<ReadingStateResponse> states = await database.Set<ReadingRecord>()
+            .AsNoTracking()
+            .Where(reading =>
+                reading.AccountId == accountId &&
+                workIds.Contains(reading.WorkId))
+            .Select(reading => new ReadingStateResponse(
+                reading.WorkId,
+                reading.Id,
+                reading.Attempts
+                    .Where(attempt =>
+                        attempt.Status == ReadingAttemptStatus.Reading ||
+                        attempt.Status == ReadingAttemptStatus.Paused)
+                    .Select(attempt => attempt.Status.ToString())
+                    .SingleOrDefault(),
+                reading.Attempts.Any(attempt =>
+                    attempt.Status == ReadingAttemptStatus.Completed)))
+            .ToListAsync(cancellationToken);
+        return ReadingResult.StatesListed(new ReadingStateListResponse(states));
+    }
+
+    internal async Task<ReadingResult> ChangeStatusAsync(
+        Guid accountId,
+        Guid attemptId,
+        ChangeReadingStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.ExpectedRevision < 1 ||
+            !TryParseStatus(request.Status, out ReadingAttemptStatus status))
+        {
+            return ReadingResult.Invalid;
+        }
+
+        OwnedAttempt? owned = await FindOwnedAttemptAsync(
+            accountId,
+            attemptId,
+            cancellationToken);
+        if (owned is null)
+        {
+            return ReadingResult.NotFound;
+        }
+        ReadingAttempt attempt = owned.Attempt;
+        if (attempt.Revision != request.ExpectedRevision)
+        {
+            return ReadingResult.RevisionConflict;
+        }
+
+        try
+        {
+            DateTimeOffset now = timeProvider.GetUtcNow();
+            attempt.ChangeStatus(status, request.FinishedOn, now);
+            owned.Reading.RecordActivity(now);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.Invalid;
+        }
+        catch (InvalidOperationException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.StateConflict;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.RevisionConflict;
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.RevisionConflict;
+        }
+
+        ReadingAttemptResponse response = await ReadOwnedAttemptAsync(
+            accountId,
+            attempt.Id,
+            cancellationToken)
+            ?? throw new InvalidOperationException("The updated reading attempt could not be read.");
+        return ReadingResult.Updated(response);
+    }
+
+    internal async Task<ReadingResult> AppendProgressAsync(
+        Guid accountId,
+        Guid attemptId,
+        AppendReadingProgressRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.ExpectedRevision < 1 ||
+            !Enum.TryParse(request.Unit, ignoreCase: true, out ReadingProgressUnit unit))
+        {
+            return ReadingResult.Invalid;
+        }
+
+        OwnedAttempt? owned = await FindOwnedAttemptAsync(
+            accountId,
+            attemptId,
+            cancellationToken);
+        if (owned is null)
+        {
+            return ReadingResult.NotFound;
+        }
+        ReadingAttempt attempt = owned.Attempt;
+        if (attempt.Revision != request.ExpectedRevision)
+        {
+            return ReadingResult.RevisionConflict;
+        }
+
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        try
+        {
+            attempt.AppendProgress(unit, request.Value, request.OccurredAt ?? now, now);
+            owned.Reading.RecordActivity(now);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.Invalid;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.RevisionConflict;
+        }
+
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.RevisionConflict;
+        }
+
+        ReadingAttemptResponse response = await ReadOwnedAttemptAsync(
+            accountId,
+            attempt.Id,
+            cancellationToken)
+            ?? throw new InvalidOperationException("The updated reading attempt could not be read.");
+        return ReadingResult.Updated(response);
+    }
+
+    private async Task<bool> CanAccessTargetAsync(
+        Guid accountId,
+        StartReadingRequest request,
+        CatalogReadingTarget target,
+        CancellationToken cancellationToken)
+    {
+        if (target.LibraryId is not Guid libraryId)
+        {
+            return request.CopyId is null;
+        }
+        return await libraryAccess.CanAccessAsync(
+            new LibraryReadingAccessQuery(
+                accountId,
+                libraryId,
+                request.TargetId,
+                request.CopyId),
+            cancellationToken);
+    }
+
+    private Task<OwnedAttempt?> FindOwnedAttemptAsync(
+        Guid accountId,
+        Guid attemptId,
+        CancellationToken cancellationToken) =>
+        (from attempt in database.Set<ReadingAttempt>()
+         join reading in database.Set<ReadingRecord>()
+             on attempt.ReadingId equals reading.Id
+         where attempt.Id == attemptId && reading.AccountId == accountId
+         select new OwnedAttempt(attempt, reading))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    private async Task<ReadingDetailResponse?> ReadDetailAsync(
+        Guid accountId,
+        Guid readingId,
+        CancellationToken cancellationToken)
+    {
+        ReadingDetailRow? reading = await database.Set<ReadingRecord>()
+            .AsNoTracking()
+            .Where(candidate =>
+                candidate.Id == readingId &&
+                candidate.AccountId == accountId)
+            .Select(candidate => new ReadingDetailRow(
+                candidate.Id,
+                candidate.WorkId,
+                candidate.TitleSnapshot,
+                candidate.CreatedAt,
+                candidate.UpdatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (reading is null)
+        {
+            return null;
+        }
+
+        List<ReadingAttemptRow> attempts = await database.Set<ReadingAttempt>()
+            .AsNoTracking()
+            .Where(attempt => attempt.ReadingId == readingId)
+            .OrderByDescending(attempt => attempt.CreatedAt)
+            .ThenByDescending(attempt => attempt.Id)
+            .Take(MaximumAttemptHistory + 1)
+            .Select(attempt => ReadingAttemptRow.From(attempt))
+            .ToListAsync(cancellationToken);
+        bool truncated = attempts.Count > MaximumAttemptHistory;
+        if (truncated)
+        {
+            attempts.RemoveAt(attempts.Count - 1);
+        }
+
+        Guid[] attemptIds = [.. attempts.Select(attempt => attempt.Id)];
+        List<ProgressRow> progressRows = await database.Set<ProgressObservation>()
+            .AsNoTracking()
+            .Where(progress => attemptIds.Contains(progress.AttemptId))
+            .OrderByDescending(progress => progress.RecordedAt)
+            .ThenByDescending(progress => progress.Id)
+            .Take(MaximumProgressHistory + 1)
+            .Select(progress => ProgressRow.From(progress))
+            .ToListAsync(cancellationToken);
+        bool progressTruncated = progressRows.Count > MaximumProgressHistory;
+        if (progressTruncated)
+        {
+            progressRows.RemoveAt(progressRows.Count - 1);
+        }
+        ILookup<Guid, ProgressRow> progressByAttempt = progressRows
+            .ToLookup(progress => progress.AttemptId);
+
+        IReadOnlyList<ReadingAttemptResponse> responses = [.. attempts.Select(attempt =>
+        {
+            IReadOnlyList<ReadingProgressResponse> progress = [.. progressByAttempt[attempt.Id]
+                .OrderByDescending(item => item.RecordedAt)
+                .ThenByDescending(item => item.Id)
+                .Select(ToProgressResponse)];
+            return ToAttemptResponse(
+                attempt,
+                progress.Count == 0 ? null : progress[0],
+                progress,
+                progressTruncated);
+        })];
+        return new ReadingDetailResponse(
+            reading.Id,
+            reading.WorkId,
+            reading.Title,
+            reading.CreatedAt,
+            reading.UpdatedAt,
+            responses,
+            truncated);
+    }
+
+    private async Task<ReadingAttemptResponse?> ReadOwnedAttemptAsync(
+        Guid accountId,
+        Guid attemptId,
+        CancellationToken cancellationToken)
+    {
+        ReadingAttemptRow? attempt = await (
+            from candidate in database.Set<ReadingAttempt>().AsNoTracking()
+            join reading in database.Set<ReadingRecord>().AsNoTracking()
+                on candidate.ReadingId equals reading.Id
+            where candidate.Id == attemptId && reading.AccountId == accountId
+            select ReadingAttemptRow.From(candidate))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (attempt is null)
+        {
+            return null;
+        }
+
+        List<ReadingProgressResponse> progress = await database.Set<ProgressObservation>()
+            .AsNoTracking()
+            .Where(item => item.AttemptId == attemptId)
+            .OrderByDescending(item => item.RecordedAt)
+            .ThenByDescending(item => item.Id)
+            .Take(MaximumProgressHistory)
+            .Select(item => new ReadingProgressResponse(
+                item.Id,
+                item.Ordinal,
+                item.Unit.ToString(),
+                item.Value,
+                item.OccurredAt,
+                item.RecordedAt))
+            .ToListAsync(cancellationToken);
+        return ToAttemptResponse(
+            attempt,
+            progress.Count == 0 ? null : progress[0],
+            progress,
+            false);
+    }
+
+    private Task<Dictionary<Guid, ReadingProgressResponse>> ReadLatestProgressAsync(
+        IEnumerable<Guid> attemptIds,
+        CancellationToken cancellationToken)
+    {
+        Guid[] ids = [.. attemptIds];
+        return database.Set<ProgressObservation>()
+            .AsNoTracking()
+            .Where(progress => ids.Contains(progress.AttemptId))
+            .GroupBy(progress => progress.AttemptId)
+            .Select(group => group
+                .OrderByDescending(progress => progress.RecordedAt)
+                .ThenByDescending(progress => progress.Id)
+                .Select(progress => new
+                {
+                    progress.AttemptId,
+                    Response = new ReadingProgressResponse(
+                        progress.Id,
+                        progress.Ordinal,
+                        progress.Unit.ToString(),
+                        progress.Value,
+                        progress.OccurredAt,
+                        progress.RecordedAt),
+                })
+                .First())
+            .ToDictionaryAsync(item => item.AttemptId, item => item.Response, cancellationToken);
+    }
+
+    private static bool TryParseTarget(
+        StartReadingRequest request,
+        out CatalogReadingTargetQuery? query)
+    {
+        query = null;
+        if (request.TargetId == Guid.Empty ||
+            !Enum.TryParse(request.TargetKind, ignoreCase: true, out CatalogReadingTargetKind kind))
+        {
+            return false;
+        }
+        query = new CatalogReadingTargetQuery(kind, request.TargetId);
+        return true;
+    }
+
+    private static bool TryParseWorkIds(string? value, out Guid[] workIds)
+    {
+        workIds = [];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+        string[] parts = value.Split(',', StringSplitOptions.None);
+        if (parts.Length is < 1 or > 50)
+        {
+            return false;
+        }
+        var parsed = new HashSet<Guid>();
+        foreach (string part in parts)
+        {
+            if (!Guid.TryParseExact(part, "D", out Guid workId) ||
+                workId == Guid.Empty ||
+                !parsed.Add(workId))
+            {
+                return false;
+            }
+        }
+        workIds = [.. parsed];
+        return true;
+    }
+
+    private static bool TryParseStatus(string value, out ReadingAttemptStatus status) =>
+        Enum.TryParse(value, ignoreCase: true, out status) && Enum.IsDefined(status);
+
+    private static bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+        };
+
+    private static ReadingAttemptResponse ToAttemptResponse(
+        ReadingAttemptRow attempt,
+        ReadingProgressResponse? latest,
+        IReadOnlyList<ReadingProgressResponse> progress,
+        bool isProgressTruncated) =>
+        new(
+            attempt.Id,
+            attempt.EditionId,
+            attempt.CopyId,
+            attempt.Status,
+            attempt.StartedOn,
+            attempt.FinishedOn,
+            attempt.Revision,
+            attempt.CreatedAt,
+            attempt.UpdatedAt,
+            latest,
+            progress,
+            isProgressTruncated);
+
+    private static ReadingProgressResponse ToProgressResponse(ProgressRow progress) =>
+        new(
+            progress.Id,
+            progress.Ordinal,
+            progress.Unit,
+            progress.Value,
+            progress.OccurredAt,
+            progress.RecordedAt);
+
+    private sealed record ReadingListRow(
+        Guid Id,
+        Guid WorkId,
+        string Title,
+        DateTimeOffset ActivityAt);
+
+    private sealed record ReadingDetailRow(
+        Guid Id,
+        Guid WorkId,
+        string Title,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset UpdatedAt);
+
+    private sealed record ReadingAttemptRow(
+        Guid Id,
+        Guid ReadingId,
+        Guid? EditionId,
+        Guid? CopyId,
+        string Status,
+        DateOnly? StartedOn,
+        DateOnly? FinishedOn,
+        long Revision,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset UpdatedAt)
+    {
+        internal static ReadingAttemptRow From(ReadingAttempt attempt) =>
+            new(
+                attempt.Id,
+                attempt.ReadingId,
+                attempt.EditionId,
+                attempt.CopyId,
+                attempt.Status.ToString(),
+                attempt.StartedOn,
+                attempt.FinishedOn,
+                attempt.Revision,
+                attempt.CreatedAt,
+                attempt.UpdatedAt);
+    }
+
+    private sealed record ProgressRow(
+        Guid Id,
+        Guid AttemptId,
+        long Ordinal,
+        string Unit,
+        decimal Value,
+        DateTimeOffset OccurredAt,
+        DateTimeOffset RecordedAt)
+    {
+        internal static ProgressRow From(ProgressObservation progress) =>
+            new(
+                progress.Id,
+                progress.AttemptId,
+                progress.Ordinal,
+                progress.Unit.ToString(),
+                progress.Value,
+                progress.OccurredAt,
+                progress.RecordedAt);
+    }
+
+    private sealed record OwnedAttempt(
+        ReadingAttempt Attempt,
+        ReadingRecord Reading);
+}
+
+internal sealed record ReadingResult(
+    ReadingResultStatus Status,
+    ReadingDetailResponse? Detail = null,
+    ReadingAttemptResponse? Attempt = null,
+    ReadingListResponse? List = null,
+    ReadingStateListResponse? States = null)
+{
+    internal static ReadingResult Invalid { get; } = new(ReadingResultStatus.Invalid);
+    internal static ReadingResult NotFound { get; } = new(ReadingResultStatus.NotFound);
+    internal static ReadingResult RevisionConflict { get; } = new(ReadingResultStatus.RevisionConflict);
+    internal static ReadingResult StateConflict { get; } = new(ReadingResultStatus.StateConflict);
+    internal static ReadingResult Created(ReadingDetailResponse detail) => new(ReadingResultStatus.Created, detail);
+    internal static ReadingResult Found(ReadingDetailResponse detail) => new(ReadingResultStatus.Found, detail);
+    internal static ReadingResult Updated(ReadingAttemptResponse attempt) => new(ReadingResultStatus.Updated, Attempt: attempt);
+    internal static ReadingResult Listed(ReadingListResponse list) => new(ReadingResultStatus.Listed, List: list);
+    internal static ReadingResult StatesListed(ReadingStateListResponse states) =>
+        new(ReadingResultStatus.Listed, States: states);
+}
+
+internal enum ReadingResultStatus
+{
+    Created,
+    Found,
+    Listed,
+    Updated,
+    Invalid,
+    NotFound,
+    RevisionConflict,
+    StateConflict,
+}

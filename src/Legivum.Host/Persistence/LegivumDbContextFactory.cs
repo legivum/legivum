@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Catalog = Legivum.Modules.Catalog;
 using Libraries = Legivum.Modules.Libraries;
+using Reading = Legivum.Modules.Reading;
 
 namespace Legivum.Host.Persistence;
 
@@ -23,6 +24,7 @@ public sealed class LegivumDbContextFactory
                 ModuleRegistration.CreateModelConfiguration(),
                 Catalog.ModuleRegistration.CreateModelConfiguration(),
                 Libraries.ModuleRegistration.CreateModelConfiguration(),
+                Reading.ModuleRegistration.CreateModelConfiguration(),
             ]);
     }
 }

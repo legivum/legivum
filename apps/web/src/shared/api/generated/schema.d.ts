@@ -293,6 +293,101 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/readings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List personal readings
+     * @description Returns a bounded activity-ordered page owned by the current account.
+     */
+    get: operations["listReadings"];
+    put?: never;
+    /**
+     * Start or record a reading attempt
+     * @description Starts a personal reading independently of copy ownership.
+     */
+    post: operations["startReading"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/readings/{readingId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get personal reading history */
+    get: operations["getReading"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-states": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get personal reading states for works
+     * @description Returns personal state for at most 50 comma-separated work IDs.
+     */
+    get: operations["getReadingStates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-attempts/{attemptId}/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a reading attempt status */
+    put: operations["changeReadingStatus"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-attempts/{attemptId}/progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Append a reading progress observation */
+    post: operations["appendReadingProgress"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -336,6 +431,16 @@ export interface components {
       name: string;
       apiVersion: string;
     };
+    AppendReadingProgressRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      /** @enum {string} */
+      unit: "Page" | "Percent" | "Location" | "Seconds";
+      /** Format: double */
+      value: number | string;
+      /** Format: date-time */
+      occurredAt?: null | string;
+    };
     AuthenticatedAccountResponse: {
       /** Format: uuid */
       accountId: string;
@@ -364,6 +469,8 @@ export interface components {
       id: string;
       /** Format: uuid */
       catalogEntryId: string;
+      /** Format: uuid */
+      workId: string;
       title: string;
       subtitle: null | string;
       isbn: null | string;
@@ -404,6 +511,14 @@ export interface components {
       sharedEditionId: string;
       /** Format: uuid */
       sharedWorkId: string;
+    };
+    ChangeReadingStatusRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      /** @enum {string} */
+      status: "Reading" | "Paused" | "Completed" | "Abandoned";
+      /** Format: date */
+      finishedOn?: null | string;
     };
     CompleteSetupRequest: {
       credential: string;
@@ -544,6 +659,91 @@ export interface components {
       username: string;
       password: string;
     };
+    ReadingAttemptResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      editionId: null | string;
+      /** Format: uuid */
+      copyId: null | string;
+      /** @enum {string} */
+      status: "Reading" | "Paused" | "Completed" | "Abandoned";
+      /** Format: date */
+      startedOn: null | string;
+      /** Format: date */
+      finishedOn: null | string;
+      /** Format: int64 */
+      revision: number | string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      latestProgress: null | components["schemas"]["ReadingProgressResponse"];
+      progress: components["schemas"]["ReadingProgressResponse"][];
+      isProgressTruncated: boolean;
+    };
+    ReadingDetailResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      workId: string;
+      title: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      attempts: components["schemas"]["ReadingAttemptResponse"][];
+      isHistoryTruncated: boolean;
+    };
+    ReadingListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      workId: string;
+      title: string;
+      /** Format: date-time */
+      activityAt: string;
+      currentAttempt: null | components["schemas"]["ReadingAttemptResponse"];
+    };
+    ReadingListResponse: {
+      items: components["schemas"]["ReadingListItemResponse"][];
+      nextCursor: null | string;
+    };
+    ReadingProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
+    };
+    ReadingProgressResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      ordinal: number | string;
+      /** @enum {string} */
+      unit: "Page" | "Percent" | "Location" | "Seconds";
+      /** Format: double */
+      value: number | string;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      recordedAt: string;
+    };
+    ReadingStateListResponse: {
+      items: components["schemas"]["ReadingStateResponse"][];
+    };
+    ReadingStateResponse: {
+      /** Format: uuid */
+      workId: string;
+      /** Format: uuid */
+      readingId: string;
+      currentStatus: null | string;
+      hasCompleted: boolean;
+    };
     ReuseSharedBookRequest: {
       /** Format: uuid */
       sharedEditionId: string;
@@ -555,6 +755,8 @@ export interface components {
     SharedCatalogEditionSearchItem: {
       /** Format: uuid */
       sharedEditionId: string;
+      /** Format: uuid */
+      workId: string;
       title: string;
       subtitle: null | string;
       isbn: null | string;
@@ -564,6 +766,20 @@ export interface components {
     };
     SharedCatalogEditionSearchResponse: {
       items: components["schemas"]["SharedCatalogEditionSearchItem"][];
+    };
+    StartReadingRequest: {
+      /** @enum {string} */
+      targetKind: "LibraryCatalogEntry" | "SharedEdition";
+      /** Format: uuid */
+      targetId: string;
+      /** Format: uuid */
+      copyId?: null | string;
+      /** Format: date */
+      startedOn?: null | string;
+      /** @enum {null|string} */
+      status?: "Reading" | "Completed" | null;
+      /** Format: date */
+      finishedOn?: null | string;
     };
     UpdateCopyRequest: {
       /** Format: int64 */
@@ -1631,6 +1847,322 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  listReadings: {
+    parameters: {
+      query?: {
+        /** @description Page size between 1 and 50. Defaults to 20. */
+        limit?: number | string;
+        /** @description Opaque cursor returned by the previous page. */
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  startReading: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartReadingRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  getReading: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        readingId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  getReadingStates: {
+    parameters: {
+      query?: {
+        workIds?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingStateListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  changeReadingStatus: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        attemptId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeReadingStatusRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingAttemptResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  appendReadingProgress: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        attemptId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppendReadingProgressRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingAttemptResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
         };
       };
     };

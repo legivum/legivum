@@ -357,6 +357,19 @@ test("dotnet test suites target isolated projects and fail on zero tests", () =>
         "Category=Integration",
       ],
     },
+    {
+      name: "dotnet-test-reading-unit",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Reading.UnitTests/Legivum.Reading.UnitTests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-not-trait",
+        "Category=Integration",
+      ],
+    },
   ]);
   assert.equal(
     dotnetTestInvocations("integration").some((invocation) =>

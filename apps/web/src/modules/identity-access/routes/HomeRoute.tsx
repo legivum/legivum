@@ -113,12 +113,20 @@ function AuthenticatedHome() {
         </div>
       </div>
 
-      <Link
-        to="/libraries"
-        className="inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-brand px-7 text-sm font-semibold text-brand-contrast shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-      >
-        {t("home.openLibraries")}
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link
+          to="/libraries"
+          className="inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-brand px-7 text-sm font-semibold text-brand-contrast shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+        >
+          {t("home.openLibraries")}
+        </Link>
+        <Link
+          to="/reading"
+          className="inline-flex min-h-12 w-fit items-center justify-center rounded-full border border-line bg-paper px-7 text-sm font-semibold text-ink shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+        >
+          {t("home.openReading")}
+        </Link>
+      </div>
     </section>
   );
 }

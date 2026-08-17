@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
@@ -25,6 +26,7 @@ public static class ModuleRegistration
         services.AddScoped<PromoteLibraryCatalogEntryService>();
         services.AddScoped<ReuseSharedLibraryBookService>();
         services.AddScoped<ListLibraryBooksService>();
+        services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ListLibrariesService>();
         services.AddScoped<LocationService>();
         services.AddScoped<CopyManagementService>();

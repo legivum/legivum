@@ -6,6 +6,7 @@ import {
   LibrariesRoute,
   LibraryBooksRoute,
 } from "../modules/libraries";
+import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
 import { AppShell } from "./shell/AppShell";
 import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
 import { RoutePending } from "./shell/RoutePending";
@@ -39,6 +40,14 @@ export const appRoutes = [
       {
         path: "libraries/:libraryId/copies/:copyId",
         Component: CopyDetailRoute,
+      },
+      {
+        path: "reading",
+        Component: ReadingRoute,
+      },
+      {
+        path: "reading/:readingId",
+        Component: ReadingDetailRoute,
       },
       {
         path: "*",

@@ -53,7 +53,13 @@ internal static class OpenApiContractPolicy
                 "getLibraryCopy" or
                 "updateLibraryCopy" or
                 "archiveLibraryCopy" or
-                "restoreLibraryCopy")
+                "restoreLibraryCopy" or
+                "startReading" or
+                "listReadings" or
+                "getReading" or
+                "getReadingStates" or
+                "changeReadingStatus" or
+                "appendReadingProgress")
             {
                 operation.Security =
                 [
@@ -74,7 +80,10 @@ internal static class OpenApiContractPolicy
                 "createLibraryLocation" or
                 "updateLibraryCopy" or
                 "archiveLibraryCopy" or
-                "restoreLibraryCopy")
+                "restoreLibraryCopy" or
+                "startReading" or
+                "changeReadingStatus" or
+                "appendReadingProgress")
             {
                 AddRequiredHeader(
                     operation,
@@ -105,7 +114,7 @@ internal static class OpenApiContractPolicy
                 };
             }
 
-            if (operation.OperationId is "listLibraries" or "listLibraryBooks")
+            if (operation.OperationId is "listLibraries" or "listLibraryBooks" or "listReadings")
             {
                 OpenApiParameter limit = GetParameter(operation, "limit");
                 limit.Description = "Page size between 1 and 50. Defaults to 20.";
@@ -186,6 +195,15 @@ internal static class OpenApiContractPolicy
                 schema,
                 responseType.FullName,
                 responsePropertyName);
+        }
+
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            {
+                DeclaringType: { } readingType,
+                Name: { } readingProperty,
+            })
+        {
+            ConfigureReadingProperty(schema, readingType.FullName, readingProperty);
         }
 
         return Task.CompletedTask;
@@ -290,6 +308,49 @@ internal static class OpenApiContractPolicy
             {
                 SetStringEnum(schema, "Active", "Archived");
             }
+        }
+    }
+
+    private static void ConfigureReadingProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        if (declaringType ==
+            "Legivum.Modules.Reading.Contracts.StartReadingRequest")
+        {
+            if (propertyName == "TargetKind")
+            {
+                SetStringEnum(schema, "LibraryCatalogEntry", "SharedEdition");
+            }
+            else if (propertyName == "Status")
+            {
+                SetStringEnum(schema, "Reading", "Completed");
+            }
+        }
+        else if (declaringType ==
+                 "Legivum.Modules.Reading.Contracts.ChangeReadingStatusRequest" &&
+                 propertyName == "Status")
+        {
+            SetStringEnum(schema, "Reading", "Paused", "Completed", "Abandoned");
+        }
+        else if (declaringType ==
+                 "Legivum.Modules.Reading.Contracts.AppendReadingProgressRequest" &&
+                 propertyName == "Unit")
+        {
+            SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
+        }
+        else if (declaringType is
+                     "Legivum.Modules.Reading.Contracts.ReadingAttemptResponse" &&
+                 propertyName == "Status")
+        {
+            SetStringEnum(schema, "Reading", "Paused", "Completed", "Abandoned");
+        }
+        else if (declaringType is
+                     "Legivum.Modules.Reading.Contracts.ReadingProgressResponse" &&
+                 propertyName == "Unit")
+        {
+            SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
         }
     }
 

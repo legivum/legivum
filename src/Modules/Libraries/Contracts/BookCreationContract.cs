@@ -40,6 +40,7 @@ public sealed record CatalogPromotionResponse(
 public sealed record BookListItemResponse(
     Guid Id,
     Guid CatalogEntryId,
+    Guid WorkId,
     string Title,
     string? Subtitle,
     string? Isbn,

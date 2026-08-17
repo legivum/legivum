@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { StartReadingActions, useReadingStates } from "../../reading";
 import {
   reuseSharedBook,
   searchSharedEditions,
@@ -212,6 +213,7 @@ export function SharedCatalogForm({
           </p>
         ) : (
           <SharedResultList
+            client={client}
             results={results}
             selectedId={selected?.sharedEditionId ?? null}
             onSelect={select}
@@ -272,15 +274,21 @@ export function SharedCatalogForm({
 }
 
 function SharedResultList({
+  client,
   results,
   selectedId,
   onSelect,
 }: Readonly<{
+  client: LegivumApiClient;
   results: readonly SharedEditionSearchItem[];
   selectedId: string | null;
   onSelect: (item: SharedEditionSearchItem) => void;
 }>) {
   const { t } = useTranslation();
+  const readingStates = useReadingStates(
+    client,
+    results.map((item) => item.workId),
+  );
   return (
     <fieldset className="min-w-0">
       <legend className="text-sm font-semibold text-ink">
@@ -320,6 +328,14 @@ function SharedResultList({
                 </span>
               </span>
             </label>
+            <StartReadingActions
+              client={client}
+              targetKind="SharedEdition"
+              targetId={item.sharedEditionId}
+              readingState={readingStates.byWorkId.get(item.workId) ?? null}
+              stateLoaded={readingStates.loaded}
+              stateAvailable={readingStates.available}
+            />
           </li>
         ))}
       </ul>

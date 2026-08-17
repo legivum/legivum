@@ -1430,6 +1430,194 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<long>("Ordinal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ordinal");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_progress_observations");
+
+                    b.HasIndex("AttemptId", "Ordinal")
+                        .IsUnique()
+                        .HasDatabaseName("ux_progress_observations_attempt_ordinal");
+
+                    b.HasIndex("AttemptId", "RecordedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_progress_observations_attempt_recorded_id_desc");
+
+                    b.ToTable("progress_observations", "reading", t =>
+                        {
+                            t.HasCheckConstraint("ck_progress_observations_identity", "attempt_id <> '00000000-0000-0000-0000-000000000000'::uuid AND ordinal >= 1");
+
+                            t.HasCheckConstraint("ck_progress_observations_timestamps", "occurred_at <= recorded_at");
+
+                            t.HasCheckConstraint("ck_progress_observations_unit", "unit IN ('Page', 'Percent', 'Location', 'Seconds')");
+
+                            t.HasCheckConstraint("ck_progress_observations_value", "(unit = 'Percent' AND value BETWEEN 0 AND 100) OR (unit IN ('Page', 'Location', 'Seconds') AND value BETWEEN 0 AND 100000000 AND value = trunc(value))");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CopyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copy_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("EditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_id");
+
+                    b.Property<DateOnly?>("FinishedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("finished_on");
+
+                    b.Property<long>("ProgressSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("progress_sequence");
+
+                    b.Property<Guid>("ReadingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reading_id");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateOnly?>("StartedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("started_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reading_attempts");
+
+                    b.HasIndex("ReadingId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reading_attempts_one_open")
+                        .HasFilter("status IN ('Reading', 'Paused')");
+
+                    b.HasIndex("ReadingId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_reading_attempts_reading_created_id_desc");
+
+                    b.ToTable("attempts", "reading", t =>
+                        {
+                            t.HasCheckConstraint("ck_reading_attempts_date_order", "started_on IS NULL OR finished_on IS NULL OR started_on <= finished_on");
+
+                            t.HasCheckConstraint("ck_reading_attempts_dates", "(status IN ('Reading', 'Paused') AND finished_on IS NULL) OR (status IN ('Completed', 'Abandoned') AND finished_on IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_reading_attempts_identity", "reading_id <> '00000000-0000-0000-0000-000000000000'::uuid AND (edition_id IS NULL OR edition_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (copy_id IS NULL OR copy_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_reading_attempts_progress_sequence", "progress_sequence >= 0");
+
+                            t.HasCheckConstraint("ck_reading_attempts_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_reading_attempts_status", "status IN ('Reading', 'Paused', 'Completed', 'Abandoned')");
+
+                            t.HasCheckConstraint("ck_reading_attempts_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("TitleSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title_snapshot");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_readings");
+
+                    b.HasIndex("AccountId", "WorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_readings_account_work");
+
+                    b.HasIndex("AccountId", "UpdatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_readings_account_updated_id_desc");
+
+                    b.ToTable("readings", "reading", t =>
+                        {
+                            t.HasCheckConstraint("ck_readings_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND work_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_readings_timestamps", "created_at <= updated_at");
+
+                            t.HasCheckConstraint("ck_readings_title_snapshot", "char_length(title_snapshot) BETWEEN 1 AND 500 AND title_snapshot = btrim(title_snapshot) AND position(chr(10) in title_snapshot) = 0 AND position(chr(13) in title_snapshot) = 0");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogEditionPromotion", b =>
                 {
                     b.HasOne("Legivum.Modules.Catalog.Domain.CatalogWorkPromotion", null)
@@ -1756,6 +1944,26 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasConstraintName("fk_locations_parent_library");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
+                {
+                    b.HasOne("Legivum.Modules.Reading.Domain.ReadingAttempt", null)
+                        .WithMany("Progress")
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_progress_observations_attempts_attempt_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingAttempt", b =>
+                {
+                    b.HasOne("Legivum.Modules.Reading.Domain.ReadingRecord", null)
+                        .WithMany("Attempts")
+                        .HasForeignKey("ReadingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reading_attempts_readings_reading_id");
+                });
+
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>
                 {
                     b.Navigation("Names");
@@ -1764,6 +1972,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
                 {
                     b.Navigation("Titles");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingAttempt", b =>
+                {
+                    b.Navigation("Progress");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingRecord", b =>
+                {
+                    b.Navigation("Attempts");
                 });
 #pragma warning restore 612, 618
         }
