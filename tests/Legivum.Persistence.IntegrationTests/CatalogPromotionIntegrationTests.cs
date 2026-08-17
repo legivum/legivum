@@ -125,6 +125,105 @@ public sealed class CatalogPromotionIntegrationTests
         Assert.Equal(CatalogPromotionStatus.SourceNotFound, missingSource.Status);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task LocalMetadataUpdate_ReplacesGraphAndRejectsConcurrentStaleWrite()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using PostgreSqlContainer database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        await using ServiceProvider services = BuildServices(database.GetConnectionString());
+        await MigrationRunner.RunAsync(services, timeout.Token);
+
+        Guid accountId = Guid.CreateVersion7();
+        Guid libraryId = Guid.CreateVersion7();
+        await SeedLibraryAsync(database.GetConnectionString(), accountId, libraryId, timeout.Token);
+        CatalogDraftReference local = await CreateLocalBookAsync(services, libraryId, timeout.Token);
+        var query = new CatalogLocalMetadataQuery(libraryId, local.CatalogEntryId);
+
+        await using (AsyncServiceScope readScope = services.CreateAsyncScope())
+        {
+            CatalogLocalMetadata initial = Assert.IsType<CatalogLocalMetadata>(
+                await readScope.ServiceProvider
+                    .GetRequiredService<ICatalogLocalMetadataStore>()
+                    .ReadAsync(query, timeout.Token));
+            Assert.Equal(1, initial.Revision);
+            Assert.Equal("Republic", initial.Title);
+            Assert.Equal(["Plato"], initial.Authors);
+            Assert.Equal(["Translator"], initial.Translators);
+        }
+
+        ManualCatalogDraft replacement = ManualCatalogDraft.Create(
+            libraryId,
+            "Devlet",
+            "tr",
+            null,
+            null,
+            "Yeni çeviri",
+            "tr",
+            "Yeni Basım",
+            2025,
+            2,
+            "İkinci baskı",
+            "9780306406157",
+            512,
+            null,
+            ["Platon", "İkinci yazar"],
+            [],
+            CatalogEditionFormat.Print);
+        await using (AsyncServiceScope updateScope = services.CreateAsyncScope())
+        {
+            CatalogLocalMetadataUpdateResult updated = await updateScope.ServiceProvider
+                .GetRequiredService<ICatalogLocalMetadataStore>()
+                .UpdateAsync(
+                    new CatalogLocalMetadataUpdate(local.CatalogEntryId, 1, replacement),
+                    timeout.Token);
+            Assert.Equal(CatalogLocalMetadataUpdateStatus.Updated, updated.Status);
+            Assert.Equal(2, updated.Revision);
+        }
+
+        await using AsyncServiceScope firstRaceScope = services.CreateAsyncScope();
+        await using AsyncServiceScope secondRaceScope = services.CreateAsyncScope();
+        CatalogLocalMetadataUpdate firstRace = new(local.CatalogEntryId, 2, replacement);
+        Task<CatalogLocalMetadataUpdateResult> firstRaceTask = firstRaceScope.ServiceProvider
+                .GetRequiredService<ICatalogLocalMetadataStore>()
+                .UpdateAsync(firstRace, timeout.Token);
+        Task<CatalogLocalMetadataUpdateResult> secondRaceTask = secondRaceScope.ServiceProvider
+                .GetRequiredService<ICatalogLocalMetadataStore>()
+                .UpdateAsync(firstRace, timeout.Token);
+        CatalogLocalMetadataUpdateResult[] raceResults = await Task.WhenAll(
+            firstRaceTask,
+            secondRaceTask);
+        Assert.Equal(
+            1,
+            raceResults.Count(result =>
+                result.Status == CatalogLocalMetadataUpdateStatus.Updated));
+        Assert.Equal(
+            1,
+            raceResults.Count(result =>
+                result.Status == CatalogLocalMetadataUpdateStatus.RevisionConflict));
+
+        await using AsyncServiceScope finalScope = services.CreateAsyncScope();
+        CatalogLocalMetadata final = Assert.IsType<CatalogLocalMetadata>(
+            await finalScope.ServiceProvider
+                .GetRequiredService<ICatalogLocalMetadataStore>()
+                .ReadAsync(query, timeout.Token));
+        Assert.Equal(3, final.Revision);
+        Assert.Equal("Devlet", final.Title);
+        Assert.Null(final.OriginalTitle);
+        Assert.Equal(["Platon", "İkinci yazar"], final.Authors);
+        Assert.Empty(final.Translators);
+        Assert.Equal(0, await CountAsync(
+            database.GetConnectionString(),
+            "SELECT count(*) FROM catalog.contributors WHERE owner_library_id=@library AND id NOT IN (SELECT contributor_id FROM catalog.work_contributions UNION SELECT contributor_id FROM catalog.edition_contributions);",
+            timeout.Token,
+            ("library", libraryId)));
+    }
+
     private static ServiceProvider BuildServices(string connectionString)
     {
         IConfiguration configuration = new ConfigurationBuilder()

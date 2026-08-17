@@ -90,6 +90,66 @@ internal sealed class Work
             canonicalLanguage,
             position: 0);
     }
+
+    internal void UpdateTitles(
+        string preferredTitle,
+        string? preferredLanguage,
+        string? originalTitle,
+        string? originalLanguage,
+        DateTimeOffset now)
+    {
+        CatalogGuard.Utc(now);
+        string canonicalPreferredTitle = CatalogText.RequiredSingleLine(
+            preferredTitle,
+            500,
+            nameof(preferredTitle));
+        string? canonicalPreferredLanguage = CatalogLanguage.Canonicalize(
+            preferredLanguage,
+            nameof(preferredLanguage));
+        string? canonicalOriginalTitle = CatalogText.OptionalSingleLine(
+            originalTitle,
+            500,
+            nameof(originalTitle));
+        string? canonicalOriginalLanguage = CatalogLanguage.Canonicalize(
+            originalLanguage,
+            nameof(originalLanguage));
+        if (canonicalOriginalTitle is null && canonicalOriginalLanguage is not null)
+        {
+            throw new ArgumentException(
+                "Original title language requires an original title.",
+                nameof(originalLanguage));
+        }
+
+        WorkTitle preferred = titles.Single(title =>
+            title.Kind == WorkTitleKind.Preferred && title.Position == 0);
+        preferred.Update(canonicalPreferredTitle, canonicalPreferredLanguage);
+
+        WorkTitle? original = titles.SingleOrDefault(title =>
+            title.Kind == WorkTitleKind.Original);
+        if (canonicalOriginalTitle is null)
+        {
+            if (original is not null)
+            {
+                titles.Remove(original);
+            }
+        }
+        else if (original is null)
+        {
+            titles.Add(WorkTitle.Create(
+                Id,
+                ScopeKey,
+                WorkTitleKind.Original,
+                canonicalOriginalTitle,
+                canonicalOriginalLanguage,
+                position: 0));
+        }
+        else
+        {
+            original.Update(canonicalOriginalTitle, canonicalOriginalLanguage);
+        }
+
+        UpdatedAt = now;
+    }
 }
 
 internal sealed class WorkTitle
@@ -133,6 +193,12 @@ internal sealed class WorkTitle
             Language = CatalogLanguage.Canonicalize(language, nameof(language)),
             Position = position,
         };
+    }
+
+    internal void Update(string value, string? language)
+    {
+        Value = CatalogText.RequiredSingleLine(value, 500, nameof(value));
+        Language = CatalogLanguage.Canonicalize(language, nameof(language));
     }
 }
 

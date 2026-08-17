@@ -52,14 +52,14 @@ internal sealed class CatalogDraftWriter(
             draft.Authors.Length + draft.Translators.Length);
         var workContributions = new List<WorkContribution>(draft.Authors.Length);
         var editionContributions = new List<EditionContribution>(draft.Translators.Length);
-        AddAuthors(
+        CatalogContributorGraphFactory.AddAuthors(
             draft.Authors,
             ownership,
             work,
             now,
             contributors,
             workContributions);
-        AddTranslators(
+        CatalogContributorGraphFactory.AddTranslators(
             draft.Translators,
             ownership,
             edition,
@@ -99,51 +99,4 @@ internal sealed class CatalogDraftWriter(
             _ => throw new ArgumentOutOfRangeException(nameof(format)),
         };
 
-    private static void AddAuthors(
-        System.Collections.Immutable.ImmutableArray<string> names,
-        CatalogOwnership ownership,
-        Work work,
-        DateTimeOffset now,
-        List<Contributor> contributors,
-        List<WorkContribution> contributions)
-    {
-        for (int position = 0; position < names.Length; position++)
-        {
-            Contributor contributor = Contributor.Create(
-                ownership,
-                names[position],
-                now);
-            contributors.Add(contributor);
-            contributions.Add(WorkContribution.CreateAuthor(
-                work.Id,
-                contributor.Id,
-                work.ScopeKey,
-                names[position],
-                position));
-        }
-    }
-
-    private static void AddTranslators(
-        System.Collections.Immutable.ImmutableArray<string> names,
-        CatalogOwnership ownership,
-        Edition edition,
-        DateTimeOffset now,
-        List<Contributor> contributors,
-        List<EditionContribution> contributions)
-    {
-        for (int position = 0; position < names.Length; position++)
-        {
-            Contributor contributor = Contributor.Create(
-                ownership,
-                names[position],
-                now);
-            contributors.Add(contributor);
-            contributions.Add(EditionContribution.CreateTranslator(
-                edition.Id,
-                contributor.Id,
-                edition.ScopeKey,
-                names[position],
-                position));
-        }
-    }
 }
