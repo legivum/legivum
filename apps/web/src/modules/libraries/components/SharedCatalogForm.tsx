@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import { StartReadingActions } from "../../reading";
+import { StartReadingActions, useReadingStates } from "../../reading";
 import {
   reuseSharedBook,
   searchSharedEditions,
@@ -285,6 +285,10 @@ function SharedResultList({
   onSelect: (item: SharedEditionSearchItem) => void;
 }>) {
   const { t } = useTranslation();
+  const readingStates = useReadingStates(
+    client,
+    results.map((item) => item.workId),
+  );
   return (
     <fieldset className="min-w-0">
       <legend className="text-sm font-semibold text-ink">
@@ -328,6 +332,9 @@ function SharedResultList({
               client={client}
               targetKind="SharedEdition"
               targetId={item.sharedEditionId}
+              readingState={readingStates.byWorkId.get(item.workId) ?? null}
+              stateLoaded={readingStates.loaded}
+              stateAvailable={readingStates.available}
             />
           </li>
         ))}

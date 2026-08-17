@@ -219,6 +219,7 @@ test("manage a copy location, metadata, and archive lifecycle", async ({
   const copy = {
     id: "01989d56-e1db-7d8f-8f38-4f4b5ec04dc1",
     catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dc2",
+    workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dc0",
     title: "The Republic",
     subtitle: null,
     isbn: null,

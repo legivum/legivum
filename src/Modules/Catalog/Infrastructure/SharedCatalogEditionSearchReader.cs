@@ -78,6 +78,11 @@ internal sealed class SharedCatalogEditionSearchReader(LegivumDbContext database
             .Select(edition => new SharedCatalogSearchCandidate(
                 edition.Id,
                 edition.WorkId,
+                database.Set<CatalogEditionPromotion>()
+                    .AsNoTracking()
+                    .Where(promotion => promotion.SharedEditionId == edition.Id)
+                    .Select(promotion => (Guid?)promotion.LocalWorkId)
+                    .FirstOrDefault() ?? edition.WorkId,
                 edition.PrintedTitle,
                 edition.Subtitle,
                 database.Set<EditionIdentifier>()
@@ -115,6 +120,7 @@ internal sealed class SharedCatalogEditionSearchReader(LegivumDbContext database
         return [.. candidates.Select(candidate =>
             new SharedCatalogEditionSearchItem(
                 candidate.EditionId,
+                candidate.ReadingWorkId,
                 candidate.Title,
                 candidate.Subtitle,
                 candidate.Isbn,
@@ -132,6 +138,7 @@ internal sealed class SharedCatalogEditionSearchReader(LegivumDbContext database
 internal sealed record SharedCatalogSearchCandidate(
     Guid EditionId,
     Guid WorkId,
+    Guid ReadingWorkId,
     string Title,
     string? Subtitle,
     string? Isbn,

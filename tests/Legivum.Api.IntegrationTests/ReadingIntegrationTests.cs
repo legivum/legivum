@@ -51,10 +51,23 @@ public sealed class ReadingIntegrationTests(
         Assert.Equal(HttpStatusCode.Created, started.StatusCode);
         using JsonDocument startedBody = await ReadJsonAsync(started, timeout.Token);
         Guid readingId = startedBody.RootElement.GetProperty("id").GetGuid();
+        Guid workId = startedBody.RootElement.GetProperty("workId").GetGuid();
         JsonElement firstAttempt = startedBody.RootElement.GetProperty("attempts")[0];
         Guid firstAttemptId = firstAttempt.GetProperty("id").GetGuid();
         Assert.Equal(copyId, firstAttempt.GetProperty("copyId").GetGuid());
         Assert.Equal(1, firstAttempt.GetProperty("revision").GetInt64());
+
+        using HttpResponseMessage activeState = await GetAsync(
+            client,
+            $"/api/v1/reading-states?workIds={workId:D}",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, activeState.StatusCode);
+        using JsonDocument activeStateBody = await ReadJsonAsync(activeState, timeout.Token);
+        JsonElement active = activeStateBody.RootElement.GetProperty("items")[0];
+        Assert.Equal(readingId, active.GetProperty("readingId").GetGuid());
+        Assert.Equal("Reading", active.GetProperty("currentStatus").GetString());
+        Assert.False(active.GetProperty("hasCompleted").GetBoolean());
 
         using HttpResponseMessage duplicateOpen = await SendMutationAsync(
             client,
@@ -123,6 +136,18 @@ public sealed class ReadingIntegrationTests(
             csrf,
             timeout.Token);
         Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+
+        using HttpResponseMessage completedState = await GetAsync(
+            client,
+            $"/api/v1/reading-states?workIds={workId:D}",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, completedState.StatusCode);
+        using JsonDocument completedStateBody = await ReadJsonAsync(completedState, timeout.Token);
+        JsonElement state = completedStateBody.RootElement.GetProperty("items")[0];
+        Assert.Equal(readingId, state.GetProperty("readingId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("currentStatus").ValueKind);
+        Assert.True(state.GetProperty("hasCompleted").GetBoolean());
 
         Guid sharedEditionId = await PromoteAsync(
             client,

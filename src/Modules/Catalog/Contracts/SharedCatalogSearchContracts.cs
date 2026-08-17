@@ -68,6 +68,7 @@ public sealed record SharedCatalogEditionSearchQuery
 
 public sealed record SharedCatalogEditionSearchItem(
     Guid SharedEditionId,
+    Guid WorkId,
     string Title,
     string? Subtitle,
     string? Isbn,

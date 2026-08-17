@@ -1697,6 +1697,60 @@
         ]
       }
     },
+    "/api/v1/reading-states": {
+      "get": {
+        "tags": ["Reading"],
+        "summary": "Get personal reading states for works",
+        "description": "Returns personal state for at most 50 comma-separated work IDs.",
+        "operationId": "getReadingStates",
+        "parameters": [
+          {
+            "name": "workIds",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingStateListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/reading-attempts/{attemptId}/status": {
       "put": {
         "tags": ["Reading"],
@@ -2115,6 +2169,7 @@
         "required": [
           "id",
           "catalogEntryId",
+          "workId",
           "title",
           "subtitle",
           "isbn",
@@ -2135,6 +2190,10 @@
             "format": "uuid"
           },
           "catalogEntryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
             "type": "string",
             "format": "uuid"
           },
@@ -2927,6 +2986,38 @@
           }
         }
       },
+      "ReadingStateListResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingStateResponse"
+            }
+          }
+        }
+      },
+      "ReadingStateResponse": {
+        "required": ["workId", "readingId", "currentStatus", "hasCompleted"],
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currentStatus": {
+            "type": ["null", "string"]
+          },
+          "hasCompleted": {
+            "type": "boolean"
+          }
+        }
+      },
       "ReuseSharedBookRequest": {
         "required": ["sharedEditionId", "copyMedium"],
         "type": "object",
@@ -2952,6 +3043,7 @@
       "SharedCatalogEditionSearchItem": {
         "required": [
           "sharedEditionId",
+          "workId",
           "title",
           "subtitle",
           "isbn",
@@ -2962,6 +3054,10 @@
         "type": "object",
         "properties": {
           "sharedEditionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
             "type": "string",
             "format": "uuid"
           },

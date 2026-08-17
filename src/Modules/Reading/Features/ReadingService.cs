@@ -180,6 +180,36 @@ internal sealed class ReadingService(
         return ReadingResult.Listed(new ReadingListResponse(items, nextCursor));
     }
 
+    internal async Task<ReadingResult> GetStatesAsync(
+        Guid accountId,
+        string? workIdsValue,
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseWorkIds(workIdsValue, out Guid[] workIds))
+        {
+            return ReadingResult.Invalid;
+        }
+
+        List<ReadingStateResponse> states = await database.Set<ReadingRecord>()
+            .AsNoTracking()
+            .Where(reading =>
+                reading.AccountId == accountId &&
+                workIds.Contains(reading.WorkId))
+            .Select(reading => new ReadingStateResponse(
+                reading.WorkId,
+                reading.Id,
+                reading.Attempts
+                    .Where(attempt =>
+                        attempt.Status == ReadingAttemptStatus.Reading ||
+                        attempt.Status == ReadingAttemptStatus.Paused)
+                    .Select(attempt => attempt.Status.ToString())
+                    .SingleOrDefault(),
+                reading.Attempts.Any(attempt =>
+                    attempt.Status == ReadingAttemptStatus.Completed)))
+            .ToListAsync(cancellationToken);
+        return ReadingResult.StatesListed(new ReadingStateListResponse(states));
+    }
+
     internal async Task<ReadingResult> ChangeStatusAsync(
         Guid accountId,
         Guid attemptId,
@@ -486,6 +516,32 @@ internal sealed class ReadingService(
         return true;
     }
 
+    private static bool TryParseWorkIds(string? value, out Guid[] workIds)
+    {
+        workIds = [];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+        string[] parts = value.Split(',', StringSplitOptions.None);
+        if (parts.Length is < 1 or > 50)
+        {
+            return false;
+        }
+        var parsed = new HashSet<Guid>();
+        foreach (string part in parts)
+        {
+            if (!Guid.TryParseExact(part, "D", out Guid workId) ||
+                workId == Guid.Empty ||
+                !parsed.Add(workId))
+            {
+                return false;
+            }
+        }
+        workIds = [.. parsed];
+        return true;
+    }
+
     private static bool TryParseStatus(string value, out ReadingAttemptStatus status) =>
         Enum.TryParse(value, ignoreCase: true, out status) && Enum.IsDefined(status);
 
@@ -591,7 +647,8 @@ internal sealed record ReadingResult(
     ReadingResultStatus Status,
     ReadingDetailResponse? Detail = null,
     ReadingAttemptResponse? Attempt = null,
-    ReadingListResponse? List = null)
+    ReadingListResponse? List = null,
+    ReadingStateListResponse? States = null)
 {
     internal static ReadingResult Invalid { get; } = new(ReadingResultStatus.Invalid);
     internal static ReadingResult NotFound { get; } = new(ReadingResultStatus.NotFound);
@@ -601,6 +658,8 @@ internal sealed record ReadingResult(
     internal static ReadingResult Found(ReadingDetailResponse detail) => new(ReadingResultStatus.Found, detail);
     internal static ReadingResult Updated(ReadingAttemptResponse attempt) => new(ReadingResultStatus.Updated, Attempt: attempt);
     internal static ReadingResult Listed(ReadingListResponse list) => new(ReadingResultStatus.Listed, List: list);
+    internal static ReadingResult StatesListed(ReadingStateListResponse states) =>
+        new(ReadingResultStatus.Listed, States: states);
 }
 
 internal enum ReadingResultStatus

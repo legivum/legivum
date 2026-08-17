@@ -52,6 +52,15 @@ public sealed record ReadingListResponse(
     IReadOnlyList<ReadingListItemResponse> Items,
     string? NextCursor);
 
+public sealed record ReadingStateResponse(
+    Guid WorkId,
+    Guid ReadingId,
+    string? CurrentStatus,
+    bool HasCompleted);
+
+public sealed record ReadingStateListResponse(
+    IReadOnlyList<ReadingStateResponse> Items);
+
 public sealed record ReadingDetailResponse(
     Guid Id,
     Guid WorkId,

@@ -41,6 +41,14 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingDetailResponse>()
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapGet("/api/v1/reading-states", GetReadingStatesAsync)
+            .WithName("getReadingStates")
+            .WithSummary("Get personal reading states for works")
+            .WithDescription("Returns personal state for at most 50 comma-separated work IDs.")
+            .WithTags("Reading")
+            .Produces<ReadingStateListResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
         endpoints.MapPut("/api/v1/reading-attempts/{attemptId:guid}/status", ChangeStatusAsync)
             .WithName("changeReadingStatus")
             .WithSummary("Change a reading attempt status")
@@ -140,6 +148,28 @@ public static class ReadingEndpointRouteBuilderExtensions
         return result.Status == ReadingResultStatus.Found
             ? TypedResults.Ok(result.Detail)
             : NotFoundProblem();
+    }
+
+    private static async Task<IResult> GetReadingStatesAsync(
+        string? workIds,
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        ReadingResult result = await service.GetStatesAsync(
+            actor.AccountId,
+            workIds,
+            cancellationToken);
+        return result.Status == ReadingResultStatus.Listed
+            ? TypedResults.Ok(result.States)
+            : InvalidProblem();
     }
 
     private static async Task<IResult> ChangeStatusAsync(

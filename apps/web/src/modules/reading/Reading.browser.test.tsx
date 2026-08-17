@@ -152,6 +152,7 @@ describe("reading", () => {
             {
               id: copyId,
               catalogEntryId,
+              workId: detail.workId,
               title: detail.title,
               subtitle: null,
               isbn: null,
@@ -179,7 +180,9 @@ describe("reading", () => {
 
     const book = await screen.findByRole("article", { name: detail.title });
     await userEvent.click(
-      within(book).getByRole("button", { name: "Start reading" }),
+      await within(book).findByRole("button", {
+        name: "Set as currently reading",
+      }),
     );
 
     expect(await screen.findByText("Reading 1")).toBeVisible();
@@ -192,5 +195,59 @@ describe("reading", () => {
       status: "Reading",
       finishedOn: null,
     });
+  });
+
+  it("shows a completed book as read and offers a reread instead of marking it again", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: copyId,
+              catalogEntryId,
+              workId: detail.workId,
+              title: detail.title,
+              subtitle: null,
+              isbn: null,
+              format: "Print",
+              medium: "Physical",
+              scope: "Local",
+              sharedEditionId: null,
+              authors: ["Plato"],
+              translators: [],
+              state: "Active",
+              revision: 1,
+              createdAt: detail.createdAt,
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+      http.get("/api/v1/reading-states", () =>
+        HttpResponse.json({
+          items: [
+            {
+              workId: detail.workId,
+              readingId,
+              currentStatus: null,
+              hasCompleted: true,
+            },
+          ],
+        }),
+      ),
+    );
+    await renderApplication(`/libraries/${libraryId}/books`);
+
+    const book = await screen.findByRole("article", { name: detail.title });
+    expect(
+      await within(book).findByText("Read", { exact: true }),
+    ).toBeVisible();
+    expect(
+      within(book).getByRole("button", { name: "Read again" }),
+    ).toBeVisible();
+    expect(
+      within(book).queryByRole("button", { name: "Mark as read" }),
+    ).not.toBeInTheDocument();
   });
 });

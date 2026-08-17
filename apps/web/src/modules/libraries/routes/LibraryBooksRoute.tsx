@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useAuth } from "../../identity-access";
-import { StartReadingActions } from "../../reading";
+import { StartReadingActions, useReadingStates } from "../../reading";
 import {
   addLibraryBook,
   listLibraryBooks,
@@ -887,6 +887,10 @@ function BookList({
   onPromoted: () => Promise<boolean>;
 }) {
   const { t } = useTranslation();
+  const readingStates = useReadingStates(
+    client,
+    items.map((book) => book.workId),
+  );
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5">
       {items.map((book) => {
@@ -977,6 +981,9 @@ function BookList({
                   targetKind="LibraryCatalogEntry"
                   targetId={book.catalogEntryId}
                   copyId={book.id}
+                  readingState={readingStates.byWorkId.get(book.workId) ?? null}
+                  stateLoaded={readingStates.loaded}
+                  stateAvailable={readingStates.available}
                 />
                 <BookCardActions
                   client={client}

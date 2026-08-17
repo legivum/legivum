@@ -57,6 +57,7 @@ internal static class OpenApiContractPolicy
                 "startReading" or
                 "listReadings" or
                 "getReading" or
+                "getReadingStates" or
                 "changeReadingStatus" or
                 "appendReadingProgress")
             {

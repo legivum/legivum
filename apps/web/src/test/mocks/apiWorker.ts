@@ -8,6 +8,7 @@ const handlers = [
       apiVersion: "v1",
     }),
   ),
+  http.get("/api/v1/reading-states", () => HttpResponse.json({ items: [] })),
 ];
 
 export const apiWorker = setupWorker(...handlers);

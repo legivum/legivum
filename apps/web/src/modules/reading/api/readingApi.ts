@@ -6,6 +6,7 @@ export type ReadingDetail = components["schemas"]["ReadingDetailResponse"];
 export type ReadingAttempt = components["schemas"]["ReadingAttemptResponse"];
 export type StartReadingRequest = components["schemas"]["StartReadingRequest"];
 export type ReadingStatus = ReadingAttempt["status"];
+export type ReadingState = components["schemas"]["ReadingStateResponse"];
 export type ProgressUnit =
   components["schemas"]["ReadingProgressResponse"]["unit"];
 
@@ -39,6 +40,28 @@ export async function listReadings(
       return { kind: "ok", items: data.items, nextCursor: data.nextCursor };
     }
     return readFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type GetReadingStatesOutcome =
+  | { readonly kind: "ok"; readonly items: readonly ReadingState[] }
+  | { readonly kind: "unauthorized" | "invalid" | "error" };
+
+export async function getReadingStates(
+  client: LegivumApiClient,
+  workIds: readonly string[],
+): Promise<GetReadingStatesOutcome> {
+  if (workIds.length === 0) return { kind: "ok", items: [] };
+  try {
+    const { data, response } = await client.GET("/api/v1/reading-states", {
+      params: { query: { workIds: workIds.join(",") } },
+    });
+    if (data !== undefined) return { kind: "ok", items: data.items };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    return { kind: "error" };
   } catch {
     return { kind: "error" };
   }

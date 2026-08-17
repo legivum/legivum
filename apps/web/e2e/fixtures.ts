@@ -43,6 +43,7 @@ interface AddBookBody {
 interface BookListItem {
   id: string;
   catalogEntryId: string;
+  workId: string;
   title: string;
   subtitle: string | null;
   isbn: string | null;
@@ -69,6 +70,7 @@ export interface BooksController {
 
 interface SharedEdition {
   sharedEditionId: string;
+  workId: string;
   title: string;
   subtitle: string | null;
   isbn: string | null;
@@ -224,6 +226,9 @@ export const test = base.extend<{
         itemsByLibrary: {},
         creates: [],
       };
+      await page.route("**/api/v1/reading-states**", (route) =>
+        json(route, 200, { items: [] }),
+      );
       await page.route("**/api/v1/libraries/*/books**", async (route) => {
         const request = route.request();
         const url = new URL(request.url());
@@ -256,6 +261,7 @@ export const test = base.extend<{
           const item: BookListItem = {
             id: `01989d56-e1db-7d8f-8f38-${ordinal.toString().padStart(12, "0")}`,
             catalogEntryId: `01989d56-e1db-7d8f-9f38-${ordinal.toString().padStart(12, "0")}`,
+            workId: `01989d56-e1db-7d8f-af38-${ordinal.toString().padStart(12, "0")}`,
             title: body.title,
             subtitle: body.subtitle,
             isbn: body.isbn,
@@ -353,6 +359,7 @@ export const test = base.extend<{
             ...controller.editions,
             {
               sharedEditionId,
+              workId: item.workId,
               title: item.title,
               subtitle: item.subtitle,
               isbn: item.isbn,
@@ -415,6 +422,7 @@ export const test = base.extend<{
         const item: BookListItem = {
           id: `01989d56-e1db-7d8f-bf38-${ordinal.toString().padStart(12, "0")}`,
           catalogEntryId: `01989d56-e1db-7d8f-cf38-${ordinal.toString().padStart(12, "0")}`,
+          workId: edition.workId,
           title: edition.title,
           subtitle: edition.subtitle,
           isbn: edition.isbn,
