@@ -6,5 +6,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Catalog/Legivum.Modules.Catalog.csproj" />
+    <ProjectReference Include="../IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
+    <ProjectReference Include="../Libraries/Legivum.Modules.Libraries.csproj" />
   </ItemGroup>
 </Project>

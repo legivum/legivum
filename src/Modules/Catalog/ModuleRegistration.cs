@@ -23,6 +23,7 @@ public static class ModuleRegistration
             ISharedCatalogEditionSearchReader,
             SharedCatalogEditionSearchReader>();
         services.AddScoped<ICatalogBookProjectionReader, CatalogBookProjectionReader>();
+        services.AddScoped<ICatalogReadingTargetReader, CatalogReadingTargetReader>();
         return services;
     }
 

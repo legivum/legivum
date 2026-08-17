@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Reading.Features;
 using Legivum.Modules.Reading.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,6 +15,8 @@ public static class ModuleRegistration
             ServiceDescriptor.Singleton<
                 ILegivumModelConfiguration,
                 ReadingModelConfiguration>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ReadingService>();
         return services;
     }
 

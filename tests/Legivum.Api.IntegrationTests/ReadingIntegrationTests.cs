@@ -1,0 +1,398 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Npgsql;
+using Xunit;
+
+namespace Legivum.Api.IntegrationTests;
+
+public sealed class ReadingIntegrationTests(
+    IdentityAccessWebApplicationFactory factory)
+    : IClassFixture<IdentityAccessWebApplicationFactory>
+{
+    private static readonly string[] PlatoAuthor = ["Plato"];
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Reading_IsPersonalRepeatableProgressAwareAndConcurrent()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        using HttpClient client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+        (Guid accountId, string cookie, string csrf) = await CompleteSetupAsync(
+            client,
+            timeout.Token);
+        Guid libraryId = await CreateLibraryAsync(client, cookie, csrf, timeout.Token);
+        (Guid copyId, Guid catalogEntryId) = await AddBookAsync(
+            client,
+            libraryId,
+            cookie,
+            csrf,
+            timeout.Token);
+
+        using HttpResponseMessage started = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/readings",
+            new
+            {
+                targetKind = "LibraryCatalogEntry",
+                targetId = catalogEntryId,
+                copyId,
+                startedOn = "2026-08-01",
+            },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        using JsonDocument startedBody = await ReadJsonAsync(started, timeout.Token);
+        Guid readingId = startedBody.RootElement.GetProperty("id").GetGuid();
+        JsonElement firstAttempt = startedBody.RootElement.GetProperty("attempts")[0];
+        Guid firstAttemptId = firstAttempt.GetProperty("id").GetGuid();
+        Assert.Equal(copyId, firstAttempt.GetProperty("copyId").GetGuid());
+        Assert.Equal(1, firstAttempt.GetProperty("revision").GetInt64());
+
+        using HttpResponseMessage duplicateOpen = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/readings",
+            new { targetKind = "LibraryCatalogEntry", targetId = catalogEntryId },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            duplicateOpen,
+            HttpStatusCode.Conflict,
+            "legivum.reading.state_conflict",
+            timeout.Token);
+
+        using HttpResponseMessage progress = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{firstAttemptId:D}/progress",
+            new { expectedRevision = 1, unit = "Page", value = 42 },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, progress.StatusCode);
+        using JsonDocument progressBody = await ReadJsonAsync(progress, timeout.Token);
+        Assert.Equal(2, progressBody.RootElement.GetProperty("revision").GetInt64());
+        Assert.Equal(42, progressBody.RootElement
+            .GetProperty("latestProgress").GetProperty("value").GetDecimal());
+
+        using HttpResponseMessage currentList = await GetAsync(
+            client,
+            "/api/v1/readings?limit=20",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, currentList.StatusCode);
+        using JsonDocument currentListBody = await ReadJsonAsync(currentList, timeout.Token);
+        Assert.Equal(42, currentListBody.RootElement.GetProperty("items")[0]
+            .GetProperty("currentAttempt").GetProperty("latestProgress")
+            .GetProperty("value").GetDecimal());
+
+        using HttpResponseMessage stale = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{firstAttemptId:D}/progress",
+            new { expectedRevision = 1, unit = "Page", value = 43 },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            stale,
+            HttpStatusCode.Conflict,
+            "legivum.reading.revision_conflict",
+            timeout.Token);
+
+        using HttpResponseMessage completed = await SendMutationAsync(
+            client,
+            HttpMethod.Put,
+            $"/api/v1/reading-attempts/{firstAttemptId:D}/status",
+            new
+            {
+                expectedRevision = 2,
+                status = "Completed",
+                finishedOn = "2026-08-17",
+            },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+
+        Guid sharedEditionId = await PromoteAsync(
+            client,
+            libraryId,
+            catalogEntryId,
+            cookie,
+            csrf,
+            timeout.Token);
+        using HttpResponseMessage reread = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/readings",
+            new
+            {
+                targetKind = "SharedEdition",
+                targetId = sharedEditionId,
+                status = "Completed",
+                startedOn = "2026-08-17",
+                finishedOn = "2026-08-17",
+            },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.Created, reread.StatusCode);
+        using JsonDocument rereadBody = await ReadJsonAsync(reread, timeout.Token);
+        Assert.Equal(2, rereadBody.RootElement.GetProperty("attempts").GetArrayLength());
+
+        using HttpResponseMessage list = await GetAsync(
+            client,
+            "/api/v1/readings?limit=20",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using JsonDocument listBody = await ReadJsonAsync(list, timeout.Token);
+        Assert.Equal(1, listBody.RootElement.GetProperty("items").GetArrayLength());
+        Assert.Equal(readingId, listBody.RootElement.GetProperty("items")[0]
+            .GetProperty("id").GetGuid());
+
+        (Guid foreignReadingId, Guid foreignAttemptId) = await InsertForeignReadingAsync(
+            factory.ConnectionString,
+            timeout.Token);
+        using HttpResponseMessage foreignGet = await GetAsync(
+            client,
+            $"/api/v1/readings/{foreignReadingId:D}",
+            cookie,
+            timeout.Token);
+        await AssertProblemAsync(
+            foreignGet,
+            HttpStatusCode.NotFound,
+            "legivum.reading.not_found",
+            timeout.Token);
+        using HttpResponseMessage foreignMutation = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{foreignAttemptId:D}/progress",
+            new { expectedRevision = 1, unit = "Percent", value = 20 },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            foreignMutation,
+            HttpStatusCode.NotFound,
+            "legivum.reading.not_found",
+            timeout.Token);
+
+        await RemoveMembershipAsync(
+            factory.ConnectionString,
+            accountId,
+            libraryId,
+            timeout.Token);
+        using HttpResponseMessage inaccessibleLocal = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/readings",
+            new { targetKind = "LibraryCatalogEntry", targetId = catalogEntryId },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            inaccessibleLocal,
+            HttpStatusCode.NotFound,
+            "legivum.reading.not_found",
+            timeout.Token);
+    }
+
+    private async Task<(Guid AccountId, string Cookie, string Csrf)> CompleteSetupAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
+    {
+        string credential = await factory.IssueSetupCredentialAsync(cancellationToken);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/v1/setup/complete",
+            new
+            {
+                credential,
+                username = "Reader",
+                password = "correct horse battery staple 2026",
+            },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        string cookie = string.Join("; ", response.Headers.GetValues("Set-Cookie")
+            .Select(value => value.Split(';', 2)[0]));
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return (
+            body.RootElement.GetProperty("accountId").GetGuid(),
+            cookie,
+            body.RootElement.GetProperty("csrfToken").GetString()!);
+    }
+
+    private static async Task<Guid> CreateLibraryAsync(
+        HttpClient client,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/libraries",
+            new { name = "Reading library" },
+            cookie,
+            csrf,
+            cancellationToken,
+            includeIdempotencyKey: true);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return body.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<(Guid CopyId, Guid CatalogEntryId)> AddBookAsync(
+        HttpClient client,
+        Guid libraryId,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/libraries/{libraryId:D}/books",
+            new
+            {
+                title = "The Republic",
+                authors = PlatoAuthor,
+                format = "Print",
+                copyMedium = "Physical",
+                pageCount = 416,
+            },
+            cookie,
+            csrf,
+            cancellationToken,
+            includeIdempotencyKey: true);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return (
+            body.RootElement.GetProperty("id").GetGuid(),
+            body.RootElement.GetProperty("catalogEntryId").GetGuid());
+    }
+
+    private static async Task<Guid> PromoteAsync(
+        HttpClient client,
+        Guid libraryId,
+        Guid catalogEntryId,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/libraries/{libraryId:D}/catalog-entries/{catalogEntryId:D}/promote",
+            new { },
+            cookie,
+            csrf,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return body.RootElement.GetProperty("sharedEditionId").GetGuid();
+    }
+
+    private static async Task<(Guid ReadingId, Guid AttemptId)> InsertForeignReadingAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        Guid readingId = Guid.CreateVersion7();
+        Guid attemptId = Guid.CreateVersion7();
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO reading.readings
+                (id, account_id, work_id, title_snapshot, created_at, updated_at)
+            VALUES (@id, @account_id, @work_id, 'Foreign', NOW(), NOW());
+
+            INSERT INTO reading.attempts
+                (id, reading_id, status, started_on, revision, created_at, updated_at)
+            VALUES (@attempt_id, @id, 'Reading', CURRENT_DATE, 1, NOW(), NOW());
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", readingId);
+        command.Parameters.AddWithValue("account_id", Guid.CreateVersion7());
+        command.Parameters.AddWithValue("work_id", Guid.CreateVersion7());
+        command.Parameters.AddWithValue("attempt_id", attemptId);
+        Assert.Equal(2, await command.ExecuteNonQueryAsync(cancellationToken));
+        return (readingId, attemptId);
+    }
+
+    private static async Task RemoveMembershipAsync(
+        string connectionString,
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "DELETE FROM libraries.library_memberships WHERE account_id = @account_id AND library_id = @library_id;",
+            connection);
+        command.Parameters.AddWithValue("account_id", accountId);
+        command.Parameters.AddWithValue("library_id", libraryId);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
+    }
+
+    private static Task<HttpResponseMessage> GetAsync(
+        HttpClient client,
+        string path,
+        string cookie,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static Task<HttpResponseMessage> SendMutationAsync(
+        HttpClient client,
+        HttpMethod method,
+        string path,
+        object content,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken,
+        bool includeIdempotencyKey = false)
+    {
+        var request = new HttpRequestMessage(method, path)
+        {
+            Content = JsonContent.Create(content),
+        };
+        request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        if (includeIdempotencyKey)
+        {
+            request.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        }
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static async Task AssertProblemAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
+    {
+        Assert.Equal(status, response.StatusCode);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        Assert.Equal(code, body.RootElement.GetProperty("code").GetString());
+    }
+
+    private static async Task<JsonDocument> ReadJsonAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken) =>
+        (await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken))!;
+}

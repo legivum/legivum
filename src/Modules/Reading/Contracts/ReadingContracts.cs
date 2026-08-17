@@ -1,0 +1,62 @@
+namespace Legivum.Modules.Reading.Contracts;
+
+public sealed record StartReadingRequest(
+    string TargetKind,
+    Guid TargetId,
+    Guid? CopyId = null,
+    DateOnly? StartedOn = null,
+    string? Status = null,
+    DateOnly? FinishedOn = null);
+
+public sealed record ChangeReadingStatusRequest(
+    long ExpectedRevision,
+    string Status,
+    DateOnly? FinishedOn = null);
+
+public sealed record AppendReadingProgressRequest(
+    long ExpectedRevision,
+    string Unit,
+    decimal Value,
+    DateTimeOffset? OccurredAt = null);
+
+public sealed record ReadingProgressResponse(
+    Guid Id,
+    long Ordinal,
+    string Unit,
+    decimal Value,
+    DateTimeOffset OccurredAt,
+    DateTimeOffset RecordedAt);
+
+public sealed record ReadingAttemptResponse(
+    Guid Id,
+    Guid? EditionId,
+    Guid? CopyId,
+    string Status,
+    DateOnly? StartedOn,
+    DateOnly? FinishedOn,
+    long Revision,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    ReadingProgressResponse? LatestProgress,
+    IReadOnlyList<ReadingProgressResponse> Progress,
+    bool IsProgressTruncated);
+
+public sealed record ReadingListItemResponse(
+    Guid Id,
+    Guid WorkId,
+    string Title,
+    DateTimeOffset ActivityAt,
+    ReadingAttemptResponse? CurrentAttempt);
+
+public sealed record ReadingListResponse(
+    IReadOnlyList<ReadingListItemResponse> Items,
+    string? NextCursor);
+
+public sealed record ReadingDetailResponse(
+    Guid Id,
+    Guid WorkId,
+    string Title,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<ReadingAttemptResponse> Attempts,
+    bool IsHistoryTruncated);

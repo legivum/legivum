@@ -69,6 +69,12 @@ internal sealed class ReadingRecord
         return attempt;
     }
 
+    internal void RecordActivity(DateTimeOffset now)
+    {
+        EnsureUtcAfterCurrent(now);
+        UpdatedAt = now;
+    }
+
     private void EnsureUtcAfterCurrent(DateTimeOffset now)
     {
         EnsureUtc(now, nameof(now));
