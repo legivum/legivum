@@ -134,6 +134,58 @@ public sealed class ReadingTests
             Now.AddMinutes(2)));
     }
 
+    [Fact]
+    public void Session_StartAndStop_PreservesClockContextAndPlainTextNote()
+    {
+        Guid accountId = Guid.CreateVersion7();
+        Guid readingId = Guid.CreateVersion7();
+        ReadingSession session = ReadingSession.Start(
+            accountId,
+            readingId,
+            Now,
+            "Europe/Istanbul",
+            180,
+            "  First chapter  ");
+
+        session.Stop(Now.AddMinutes(42), "Last paragraph\r\nNeeds review");
+
+        Assert.Equal(accountId, session.AccountId);
+        Assert.Equal(readingId, session.ReadingId);
+        Assert.Equal("Europe/Istanbul", session.TimeZoneId);
+        Assert.Equal(180, session.UtcOffsetMinutes);
+        Assert.Equal(Now.AddMinutes(42), session.EndedAt);
+        Assert.Equal("Last paragraph\nNeeds review", session.Note);
+        Assert.Equal(2, session.Revision);
+    }
+
+    [Fact]
+    public void Session_StopTwice_RejectsSecondStop()
+    {
+        ReadingSession session = ReadingSession.Start(
+            Guid.CreateVersion7(),
+            null,
+            Now,
+            "UTC",
+            0,
+            null);
+        session.Stop(Now.AddMinutes(1), null);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            session.Stop(Now.AddMinutes(2), null));
+    }
+
+    [Fact]
+    public void Session_WithInvalidTimeZoneOffset_RejectsStart()
+    {
+        Assert.Throws<ArgumentException>(() => ReadingSession.Start(
+            Guid.CreateVersion7(),
+            null,
+            Now,
+            "Europe/Istanbul",
+            0,
+            null));
+    }
+
     private static ReadingRecord CreateReading() =>
         ReadingRecord.Create(
             Guid.CreateVersion7(),

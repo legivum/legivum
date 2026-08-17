@@ -13,5 +13,6 @@ internal sealed class ReadingModelConfiguration : ILegivumModelConfiguration
         modelBuilder.ApplyConfiguration(new ReadingRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ReadingAttemptConfiguration());
         modelBuilder.ApplyConfiguration(new ProgressObservationConfiguration());
+        modelBuilder.ApplyConfiguration(new ReadingSessionConfiguration());
     }
 }

@@ -29,7 +29,7 @@ public sealed class ReadingSchemaTests
         await MigrationRunner.RunAsync(services, timeout.Token);
 
         Assert.Equal(
-            ["attempts", "progress_observations", "readings"],
+            ["attempts", "progress_observations", "readings", "sessions"],
             await ReadTablesAsync(connectionString, timeout.Token));
         Assert.Equal(
             0,

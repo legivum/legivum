@@ -186,7 +186,83 @@ public sealed class ReadingIntegrationTests(
         Assert.Equal(readingId, listBody.RootElement.GetProperty("items")[0]
             .GetProperty("id").GetGuid());
 
-        (Guid foreignReadingId, Guid foreignAttemptId) = await InsertForeignReadingAsync(
+        var sessionRequest = new
+        {
+            readingId,
+            timeZoneId = "Europe/Istanbul",
+            utcOffsetMinutes = 180,
+            note = "Opening notes",
+        };
+        HttpResponseMessage[] concurrentSessionStarts = await Task.WhenAll(
+            SendMutationAsync(
+                client,
+                HttpMethod.Post,
+                "/api/v1/reading-sessions",
+                sessionRequest,
+                cookie,
+                csrf,
+                timeout.Token),
+            SendMutationAsync(
+                client,
+                HttpMethod.Post,
+                "/api/v1/reading-sessions",
+                sessionRequest,
+                cookie,
+                csrf,
+                timeout.Token));
+        using HttpResponseMessage sessionStarted = concurrentSessionStarts.Single(
+            response => response.StatusCode == HttpStatusCode.Created);
+        using HttpResponseMessage duplicateSessionStart = concurrentSessionStarts.Single(
+            response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.Created, sessionStarted.StatusCode);
+        using JsonDocument sessionStartedBody = await ReadJsonAsync(sessionStarted, timeout.Token);
+        Guid sessionId = sessionStartedBody.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(readingId, sessionStartedBody.RootElement.GetProperty("readingId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, sessionStartedBody.RootElement.GetProperty("endedAt").ValueKind);
+
+        using JsonDocument duplicateSessionBody = await ReadJsonAsync(
+            duplicateSessionStart,
+            timeout.Token);
+        Assert.Equal(sessionId, duplicateSessionBody.RootElement.GetProperty("id").GetGuid());
+
+        using HttpResponseMessage activeSessions = await GetAsync(
+            client,
+            $"/api/v1/reading-sessions?readingId={readingId:D}&limit=20",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, activeSessions.StatusCode);
+        using JsonDocument activeSessionsBody = await ReadJsonAsync(activeSessions, timeout.Token);
+        Assert.Equal(sessionId, activeSessionsBody.RootElement.GetProperty("active")
+            .GetProperty("id").GetGuid());
+        Assert.Empty(activeSessionsBody.RootElement.GetProperty("items").EnumerateArray());
+
+        using HttpResponseMessage sessionStopped = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-sessions/{sessionId:D}/stop",
+            new { expectedRevision = 1, note = "Finished the opening section" },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, sessionStopped.StatusCode);
+        using JsonDocument sessionStoppedBody = await ReadJsonAsync(sessionStopped, timeout.Token);
+        Assert.Equal(JsonValueKind.String, sessionStoppedBody.RootElement.GetProperty("endedAt").ValueKind);
+        Assert.True(sessionStoppedBody.RootElement.GetProperty("durationSeconds").GetInt64() >= 0);
+        Assert.Equal("Finished the opening section", sessionStoppedBody.RootElement
+            .GetProperty("note").GetString());
+
+        using HttpResponseMessage stoppedSessions = await GetAsync(
+            client,
+            $"/api/v1/reading-sessions?readingId={readingId:D}&limit=20",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, stoppedSessions.StatusCode);
+        using JsonDocument stoppedSessionsBody = await ReadJsonAsync(stoppedSessions, timeout.Token);
+        Assert.Equal(JsonValueKind.Null, stoppedSessionsBody.RootElement.GetProperty("active").ValueKind);
+        Assert.Equal(sessionId, stoppedSessionsBody.RootElement.GetProperty("items")[0]
+            .GetProperty("id").GetGuid());
+
+        (Guid foreignReadingId, Guid foreignAttemptId, Guid foreignSessionId) = await InsertForeignReadingAsync(
             factory.ConnectionString,
             timeout.Token);
         using HttpResponseMessage foreignGet = await GetAsync(
@@ -209,6 +285,19 @@ public sealed class ReadingIntegrationTests(
             timeout.Token);
         await AssertProblemAsync(
             foreignMutation,
+            HttpStatusCode.NotFound,
+            "legivum.reading.not_found",
+            timeout.Token);
+        using HttpResponseMessage foreignSessionStop = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-sessions/{foreignSessionId:D}/stop",
+            new { expectedRevision = 1 },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            foreignSessionStop,
             HttpStatusCode.NotFound,
             "legivum.reading.not_found",
             timeout.Token);
@@ -328,12 +417,13 @@ public sealed class ReadingIntegrationTests(
         return body.RootElement.GetProperty("sharedEditionId").GetGuid();
     }
 
-    private static async Task<(Guid ReadingId, Guid AttemptId)> InsertForeignReadingAsync(
+    private static async Task<(Guid ReadingId, Guid AttemptId, Guid SessionId)> InsertForeignReadingAsync(
         string connectionString,
         CancellationToken cancellationToken)
     {
         Guid readingId = Guid.CreateVersion7();
         Guid attemptId = Guid.CreateVersion7();
+        Guid sessionId = Guid.CreateVersion7();
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -345,14 +435,20 @@ public sealed class ReadingIntegrationTests(
             INSERT INTO reading.attempts
                 (id, reading_id, status, started_on, revision, created_at, updated_at)
             VALUES (@attempt_id, @id, 'Reading', CURRENT_DATE, 1, NOW(), NOW());
+
+            INSERT INTO reading.sessions
+                (id, account_id, reading_id, started_at, time_zone_id,
+                 utc_offset_minutes, source, revision, created_at, updated_at)
+            VALUES (@session_id, @account_id, @id, NOW(), 'UTC', 0, 'Web', 1, NOW(), NOW());
             """,
             connection);
         command.Parameters.AddWithValue("id", readingId);
         command.Parameters.AddWithValue("account_id", Guid.CreateVersion7());
         command.Parameters.AddWithValue("work_id", Guid.CreateVersion7());
         command.Parameters.AddWithValue("attempt_id", attemptId);
-        Assert.Equal(2, await command.ExecuteNonQueryAsync(cancellationToken));
-        return (readingId, attemptId);
+        command.Parameters.AddWithValue("session_id", sessionId);
+        Assert.Equal(3, await command.ExecuteNonQueryAsync(cancellationToken));
+        return (readingId, attemptId, sessionId);
     }
 
     private static async Task RemoveMembershipAsync(

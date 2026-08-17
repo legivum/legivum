@@ -6,6 +6,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
 import { ReadingAttemptControls } from "../components/ReadingAttemptControls";
+import { ReadingSessionTimer } from "../components/ReadingSessionTimer";
 
 export function ReadingDetailRoute() {
   const { status, apiClient } = useAuth();
@@ -84,6 +85,7 @@ function AuthenticatedReadingDetail({
           {reading.title}
         </h1>
       </header>
+      <ReadingSessionTimer client={client} readingId={reading.id} />
       <ol className="mt-8 grid gap-5">
         {reading.attempts.map((attempt, index) => (
           <li key={attempt.id}>

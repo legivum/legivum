@@ -388,6 +388,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/reading-sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get the active timer and recent personal sessions */
+    get: operations["listReadingSessions"];
+    put?: never;
+    /**
+     * Start the personal reading timer
+     * @description Starts one server-timed session or returns the already active session.
+     */
+    post: operations["startReadingSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-sessions/{sessionId}/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stop the personal reading timer */
+    post: operations["stopReadingSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -733,6 +771,31 @@ export interface components {
       /** Format: date-time */
       recordedAt: string;
     };
+    ReadingSessionListResponse: {
+      active: null | components["schemas"]["ReadingSessionResponse"];
+      items: components["schemas"]["ReadingSessionResponse"][];
+    };
+    ReadingSessionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      readingId: null | string;
+      readingTitle: null | string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endedAt: null | string;
+      /** Format: int64 */
+      durationSeconds: null | number | string;
+      timeZoneId: string;
+      /** Format: int16 */
+      utcOffsetMinutes: number | string;
+      note: null | string;
+      /** @enum {string} */
+      source: "Web";
+      /** Format: int64 */
+      revision: number | string;
+    };
     ReadingStateListResponse: {
       items: components["schemas"]["ReadingStateResponse"][];
     };
@@ -780,6 +843,19 @@ export interface components {
       status?: "Reading" | "Completed" | null;
       /** Format: date */
       finishedOn?: null | string;
+    };
+    StartReadingSessionRequest: {
+      /** Format: uuid */
+      readingId: null | string;
+      timeZoneId: string;
+      /** Format: int16 */
+      utcOffsetMinutes: number | string;
+      note?: null | string;
+    };
+    StopReadingSessionRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      note?: null | string;
     };
     UpdateCopyRequest: {
       /** Format: int64 */
@@ -2127,6 +2203,194 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ReadingAttemptResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  listReadingSessions: {
+    parameters: {
+      query?: {
+        readingId?: string;
+        /** @description Maximum recent sessions between 1 and 50. Defaults to 20. */
+        limit?: number | string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  startReadingSession: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartReadingSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  stopReadingSession: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StopReadingSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
         };
       };
       /** @description Bad Request */

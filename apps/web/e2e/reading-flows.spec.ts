@@ -42,6 +42,12 @@ test("start a reading, record progress, and keep the attempt in personal history
   } = null;
   let startCsrf: string | undefined;
   let mutationCsrf: string | undefined;
+  let sessionCsrf: string | undefined;
+  let activeSession = false;
+  let stoppedSession = false;
+  const sessionId = "0198ba45-4b40-7d87-b299-5099e34e0a08";
+  const sessionStartedAt = new Date(Date.now() - 5_000).toISOString();
+  const sessionEndedAt = new Date().toISOString();
 
   const attempt = () => ({
     id: attemptId,
@@ -134,6 +140,52 @@ test("start a reading, record progress, and keep the attempt in personal history
       body: JSON.stringify(attempt()),
     });
   });
+  await page.route("**/api/v1/reading-sessions**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const session = {
+      id: sessionId,
+      readingId,
+      readingTitle: "The Republic",
+      startedAt: sessionStartedAt,
+      endedAt: stoppedSession ? sessionEndedAt : null,
+      durationSeconds: stoppedSession ? 5 : null,
+      timeZoneId: "Europe/Istanbul",
+      utcOffsetMinutes: 180,
+      note: stoppedSession ? "Session E2E note" : null,
+      source: "Web",
+      revision: stoppedSession ? 2 : 1,
+    };
+    if (request.method() === "GET" && path === "/api/v1/reading-sessions") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          active: activeSession ? session : null,
+          items: stoppedSession ? [session] : [],
+        }),
+      });
+    }
+    sessionCsrf = request.headers()["x-csrf-token"];
+    if (request.method() === "POST" && path === "/api/v1/reading-sessions") {
+      activeSession = true;
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify(session),
+      });
+    }
+    if (request.method() === "POST" && path.endsWith("/stop")) {
+      activeSession = false;
+      stoppedSession = true;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...session, endedAt: sessionEndedAt }),
+      });
+    }
+    return route.fallback();
+  });
 
   await page.goto(`/libraries/${libraryId}/books`);
   const card = page.getByRole("article", { name: "The Republic" });
@@ -141,6 +193,17 @@ test("start a reading, record progress, and keep the attempt in personal history
   await expect(page).toHaveURL(`/reading/${readingId}`);
   await expect(page.getByText("Reading 1")).toBeVisible();
   expect(startCsrf).toBe("csrf-token-value");
+
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page.getByText("Live")).toBeVisible();
+  await expect(page.getByText(/00:00:0[5-9]/)).toBeVisible();
+  await page.getByLabel("Session note (optional)").fill("Session E2E note");
+  await page.getByRole("button", { name: "Stop session" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Recent sessions" }),
+  ).toBeVisible();
+  await expect(page.getByText("Session E2E note")).toBeVisible();
+  expect(sessionCsrf).toBe("csrf-token-value");
 
   await page.getByLabel("Progress").fill("42");
   await page.getByRole("button", { name: "Save progress" }).click();
