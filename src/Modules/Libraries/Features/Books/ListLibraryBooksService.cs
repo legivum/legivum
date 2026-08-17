@@ -15,11 +15,15 @@ internal sealed class ListLibraryBooksService(
         Guid libraryId,
         int limit,
         BookCursor? cursor,
+        BookListState state,
         CancellationToken cancellationToken)
     {
+        CopyState copyState = state == BookListState.Archived
+            ? CopyState.Archived
+            : CopyState.Active;
         IQueryable<Copy> copies = database.Set<Copy>()
             .AsNoTracking()
-            .Where(copy => copy.LibraryId == libraryId);
+            .Where(copy => copy.LibraryId == libraryId && copy.State == copyState);
         if (cursor is { } position)
         {
             copies = copies.Where(copy =>
@@ -43,6 +47,8 @@ internal sealed class ListLibraryBooksService(
                         copy.Id,
                         copy.CatalogEntryId,
                         copy.Medium,
+                        copy.State,
+                        copy.Revision,
                         copy.CreatedAt))
                     .Take(limit + 1)
                     .ToArray()))
@@ -87,6 +93,8 @@ internal sealed class ListLibraryBooksService(
                     catalog.SharedEditionId?.Value,
                     catalog.Authors,
                     catalog.Translators,
+                    row.State.ToString(),
+                    row.Revision,
                     row.CreatedAt);
             }),
         ];
@@ -141,10 +149,18 @@ internal enum ListLibraryBooksStatus
     Forbidden,
 }
 
+internal enum BookListState
+{
+    Active,
+    Archived,
+}
+
 internal sealed record BookCopyPageRow(
     Guid CopyId,
     Guid CatalogEntryId,
     CopyMedium Medium,
+    CopyState State,
+    long Revision,
     DateTimeOffset CreatedAt);
 
 internal sealed record MembershipBookPage(

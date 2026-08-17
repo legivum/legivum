@@ -1,7 +1,9 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Libraries.Features.Books;
+using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Listing;
+using Legivum.Modules.Libraries.Features.Locations;
 using Legivum.Modules.Libraries.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -24,6 +26,8 @@ public static class ModuleRegistration
         services.AddScoped<ReuseSharedLibraryBookService>();
         services.AddScoped<ListLibraryBooksService>();
         services.AddScoped<ListLibrariesService>();
+        services.AddScoped<LocationService>();
+        services.AddScoped<CopyManagementService>();
         return services;
     }
 

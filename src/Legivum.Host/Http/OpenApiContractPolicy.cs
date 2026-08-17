@@ -47,7 +47,13 @@ internal static class OpenApiContractPolicy
                 "createLibrary" or
                 "listLibraries" or
                 "addLibraryBook" or
-                "listLibraryBooks")
+                "listLibraryBooks" or
+                "createLibraryLocation" or
+                "listLibraryLocations" or
+                "getLibraryCopy" or
+                "updateLibraryCopy" or
+                "archiveLibraryCopy" or
+                "restoreLibraryCopy")
             {
                 operation.Security =
                 [
@@ -64,7 +70,11 @@ internal static class OpenApiContractPolicy
             if (operation.OperationId is
                 "logoutCurrentSession" or
                 "createLibrary" or
-                "addLibraryBook")
+                "addLibraryBook" or
+                "createLibraryLocation" or
+                "updateLibraryCopy" or
+                "archiveLibraryCopy" or
+                "restoreLibraryCopy")
             {
                 AddRequiredHeader(
                     operation,
@@ -72,7 +82,10 @@ internal static class OpenApiContractPolicy
                     "Antiforgery request token issued for the current session.");
             }
 
-            if (operation.OperationId is "createLibrary" or "addLibraryBook")
+            if (operation.OperationId is
+                "createLibrary" or
+                "addLibraryBook" or
+                "createLibraryLocation")
             {
                 OpenApiParameter idempotencyKey = operation.Parameters?
                     .OfType<OpenApiParameter>()
@@ -105,6 +118,14 @@ internal static class OpenApiContractPolicy
                 OpenApiSchema cursorSchema = GetMutableSchema(cursor);
                 cursorSchema.MinLength = 44;
                 cursorSchema.MaxLength = 44;
+            }
+
+            if (operation.OperationId is "listLibraryBooks")
+            {
+                OpenApiParameter state = GetParameter(operation, "state");
+                state.Description =
+                    "Copy lifecycle state. Defaults to Active.";
+                SetStringEnum(GetMutableSchema(state), "Active", "Archived");
             }
         }
 
@@ -243,7 +264,8 @@ internal static class OpenApiContractPolicy
     {
         bool isBookResponse = declaringType is
             "Legivum.Modules.Libraries.Contracts.BookCopyResponse" or
-            "Legivum.Modules.Libraries.Contracts.BookListItemResponse";
+            "Legivum.Modules.Libraries.Contracts.BookListItemResponse" or
+            "Legivum.Modules.Libraries.Contracts.CopyDetailResponse";
         if (!isBookResponse)
         {
             return;
@@ -259,7 +281,15 @@ internal static class OpenApiContractPolicy
         }
         else if (propertyName == "State")
         {
-            SetStringEnum(schema, "Active");
+            if (declaringType ==
+                "Legivum.Modules.Libraries.Contracts.BookCopyResponse")
+            {
+                SetStringEnum(schema, "Active");
+            }
+            else
+            {
+                SetStringEnum(schema, "Active", "Archived");
+            }
         }
     }
 

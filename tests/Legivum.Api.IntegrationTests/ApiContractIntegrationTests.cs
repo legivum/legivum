@@ -192,7 +192,7 @@ public sealed class ApiContractIntegrationTests(
             .EnumerateArray()
             .Where(parameter => parameter.GetProperty("in").GetString() == "query")
             .ToArray();
-        Assert.Equal(2, listBookParameters.Length);
+        Assert.Equal(3, listBookParameters.Length);
         Assert.Contains(
             listBookParameters,
             parameter => parameter.GetProperty("name").GetString() == "limit" &&
@@ -203,6 +203,14 @@ public sealed class ApiContractIntegrationTests(
             parameter => parameter.GetProperty("name").GetString() == "cursor" &&
                 parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 44 &&
                 parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 44);
+        Assert.Contains(
+            listBookParameters,
+            parameter => parameter.GetProperty("name").GetString() == "state" &&
+                !IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("enum")
+                    .EnumerateArray()
+                    .Select(value => value.GetString())
+                    .SequenceEqual(["Active", "Archived"]));
 
         JsonElement addBookRequest = schemas.GetProperty("AddBookRequest");
         string[] requiredBookProperties = addBookRequest

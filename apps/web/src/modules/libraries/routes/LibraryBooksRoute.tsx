@@ -9,6 +9,7 @@ import {
   listLibraryBooks,
   type AddBookRequest,
   type BookListItem,
+  type CopyLifecycleState,
 } from "../api/libraryApi";
 import { BookCardActions } from "../components/BookCardActions";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
@@ -56,7 +57,8 @@ export function AuthenticatedLibraryBooks({
   const { t } = useTranslation();
   const [items, setItems] = useState<readonly BookListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [state, setState] = useState<ListState>("loading");
+  const [listState, setListState] = useState<ListState>("loading");
+  const [copyState, setCopyState] = useState<CopyLifecycleState>("Active");
   const [loadingMore, setLoadingMore] = useState(false);
   const requestVersion = useRef(0);
 
@@ -64,16 +66,21 @@ export function AuthenticatedLibraryBooks({
     async (cursor?: string, preserveVisibleItems = false) => {
       const version = ++requestVersion.current;
       if (cursor === undefined) {
-        if (!preserveVisibleItems) setState("loading");
+        if (!preserveVisibleItems) setListState("loading");
       } else {
         setLoadingMore(true);
       }
-      const outcome = await listLibraryBooks(client, libraryId, cursor);
+      const outcome = await listLibraryBooks(
+        client,
+        libraryId,
+        copyState,
+        cursor,
+      );
       if (version !== requestVersion.current) return false;
       setLoadingMore(false);
       if (outcome.kind !== "ok") {
         if (outcome.kind !== "unauthorized" && !preserveVisibleItems) {
-          setState(
+          setListState(
             outcome.kind === "forbidden" || outcome.kind === "not-found"
               ? "unavailable"
               : "error",
@@ -85,10 +92,10 @@ export function AuthenticatedLibraryBooks({
         cursor === undefined ? outcome.items : [...current, ...outcome.items],
       );
       setNextCursor(outcome.nextCursor);
-      setState("ready");
+      setListState("ready");
       return true;
     },
-    [client, libraryId],
+    [client, copyState, libraryId],
   );
 
   useEffect(() => {
@@ -123,14 +130,34 @@ export function AuthenticatedLibraryBooks({
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(19rem,25rem)_1fr] lg:items-start">
         <AddBookPanel client={client} libraryId={libraryId} onCreated={load} />
         <div aria-live="polite">
-          {state === "loading" ? (
+          <div
+            className="mb-6 inline-flex rounded-full border border-line bg-paper p-1 shadow-sm"
+            aria-label={t("books.filters.label")}
+          >
+            {(["Active", "Archived"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={copyState === value}
+                onClick={() => {
+                  setCopyState(value);
+                }}
+                className="min-h-10 rounded-full px-4 text-sm font-semibold text-muted aria-pressed:bg-brand aria-pressed:text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                {value === "Active"
+                  ? t("books.filters.active")
+                  : t("books.filters.archived")}
+              </button>
+            ))}
+          </div>
+          {listState === "loading" ? (
             <BooksPending />
-          ) : state === "error" ? (
+          ) : listState === "error" ? (
             <BooksError onRetry={() => void load()} />
-          ) : state === "unavailable" ? (
+          ) : listState === "unavailable" ? (
             <BooksUnavailable />
           ) : items.length === 0 ? (
-            <EmptyBooks />
+            <EmptyBooks archived={copyState === "Archived"} />
           ) : (
             <BookList
               items={items}
@@ -140,7 +167,7 @@ export function AuthenticatedLibraryBooks({
               onPromoted={refreshVisibleItems}
             />
           )}
-          {state === "ready" && nextCursor !== null ? (
+          {listState === "ready" && nextCursor !== null ? (
             <button
               type="button"
               disabled={loadingMore}
@@ -798,15 +825,17 @@ function BooksPending() {
   );
 }
 
-function EmptyBooks() {
+function EmptyBooks({ archived }: { archived: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="rounded-2xl border border-dashed border-line bg-paper/50 p-8 text-center sm:p-12">
       <h2 className="font-display text-3xl font-semibold">
-        {t("books.emptyTitle")}
+        {archived ? t("books.emptyArchivedTitle") : t("books.emptyTitle")}
       </h2>
       <p className="mx-auto mt-3 max-w-lg leading-7 text-muted">
-        {t("books.emptyDescription")}
+        {archived
+          ? t("books.emptyArchivedDescription")
+          : t("books.emptyDescription")}
       </p>
     </div>
   );
@@ -875,44 +904,50 @@ function BookList({
         return (
           <li key={book.id} className="min-w-0">
             <article aria-labelledby={titleId} className="min-w-0">
-              <div
-                data-book-cover
-                className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md ${bookCoverTone(book.format)}`}
+              <Link
+                to={`/libraries/${libraryId}/copies/${book.id}`}
+                aria-label={t("books.card.openCopy", { title: book.title })}
+                className="block rounded-r-xl rounded-l-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-3 rounded-r-lg rounded-l-sm border border-line/50"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-canvas/60"
-                />
-                <div className="relative flex h-full min-w-0 flex-col px-4 py-4 pl-5 sm:px-5 sm:py-5 sm:pl-6">
-                  <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink backdrop-blur-sm">
-                    {formatLabel}
-                  </span>
-                  <div className="my-auto min-w-0 py-3 text-center">
-                    <h2
-                      id={titleId}
-                      className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-lg font-semibold leading-tight text-ink sm:text-xl"
-                    >
-                      {book.title}
-                    </h2>
-                    {book.subtitle === null ? null : (
-                      <p className="mt-2 overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-xs leading-5 text-ink">
-                        {book.subtitle}
-                      </p>
-                    )}
+                <div
+                  data-book-cover
+                  className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg ${bookCoverTone(book.format)}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-3 rounded-r-lg rounded-l-sm border border-line/50"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-canvas/60"
+                  />
+                  <div className="relative flex h-full min-w-0 flex-col px-4 py-4 pl-5 sm:px-5 sm:py-5 sm:pl-6">
+                    <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink backdrop-blur-sm">
+                      {formatLabel}
+                    </span>
+                    <div className="my-auto min-w-0 py-3 text-center">
+                      <h2
+                        id={titleId}
+                        className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-lg font-semibold leading-tight text-ink sm:text-xl"
+                      >
+                        {book.title}
+                      </h2>
+                      {book.subtitle === null ? null : (
+                        <p className="mt-2 overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-xs leading-5 text-ink">
+                          {book.subtitle}
+                        </p>
+                      )}
+                    </div>
+                    <p className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-center text-xs font-semibold leading-5 text-ink">
+                      {authorLabel}
+                    </p>
                   </div>
-                  <p className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-center text-xs font-semibold leading-5 text-ink">
-                    {authorLabel}
-                  </p>
                 </div>
-              </div>
+              </Link>
 
               <div className="mt-3 min-w-0 px-1">
                 {book.translators.length === 0 ? null : (
@@ -930,6 +965,12 @@ function BookList({
                   </span>
                   {book.isbn === null ? null : <span>· ISBN {book.isbn}</span>}
                 </div>
+                <Link
+                  to={`/libraries/${libraryId}/copies/${book.id}`}
+                  className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  {t("books.card.manageCopy")}
+                </Link>
                 <BookCardActions
                   client={client}
                   libraryId={libraryId}

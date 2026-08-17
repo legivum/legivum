@@ -49,6 +49,8 @@ public sealed record BookListItemResponse(
     Guid? SharedEditionId,
     IReadOnlyList<string> Authors,
     IReadOnlyList<string> Translators,
+    string State,
+    long Revision,
     DateTimeOffset CreatedAt);
 
 public sealed record BookListResponse(

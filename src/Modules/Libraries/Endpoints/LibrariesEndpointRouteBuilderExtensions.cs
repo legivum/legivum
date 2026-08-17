@@ -2,8 +2,10 @@ using System.ComponentModel.DataAnnotations;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
+using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Listing;
+using Legivum.Modules.Libraries.Features.Locations;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -138,8 +140,289 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status404NotFound,
                 "application/problem+json");
+        endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/locations", CreateLocationAsync)
+            .WithName("createLibraryLocation")
+            .WithSummary("Create a library location")
+            .WithTags("Libraries")
+            .Produces<LocationResponse>(StatusCodes.Status201Created)
+            .Produces<LocationResponse>(StatusCodes.Status200OK)
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/locations", ListLocationsAsync)
+            .WithName("listLibraryLocations")
+            .WithSummary("List library locations")
+            .WithTags("Libraries")
+            .Produces<LocationListResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/copies/{copyId:guid}", GetCopyAsync)
+            .WithName("getLibraryCopy")
+            .WithSummary("Get copy details")
+            .WithTags("Libraries")
+            .Produces<CopyDetailResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPut("/api/v1/libraries/{libraryId:guid}/copies/{copyId:guid}", UpdateCopyAsync)
+            .WithName("updateLibraryCopy")
+            .WithSummary("Update copy details")
+            .WithTags("Libraries")
+            .Produces<CopyDetailResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/copies/{copyId:guid}/archive", ArchiveCopyAsync)
+            .WithName("archiveLibraryCopy")
+            .WithSummary("Archive a copy")
+            .WithTags("Libraries")
+            .Produces<CopyDetailResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/copies/{copyId:guid}/restore", RestoreCopyAsync)
+            .WithName("restoreLibraryCopy")
+            .WithSummary("Restore an archived copy")
+            .WithTags("Libraries")
+            .Produces<CopyDetailResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         return endpoints;
     }
+
+    private static async Task<IResult> CreateLocationAsync(
+        Guid libraryId,
+        CreateLocationRequest request,
+        [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LocationService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        if (libraryId == Guid.Empty ||
+            !TryReadRequestId(context, idempotencyKey, out Guid requestId))
+        {
+            return LocationProblem(StatusCodes.Status400BadRequest, "location_invalid");
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        CreateLocationResult result = await service.CreateAsync(
+            actor,
+            libraryId,
+            requestId,
+            request,
+            cancellationToken);
+        return result.Status switch
+        {
+            CreateLocationStatus.Created => Results.Json(result.Location, statusCode: StatusCodes.Status201Created),
+            CreateLocationStatus.Replayed => TypedResults.Ok(result.Location),
+            CreateLocationStatus.Invalid => LocationProblem(StatusCodes.Status400BadRequest, "location_invalid"),
+            CreateLocationStatus.NotFound => LibraryNotFoundProblem(),
+            CreateLocationStatus.ParentNotFound => LocationProblem(StatusCodes.Status404NotFound, "location_parent_not_found"),
+            CreateLocationStatus.Forbidden => LocationProblem(StatusCodes.Status403Forbidden, "location_edit_forbidden"),
+            CreateLocationStatus.Conflict => Problem(
+                StatusCodes.Status409Conflict,
+                "The idempotency key was already used with different input.",
+                "legivum.libraries.idempotency_conflict"),
+            _ => throw new InvalidOperationException("The location creation result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> ListLocationsAsync(
+        Guid libraryId,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LocationService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        ListLocationsResult result = await service.ListAsync(
+            actor.AccountId,
+            libraryId,
+            cancellationToken);
+        return result.Status == ListLocationsStatus.Found
+            ? TypedResults.Ok(result.Response)
+            : LibraryNotFoundProblem();
+    }
+
+    private static async Task<IResult> GetCopyAsync(
+        Guid libraryId,
+        Guid copyId,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] CopyManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        CopyManagementResult result = await service.GetAsync(
+            actor.AccountId,
+            libraryId,
+            copyId,
+            cancellationToken);
+        return result.Status == CopyManagementStatus.Found
+            ? TypedResults.Ok(result.Copy)
+            : CopyProblem(StatusCodes.Status404NotFound, "copy_not_found");
+    }
+
+    private static async Task<IResult> UpdateCopyAsync(
+        Guid libraryId,
+        Guid copyId,
+        UpdateCopyRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] CopyManagementService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await TryGetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return context.Response.StatusCode == StatusCodes.Status401Unauthorized
+                ? UnauthorizedProblem()
+                : InvalidCsrfProblem();
+        }
+        CopyManagementResult result = await service.UpdateAsync(
+            actor,
+            libraryId,
+            copyId,
+            request,
+            cancellationToken);
+        return MapCopyMutation(result);
+    }
+
+    private static async Task<IResult> ArchiveCopyAsync(
+        Guid libraryId,
+        Guid copyId,
+        CopyLifecycleRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] CopyManagementService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await TryGetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return context.Response.StatusCode == StatusCodes.Status401Unauthorized
+                ? UnauthorizedProblem()
+                : InvalidCsrfProblem();
+        }
+        return MapCopyMutation(await service.ArchiveAsync(
+            actor,
+            libraryId,
+            copyId,
+            request.ExpectedRevision,
+            cancellationToken));
+    }
+
+    private static async Task<IResult> RestoreCopyAsync(
+        Guid libraryId,
+        Guid copyId,
+        CopyLifecycleRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] CopyManagementService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await TryGetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return context.Response.StatusCode == StatusCodes.Status401Unauthorized
+                ? UnauthorizedProblem()
+                : InvalidCsrfProblem();
+        }
+        return MapCopyMutation(await service.RestoreAsync(
+            actor,
+            libraryId,
+            copyId,
+            request.ExpectedRevision,
+            cancellationToken));
+    }
+
+    private static async Task<AuthenticatedRequestActor?> TryGetMutationActorAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return null;
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        }
+        return actor;
+    }
+
+    private static IResult MapCopyMutation(CopyManagementResult result) =>
+        result.Status switch
+        {
+            CopyManagementStatus.Updated => TypedResults.Ok(result.Copy),
+            CopyManagementStatus.Invalid => CopyProblem(StatusCodes.Status400BadRequest, "copy_invalid"),
+            CopyManagementStatus.NotFound => CopyProblem(StatusCodes.Status404NotFound, "copy_not_found"),
+            CopyManagementStatus.Forbidden => CopyProblem(StatusCodes.Status403Forbidden, "copy_edit_forbidden"),
+            CopyManagementStatus.LocationNotFound => LocationProblem(StatusCodes.Status404NotFound, "location_not_found"),
+            CopyManagementStatus.RevisionConflict => CopyProblem(StatusCodes.Status409Conflict, "copy_revision_conflict"),
+            CopyManagementStatus.StateConflict => CopyProblem(StatusCodes.Status409Conflict, "copy_state_conflict"),
+            _ => throw new InvalidOperationException("The copy mutation result is invalid."),
+        };
+
+    private static ProblemHttpResult CopyProblem(int status, string suffix) =>
+        Problem(status, "The copy request could not be completed.", $"legivum.libraries.{suffix}");
+
+    private static ProblemHttpResult LocationProblem(int status, string suffix) =>
+        Problem(status, "The location request could not be completed.", $"legivum.libraries.{suffix}");
+
+    private static ProblemHttpResult LibraryNotFoundProblem() =>
+        Problem(
+            StatusCodes.Status404NotFound,
+            "The library was not found.",
+            "legivum.libraries.not_found");
 
     private static async Task<IResult> PromoteCatalogEntryAsync(
         Guid libraryId,
@@ -255,6 +538,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
         Guid libraryId,
         [FromQuery] int? limit,
         [FromQuery] string? cursor,
+        [FromQuery] string? state,
         HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] ListLibraryBooksService service,
@@ -293,11 +577,35 @@ public static class LibrariesEndpointRouteBuilderExtensions
             position = decoded;
         }
 
+        BookListState requestedState;
+        if (state is null || string.Equals(
+                state,
+                nameof(BookListState.Active),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            requestedState = BookListState.Active;
+        }
+        else if (string.Equals(
+                     state,
+                     nameof(BookListState.Archived),
+                     StringComparison.OrdinalIgnoreCase))
+        {
+            requestedState = BookListState.Archived;
+        }
+        else
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The book state filter is invalid.",
+                "legivum.libraries.book_state_invalid");
+        }
+
         ListLibraryBooksResult result = await service.ListAsync(
             actor.AccountId,
             libraryId,
             boundedLimit,
             position,
+            requestedState,
             cancellationToken);
         return result.Status switch
         {

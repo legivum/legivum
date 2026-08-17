@@ -291,6 +291,8 @@ describe("library books", () => {
     sharedEditionId: null,
     authors: ["Frederick Copleston"],
     translators: [],
+    state: "Active",
+    revision: 1,
     createdAt: "2026-08-13T13:30:00Z",
   } as const;
   const sharedEditionId = "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa";
@@ -360,6 +362,127 @@ describe("library books", () => {
       await screen.findByRole("heading", { name: second.title }),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: book.title })).toBeVisible();
+  });
+
+  it("edits, locates, and archives a copy from its detail page", async () => {
+    const rootLocation = {
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04daa",
+      libraryId: library.id,
+      parentLocationId: null,
+      name: "Home",
+      type: "Building",
+      description: null,
+      depth: 0,
+      sortOrder: 0,
+    } as const;
+    const shelfLocation = {
+      ...rootLocation,
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04dab",
+      parentLocationId: rootLocation.id,
+      name: "Philosophy shelf",
+      type: null,
+      depth: 1,
+    } as const;
+    let copy = {
+      id: book.id,
+      libraryId: library.id,
+      catalogEntryId: book.catalogEntryId,
+      title: book.title,
+      subtitle: null,
+      isbn: book.isbn,
+      format: book.format,
+      medium: book.medium,
+      state: "Active",
+      location: null,
+      condition: null,
+      acquiredOn: null,
+      acquisitionSource: null,
+      note: null,
+      canEdit: true,
+      revision: 1,
+      createdAt: book.createdAt,
+      updatedAt: book.createdAt,
+      authors: book.authors,
+      translators: book.translators,
+    } as Record<string, unknown>;
+    let updateBody: unknown;
+    let locationCsrf: string | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/copies/:copyId", () =>
+        HttpResponse.json(copy),
+      ),
+      http.get("/api/v1/libraries/:libraryId/locations", () =>
+        HttpResponse.json({ items: [rootLocation], isTruncated: false }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/locations", ({ request }) => {
+        locationCsrf = request.headers.get("x-csrf-token");
+        return HttpResponse.json(shelfLocation, { status: 201 });
+      }),
+      http.put(
+        "/api/v1/libraries/:libraryId/copies/:copyId",
+        async ({ request }) => {
+          updateBody = await request.clone().json();
+          copy = {
+            ...copy,
+            ...(updateBody as object),
+            location: {
+              id: shelfLocation.id,
+              name: shelfLocation.name,
+              type: null,
+              depth: 1,
+            },
+            revision: 2,
+          };
+          return HttpResponse.json(copy);
+        },
+      ),
+      http.post("/api/v1/libraries/:libraryId/copies/:copyId/archive", () => {
+        copy = { ...copy, state: "Archived", revision: 3 };
+        return HttpResponse.json(copy);
+      }),
+    );
+    await renderApplication(
+      undefined,
+      `/libraries/${library.id}/copies/${book.id}`,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Copy details" }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByText("Create a location"));
+    await userEvent.type(
+      screen.getByLabelText("Location name"),
+      shelfLocation.name,
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Parent location"),
+      rootLocation.id,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create location" }),
+    );
+    expect(
+      await screen.findByText("Location created and selected."),
+    ).toBeVisible();
+    expect(locationCsrf).toBe("csrf-token-value");
+    expect(screen.getByLabelText("Location")).toHaveValue(shelfLocation.id);
+
+    await userEvent.type(screen.getByLabelText("Condition"), "Very good");
+    await userEvent.type(screen.getByLabelText("Private note"), "Signed copy");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Copy details saved.")).toBeVisible();
+    expect(updateBody).toMatchObject({
+      expectedRevision: 1,
+      locationId: shelfLocation.id,
+      condition: "Very good",
+      note: "Signed copy",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Archive copy" }));
+    expect(await screen.findByText("Copy archived.")).toBeVisible();
+    expect(screen.getByText("Archived")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Restore copy" })).toBeVisible();
   });
 
   it("adds a manual book with the authenticated client and refreshes the list", async () => {

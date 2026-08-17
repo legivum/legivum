@@ -1052,6 +1052,23 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateOnly?>("AcquiredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("acquired_on");
+
+                    b.Property<string>("AcquisitionSource")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("acquisition_source");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<Guid?>("ArchivedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by_account_id");
+
                     b.Property<Guid>("CatalogEntryId")
                         .HasColumnType("uuid")
                         .HasColumnName("catalog_entry_id");
@@ -1061,6 +1078,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("catalog_format");
+
+                    b.Property<string>("Condition")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("condition");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1078,17 +1100,33 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("library_id");
 
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
                     b.Property<string>("Medium")
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("medium");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
                     b.Property<byte[]>("RequestFingerprint")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("bytea")
                         .HasColumnName("request_fingerprint");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -1105,9 +1143,18 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_copies");
 
+                    b.HasAlternateKey("Id", "LibraryId")
+                        .HasName("ak_copies_id_library_id");
+
+                    b.HasIndex("ArchivedByAccountId")
+                        .HasDatabaseName("ix_copies_archived_by_account_id");
+
                     b.HasIndex("CreatedByAccountId", "CreationRequestId")
                         .IsUnique()
                         .HasDatabaseName("ux_copies_creator_request");
+
+                    b.HasIndex("LocationId", "LibraryId")
+                        .HasDatabaseName("ix_copies_location_library");
 
                     b.HasIndex("CatalogEntryId", "LibraryId", "CatalogFormat")
                         .HasDatabaseName("ix_copies_catalog_entry_library_format");
@@ -1118,7 +1165,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.ToTable("copies", "libraries", t =>
                         {
+                            t.HasCheckConstraint("ck_copies_acquisition_source", "acquisition_source IS NULL OR (char_length(acquisition_source) BETWEEN 1 AND 200 AND acquisition_source = btrim(acquisition_source) AND position(chr(10) in acquisition_source) = 0 AND position(chr(13) in acquisition_source) = 0)");
+
+                            t.HasCheckConstraint("ck_copies_archive_state", "state NOT IN ('Active', 'Archived') OR (state = 'Active' AND archived_at IS NULL AND archived_by_account_id IS NULL) OR (state = 'Archived' AND archived_at IS NOT NULL AND archived_by_account_id IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_copies_catalog_format", "catalog_format IN ('Print', 'EBook', 'Audiobook')");
+
+                            t.HasCheckConstraint("ck_copies_condition", "condition IS NULL OR (char_length(condition) BETWEEN 1 AND 120 AND condition = btrim(condition) AND position(chr(10) in condition) = 0 AND position(chr(13) in condition) = 0)");
 
                             t.HasCheckConstraint("ck_copies_fingerprint", "octet_length(request_fingerprint) = 32");
 
@@ -1126,9 +1179,71 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_copies_medium", "medium IN ('Physical', 'Digital')");
 
-                            t.HasCheckConstraint("ck_copies_state", "state = 'Active'");
+                            t.HasCheckConstraint("ck_copies_note", "note IS NULL OR char_length(note) BETWEEN 1 AND 2000");
+
+                            t.HasCheckConstraint("ck_copies_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_copies_state", "state IN ('Active', 'Archived')");
 
                             t.HasCheckConstraint("ck_copies_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.CopyLocationHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CopyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copy_id");
+
+                    b.Property<long>("CopyRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("copy_revision");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<DateTimeOffset>("MovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moved_at");
+
+                    b.Property<Guid>("MovedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("moved_by_account_id");
+
+                    b.Property<Guid?>("NewLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("new_location_id");
+
+                    b.Property<Guid?>("PreviousLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_location_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_copy_location_history");
+
+                    b.HasIndex("MovedByAccountId")
+                        .HasDatabaseName("ix_copy_location_history_moved_by_account_id");
+
+                    b.HasIndex("NewLocationId", "LibraryId")
+                        .HasDatabaseName("ix_copy_location_history_new_location_library");
+
+                    b.HasIndex("PreviousLocationId", "LibraryId")
+                        .HasDatabaseName("ix_copy_location_history_previous_location_library");
+
+                    b.HasIndex("CopyId", "LibraryId", "MovedAt", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("ix_copy_location_history_copy_moved_desc");
+
+                    b.ToTable("copy_location_history", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_copy_location_history_changed", "previous_location_id IS DISTINCT FROM new_location_id");
+
+                            t.HasCheckConstraint("ck_copy_location_history_revision", "copy_revision >= 2");
                         });
                 });
 
@@ -1217,6 +1332,101 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.ToTable("library_memberships", "libraries", t =>
                         {
                             t.HasCheckConstraint("ck_library_memberships_role", "role IN ('Owner', 'Admin', 'Editor', 'Viewer')");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Location", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_account_id");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
+                    b.Property<int>("Depth")
+                        .HasColumnType("integer")
+                        .HasColumnName("depth");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("ParentLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_location_id");
+
+                    b.Property<byte[]>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_locations");
+
+                    b.HasAlternateKey("Id", "LibraryId")
+                        .HasName("ak_locations_id_library_id");
+
+                    b.HasIndex("CreatedByAccountId")
+                        .HasDatabaseName("ix_locations_created_by_account_id");
+
+                    b.HasIndex("CreatedByAccountId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_locations_creator_request");
+
+                    b.HasIndex("ParentLocationId", "LibraryId")
+                        .HasDatabaseName("ix_locations_parent_library");
+
+                    b.HasIndex("LibraryId", "ParentLocationId", "SortOrder", "Name", "Id")
+                        .HasDatabaseName("ix_locations_library_parent_order");
+
+                    b.ToTable("locations", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_locations_fingerprint", "octet_length(request_fingerprint) = 32");
+
+                            t.HasCheckConstraint("ck_locations_name", "char_length(name) BETWEEN 1 AND 120 AND name = btrim(name) AND position(chr(10) in name) = 0 AND position(chr(13) in name) = 0");
+
+                            t.HasCheckConstraint("ck_locations_parent_depth", "(depth = 0 AND parent_location_id IS NULL) OR (depth BETWEEN 1 AND 16 AND parent_location_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_locations_sort_order", "sort_order >= 0");
+
+                            t.HasCheckConstraint("ck_locations_timestamps", "created_at <= updated_at");
+
+                            t.HasCheckConstraint("ck_locations_type", "type IS NULL OR (char_length(type) BETWEEN 1 AND 40 AND type = btrim(type) AND position(chr(10) in type) = 0 AND position(chr(13) in type) = 0)");
                         });
                 });
 
@@ -1438,6 +1648,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 {
                     b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
                         .WithMany()
+                        .HasForeignKey("ArchivedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_copies_accounts_archived_by_account_id");
+
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
                         .HasForeignKey("CreatedByAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
@@ -1458,6 +1674,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_copies_library_editions_catalog_entry_library");
 
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_copies_locations_location_library");
+
                     b.HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
                         .WithMany()
                         .HasForeignKey("CatalogEntryId", "LibraryId", "CatalogFormat")
@@ -1465,6 +1688,38 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_copies_library_editions_catalog_entry_library_format");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.CopyLocationHistory", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("MovedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_copy_location_history_accounts_moved_by_account_id");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Copy", null)
+                        .WithMany()
+                        .HasForeignKey("CopyId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_copy_location_history_copies_copy_library");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Location", null)
+                        .WithMany()
+                        .HasForeignKey("NewLocationId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_copy_location_history_new_location_library");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Location", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousLocationId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_copy_location_history_previous_location_library");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembership", b =>
@@ -1475,6 +1730,30 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_library_memberships_libraries_library_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Location", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_locations_accounts_created_by_account_id");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_locations_libraries_library_id");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Location", null)
+                        .WithMany()
+                        .HasForeignKey("ParentLocationId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_locations_parent_library");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>

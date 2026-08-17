@@ -8,6 +8,12 @@ export type SharedEditionSearchItem =
   components["schemas"]["SharedCatalogEditionSearchItem"];
 export type ReuseSharedBookRequest =
   components["schemas"]["ReuseSharedBookRequest"];
+export type CopyDetail = components["schemas"]["CopyDetailResponse"];
+export type CopyUpdateRequest = components["schemas"]["UpdateCopyRequest"];
+export type LibraryLocation = components["schemas"]["LocationResponse"];
+export type CreateLocationRequest =
+  components["schemas"]["CreateLocationRequest"];
+export type CopyLifecycleState = "Active" | "Archived";
 
 export type ListLibrariesOutcome =
   | {
@@ -106,6 +112,7 @@ export type ListLibraryBooksOutcome =
 export async function listLibraryBooks(
   client: LegivumApiClient,
   libraryId: string,
+  state: CopyLifecycleState,
   cursor?: string,
 ): Promise<ListLibraryBooksOutcome> {
   try {
@@ -114,7 +121,11 @@ export async function listLibraryBooks(
       {
         params: {
           path: { libraryId },
-          query: { limit: 20, ...(cursor === undefined ? {} : { cursor }) },
+          query: {
+            limit: 20,
+            state,
+            ...(cursor === undefined ? {} : { cursor }),
+          },
         },
       },
     );
@@ -129,6 +140,167 @@ export async function listLibraryBooks(
   } catch {
     return { kind: "error" };
   }
+}
+
+export type CopyReadOutcome =
+  | { readonly kind: "ok"; readonly copy: CopyDetail }
+  | { readonly kind: "unauthorized" | "not-found" | "error" };
+
+export async function getLibraryCopy(
+  client: LegivumApiClient,
+  libraryId: string,
+  copyId: string,
+): Promise<CopyReadOutcome> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}/copies/{copyId}",
+      { params: { path: { libraryId, copyId } } },
+    );
+    if (data !== undefined) return { kind: "ok", copy: data };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 404) return { kind: "not-found" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type LocationListOutcome =
+  | { readonly kind: "ok"; readonly items: readonly LibraryLocation[] }
+  | { readonly kind: "unauthorized" | "not-found" | "error" };
+
+export async function listLibraryLocations(
+  client: LegivumApiClient,
+  libraryId: string,
+): Promise<LocationListOutcome> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}/locations",
+      { params: { path: { libraryId } } },
+    );
+    if (data !== undefined) return { kind: "ok", items: data.items };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 404) return { kind: "not-found" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type CopyMutationOutcome =
+  | { readonly kind: "ok"; readonly copy: CopyDetail }
+  | {
+      readonly kind:
+        | "invalid"
+        | "unauthorized"
+        | "forbidden"
+        | "not-found"
+        | "conflict"
+        | "error";
+    };
+
+export async function updateLibraryCopy(
+  client: LegivumApiClient,
+  libraryId: string,
+  copyId: string,
+  request: CopyUpdateRequest,
+): Promise<CopyMutationOutcome> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/libraries/{libraryId}/copies/{copyId}",
+      {
+        body: request,
+        params: {
+          path: { libraryId, copyId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    return copyMutationOutcome(data, response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function changeLibraryCopyState(
+  client: LegivumApiClient,
+  libraryId: string,
+  copyId: string,
+  state: CopyLifecycleState,
+  expectedRevision: number | string,
+): Promise<CopyMutationOutcome> {
+  try {
+    const path =
+      state === "Archived"
+        ? "/api/v1/libraries/{libraryId}/copies/{copyId}/archive"
+        : "/api/v1/libraries/{libraryId}/copies/{copyId}/restore";
+    const { data, response } = await client.POST(path, {
+      body: { expectedRevision },
+      params: {
+        path: { libraryId, copyId },
+        header: { "X-CSRF-Token": "managed-by-auth-provider" },
+      },
+    });
+    return copyMutationOutcome(data, response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type CreateLocationOutcome =
+  | { readonly kind: "ok"; readonly location: LibraryLocation }
+  | {
+      readonly kind:
+        | "invalid"
+        | "unauthorized"
+        | "forbidden"
+        | "not-found"
+        | "conflict"
+        | "error";
+    };
+
+export async function createLibraryLocation(
+  client: LegivumApiClient,
+  libraryId: string,
+  request: CreateLocationRequest,
+): Promise<CreateLocationOutcome> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/libraries/{libraryId}/locations",
+      {
+        body: request,
+        params: {
+          path: { libraryId },
+          header: {
+            "Idempotency-Key": crypto.randomUUID(),
+            "X-CSRF-Token": "managed-by-auth-provider",
+          },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", location: data };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 403) return { kind: "forbidden" };
+    if (response.status === 404) return { kind: "not-found" };
+    if (response.status === 409) return { kind: "conflict" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+function copyMutationOutcome(
+  data: CopyDetail | undefined,
+  status: number,
+): CopyMutationOutcome {
+  if (data !== undefined) return { kind: "ok", copy: data };
+  if (status === 400) return { kind: "invalid" };
+  if (status === 401) return { kind: "unauthorized" };
+  if (status === 403) return { kind: "forbidden" };
+  if (status === 404) return { kind: "not-found" };
+  if (status === 409) return { kind: "conflict" };
+  return { kind: "error" };
 }
 
 export type AddLibraryBookOutcome =

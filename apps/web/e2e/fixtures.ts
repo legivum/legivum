@@ -52,6 +52,8 @@ interface BookListItem {
   sharedEditionId: string | null;
   authors: string[];
   translators: string[];
+  state: "Active" | "Archived";
+  revision: number;
   createdAt: string;
 }
 
@@ -234,8 +236,11 @@ export const test = base.extend<{
 
         const libraryId = match[1];
         if (request.method() === "GET") {
+          const requestedState = url.searchParams.get("state") ?? "Active";
           return json(route, 200, {
-            items: controller.itemsByLibrary[libraryId] ?? [],
+            items: (controller.itemsByLibrary[libraryId] ?? []).filter(
+              (item) => item.state === requestedState,
+            ),
             nextCursor: null,
           });
         }
@@ -260,6 +265,8 @@ export const test = base.extend<{
             sharedEditionId: null,
             authors: body.authors ?? [],
             translators: body.translators ?? [],
+            state: "Active",
+            revision: 1,
             createdAt: `2026-08-13T15:30:0${String(ordinal)}Z`,
           };
           controller.itemsByLibrary[libraryId] = [
@@ -417,6 +424,8 @@ export const test = base.extend<{
           sharedEditionId: edition.sharedEditionId,
           authors: edition.authors,
           translators: edition.translators,
+          state: "Active",
+          revision: 1,
           createdAt: `2026-08-13T16:30:0${String(ordinal)}Z`,
         };
         books.itemsByLibrary[libraryId] = [
