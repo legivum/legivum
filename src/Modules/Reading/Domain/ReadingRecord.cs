@@ -1,0 +1,101 @@
+namespace Legivum.Modules.Reading.Domain;
+
+internal sealed class ReadingRecord
+{
+    private readonly List<ReadingAttempt> attempts = [];
+
+    private ReadingRecord()
+    {
+    }
+
+    internal Guid Id { get; private set; }
+    internal Guid AccountId { get; private set; }
+    internal Guid WorkId { get; private set; }
+    internal string TitleSnapshot { get; private set; } = string.Empty;
+    internal DateTimeOffset CreatedAt { get; private set; }
+    internal DateTimeOffset UpdatedAt { get; private set; }
+    internal IReadOnlyCollection<ReadingAttempt> Attempts => attempts;
+
+    internal static ReadingRecord Create(
+        Guid accountId,
+        Guid workId,
+        string titleSnapshot,
+        DateTimeOffset now)
+    {
+        EnsureIdentity(accountId, nameof(accountId));
+        EnsureIdentity(workId, nameof(workId));
+        EnsureUtc(now, nameof(now));
+
+        return new ReadingRecord
+        {
+            Id = Guid.CreateVersion7(),
+            AccountId = accountId,
+            WorkId = workId,
+            TitleSnapshot = ReadingText.RequiredSingleLine(
+                titleSnapshot,
+                500,
+                nameof(titleSnapshot)),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
+
+    internal ReadingAttempt StartAttempt(
+        Guid? editionId,
+        Guid? copyId,
+        DateOnly? startedOn,
+        DateTimeOffset now)
+    {
+        EnsureUtcAfterCurrent(now);
+        EnsureOptionalIdentity(editionId, nameof(editionId));
+        EnsureOptionalIdentity(copyId, nameof(copyId));
+        if (attempts.Any(attempt => attempt.IsOpen))
+        {
+            throw new InvalidOperationException("The reading already has an open attempt.");
+        }
+        if (startedOn is not null && startedOn > DateOnly.FromDateTime(now.UtcDateTime))
+        {
+            throw new ArgumentOutOfRangeException(nameof(startedOn));
+        }
+
+        ReadingAttempt attempt = ReadingAttempt.Start(
+            Id,
+            editionId,
+            copyId,
+            startedOn ?? DateOnly.FromDateTime(now.UtcDateTime),
+            now);
+        attempts.Add(attempt);
+        UpdatedAt = now;
+        return attempt;
+    }
+
+    private void EnsureUtcAfterCurrent(DateTimeOffset now)
+    {
+        EnsureUtc(now, nameof(now));
+        ArgumentOutOfRangeException.ThrowIfLessThan(now, UpdatedAt);
+    }
+
+    private static void EnsureIdentity(Guid value, string parameterName)
+    {
+        if (value == Guid.Empty)
+        {
+            throw new ArgumentException("Reading identity is invalid.", parameterName);
+        }
+    }
+
+    private static void EnsureOptionalIdentity(Guid? value, string parameterName)
+    {
+        if (value == Guid.Empty)
+        {
+            throw new ArgumentException("Reading identity is invalid.", parameterName);
+        }
+    }
+
+    private static void EnsureUtc(DateTimeOffset value, string parameterName)
+    {
+        if (value.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Reading timestamp must use UTC.", parameterName);
+        }
+    }
+}

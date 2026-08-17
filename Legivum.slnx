@@ -7,6 +7,7 @@
     <Project Path="src/Modules/Catalog/Legivum.Modules.Catalog.csproj" />
     <Project Path="src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
     <Project Path="src/Modules/Libraries/Legivum.Modules.Libraries.csproj" />
+    <Project Path="src/Modules/Reading/Legivum.Modules.Reading.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj" />
@@ -16,6 +17,7 @@
     <Project Path="tests/Legivum.IdentityAccess.PerformanceTests/Legivum.IdentityAccess.PerformanceTests.csproj" />
     <Project Path="tests/Legivum.IdentityAccess.UnitTests/Legivum.IdentityAccess.UnitTests.csproj" />
     <Project Path="tests/Legivum.Libraries.UnitTests/Legivum.Libraries.UnitTests.csproj" />
+    <Project Path="tests/Legivum.Reading.UnitTests/Legivum.Reading.UnitTests.csproj" />
     <Project Path="tests/Legivum.Persistence.IntegrationTests/Legivum.Persistence.IntegrationTests.csproj" />
   </Folder>
 </Solution>

@@ -10,6 +10,7 @@ using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Endpoints;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Endpoints;
+using Legivum.Modules.Reading;
 using Microsoft.OpenApi;
 using OpenTelemetry;
 
@@ -32,6 +33,7 @@ internal static class HostApplication
             forceSecureCookies: canonicalOrigin.Scheme == Uri.UriSchemeHttps);
         builder.Services.AddCatalogModule();
         builder.Services.AddLibrariesModule();
+        builder.Services.AddReadingModule();
         builder.Services.AddLegivumObservability(
             builder.Configuration,
             configureTelemetryExportersForTests);

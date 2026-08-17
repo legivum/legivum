@@ -4,6 +4,7 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Reading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -108,6 +109,7 @@ public sealed class IdentityAccessSchemaTests
         services.AddIdentityAccessModule();
         services.AddCatalogModule();
         services.AddLibrariesModule();
+        services.AddReadingModule();
         return services.BuildServiceProvider();
     }
 

@@ -279,6 +279,11 @@ export function dotnetTestInvocations(testSuite) {
         project:
           "tests/Legivum.Libraries.UnitTests/Legivum.Libraries.UnitTests.csproj",
       },
+      {
+        name: "dotnet-test-reading-unit",
+        project:
+          "tests/Legivum.Reading.UnitTests/Legivum.Reading.UnitTests.csproj",
+      },
     ],
     integration: [
       {

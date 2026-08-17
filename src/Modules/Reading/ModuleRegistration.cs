@@ -1,0 +1,22 @@
+using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Reading.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Legivum.Modules.Reading;
+
+public static class ModuleRegistration
+{
+    public static IServiceCollection AddReadingModule(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<
+                ILegivumModelConfiguration,
+                ReadingModelConfiguration>());
+        return services;
+    }
+
+    public static ILegivumModelConfiguration CreateModelConfiguration() =>
+        new ReadingModelConfiguration();
+}
