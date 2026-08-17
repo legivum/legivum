@@ -73,6 +73,7 @@ public sealed class CatalogSchemaTests
         "ux_edition_contributions_edition_role_position",
         "ux_edition_promotions_shared_edition",
         "ux_library_editions_library_edition",
+        "ux_locations_creator_request",
         "ux_work_contributions_work_role_position",
         "ux_work_promotions_shared_work",
         "ux_work_titles_original",
@@ -282,26 +283,30 @@ public sealed class CatalogSchemaTests
             connectionString,
             """
             INSERT INTO libraries.locations
-                (id,library_id,name,depth,sort_order,created_by_account_id,created_at,updated_at)
-            VALUES (@id,@library,'Home',0,0,@actor,NOW(),NOW());
+                (id,library_id,name,depth,sort_order,created_by_account_id,creation_request_id,request_fingerprint,created_at,updated_at)
+            VALUES (@id,@library,'Home',0,0,@actor,@request,@fingerprint,NOW(),NOW());
             """,
             timeout.Token,
             ("id", rootLocationId),
             ("library", ids.LibraryA),
-            ("actor", ids.Account));
+            ("actor", ids.Account),
+            ("request", Guid.NewGuid()),
+            ("fingerprint", new byte[32]));
         await AssertConstraintAsync(
             connectionString,
             "fk_locations_parent_library",
             """
             INSERT INTO libraries.locations
-                (id,library_id,parent_location_id,name,depth,sort_order,created_by_account_id,created_at,updated_at)
-            VALUES (@id,@library,@parent,'Foreign shelf',1,0,@actor,NOW(),NOW());
+                (id,library_id,parent_location_id,name,depth,sort_order,created_by_account_id,creation_request_id,request_fingerprint,created_at,updated_at)
+            VALUES (@id,@library,@parent,'Foreign shelf',1,0,@actor,@request,@fingerprint,NOW(),NOW());
             """,
             timeout.Token,
             ("id", Guid.CreateVersion7()),
             ("library", ids.LibraryB),
             ("parent", rootLocationId),
-            ("actor", ids.Account));
+            ("actor", ids.Account),
+            ("request", Guid.NewGuid()),
+            ("fingerprint", new byte[32]));
         await AssertConstraintAsync(
             connectionString,
             "fk_copies_library_editions_catalog_entry_library_format",

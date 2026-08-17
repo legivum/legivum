@@ -223,6 +223,76 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/locations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List library locations */
+    get: operations["listLibraryLocations"];
+    put?: never;
+    /** Create a library location */
+    post: operations["createLibraryLocation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/copies/{copyId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get copy details */
+    get: operations["getLibraryCopy"];
+    /** Update copy details */
+    put: operations["updateLibraryCopy"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/copies/{copyId}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Archive a copy */
+    post: operations["archiveLibraryCopy"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/copies/{copyId}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore an archived copy */
+    post: operations["restoreLibraryCopy"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -306,6 +376,10 @@ export interface components {
       sharedEditionId: null | string;
       authors: string[];
       translators: string[];
+      /** @enum {string} */
+      state: "Active";
+      /** Format: int64 */
+      revision: number | string;
       /** Format: date-time */
       createdAt: string;
     };
@@ -343,9 +417,61 @@ export interface components {
       isInstanceAdmin: boolean;
       csrfToken: string;
     };
+    CopyDetailResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      libraryId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      title: string;
+      subtitle: null | string;
+      isbn: null | string;
+      format: string;
+      medium: string;
+      state: string;
+      location: null | components["schemas"]["CopyLocationResponse"];
+      condition: null | string;
+      /** Format: date */
+      acquiredOn: null | string;
+      acquisitionSource: null | string;
+      note: null | string;
+      /** Format: int64 */
+      revision: number | string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      authors: string[];
+      translators: string[];
+    };
+    CopyLifecycleRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+    };
+    CopyLocationResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      type: null | string;
+      /** Format: int32 */
+      depth: number | string;
+    };
     CreateLibraryRequest: {
       name: string;
       description?: null | string;
+    };
+    CreateLocationRequest: {
+      name: string;
+      /** Format: uuid */
+      parentLocationId?: null | string;
+      type?: null | string;
+      description?: null | string;
+      /**
+       * Format: int32
+       * @default 0
+       */
+      sortOrder: number | string;
     };
     IdentityAccessProblemDetails: {
       type?: null | string;
@@ -391,6 +517,25 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
     };
+    LocationListResponse: {
+      items: components["schemas"]["LocationResponse"][];
+      isTruncated: boolean;
+    };
+    LocationResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      libraryId: string;
+      /** Format: uuid */
+      parentLocationId: null | string;
+      name: string;
+      type: null | string;
+      description: null | string;
+      /** Format: int32 */
+      depth: number | string;
+      /** Format: int32 */
+      sortOrder: number | string;
+    };
     LoginRequest: {
       username: string;
       password: string;
@@ -415,6 +560,17 @@ export interface components {
     };
     SharedCatalogEditionSearchResponse: {
       items: components["schemas"]["SharedCatalogEditionSearchItem"][];
+    };
+    UpdateCopyRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      /** Format: uuid */
+      locationId?: null | string;
+      condition?: null | string;
+      /** Format: date */
+      acquiredOn?: null | string;
+      acquisitionSource?: null | string;
+      note?: null | string;
     };
   };
   responses: never;
@@ -791,6 +947,7 @@ export interface operations {
         limit?: number | string;
         /** @description Opaque cursor returned by the previous page. */
         cursor?: string;
+        state?: string;
       };
       header?: never;
       path: {
@@ -1033,6 +1190,385 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BookCopyResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraryLocations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LocationListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  createLibraryLocation: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateLocationRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LocationResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LocationResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  getLibraryCopy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        copyId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CopyDetailResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  updateLibraryCopy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        copyId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateCopyRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CopyDetailResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  archiveLibraryCopy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        copyId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CopyLifecycleRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CopyDetailResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  restoreLibraryCopy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        copyId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CopyLifecycleRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CopyDetailResponse"];
         };
       };
       /** @description Bad Request */

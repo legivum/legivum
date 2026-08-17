@@ -14,6 +14,7 @@ public sealed class LocationTests
         Guid libraryId = Guid.CreateVersion7();
         Guid parentId = Guid.CreateVersion7();
         Guid actorId = Guid.CreateVersion7();
+        Guid requestId = Guid.CreateVersion7();
 
         Location location = Location.Create(
             libraryId,
@@ -24,6 +25,7 @@ public sealed class LocationTests
             depth: 3,
             sortOrder: 20,
             actorId,
+            requestId,
             Now);
 
         Assert.Equal(7, location.Id.Version);
@@ -35,6 +37,7 @@ public sealed class LocationTests
         Assert.Equal(3, location.Depth);
         Assert.Equal(20, location.SortOrder);
         Assert.Equal(actorId, location.CreatedByAccountId);
+        Assert.Equal(requestId, location.CreationRequestId);
     }
 
     [Theory]
@@ -75,6 +78,7 @@ public sealed class LocationTests
             null,
             depth,
             sortOrder: 0,
+            Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Now);
 }

@@ -96,6 +96,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     depth = table.Column<int>(type: "integer", nullable: false),
                     sort_order = table.Column<int>(type: "integer", nullable: false),
                     created_by_account_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    creation_request_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    request_fingerprint = table.Column<byte[]>(type: "bytea", maxLength: 32, nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
@@ -103,6 +105,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 {
                     table.PrimaryKey("pk_locations", x => x.id);
                     table.UniqueConstraint("ak_locations_id_library_id", x => new { x.id, x.library_id });
+                    table.CheckConstraint("ck_locations_fingerprint", "octet_length(request_fingerprint) = 32");
                     table.CheckConstraint("ck_locations_name", "char_length(name) BETWEEN 1 AND 120 AND name = btrim(name) AND position(chr(10) in name) = 0 AND position(chr(13) in name) = 0");
                     table.CheckConstraint("ck_locations_parent_depth", "(depth = 0 AND parent_location_id IS NULL) OR (depth BETWEEN 1 AND 16 AND parent_location_id IS NOT NULL)");
                     table.CheckConstraint("ck_locations_sort_order", "sort_order >= 0");
@@ -270,6 +273,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 schema: "libraries",
                 table: "locations",
                 columns: new[] { "parent_location_id", "library_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_locations_creator_request",
+                schema: "libraries",
+                table: "locations",
+                columns: new[] { "created_by_account_id", "creation_request_id" },
+                unique: true);
 
             migrationBuilder.AddForeignKey(
                 name: "fk_copies_accounts_archived_by_account_id",

@@ -1,3 +1,7 @@
+using System.Buffers;
+using System.Security.Cryptography;
+using System.Text.Json;
+
 namespace Legivum.Modules.Libraries.Domain;
 
 internal sealed class Location
@@ -20,6 +24,8 @@ internal sealed class Location
     internal int Depth { get; private set; }
     internal int SortOrder { get; private set; }
     internal Guid CreatedByAccountId { get; private set; }
+    internal Guid CreationRequestId { get; private set; }
+    internal byte[] RequestFingerprint { get; private set; } = [];
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
 
@@ -32,9 +38,11 @@ internal sealed class Location
         int depth,
         int sortOrder,
         Guid createdByAccountId,
+        Guid creationRequestId,
         DateTimeOffset now)
     {
-        if (libraryId == Guid.Empty || createdByAccountId == Guid.Empty)
+        if (libraryId == Guid.Empty || createdByAccountId == Guid.Empty ||
+            creationRequestId == Guid.Empty)
         {
             throw new ArgumentException("Location identity is invalid.");
         }
@@ -49,7 +57,7 @@ internal sealed class Location
         ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
         EnsureUtc(now);
 
-        return new Location
+        var location = new Location
         {
             Id = Guid.CreateVersion7(),
             LibraryId = libraryId,
@@ -60,9 +68,12 @@ internal sealed class Location
             Depth = depth,
             SortOrder = sortOrder,
             CreatedByAccountId = createdByAccountId,
+            CreationRequestId = creationRequestId,
             CreatedAt = now,
             UpdatedAt = now,
         };
+        location.RequestFingerprint = ComputeFingerprint(location);
+        return location;
     }
 
     private static string? CanonicalizeSingleLine(
@@ -105,5 +116,30 @@ internal sealed class Location
         {
             throw new ArgumentException("Timestamp must use UTC.", nameof(value));
         }
+    }
+
+    private static byte[] ComputeFingerprint(Location location)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("libraryId", location.LibraryId);
+            if (location.ParentLocationId is Guid parentLocationId)
+            {
+                writer.WriteString("parentLocationId", parentLocationId);
+            }
+            else
+            {
+                writer.WriteNull("parentLocationId");
+            }
+            writer.WriteString("name", location.Name);
+            writer.WriteString("type", location.Type);
+            writer.WriteString("description", location.Description);
+            writer.WriteNumber("depth", location.Depth);
+            writer.WriteNumber("sortOrder", location.SortOrder);
+            writer.WriteEndObject();
+        }
+        return SHA256.HashData(buffer.WrittenSpan);
     }
 }

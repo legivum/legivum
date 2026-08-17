@@ -1349,6 +1349,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_account_id");
 
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
                     b.Property<int>("Depth")
                         .HasColumnType("integer")
                         .HasColumnName("depth");
@@ -1372,6 +1376,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("parent_location_id");
 
+                    b.Property<byte[]>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("request_fingerprint");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -1394,6 +1404,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.HasIndex("CreatedByAccountId")
                         .HasDatabaseName("ix_locations_created_by_account_id");
 
+                    b.HasIndex("CreatedByAccountId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_locations_creator_request");
+
                     b.HasIndex("ParentLocationId", "LibraryId")
                         .HasDatabaseName("ix_locations_parent_library");
 
@@ -1402,6 +1416,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.ToTable("locations", "libraries", t =>
                         {
+                            t.HasCheckConstraint("ck_locations_fingerprint", "octet_length(request_fingerprint) = 32");
+
                             t.HasCheckConstraint("ck_locations_name", "char_length(name) BETWEEN 1 AND 120 AND name = btrim(name) AND position(chr(10) in name) = 0 AND position(chr(13) in name) = 0");
 
                             t.HasCheckConstraint("ck_locations_parent_depth", "(depth = 0 AND parent_location_id IS NULL) OR (depth BETWEEN 1 AND 16 AND parent_location_id IS NOT NULL)");

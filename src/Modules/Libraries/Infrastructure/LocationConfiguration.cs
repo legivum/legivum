@@ -15,6 +15,9 @@ internal sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
                 "(depth = 0 AND parent_location_id IS NULL) OR " +
                 $"(depth BETWEEN 1 AND {Location.MaximumDepth} AND parent_location_id IS NOT NULL)");
             table.HasCheckConstraint("ck_locations_sort_order", "sort_order >= 0");
+            table.HasCheckConstraint(
+                "ck_locations_fingerprint",
+                "octet_length(request_fingerprint) = 32");
             table.HasCheckConstraint("ck_locations_timestamps", "created_at <= updated_at");
             table.HasCheckConstraint(
                 "ck_locations_name",
@@ -37,6 +40,8 @@ internal sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
         builder.Property(value => value.Depth).HasColumnName("depth");
         builder.Property(value => value.SortOrder).HasColumnName("sort_order");
         builder.Property(value => value.CreatedByAccountId).HasColumnName("created_by_account_id");
+        builder.Property(value => value.CreationRequestId).HasColumnName("creation_request_id");
+        builder.Property(value => value.RequestFingerprint).HasColumnName("request_fingerprint").HasMaxLength(32);
         builder.Property(value => value.CreatedAt).HasColumnName("created_at");
         builder.Property(value => value.UpdatedAt).HasColumnName("updated_at");
         builder.HasOne<Library>().WithMany()
@@ -60,5 +65,8 @@ internal sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
             .HasDatabaseName("ix_locations_parent_library");
         builder.HasIndex(value => value.CreatedByAccountId)
             .HasDatabaseName("ix_locations_created_by_account_id");
+        builder.HasIndex(value => new { value.CreatedByAccountId, value.CreationRequestId })
+            .IsUnique()
+            .HasDatabaseName("ux_locations_creator_request");
     }
 }
