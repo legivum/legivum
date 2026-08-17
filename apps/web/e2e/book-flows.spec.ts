@@ -7,6 +7,7 @@ test("sign in, open a library, and keep books in all supported formats", async (
   identity,
   libraries,
   books,
+  catalog,
 }) => {
   identity.me = "unauthenticated";
   libraries.items = [
@@ -38,6 +39,27 @@ test("sign in, open a library, and keep books in all supported formats", async (
   await expect(
     page.getByRole("heading", { name: "The Republic" }),
   ).toBeVisible();
+  const republicCard = page.getByRole("article", { name: "The Republic" });
+  await republicCard.getByRole("button", { name: "Edit details" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit book details" });
+  await expect(editor.getByLabel("Title", { exact: true })).toHaveValue(
+    "The Republic",
+  );
+  await editor
+    .getByLabel("Title", { exact: true })
+    .fill("The Republic — Revised");
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Book details updated.")).toBeVisible();
+  await editor.getByRole("button", { name: "Close" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The Republic — Revised" }),
+  ).toBeVisible();
+  expect(catalog.metadataUpdates).toHaveLength(1);
+  expect(catalog.metadataUpdates[0]).toMatchObject({
+    libraryId,
+    csrf: "csrf-token-value",
+    body: { expectedRevision: 1, title: "The Republic — Revised" },
+  });
 
   await page.getByLabel("Title", { exact: true }).fill("Meditations");
   await page.getByLabel("Authors (optional)").fill("Marcus Aurelius");
@@ -83,7 +105,7 @@ test("sign in, open a library, and keep books in all supported formats", async (
   identity.me = "authenticated";
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "The Republic" }),
+    page.getByRole("heading", { name: "The Republic — Revised" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Meditations" }),

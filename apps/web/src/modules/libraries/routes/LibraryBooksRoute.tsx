@@ -13,6 +13,15 @@ import {
   type CopyLifecycleState,
 } from "../api/libraryApi";
 import { BookCardActions } from "../components/BookCardActions";
+import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import {
+  contributorsAreValid,
+  optionalLanguage,
+  optionalText,
+  optionalTextWithin,
+  parseBoundedInteger,
+  splitContributors,
+} from "../components/bookMetadataValidation";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
 
 type ListState = "loading" | "ready" | "error" | "unavailable";
@@ -61,6 +70,9 @@ export function AuthenticatedLibraryBooks({
   const [listState, setListState] = useState<ListState>("loading");
   const [copyState, setCopyState] = useState<CopyLifecycleState>("Active");
   const [loadingMore, setLoadingMore] = useState(false);
+  const [editingCatalogEntryId, setEditingCatalogEntryId] = useState<
+    string | null
+  >(null);
   const requestVersion = useRef(0);
 
   const load = useCallback(
@@ -110,6 +122,17 @@ export function AuthenticatedLibraryBooks({
 
   return (
     <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
+      {editingCatalogEntryId === null ? null : (
+        <BookMetadataEditor
+          client={client}
+          libraryId={libraryId}
+          catalogEntryId={editingCatalogEntryId}
+          onClose={() => {
+            setEditingCatalogEntryId(null);
+          }}
+          onUpdated={refreshVisibleItems}
+        />
+      )}
       <div className="border-b border-line pb-7">
         <Link
           to="/libraries"
@@ -166,6 +189,7 @@ export function AuthenticatedLibraryBooks({
               libraryId={libraryId}
               isInstanceAdmin={isInstanceAdmin}
               onPromoted={refreshVisibleItems}
+              onEdit={setEditingCatalogEntryId}
             />
           )}
           {listState === "ready" && nextCursor !== null ? (
@@ -744,76 +768,6 @@ function OptionalInput({
   );
 }
 
-function splitContributors(value: string): string[] {
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function contributorsAreValid(items: readonly string[]): boolean {
-  return (
-    items.length <= 16 &&
-    items.every(
-      (item) => Array.from(item).length <= 300 && !/[\r\n\0]/u.test(item),
-    )
-  );
-}
-
-function parseBoundedInteger(
-  value: string,
-  maximum: number,
-): number | null | undefined {
-  if (value === "") return null;
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= maximum
-    ? parsed
-    : undefined;
-}
-
-function optionalText(value: string): string | null | undefined {
-  if (/[\r\n\0]/u.test(value)) return undefined;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? null : trimmed;
-}
-
-function optionalTextWithin(
-  value: string | null | undefined,
-  maximum: number,
-): boolean {
-  return (
-    value !== undefined &&
-    (value === null || Array.from(value).length <= maximum)
-  );
-}
-
-function optionalLanguage(value: string): string | null | undefined {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return null;
-  if (trimmed.length > 35 || /[\r\n\0]/u.test(trimmed)) return undefined;
-  const parts = trimmed.split("-");
-  if (
-    parts.length < 1 ||
-    parts.length > 3 ||
-    !languagePartMatches(parts[0], /^[A-Za-z]{2,8}$/u)
-  ) {
-    return undefined;
-  }
-  let index = 1;
-  if (languagePartMatches(parts[index], /^[A-Za-z]{4}$/u)) index += 1;
-  if (languagePartMatches(parts[index], /^(?:[A-Za-z]{2}|[0-9]{3})$/u))
-    index += 1;
-  if (index !== parts.length) return undefined;
-  return trimmed;
-}
-
-function languagePartMatches(
-  value: string | undefined,
-  pattern: RegExp,
-): boolean {
-  return value !== undefined && pattern.test(value);
-}
-
 function BooksPending() {
   const { t } = useTranslation();
   return (
@@ -879,12 +833,14 @@ function BookList({
   libraryId,
   isInstanceAdmin,
   onPromoted,
+  onEdit,
 }: {
   items: readonly BookListItem[];
   client: LegivumApiClient;
   libraryId: string;
   isInstanceAdmin: boolean;
   onPromoted: () => Promise<boolean>;
+  onEdit: (catalogEntryId: string) => void;
 }) {
   const { t } = useTranslation();
   const readingStates = useReadingStates(
@@ -991,6 +947,9 @@ function BookList({
                   book={book}
                   isInstanceAdmin={isInstanceAdmin}
                   onPromoted={onPromoted}
+                  onEdit={() => {
+                    onEdit(book.catalogEntryId);
+                  }}
                 />
               </div>
             </article>

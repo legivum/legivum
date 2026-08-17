@@ -26,6 +26,7 @@ public static class ModuleRegistration
         services.AddScoped<PromoteLibraryCatalogEntryService>();
         services.AddScoped<ReuseSharedLibraryBookService>();
         services.AddScoped<ListLibraryBooksService>();
+        services.AddScoped<LibraryBookMetadataService>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ListLibrariesService>();
         services.AddScoped<LocationService>();

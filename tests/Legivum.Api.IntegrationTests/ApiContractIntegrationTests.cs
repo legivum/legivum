@@ -245,6 +245,36 @@ public sealed class ApiContractIntegrationTests(
             "copyMedium",
             "Physical",
             "Digital");
+
+        JsonElement metadataPath = paths.GetProperty(
+            "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}");
+        AssertCookieSecurity(metadataPath.GetProperty("get"));
+        JsonElement updateMetadata = metadataPath.GetProperty("put");
+        AssertCookieSecurity(updateMetadata);
+        JsonElement updateCsrf = Assert.Single(
+            updateMetadata.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token");
+        Assert.True(IsRequired(updateCsrf));
+        JsonElement updateBookRequest = schemas.GetProperty("UpdateBookMetadataRequest");
+        string[] requiredUpdateProperties = updateBookRequest
+            .GetProperty("required")
+            .EnumerateArray()
+            .Select(element => Assert.IsType<string>(element.GetString()))
+            .ToArray();
+        Assert.Equal(["expectedRevision", "title"], requiredUpdateProperties);
+        AssertStringBounds(schemas, "UpdateBookMetadataRequest", "title", 1, 500);
+        Assert.Equal(
+            16,
+            updateBookRequest.GetProperty("properties").GetProperty("authors")
+                .GetProperty("maxItems").GetInt32());
+        AssertNumericBounds(updateBookRequest, "publicationYear", 1, 9_999);
+        AssertNumericBounds(updateBookRequest, "pageCount", 1, 10_000_000);
+        AssertStringEnum(
+            schemas.GetProperty("BookMetadataResponse"),
+            "format",
+            "Print",
+            "EBook",
+            "Audiobook");
     }
 
     private static void AssertCookieSecurity(JsonElement operation)

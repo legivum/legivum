@@ -327,6 +327,130 @@ describe("library books", () => {
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
   }
 
+  it("edits local metadata, refreshes the card, and reports a stale revision", async () => {
+    const workId = "01989d56-e1db-7d8f-8f38-4f4b5ec04df3";
+    let editableTitle: string = book.title;
+    const editableAuthors: string[] = [...book.authors];
+    let listedBook = {
+      ...book,
+      workId,
+      scope: "Library",
+      title: editableTitle,
+      authors: [...editableAuthors],
+      translators: [...book.translators] as string[],
+    };
+    let metadata = {
+      catalogEntryId: book.catalogEntryId,
+      editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+      workId,
+      revision: 1,
+      title: editableTitle,
+      titleLanguage: "en",
+      originalTitle: null,
+      originalTitleLanguage: null,
+      subtitle: null,
+      editionLanguage: "en",
+      publisher: "Old Press",
+      publicationYear: 2003,
+      editionNumber: 1,
+      editionStatement: null,
+      isbn: book.isbn,
+      pageCount: 512,
+      durationSeconds: null,
+      authors: [...editableAuthors],
+      translators: [] as string[],
+      format: "Print",
+    };
+    let conflict = false;
+    let sentCsrf: string | null = null;
+    let sentBody: Record<string, unknown> | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [listedBook], nextCursor: null }),
+      ),
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        () => HttpResponse.json(metadata),
+      ),
+      http.put(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        async ({ request }) => {
+          sentCsrf = request.headers.get("x-csrf-token");
+          sentBody = (await request.json()) as Record<string, unknown>;
+          if (conflict) {
+            return HttpResponse.json(
+              {
+                status: 409,
+                code: "legivum.catalog.metadata_revision_conflict",
+                traceId: "trace-test",
+              },
+              { status: 409 },
+            );
+          }
+          metadata = {
+            ...metadata,
+            revision: 2,
+            title: String(sentBody.title),
+            authors: sentBody.authors as string[],
+          };
+          editableTitle = metadata.title;
+          listedBook = {
+            ...listedBook,
+            title: metadata.title,
+            authors: metadata.authors,
+          };
+          return HttpResponse.json(metadata);
+        },
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    const card = await screen.findByRole("article", { name: book.title });
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Edit details" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Edit book details",
+    });
+    const title = within(dialog).getByLabelText("Title");
+    expect(title).toHaveValue(book.title);
+    expect(within(dialog).getByText("Print")).toBeVisible();
+    await userEvent.clear(title);
+    await userEvent.type(title, "A New History of Philosophy");
+    await userEvent.clear(within(dialog).getByLabelText("Authors (optional)"));
+    await userEvent.type(
+      within(dialog).getByLabelText("Authors (optional)"),
+      "Frederick Copleston, New Author",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    expect(await screen.findByText("Book details updated.")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", {
+        name: "A New History of Philosophy",
+      }),
+    ).toBeVisible();
+    expect(sentCsrf).toBe("csrf-token-value");
+    expect(sentBody).toMatchObject({
+      expectedRevision: 1,
+      title: "A New History of Philosophy",
+      authors: ["Frederick Copleston", "New Author"],
+    });
+    expect(sentBody).not.toHaveProperty("format");
+
+    conflict = true;
+    await userEvent.type(title, " revised");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+    expect(
+      await screen.findByText(/changed elsewhere.*close and reopen/i),
+    ).toBeVisible();
+  });
+
   it("opens a library, lists its books, and loads the next cursor page", async () => {
     const second = {
       ...book,
@@ -1051,6 +1175,9 @@ describe("library books", () => {
     expect(
       within(local).getByRole("button", { name: "Share with catalog" }),
     ).toBeEnabled();
+    expect(
+      within(local).getByRole("button", { name: "Edit details" }),
+    ).toBeEnabled();
     expect(within(local).queryByText("Shared catalog")).toBeNull();
 
     const promotedCard = screen.getByRole("article", { name: promoted.title });
@@ -1058,11 +1185,17 @@ describe("library books", () => {
       within(promotedCard).getByRole("button", { name: "Share with catalog" }),
     ).toBeDisabled();
     expect(within(promotedCard).getByText("Shared catalog")).toBeVisible();
+    expect(
+      within(promotedCard).getByRole("button", { name: "Edit details" }),
+    ).toBeEnabled();
 
     const sharedCard = screen.getByRole("article", { name: sharedBound.title });
     expect(within(sharedCard).getByText("Shared catalog")).toBeVisible();
     expect(
       within(sharedCard).queryByRole("button", { name: "Share with catalog" }),
+    ).toBeNull();
+    expect(
+      within(sharedCard).queryByRole("button", { name: "Edit details" }),
     ).toBeNull();
   });
 

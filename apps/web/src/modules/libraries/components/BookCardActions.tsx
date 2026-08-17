@@ -10,12 +10,14 @@ export function BookCardActions({
   book,
   isInstanceAdmin,
   onPromoted,
+  onEdit,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   book: BookListItem;
   isInstanceAdmin: boolean;
   onPromoted: () => Promise<boolean>;
+  onEdit: () => void;
 }>) {
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
@@ -27,7 +29,8 @@ export function BookCardActions({
   const isPromoted = book.sharedEditionId !== null;
   const showBadge = boundToSharedCatalog || isPromoted;
   const showPromotion = !boundToSharedCatalog && isInstanceAdmin;
-  if (!showBadge && !showPromotion) return null;
+  const showEdit = !boundToSharedCatalog;
+  if (!showBadge && !showPromotion && !showEdit) return null;
 
   const promote = async () => {
     setMessage(null);
@@ -59,6 +62,15 @@ export function BookCardActions({
   return (
     <div className="mt-2 min-w-0">
       <div className="flex flex-wrap items-center gap-2">
+        {showEdit ? (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-4 text-xs font-semibold text-ink shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {t("books.card.edit")}
+          </button>
+        ) : null}
         {showBadge ? (
           <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
             {t("books.card.sharedBadge")}

@@ -10,6 +10,9 @@ export type ReuseSharedBookRequest =
   components["schemas"]["ReuseSharedBookRequest"];
 export type CopyDetail = components["schemas"]["CopyDetailResponse"];
 export type CopyUpdateRequest = components["schemas"]["UpdateCopyRequest"];
+export type BookMetadata = components["schemas"]["BookMetadataResponse"];
+export type UpdateBookMetadataRequest =
+  components["schemas"]["UpdateBookMetadataRequest"];
 export type LibraryLocation = components["schemas"]["LocationResponse"];
 export type CreateLocationRequest =
   components["schemas"]["CreateLocationRequest"];
@@ -136,6 +139,71 @@ export async function listLibraryBooks(
     if (response.status === 401) return { kind: "unauthorized" };
     if (response.status === 403) return { kind: "forbidden" };
     if (response.status === 404) return { kind: "not-found" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type BookMetadataReadOutcome =
+  | { readonly kind: "ok"; readonly metadata: BookMetadata }
+  | { readonly kind: "unauthorized" | "forbidden" | "not-found" | "error" };
+
+export async function getLibraryBookMetadata(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+): Promise<BookMetadataReadOutcome> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}",
+      { params: { path: { libraryId, catalogEntryId } } },
+    );
+    if (data !== undefined) return { kind: "ok", metadata: data };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 403) return { kind: "forbidden" };
+    if (response.status === 404) return { kind: "not-found" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type BookMetadataMutationOutcome =
+  | { readonly kind: "ok"; readonly metadata: BookMetadata }
+  | {
+      readonly kind:
+        | "invalid"
+        | "unauthorized"
+        | "forbidden"
+        | "not-found"
+        | "conflict"
+        | "error";
+    };
+
+export async function updateLibraryBookMetadata(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+  request: UpdateBookMetadataRequest,
+): Promise<BookMetadataMutationOutcome> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}",
+      {
+        body: request,
+        params: {
+          path: { libraryId, catalogEntryId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", metadata: data };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    if (response.status === 403) return { kind: "forbidden" };
+    if (response.status === 404) return { kind: "not-found" };
+    if (response.status === 409) return { kind: "conflict" };
     return { kind: "error" };
   } catch {
     return { kind: "error" };

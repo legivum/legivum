@@ -40,6 +40,15 @@ interface AddBookBody {
   copyMedium: string;
 }
 
+interface UpdateBookMetadataBody {
+  expectedRevision: number;
+  title: string;
+  subtitle: string | null;
+  isbn: string | null;
+  authors: string[] | null;
+  translators: string[] | null;
+}
+
 interface BookListItem {
   id: string;
   catalogEntryId: string;
@@ -92,6 +101,12 @@ export interface CatalogController {
     csrf: string | null;
     idempotencyKey: string | null;
     body: { sharedEditionId: string; copyMedium: string };
+  }[];
+  metadataUpdates: {
+    libraryId: string;
+    catalogEntryId: string;
+    csrf: string | null;
+    body: UpdateBookMetadataBody;
   }[];
 }
 
@@ -309,6 +324,7 @@ export const test = base.extend<{
         searches: [],
         promotions: [],
         reuses: [],
+        metadataUpdates: [],
       };
 
       await page.route("**/api/v1/catalog/editions**", (route) => {
@@ -325,6 +341,73 @@ export const test = base.extend<{
           ),
         });
       });
+
+      await page.route(
+        "**/api/v1/libraries/*/catalog-entries/*",
+        async (route) => {
+          const request = route.request();
+          const match =
+            /^\/api\/v1\/libraries\/([^/]+)\/catalog-entries\/([^/]+)$/.exec(
+              new URL(request.url()).pathname,
+            );
+          if (match === null) return route.fallback();
+          const [, libraryId, catalogEntryId] = match;
+          const item = (books.itemsByLibrary[libraryId] ?? []).find(
+            (candidate) => candidate.catalogEntryId === catalogEntryId,
+          );
+          if (item === undefined || item.scope === "Shared") {
+            return problem(route, 404, "legivum.catalog.entry_not_found");
+          }
+          const response = {
+            catalogEntryId,
+            editionId: `01989d56-e1db-7d8f-df38-${catalogEntryId.slice(-12)}`,
+            workId: item.workId,
+            revision: item.revision,
+            title: item.title,
+            titleLanguage: null,
+            originalTitle: null,
+            originalTitleLanguage: null,
+            subtitle: item.subtitle,
+            editionLanguage: null,
+            publisher: null,
+            publicationYear: null,
+            editionNumber: null,
+            editionStatement: null,
+            isbn: item.isbn,
+            pageCount: null,
+            durationSeconds: null,
+            authors: item.authors,
+            translators: item.translators,
+            format: item.format,
+          };
+          if (request.method() === "GET") return json(route, 200, response);
+          if (request.method() !== "PUT") return route.fallback();
+          const body = request.postDataJSON() as UpdateBookMetadataBody;
+          controller.metadataUpdates.push({
+            libraryId,
+            catalogEntryId,
+            csrf: request.headers()["x-csrf-token"] ?? null,
+            body,
+          });
+          Object.assign(item, {
+            title: body.title,
+            subtitle: body.subtitle,
+            isbn: body.isbn,
+            authors: body.authors ?? [],
+            translators: body.translators ?? [],
+            revision: item.revision + 1,
+          });
+          return json(route, 200, {
+            ...response,
+            revision: item.revision,
+            title: item.title,
+            subtitle: item.subtitle,
+            isbn: item.isbn,
+            authors: item.authors,
+            translators: item.translators,
+          });
+        },
+      );
 
       await page.route(
         "**/api/v1/libraries/*/catalog-entries/*/promote",
