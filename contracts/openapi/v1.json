@@ -640,7 +640,9 @@
           {
             "name": "state",
             "in": "query",
+            "description": "Copy lifecycle state. Defaults to Active.",
             "schema": {
+              "enum": ["Active", "Archived"],
               "type": "string"
             }
           }
@@ -921,8 +923,20 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
+            "description": "Actor-scoped UUID used to safely replay this create request.",
             "required": true,
             "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -1008,7 +1022,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "get": {
         "tags": ["Libraries"],
@@ -1056,7 +1075,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/libraries/{libraryId}/copies/{copyId}": {
@@ -1115,7 +1139,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "put": {
         "tags": ["Libraries"],
@@ -1138,6 +1167,16 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
             }
           }
         ],
@@ -1212,7 +1251,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/libraries/{libraryId}/copies/{copyId}/archive": {
@@ -1238,6 +1282,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1311,7 +1365,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/libraries/{libraryId}/copies/{copyId}/restore": {
@@ -1337,6 +1396,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1410,7 +1479,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     }
   },
@@ -1677,7 +1751,7 @@
             }
           },
           "state": {
-            "enum": ["Active"],
+            "enum": ["Active", "Archived"],
             "type": "string"
           },
           "revision": {
@@ -1808,6 +1882,7 @@
           "acquiredOn",
           "acquisitionSource",
           "note",
+          "canEdit",
           "revision",
           "createdAt",
           "updatedAt",
@@ -1838,12 +1913,15 @@
             "type": ["null", "string"]
           },
           "format": {
+            "enum": ["Print", "EBook", "Audiobook"],
             "type": "string"
           },
           "medium": {
+            "enum": ["Physical", "Digital"],
             "type": "string"
           },
           "state": {
+            "enum": ["Active", "Archived"],
             "type": "string"
           },
           "location": {
@@ -1868,6 +1946,9 @@
           },
           "note": {
             "type": ["null", "string"]
+          },
+          "canEdit": {
+            "type": "boolean"
           },
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

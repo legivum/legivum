@@ -377,7 +377,7 @@ export interface components {
       authors: string[];
       translators: string[];
       /** @enum {string} */
-      state: "Active";
+      state: "Active" | "Archived";
       /** Format: int64 */
       revision: number | string;
       /** Format: date-time */
@@ -427,15 +427,19 @@ export interface components {
       title: string;
       subtitle: null | string;
       isbn: null | string;
-      format: string;
-      medium: string;
-      state: string;
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
+      /** @enum {string} */
+      medium: "Physical" | "Digital";
+      /** @enum {string} */
+      state: "Active" | "Archived";
       location: null | components["schemas"]["CopyLocationResponse"];
       condition: null | string;
       /** Format: date */
       acquiredOn: null | string;
       acquisitionSource: null | string;
       note: null | string;
+      canEdit: boolean;
       /** Format: int64 */
       revision: number | string;
       /** Format: date-time */
@@ -947,7 +951,8 @@ export interface operations {
         limit?: number | string;
         /** @description Opaque cursor returned by the previous page. */
         cursor?: string;
-        state?: string;
+        /** @description Copy lifecycle state. Defaults to Active. */
+        state?: "Active" | "Archived";
       };
       header?: never;
       path: {
@@ -1283,7 +1288,10 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description Actor-scoped UUID used to safely replay this create request. */
         "Idempotency-Key": string;
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
       };
       path: {
         libraryId: string;
@@ -1405,7 +1413,10 @@ export interface operations {
   updateLibraryCopy: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
       path: {
         libraryId: string;
         copyId: string;
@@ -1477,7 +1488,10 @@ export interface operations {
   archiveLibraryCopy: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
       path: {
         libraryId: string;
         copyId: string;
@@ -1549,7 +1563,10 @@ export interface operations {
   restoreLibraryCopy: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
       path: {
         libraryId: string;
         copyId: string;

@@ -143,6 +143,10 @@ public sealed class CopyManagementIntegrationTests(
             cookie,
             timeout.Token);
         Assert.Equal(HttpStatusCode.OK, viewerDetail.StatusCode);
+        using JsonDocument viewerDetailBody = await ReadJsonAsync(
+            viewerDetail,
+            timeout.Token);
+        Assert.False(viewerDetailBody.RootElement.GetProperty("canEdit").GetBoolean());
         using HttpResponseMessage viewerRestore = await SendMutationAsync(
             client,
             HttpMethod.Post,

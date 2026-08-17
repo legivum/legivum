@@ -200,3 +200,127 @@ test("promote a local edition and reuse it as an independent copy elsewhere", as
     page.getByRole("article", { name: "The Republic" }),
   ).toBeVisible();
 });
+
+test("manage a copy location, metadata, and archive lifecycle", async ({
+  page,
+  libraries,
+  books,
+}) => {
+  libraries.items = [
+    {
+      id: libraryId,
+      name: "Adana",
+      description: "Books at home",
+      role: "Owner",
+      createdAt: "2026-08-11T15:30:00Z",
+      joinedAt: "2026-08-11T15:30:00Z",
+    },
+  ];
+  const copy = {
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04dc1",
+    catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dc2",
+    title: "The Republic",
+    subtitle: null,
+    isbn: null,
+    format: "Print",
+    medium: "Physical",
+    scope: "Local",
+    sharedEditionId: null,
+    authors: ["Plato"],
+    translators: [],
+    state: "Active" as "Active" | "Archived",
+    revision: 1,
+    createdAt: "2026-08-13T13:30:00Z",
+  };
+  books.itemsByLibrary[libraryId] = [copy];
+  const location = {
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04dc3",
+    libraryId,
+    parentLocationId: null,
+    name: "Adana home",
+    type: "Building",
+    description: null,
+    depth: 0,
+    sortOrder: 0,
+  };
+  let detail = {
+    ...copy,
+    libraryId,
+    location: null as null | {
+      id: string;
+      name: string;
+      type: string | null;
+      depth: number;
+    },
+    condition: null as string | null,
+    acquiredOn: null as string | null,
+    acquisitionSource: null as string | null,
+    note: null as string | null,
+    canEdit: true,
+    updatedAt: copy.createdAt,
+  };
+
+  await page.route(`**/api/v1/libraries/${libraryId}/locations`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [location], isTruncated: false }),
+    }),
+  );
+  await page.route(
+    `**/api/v1/libraries/${libraryId}/copies/${copy.id}`,
+    async (route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON() as {
+          condition: string | null;
+          locationId: string | null;
+        };
+        detail = {
+          ...detail,
+          condition: body.condition,
+          location:
+            body.locationId === null
+              ? null
+              : {
+                  id: location.id,
+                  name: location.name,
+                  type: location.type,
+                  depth: 0,
+                },
+          revision: 2,
+        };
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(detail),
+      });
+    },
+  );
+  await page.route(
+    `**/api/v1/libraries/${libraryId}/copies/${copy.id}/archive`,
+    async (route) => {
+      detail = { ...detail, state: "Archived", revision: 3 };
+      copy.state = "Archived";
+      copy.revision = 3;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(detail),
+      });
+    },
+  );
+
+  await page.goto(`/libraries/${libraryId}/books`);
+  await page.getByRole("link", { name: "Manage copy" }).click();
+  await expect(page).toHaveURL(`/libraries/${libraryId}/copies/${copy.id}`);
+  await page.locator("#copy-location").selectOption(location.id);
+  await page.getByLabel("Condition").fill("Very good");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Copy details saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Archive copy" }).click();
+  await expect(page.getByText("Copy archived.")).toBeVisible();
+  await page.getByRole("link", { name: "Back to books" }).click();
+  await page.getByRole("button", { name: "Archived" }).click();
+  await expect(page.getByRole("article", { name: copy.title })).toBeVisible();
+});

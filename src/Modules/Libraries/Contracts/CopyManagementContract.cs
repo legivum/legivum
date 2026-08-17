@@ -42,6 +42,7 @@ public sealed record CopyDetailResponse(
     DateOnly? AcquiredOn,
     string? AcquisitionSource,
     string? Note,
+    bool CanEdit,
     long Revision,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,

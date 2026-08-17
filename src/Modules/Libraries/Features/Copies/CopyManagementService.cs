@@ -19,12 +19,8 @@ internal sealed class CopyManagementService(
         Guid copyId,
         CancellationToken cancellationToken)
     {
-        CopyAccessStatus access = await ReadAccessAsync(
-            accountId,
-            libraryId,
-            requireEdit: false,
-            cancellationToken);
-        if (access != CopyAccessStatus.Allowed)
+        LibraryRole? role = await ReadRoleAsync(accountId, libraryId, cancellationToken);
+        if (role is null)
         {
             return CopyManagementResult.NotFound;
         }
@@ -39,7 +35,10 @@ internal sealed class CopyManagementService(
         return copy is null
             ? CopyManagementResult.NotFound
             : CopyManagementResult.Found(
-                await ToResponseAsync(copy, cancellationToken));
+                await ToResponseAsync(
+                    copy,
+                    LibraryBookAccessPolicy.CanAdd(role.Value),
+                    cancellationToken));
     }
 
     internal async Task<CopyManagementResult> UpdateAsync(
@@ -125,7 +124,7 @@ internal sealed class CopyManagementService(
             return CopyManagementResult.RevisionConflict;
         }
         return CopyManagementResult.Updated(
-            await ToResponseAsync(copy, cancellationToken));
+            await ToResponseAsync(copy, canEdit: true, cancellationToken));
     }
 
     internal Task<CopyManagementResult> ArchiveAsync(
@@ -214,7 +213,7 @@ internal sealed class CopyManagementService(
             return CopyManagementResult.RevisionConflict;
         }
         return CopyManagementResult.Updated(
-            await ToResponseAsync(copy, cancellationToken));
+            await ToResponseAsync(copy, canEdit: true, cancellationToken));
     }
 
     private async Task<CopyManagementResult?> AuthorizeMutationAsync(
@@ -241,13 +240,7 @@ internal sealed class CopyManagementService(
         bool requireEdit,
         CancellationToken cancellationToken)
     {
-        LibraryRole? role = await database.Set<LibraryMembership>()
-            .AsNoTracking()
-            .Where(membership =>
-                membership.AccountId == accountId &&
-                membership.LibraryId == libraryId)
-            .Select(membership => (LibraryRole?)membership.Role)
-            .SingleOrDefaultAsync(cancellationToken);
+        LibraryRole? role = await ReadRoleAsync(accountId, libraryId, cancellationToken);
         if (role is null)
         {
             return CopyAccessStatus.NotFound;
@@ -259,6 +252,18 @@ internal sealed class CopyManagementService(
         return CopyAccessStatus.Allowed;
     }
 
+    private Task<LibraryRole?> ReadRoleAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        database.Set<LibraryMembership>()
+            .AsNoTracking()
+            .Where(membership =>
+                membership.AccountId == accountId &&
+                membership.LibraryId == libraryId)
+            .Select(membership => (LibraryRole?)membership.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+
     private Task<Copy?> FindTrackedAsync(
         Guid libraryId,
         Guid copyId,
@@ -269,6 +274,7 @@ internal sealed class CopyManagementService(
 
     private async Task<CopyDetailResponse> ToResponseAsync(
         Copy copy,
+        bool canEdit,
         CancellationToken cancellationToken)
     {
         CopyLocationResponse? location = copy.LocationId is Guid locationId
@@ -304,6 +310,7 @@ internal sealed class CopyManagementService(
             copy.AcquiredOn,
             copy.AcquisitionSource,
             copy.Note,
+            canEdit,
             copy.Revision,
             copy.CreatedAt,
             copy.UpdatedAt,
