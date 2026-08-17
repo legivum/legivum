@@ -1,0 +1,151 @@
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import type { components } from "../../../shared/api/generated/schema";
+
+export type ReadingListItem = components["schemas"]["ReadingListItemResponse"];
+export type ReadingDetail = components["schemas"]["ReadingDetailResponse"];
+export type ReadingAttempt = components["schemas"]["ReadingAttemptResponse"];
+export type StartReadingRequest = components["schemas"]["StartReadingRequest"];
+export type ReadingStatus = ReadingAttempt["status"];
+export type ProgressUnit =
+  components["schemas"]["ReadingProgressResponse"]["unit"];
+
+interface ReadFailure {
+  readonly kind: "unauthorized" | "not-found" | "invalid" | "error";
+}
+interface MutationFailure {
+  readonly kind:
+    "invalid" | "unauthorized" | "not-found" | "conflict" | "error";
+}
+
+export type ListReadingsOutcome =
+  | {
+      readonly kind: "ok";
+      readonly items: readonly ReadingListItem[];
+      readonly nextCursor: string | null;
+    }
+  | ReadFailure;
+
+export async function listReadings(
+  client: LegivumApiClient,
+  cursor?: string,
+): Promise<ListReadingsOutcome> {
+  try {
+    const { data, response } = await client.GET("/api/v1/readings", {
+      params: {
+        query: { limit: 20, ...(cursor === undefined ? {} : { cursor }) },
+      },
+    });
+    if (data !== undefined) {
+      return { kind: "ok", items: data.items, nextCursor: data.nextCursor };
+    }
+    return readFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type GetReadingOutcome =
+  { readonly kind: "ok"; readonly reading: ReadingDetail } | ReadFailure;
+
+export async function getReading(
+  client: LegivumApiClient,
+  readingId: string,
+): Promise<GetReadingOutcome> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/readings/{readingId}",
+      { params: { path: { readingId } } },
+    );
+    if (data !== undefined) return { kind: "ok", reading: data };
+    return readFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type StartReadingOutcome =
+  | { readonly kind: "created"; readonly reading: ReadingDetail }
+  | MutationFailure;
+
+export async function startReading(
+  client: LegivumApiClient,
+  body: StartReadingRequest,
+): Promise<StartReadingOutcome> {
+  try {
+    const { data, response } = await client.POST("/api/v1/readings", {
+      body,
+      params: { header: { "X-CSRF-Token": "managed-by-auth-provider" } },
+    });
+    if (data !== undefined) return { kind: "created", reading: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type AttemptMutationOutcome =
+  { readonly kind: "ok"; readonly attempt: ReadingAttempt } | MutationFailure;
+
+export async function appendReadingProgress(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+  unit: ProgressUnit,
+  value: number,
+): Promise<AttemptMutationOutcome> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/reading-attempts/{attemptId}/progress",
+      {
+        body: { expectedRevision, unit, value, occurredAt: null },
+        params: {
+          path: { attemptId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", attempt: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function changeReadingStatus(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+  status: ReadingStatus,
+): Promise<AttemptMutationOutcome> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/reading-attempts/{attemptId}/status",
+      {
+        body: { expectedRevision, status, finishedOn: null },
+        params: {
+          path: { attemptId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", attempt: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+function readFailure(status: number): ReadFailure {
+  if (status === 400) return { kind: "invalid" };
+  if (status === 401) return { kind: "unauthorized" };
+  if (status === 404) return { kind: "not-found" };
+  return { kind: "error" };
+}
+
+function mutationFailure(status: number): MutationFailure {
+  if (status === 400) return { kind: "invalid" };
+  if (status === 401) return { kind: "unauthorized" };
+  if (status === 404) return { kind: "not-found" };
+  if (status === 409) return { kind: "conflict" };
+  return { kind: "error" };
+}

@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useAuth } from "../../identity-access";
+import { StartReadingActions } from "../../reading";
 import {
   addLibraryBook,
   listLibraryBooks,
@@ -971,6 +972,12 @@ function BookList({
                 >
                   {t("books.card.manageCopy")}
                 </Link>
+                <StartReadingActions
+                  client={client}
+                  targetKind="LibraryCatalogEntry"
+                  targetId={book.catalogEntryId}
+                  copyId={book.id}
+                />
                 <BookCardActions
                   client={client}
                   libraryId={libraryId}

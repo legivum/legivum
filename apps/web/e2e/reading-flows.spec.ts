@@ -1,0 +1,163 @@
+import { expect, test } from "./fixtures";
+
+const libraryId = "0198ba45-4b40-7d87-b299-5099e34e0a05";
+const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
+const attemptId = "0198ba45-4b40-7d87-b299-5099e34e0a02";
+const catalogEntryId = "0198ba45-4b40-7d87-b299-5099e34e0a03";
+const copyId = "0198ba45-4b40-7d87-b299-5099e34e0a04";
+
+test("start a reading, record progress, and keep the attempt in personal history", async ({
+  page,
+  books,
+}) => {
+  books.itemsByLibrary[libraryId] = [
+    {
+      id: copyId,
+      catalogEntryId,
+      title: "The Republic",
+      subtitle: null,
+      isbn: null,
+      format: "Print",
+      medium: "Physical",
+      scope: "Local",
+      sharedEditionId: null,
+      authors: ["Plato"],
+      translators: [],
+      state: "Active",
+      revision: 1,
+      createdAt: "2026-08-17T12:00:00Z",
+    },
+  ];
+
+  let revision = 1;
+  let status: "Reading" | "Paused" | "Completed" | "Abandoned" = "Reading";
+  let latestProgress: null | {
+    id: string;
+    ordinal: number;
+    unit: "Page";
+    value: number;
+    occurredAt: string;
+    recordedAt: string;
+  } = null;
+  let startCsrf: string | undefined;
+  let mutationCsrf: string | undefined;
+
+  const attempt = () => ({
+    id: attemptId,
+    editionId: catalogEntryId,
+    copyId,
+    status,
+    startedOn: "2026-08-17",
+    finishedOn: status === "Completed" ? "2026-08-17" : null,
+    revision,
+    createdAt: "2026-08-17T12:00:00Z",
+    updatedAt: "2026-08-17T12:30:00Z",
+    latestProgress,
+    progress: latestProgress === null ? [] : [latestProgress],
+    isProgressTruncated: false,
+  });
+  const detail = () => ({
+    id: readingId,
+    workId: "0198ba45-4b40-7d87-b299-5099e34e0a06",
+    title: "The Republic",
+    createdAt: "2026-08-17T12:00:00Z",
+    updatedAt: "2026-08-17T12:30:00Z",
+    attempts: [attempt()],
+    isHistoryTruncated: false,
+  });
+
+  await page.route("**/api/v1/readings**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && path === "/api/v1/readings") {
+      startCsrf = request.headers()["x-csrf-token"];
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify(detail()),
+      });
+    }
+    if (
+      request.method() === "GET" &&
+      path === `/api/v1/readings/${readingId}`
+    ) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(detail()),
+      });
+    }
+    if (request.method() === "GET" && path === "/api/v1/readings") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: readingId,
+              workId: detail().workId,
+              title: detail().title,
+              activityAt: detail().updatedAt,
+              currentAttempt:
+                status === "Reading" || status === "Paused" ? attempt() : null,
+            },
+          ],
+          nextCursor: null,
+        }),
+      });
+    }
+    return route.fallback();
+  });
+  await page.route("**/api/v1/reading-attempts/**", async (route) => {
+    const request = route.request();
+    mutationCsrf = request.headers()["x-csrf-token"];
+    if (request.url().endsWith("/progress")) {
+      const body = request.postDataJSON() as { unit: "Page"; value: number };
+      revision += 1;
+      latestProgress = {
+        id: "0198ba45-4b40-7d87-b299-5099e34e0a07",
+        ordinal: 1,
+        unit: body.unit,
+        value: body.value,
+        occurredAt: "2026-08-17T12:30:00Z",
+        recordedAt: "2026-08-17T12:30:00Z",
+      };
+    } else {
+      const body = request.postDataJSON() as { status: typeof status };
+      status = body.status;
+      revision += 1;
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(attempt()),
+    });
+  });
+
+  await page.goto(`/libraries/${libraryId}/books`);
+  const card = page.getByRole("article", { name: "The Republic" });
+  await card.getByRole("button", { name: "Start reading" }).click();
+  await expect(page).toHaveURL(`/reading/${readingId}`);
+  await expect(page.getByText("Reading 1")).toBeVisible();
+  expect(startCsrf).toBe("csrf-token-value");
+
+  await page.getByLabel("Progress").fill("42");
+  await page.getByRole("button", { name: "Save progress" }).click();
+  await expect(page.getByText("Page 42").first()).toBeVisible();
+  expect(mutationCsrf).toBe("csrf-token-value");
+
+  await page.getByRole("button", { name: "Complete" }).click();
+  await expect(page.getByRole("heading", { name: "Completed" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to reading" }).click();
+  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "The Republic" }),
+  ).toBeVisible();
+
+  const hasHorizontalOverflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
+});

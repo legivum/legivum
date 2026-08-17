@@ -1,0 +1,196 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { I18nextProvider } from "react-i18next";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { HttpResponse, http } from "msw";
+
+import { appRoutes } from "../../app/router";
+import { createAppI18n } from "../../shared/i18n/i18n";
+import { apiWorker } from "../../test/mocks/apiWorker";
+import { authenticatedMe } from "../../test/mocks/identityHandlers";
+
+const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
+const attemptId = "0198ba45-4b40-7d87-b299-5099e34e0a02";
+const catalogEntryId = "0198ba45-4b40-7d87-b299-5099e34e0a03";
+const copyId = "0198ba45-4b40-7d87-b299-5099e34e0a04";
+const libraryId = "0198ba45-4b40-7d87-b299-5099e34e0a05";
+
+const attempt = {
+  id: attemptId,
+  editionId: catalogEntryId,
+  copyId,
+  status: "Reading" as const,
+  startedOn: "2026-08-17",
+  finishedOn: null,
+  revision: 1,
+  createdAt: "2026-08-17T12:00:00Z",
+  updatedAt: "2026-08-17T12:00:00Z",
+  latestProgress: null,
+  progress: [],
+  isProgressTruncated: false,
+};
+
+const detail = {
+  id: readingId,
+  workId: "0198ba45-4b40-7d87-b299-5099e34e0a06",
+  title: "The Republic",
+  createdAt: "2026-08-17T12:00:00Z",
+  updatedAt: "2026-08-17T12:00:00Z",
+  attempts: [attempt],
+  isHistoryTruncated: false,
+};
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+async function renderApplication(initialEntry: string) {
+  const i18n = await createAppI18n({ storage: window.localStorage });
+  const router = createMemoryRouter(appRoutes, {
+    initialEntries: [initialEntry],
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <RouterProvider router={router} />
+    </I18nextProvider>,
+  );
+  return router;
+}
+
+describe("reading", () => {
+  it("renders the empty reading state in Turkish", async () => {
+    window.localStorage.setItem("legivum.language", "tr");
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    await renderApplication("/reading");
+
+    expect(
+      await screen.findByRole("heading", { name: "Henüz okuma geçmişi yok" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Bir kitap seç" })).toBeVisible();
+    expect(document.documentElement).toHaveAttribute("lang", "tr");
+  });
+
+  it("shows current reading and appends progress with optimistic revision", async () => {
+    let sentBody: unknown;
+    let sentCsrf: string | null = null;
+    let listCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings", () => {
+        listCalls += 1;
+        const currentAttempt =
+          listCalls === 1
+            ? attempt
+            : {
+                ...attempt,
+                revision: 2,
+                latestProgress: {
+                  id: "0198ba45-4b40-7d87-b299-5099e34e0a07",
+                  ordinal: 1,
+                  unit: "Page" as const,
+                  value: 42,
+                  occurredAt: "2026-08-17T12:30:00Z",
+                  recordedAt: "2026-08-17T12:30:00Z",
+                },
+              };
+        return HttpResponse.json({
+          items: [
+            {
+              id: readingId,
+              workId: detail.workId,
+              title: detail.title,
+              activityAt: currentAttempt.updatedAt,
+              currentAttempt,
+            },
+          ],
+          nextCursor: null,
+        });
+      }),
+      http.post(
+        "/api/v1/reading-attempts/:attemptId/progress",
+        async ({ request }) => {
+          sentCsrf = request.headers.get("x-csrf-token");
+          sentBody = await request.clone().json();
+          return HttpResponse.json({ ...attempt, revision: 2 });
+        },
+      ),
+    );
+    await renderApplication("/reading");
+
+    expect(
+      await screen.findByRole("heading", { name: "The Republic" }),
+    ).toBeVisible();
+    await userEvent.type(screen.getByLabelText("Progress"), "42");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save progress" }),
+    );
+
+    expect(await screen.findByText("Page 42")).toBeVisible();
+    expect(sentCsrf).toBe("csrf-token-value");
+    expect(sentBody).toEqual({
+      expectedRevision: 1,
+      unit: "Page",
+      value: 42,
+      occurredAt: null,
+    });
+  });
+
+  it("starts from a library book and opens its personal reading history", async () => {
+    let startBody: unknown;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: copyId,
+              catalogEntryId,
+              title: detail.title,
+              subtitle: null,
+              isbn: null,
+              format: "Print",
+              medium: "Physical",
+              scope: "Local",
+              sharedEditionId: null,
+              authors: ["Plato"],
+              translators: [],
+              state: "Active",
+              revision: 1,
+              createdAt: detail.createdAt,
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+      http.post("/api/v1/readings", async ({ request }) => {
+        startBody = await request.clone().json();
+        return HttpResponse.json(detail, { status: 201 });
+      }),
+      http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
+    );
+    const router = await renderApplication(`/libraries/${libraryId}/books`);
+
+    const book = await screen.findByRole("article", { name: detail.title });
+    await userEvent.click(
+      within(book).getByRole("button", { name: "Start reading" }),
+    );
+
+    expect(await screen.findByText("Reading 1")).toBeVisible();
+    expect(router.state.location.pathname).toBe(`/reading/${readingId}`);
+    expect(startBody).toEqual({
+      targetKind: "LibraryCatalogEntry",
+      targetId: catalogEntryId,
+      copyId,
+      startedOn: null,
+      status: "Reading",
+      finishedOn: null,
+    });
+  });
+});
