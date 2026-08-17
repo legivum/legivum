@@ -7,7 +7,6 @@ using Legivum.Modules.Catalog.Infrastructure;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Contracts;
-using Legivum.Modules.Libraries.Domain;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Listing;
 using Microsoft.EntityFrameworkCore;
@@ -120,7 +119,7 @@ public sealed class LibraryQueryPlanIntegrationTests
             libraryId,
             20,
             null,
-            CopyState.Active,
+            BookListState.Active,
             timeout.Token);
 
         Assert.Equal(ListLibraryBooksStatus.Found, result.Status);

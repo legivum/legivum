@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
-using Legivum.Modules.Libraries.Domain;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
@@ -578,20 +577,20 @@ public static class LibrariesEndpointRouteBuilderExtensions
             position = decoded;
         }
 
-        CopyState requestedState;
+        BookListState requestedState;
         if (state is null || string.Equals(
                 state,
-                nameof(CopyState.Active),
+                nameof(BookListState.Active),
                 StringComparison.OrdinalIgnoreCase))
         {
-            requestedState = CopyState.Active;
+            requestedState = BookListState.Active;
         }
         else if (string.Equals(
                      state,
-                     nameof(CopyState.Archived),
+                     nameof(BookListState.Archived),
                      StringComparison.OrdinalIgnoreCase))
         {
-            requestedState = CopyState.Archived;
+            requestedState = BookListState.Archived;
         }
         else
         {
