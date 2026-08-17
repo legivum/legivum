@@ -33,7 +33,9 @@ public sealed class LibrariesSchemaTests
         await MigrationRunner.RunAsync(services, timeout.Token);
 
         string[] tables = await ReadLibraryTablesAsync(connectionString, timeout.Token);
-        Assert.Equal(["copies", "libraries", "library_memberships"], tables);
+        Assert.Equal(
+            ["copies", "copy_location_history", "libraries", "library_memberships", "locations"],
+            tables);
         Assert.Equal(
             2,
             await CountAsync(
@@ -176,7 +178,7 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("id", preservedAccountId)));
         Assert.Equal(
-            3,
+            5,
             (await ReadLibraryTablesAsync(connectionString, timeout.Token)).Length);
         Assert.Equal(
             4,

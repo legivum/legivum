@@ -6,6 +6,9 @@ namespace Legivum.Libraries.UnitTests;
 
 public sealed class CopyTests
 {
+    private static readonly DateTimeOffset Now =
+        new(2026, 8, 17, 12, 0, 0, TimeSpan.Zero);
+
     [Theory]
     [InlineData(CatalogEditionFormat.Print, CopyMedium.Physical)]
     [InlineData(CatalogEditionFormat.EBook, CopyMedium.Digital)]
@@ -47,6 +50,79 @@ public sealed class CopyTests
         Assert.Equal(0, copy.RequestFingerprint[0]);
     }
 
+    [Fact]
+    public void UpdateDetails_ChangesMetadataAndLocationAndAdvancesRevision()
+    {
+        Copy copy = Create(CatalogEditionFormat.Print, CopyMedium.Physical, new byte[32]);
+        Guid locationId = Guid.CreateVersion7();
+
+        bool locationChanged = copy.UpdateDetails(
+            locationId,
+            "Very good",
+            new DateOnly(2026, 8, 1),
+            "Used bookshop",
+            "Signed by the translator.",
+            Now.AddMinutes(1));
+
+        Assert.True(locationChanged);
+        Assert.Equal(locationId, copy.LocationId);
+        Assert.Equal("Very good", copy.Condition);
+        Assert.Equal(new DateOnly(2026, 8, 1), copy.AcquiredOn);
+        Assert.Equal("Used bookshop", copy.AcquisitionSource);
+        Assert.Equal("Signed by the translator.", copy.Note);
+        Assert.Equal(2, copy.Revision);
+        Assert.Equal(Now.AddMinutes(1), copy.UpdatedAt);
+    }
+
+    [Fact]
+    public void UpdateDetails_WithUnchangedLocation_DoesNotReportAMove()
+    {
+        Copy copy = Create(CatalogEditionFormat.Print, CopyMedium.Physical, new byte[32]);
+
+        bool locationChanged = copy.UpdateDetails(
+            null,
+            null,
+            null,
+            null,
+            null,
+            Now.AddMinutes(1));
+
+        Assert.False(locationChanged);
+        Assert.Equal(1, copy.Revision);
+    }
+
+    [Fact]
+    public void ArchiveAndRestore_PreserveIdentityAndAdvanceRevision()
+    {
+        Copy copy = Create(CatalogEditionFormat.Print, CopyMedium.Physical, new byte[32]);
+        Guid actorId = Guid.CreateVersion7();
+
+        copy.Archive(actorId, Now.AddMinutes(1));
+
+        Assert.Equal(CopyState.Archived, copy.State);
+        Assert.Equal(actorId, copy.ArchivedByAccountId);
+        Assert.Equal(Now.AddMinutes(1), copy.ArchivedAt);
+        Assert.Equal(2, copy.Revision);
+
+        copy.Restore(Now.AddMinutes(2));
+
+        Assert.Equal(CopyState.Active, copy.State);
+        Assert.Null(copy.ArchivedByAccountId);
+        Assert.Null(copy.ArchivedAt);
+        Assert.Equal(3, copy.Revision);
+    }
+
+    [Fact]
+    public void Lifecycle_RejectsRepeatedOrInvalidTransitions()
+    {
+        Copy copy = Create(CatalogEditionFormat.Print, CopyMedium.Physical, new byte[32]);
+
+        Assert.Throws<InvalidOperationException>(() => copy.Restore(Now.AddMinutes(1)));
+        copy.Archive(Guid.CreateVersion7(), Now.AddMinutes(1));
+        Assert.Throws<InvalidOperationException>(() =>
+            copy.Archive(Guid.CreateVersion7(), Now.AddMinutes(2)));
+    }
+
     private static Copy Create(
         CatalogEditionFormat format,
         CopyMedium medium,
@@ -59,5 +135,5 @@ public sealed class CopyTests
             Guid.NewGuid(),
             fingerprint,
             medium,
-            DateTimeOffset.UtcNow);
+            Now);
 }

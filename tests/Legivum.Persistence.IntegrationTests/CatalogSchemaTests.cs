@@ -39,8 +39,14 @@ public sealed class CatalogSchemaTests
     [
         "ix_contributor_names_contributor_scope",
         "ix_contributors_owner_library_id",
+        "ix_copies_archived_by_account_id",
         "ix_copies_catalog_entry_library_format",
         "ix_copies_library_created_id_desc",
+        "ix_copies_location_library",
+        "ix_copy_location_history_copy_moved_desc",
+        "ix_copy_location_history_moved_by_account_id",
+        "ix_copy_location_history_new_location_library",
+        "ix_copy_location_history_previous_location_library",
         "ix_edition_contributions_contributor_scope",
         "ix_edition_contributions_edition_scope",
         "ix_edition_identifiers_edition_scope",
@@ -52,6 +58,9 @@ public sealed class CatalogSchemaTests
         "ix_editions_shared_search_title",
         "ix_editions_work_scope",
         "ix_library_editions_edition_scope_format",
+        "ix_locations_created_by_account_id",
+        "ix_locations_library_parent_order",
+        "ix_locations_parent_library",
         "ix_work_contributions_contributor_scope",
         "ix_work_contributions_work_scope",
         "ix_work_promotions_local_scope",
@@ -74,6 +83,7 @@ public sealed class CatalogSchemaTests
     private static readonly string[] ExpectedNewConstraints =
     [
         "ak_contributors_id_scope_key",
+        "ak_copies_id_library_id",
         "ak_editions_id_scope_key",
         "ak_editions_id_scope_key_format",
         "ak_editions_id_scope_key_work_id",
@@ -88,10 +98,15 @@ public sealed class CatalogSchemaTests
         "ck_contributors_provenance",
         "ck_contributors_scope_owner",
         "ck_contributors_timestamps",
+        "ck_copies_acquisition_source",
+        "ck_copies_archive_state",
         "ck_copies_catalog_format",
+        "ck_copies_condition",
         "ck_copies_fingerprint",
         "ck_copies_format_medium",
         "ck_copies_medium",
+        "ck_copies_note",
+        "ck_copies_revision",
         "ck_copies_state",
         "ck_copies_timestamps",
         "ck_edition_contributions_credited_as",
@@ -126,10 +141,12 @@ public sealed class CatalogSchemaTests
         "ck_works_timestamps",
         "fk_contributor_names_contributors_contributor_scope",
         "fk_contributors_libraries_owner_library_id",
+        "fk_copies_accounts_archived_by_account_id",
         "fk_copies_accounts_created_by_account_id",
         "fk_copies_libraries_library_id",
         "fk_copies_library_editions_catalog_entry_library",
         "fk_copies_library_editions_catalog_entry_library_format",
+        "fk_copies_locations_location_library",
         "fk_edition_contributions_contributors_contributor_scope",
         "fk_edition_contributions_editions_edition_scope",
         "fk_edition_identifiers_editions_edition_scope",
@@ -235,7 +252,7 @@ public sealed class CatalogSchemaTests
             ("medium", "Digital"));
         await AssertConstraintAsync(
             connectionString,
-            "ck_copies_state",
+            "ck_copies_archive_state",
             CopyInsertSql.Replace("'Active'", "'Archived'", StringComparison.Ordinal),
             timeout.Token,
             ("id", Guid.CreateVersion7()),
@@ -246,6 +263,45 @@ public sealed class CatalogSchemaTests
             ("request", Guid.NewGuid()),
             ("fingerprint", new byte[32]),
             ("medium", "Physical"));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_copies_state",
+            CopyInsertSql.Replace("'Active'", "'Deleted'", StringComparison.Ordinal),
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("library", ids.LibraryA),
+            ("binding", ids.Binding),
+            ("format", "Print"),
+            ("actor", ids.Account),
+            ("request", Guid.NewGuid()),
+            ("fingerprint", new byte[32]),
+            ("medium", "Physical"));
+
+        Guid rootLocationId = Guid.CreateVersion7();
+        await ExecuteAsync(
+            connectionString,
+            """
+            INSERT INTO libraries.locations
+                (id,library_id,name,depth,sort_order,created_by_account_id,created_at,updated_at)
+            VALUES (@id,@library,'Home',0,0,@actor,NOW(),NOW());
+            """,
+            timeout.Token,
+            ("id", rootLocationId),
+            ("library", ids.LibraryA),
+            ("actor", ids.Account));
+        await AssertConstraintAsync(
+            connectionString,
+            "fk_locations_parent_library",
+            """
+            INSERT INTO libraries.locations
+                (id,library_id,parent_location_id,name,depth,sort_order,created_by_account_id,created_at,updated_at)
+            VALUES (@id,@library,@parent,'Foreign shelf',1,0,@actor,NOW(),NOW());
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("library", ids.LibraryB),
+            ("parent", rootLocationId),
+            ("actor", ids.Account));
         await AssertConstraintAsync(
             connectionString,
             "fk_copies_library_editions_catalog_entry_library_format",

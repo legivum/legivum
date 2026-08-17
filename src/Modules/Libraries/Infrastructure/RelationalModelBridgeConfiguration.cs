@@ -44,6 +44,27 @@ internal static class RelationalModelBridgeConfiguration
             .HasConstraintName("fk_copies_accounts_created_by_account_id");
 
         modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy")
+            .HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+            .WithMany(null)
+            .HasForeignKey("ArchivedByAccountId")
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_copies_accounts_archived_by_account_id");
+
+        modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Location")
+            .HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+            .WithMany(null)
+            .HasForeignKey("CreatedByAccountId")
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_locations_accounts_created_by_account_id");
+
+        modelBuilder.Entity("Legivum.Modules.Libraries.Domain.CopyLocationHistory")
+            .HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+            .WithMany(null)
+            .HasForeignKey("MovedByAccountId")
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_copy_location_history_accounts_moved_by_account_id");
+
+        modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy")
             .HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
             .WithMany(null)
             .HasForeignKey("CatalogEntryId", "LibraryId")
