@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
@@ -8,7 +8,10 @@ import { HttpResponse, http } from "msw";
 import { appRoutes } from "../../app/router";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
-import { authenticatedMe } from "../../test/mocks/identityHandlers";
+import {
+  authenticatedMe,
+  mockAccount,
+} from "../../test/mocks/identityHandlers";
 
 const library = {
   id: "01989d56-e1db-7d8f-8f38-4f4b5ec04de7",
@@ -284,10 +287,43 @@ describe("library books", () => {
     isbn: "9780192854188",
     format: "Print",
     medium: "Physical",
+    scope: "Local",
+    sharedEditionId: null,
     authors: ["Frederick Copleston"],
     translators: [],
     createdAt: "2026-08-13T13:30:00Z",
   } as const;
+  const sharedEditionId = "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa";
+  const sharedEdition = {
+    sharedEditionId,
+    title: "The Republic",
+    subtitle: null,
+    isbn: "9780140455113",
+    format: "Print",
+    authors: ["Plato"],
+    translators: ["Desmond Lee"],
+  } as const;
+  const audiobookEdition = {
+    ...sharedEdition,
+    sharedEditionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfb",
+    subtitle: "An audio edition",
+    isbn: null,
+    format: "Audiobook",
+  } as const;
+
+  async function chooseSharedCatalog() {
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Use shared catalog" }),
+    );
+  }
+
+  async function searchShared(query: string) {
+    await userEvent.type(
+      screen.getByLabelText("Search the shared catalog"),
+      query,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  }
 
   it("opens a library, lists its books, and loads the next cursor page", async () => {
     const second = {
@@ -589,5 +625,428 @@ describe("library books", () => {
     await userEvent.type(screen.getByLabelText("Title"), " revised");
     await userEvent.click(screen.getByRole("button", { name: "Add book" }));
     expect(await screen.findByText(/role cannot add books/i)).toBeVisible();
+  });
+
+  it("keeps manual creation as the default mode and switches on request", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+
+    expect(
+      screen.getByRole("radio", { name: "Create manually" }),
+    ).toBeChecked();
+    expect(screen.getByLabelText("Title")).toBeVisible();
+    expect(screen.queryByLabelText("Search the shared catalog")).toBeNull();
+
+    await chooseSharedCatalog();
+    expect(screen.getByLabelText("Search the shared catalog")).toBeVisible();
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(
+      screen.getByText("Search the shared catalog to see editions here."),
+    ).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Create manually" }),
+    );
+    expect(screen.getByLabelText("Title")).toBeVisible();
+  });
+
+  it("requires two characters before searching the shared catalog", async () => {
+    let searchCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/catalog/editions", () => {
+        searchCalls += 1;
+        return HttpResponse.json({ items: [] });
+      }),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await chooseSharedCatalog();
+
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    const queryInput = screen.getByLabelText("Search the shared catalog");
+    expect(
+      await screen.findByText(
+        "Enter between 2 and 100 characters without line breaks.",
+      ),
+    ).toBeVisible();
+    expect(queryInput).toHaveFocus();
+    expect(queryInput).toHaveAttribute("aria-invalid", "true");
+    expect(searchCalls).toBe(0);
+
+    await userEvent.type(queryInput, "a");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(searchCalls).toBe(0);
+
+    await userEvent.type(queryInput, "b");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/No shared edition matches/i)).toBeVisible();
+    expect(searchCalls).toBe(1);
+  });
+
+  it("reports loading, empty, and error shared catalog searches", async () => {
+    let searchCalls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/catalog/editions", async () => {
+        searchCalls += 1;
+        if (searchCalls === 1) {
+          await gate;
+          return HttpResponse.json({ items: [] });
+        }
+        return HttpResponse.json({}, { status: 503 });
+      }),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await chooseSharedCatalog();
+
+    await searchShared("Republic");
+    expect(
+      await screen.findByText("Searching the shared catalog…"),
+    ).toBeVisible();
+    release();
+    expect(
+      await screen.findByText("No shared edition matches this search."),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(
+      await screen.findByText(
+        "The shared catalog could not be searched. Try again.",
+      ),
+    ).toBeVisible();
+    expect(searchCalls).toBe(2);
+  });
+
+  it("reuses a selected shared edition with a compatible medium and refreshes", async () => {
+    let listCalls = 0;
+    let sentBody: unknown;
+    let sentCsrf: string | null = null;
+    let sentIdempotency: string | null = null;
+    const sharedCopy = {
+      ...book,
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfc",
+      title: sharedEdition.title,
+      isbn: sharedEdition.isbn,
+      scope: "Shared",
+      sharedEditionId,
+      authors: [...sharedEdition.authors],
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () => {
+        listCalls += 1;
+        return HttpResponse.json({
+          items: listCalls === 1 ? [] : [sharedCopy],
+          nextCursor: null,
+        });
+      }),
+      http.get("/api/v1/catalog/editions", ({ request }) => {
+        const url = new URL(request.url);
+        expect(url.searchParams.get("query")).toBe("Republic");
+        return HttpResponse.json({
+          items: [sharedEdition, audiobookEdition],
+        });
+      }),
+      http.post(
+        "/api/v1/libraries/:libraryId/books/from-shared",
+        async ({ request }) => {
+          sentBody = await request.clone().json();
+          sentCsrf = request.headers.get("x-csrf-token");
+          sentIdempotency = request.headers.get("idempotency-key");
+          return HttpResponse.json({}, { status: 201 });
+        },
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await chooseSharedCatalog();
+    await searchShared("Republic");
+
+    // The audiobook edition accepts both media; the print edition does not.
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /An audio edition/ }),
+    );
+    const mediumSelect = screen.getByLabelText("Medium");
+    expect(mediumSelect).toBeEnabled();
+    expect(
+      within(mediumSelect)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Physical", "Digital"]);
+
+    await userEvent.click(screen.getByRole("radio", { name: /Plato · Print/ }));
+    expect(screen.getByLabelText("Medium")).toBeDisabled();
+    expect(screen.getByLabelText("Medium")).toHaveValue("Physical");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add copy" }));
+
+    expect(
+      await screen.findByRole("heading", { name: sharedEdition.title }),
+    ).toBeVisible();
+    expect(
+      await screen.findByText("Copy added from the shared catalog."),
+    ).toBeVisible();
+    expect(sentBody).toEqual({ sharedEditionId, copyMedium: "Physical" });
+    expect(sentCsrf).toBe("csrf-token-value");
+    expect(sentIdempotency).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
+    expect(listCalls).toBe(2);
+  });
+
+  it("replays one idempotency key for a reuse retry and rotates it on change", async () => {
+    const keys: string[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/catalog/editions", () =>
+        HttpResponse.json({ items: [sharedEdition, audiobookEdition] }),
+      ),
+      http.post(
+        "/api/v1/libraries/:libraryId/books/from-shared",
+        ({ request }) => {
+          keys.push(request.headers.get("idempotency-key") ?? "");
+          return HttpResponse.json({}, { status: 503 });
+        },
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await chooseSharedCatalog();
+    await searchShared("Republic");
+
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /Plato · Print/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add copy" }));
+    expect(
+      await screen.findByText("The copy could not be added. Try again."),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Add copy" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: /An audio edition/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add copy" }));
+
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it("explains a stale shared edition and a forbidden reuse", async () => {
+    let status = 404;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/catalog/editions", () =>
+        HttpResponse.json({ items: [sharedEdition] }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books/from-shared", () =>
+        HttpResponse.json(
+          {
+            status,
+            code:
+              status === 404
+                ? "legivum.catalog.shared_edition_not_found"
+                : "legivum.libraries.book_add_forbidden",
+            traceId: "trace-test",
+          },
+          { status },
+        ),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("heading", { name: "No books here yet" });
+    await chooseSharedCatalog();
+    await searchShared("Republic");
+    await userEvent.click(await screen.findByRole("radio", { name: /Plato/ }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Add copy" }));
+    expect(
+      await screen.findByText(
+        "This edition is no longer in the shared catalog. Search again.",
+      ),
+    ).toBeVisible();
+
+    status = 403;
+    await userEvent.click(screen.getByRole("button", { name: "Add copy" }));
+    expect(
+      await screen.findByText("Your library role cannot add books."),
+    ).toBeVisible();
+  });
+
+  it("offers promotion only to an instance admin on an unpromoted local book", async () => {
+    const promoted = {
+      ...book,
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+      catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+      title: "Meditations",
+      sharedEditionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df8",
+    };
+    const sharedBound = {
+      ...book,
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df5",
+      catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df6",
+      title: "The Odyssey",
+      scope: "Shared",
+      sharedEditionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df9",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({
+          items: [book, promoted, sharedBound],
+          nextCursor: null,
+        }),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+
+    const local = await screen.findByRole("article", { name: book.title });
+    expect(
+      within(local).getByRole("button", { name: "Share with catalog" }),
+    ).toBeEnabled();
+    expect(within(local).queryByText("Shared catalog")).toBeNull();
+
+    const promotedCard = screen.getByRole("article", { name: promoted.title });
+    expect(
+      within(promotedCard).getByRole("button", { name: "Share with catalog" }),
+    ).toBeDisabled();
+    expect(within(promotedCard).getByText("Shared catalog")).toBeVisible();
+
+    const sharedCard = screen.getByRole("article", { name: sharedBound.title });
+    expect(within(sharedCard).getByText("Shared catalog")).toBeVisible();
+    expect(
+      within(sharedCard).queryByRole("button", { name: "Share with catalog" }),
+    ).toBeNull();
+  });
+
+  it("hides every promotion action from a non-admin account", async () => {
+    apiWorker.use(
+      http.get("/api/v1/auth/me", () =>
+        HttpResponse.json({ ...mockAccount, isInstanceAdmin: false }),
+      ),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [book], nextCursor: null }),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+
+    await screen.findByRole("article", { name: book.title });
+    expect(
+      screen.queryByRole("button", { name: "Share with catalog" }),
+    ).toBeNull();
+    expect(screen.queryByText("Shared catalog")).toBeNull();
+  });
+
+  it("promotes a local edition, refreshes the list, and reports a rejection", async () => {
+    let listCalls = 0;
+    let promoteCalls = 0;
+    let promotedPath: string | null = null;
+    let promoteCsrf: string | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () => {
+        listCalls += 1;
+        return HttpResponse.json({
+          items: [promoteCalls === 0 ? book : { ...book, sharedEditionId }],
+          nextCursor: null,
+        });
+      }),
+      http.post(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId/promote",
+        ({ request }) => {
+          promoteCalls += 1;
+          promotedPath = new URL(request.url).pathname;
+          promoteCsrf = request.headers.get("x-csrf-token");
+          return HttpResponse.json(
+            {
+              catalogEntryId: book.catalogEntryId,
+              sharedEditionId,
+              sharedWorkId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfd",
+            },
+            { status: 201 },
+          );
+        },
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    const card = await screen.findByRole("article", { name: book.title });
+
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Share with catalog" }),
+    );
+
+    expect(
+      await screen.findByText("This edition is now in the shared catalog."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Share with catalog" }),
+    ).toBeDisabled();
+    expect(screen.getByText("Shared catalog")).toBeVisible();
+    expect(promotedPath).toBe(
+      `/api/v1/libraries/${library.id}/catalog-entries/${book.catalogEntryId}/promote`,
+    );
+    expect(promoteCsrf).toBe("csrf-token-value");
+    expect(listCalls).toBe(2);
+  });
+
+  it("reports a forbidden promotion without changing the card", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [book], nextCursor: null }),
+      ),
+      http.post(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId/promote",
+        () =>
+          HttpResponse.json(
+            {
+              status: 403,
+              code: "legivum.catalog.promotion_forbidden",
+              traceId: "trace-test",
+            },
+            { status: 403 },
+          ),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    await screen.findByRole("article", { name: book.title });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Share with catalog" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Only an instance administrator can share an edition.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Share with catalog" }),
+    ).toBeEnabled();
+    expect(screen.queryByText("Shared catalog")).toBeNull();
   });
 });

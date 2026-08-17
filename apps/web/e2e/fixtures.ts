@@ -48,6 +48,8 @@ interface BookListItem {
   isbn: string | null;
   format: string;
   medium: string;
+  scope: string;
+  sharedEditionId: string | null;
   authors: string[];
   translators: string[];
   createdAt: string;
@@ -62,6 +64,38 @@ export interface BooksController {
     body: AddBookBody;
   }[];
 }
+
+interface SharedEdition {
+  sharedEditionId: string;
+  title: string;
+  subtitle: string | null;
+  isbn: string | null;
+  format: string;
+  authors: string[];
+  translators: string[];
+}
+
+export interface CatalogController {
+  editions: SharedEdition[];
+  searches: string[];
+  promotions: {
+    libraryId: string;
+    catalogEntryId: string;
+    csrf: string | null;
+  }[];
+  reuses: {
+    libraryId: string;
+    csrf: string | null;
+    idempotencyKey: string | null;
+    body: { sharedEditionId: string; copyMedium: string };
+  }[];
+}
+
+const compatibleMedia: Record<string, readonly string[]> = {
+  Print: ["Physical"],
+  EBook: ["Digital"],
+  Audiobook: ["Physical", "Digital"],
+};
 
 function json(route: Route, status: number, body: unknown) {
   return route.fulfill({
@@ -82,6 +116,7 @@ export const test = base.extend<{
   identity: IdentityController;
   libraries: LibrariesController;
   books: BooksController;
+  catalog: CatalogController;
 }>({
   blockExternalRequests: [
     async ({ context }, use) => {
@@ -162,14 +197,16 @@ export const test = base.extend<{
             description: string | null;
           };
           const created = {
-            id: "01989d56-e1db-7d8f-8f38-4f4b5ec04de7",
+            id: `01989d56-e1db-7d8f-8f38-4f4b5ec04de${(
+              7 + controller.items.length
+            ).toString(16)}`,
             name: body.name,
             description: body.description,
             role: "Owner",
             createdAt: "2026-08-11T15:30:00Z",
             joinedAt: "2026-08-11T15:30:00Z",
           };
-          controller.items = [created];
+          controller.items = [...controller.items, created];
           return json(route, 201, created);
         }
         return problem(route, 405, "legivum.method_not_allowed");
@@ -219,6 +256,8 @@ export const test = base.extend<{
             isbn: body.isbn,
             format: body.format,
             medium: body.copyMedium,
+            scope: "Local",
+            sharedEditionId: null,
             authors: body.authors ?? [],
             translators: body.translators ?? [],
             createdAt: `2026-08-13T15:30:0${String(ordinal)}Z`,
@@ -238,6 +277,161 @@ export const test = base.extend<{
           });
         }
         return problem(route, 405, "legivum.method_not_allowed");
+      });
+
+      await use(controller);
+    },
+    { auto: true },
+  ],
+  // Registered after `libraries` and `books` so its narrower catalog routes win
+  // over their broader library globs.
+  catalog: [
+    async ({ page, libraries, books }, use) => {
+      void libraries;
+      const controller: CatalogController = {
+        editions: [],
+        searches: [],
+        promotions: [],
+        reuses: [],
+      };
+
+      await page.route("**/api/v1/catalog/editions**", (route) => {
+        const query = (
+          new URL(route.request().url()).searchParams.get("query") ?? ""
+        ).trim();
+        controller.searches.push(query);
+        const needle = query.toLowerCase();
+        return json(route, 200, {
+          items: controller.editions.filter(
+            (edition) =>
+              edition.title.toLowerCase().includes(needle) ||
+              edition.isbn === query,
+          ),
+        });
+      });
+
+      await page.route(
+        "**/api/v1/libraries/*/catalog-entries/*/promote",
+        (route) => {
+          const request = route.request();
+          const match =
+            /^\/api\/v1\/libraries\/([^/]+)\/catalog-entries\/([^/]+)\/promote$/.exec(
+              new URL(request.url()).pathname,
+            );
+          if (match === null || request.method() !== "POST") {
+            return route.fallback();
+          }
+          const [, libraryId, catalogEntryId] = match;
+          controller.promotions.push({
+            libraryId,
+            catalogEntryId,
+            csrf: request.headers()["x-csrf-token"] ?? null,
+          });
+          const item = (books.itemsByLibrary[libraryId] ?? []).find(
+            (candidate) => candidate.catalogEntryId === catalogEntryId,
+          );
+          if (item === undefined) {
+            return problem(route, 404, "legivum.catalog.entry_not_found");
+          }
+          if (item.sharedEditionId !== null) {
+            return json(route, 200, {
+              catalogEntryId,
+              sharedEditionId: item.sharedEditionId,
+              sharedWorkId: `01989d56-e1db-7d8f-af38-${catalogEntryId.slice(-12)}`,
+            });
+          }
+          const ordinal = controller.editions.length + 1;
+          const sharedEditionId = `01989d56-e1db-7d8f-9f39-${ordinal.toString().padStart(12, "0")}`;
+          controller.editions = [
+            ...controller.editions,
+            {
+              sharedEditionId,
+              title: item.title,
+              subtitle: item.subtitle,
+              isbn: item.isbn,
+              format: item.format,
+              authors: item.authors,
+              translators: item.translators,
+            },
+          ];
+          books.itemsByLibrary[libraryId] = (
+            books.itemsByLibrary[libraryId] ?? []
+          ).map((candidate) =>
+            candidate.catalogEntryId === catalogEntryId
+              ? { ...candidate, sharedEditionId }
+              : candidate,
+          );
+          return json(route, 201, {
+            catalogEntryId,
+            sharedEditionId,
+            sharedWorkId: `01989d56-e1db-7d8f-af38-${ordinal.toString().padStart(12, "0")}`,
+          });
+        },
+      );
+
+      await page.route("**/api/v1/libraries/*/books/from-shared", (route) => {
+        const request = route.request();
+        const match =
+          /^\/api\/v1\/libraries\/([^/]+)\/books\/from-shared$/.exec(
+            new URL(request.url()).pathname,
+          );
+        if (match === null || request.method() !== "POST") {
+          return route.fallback();
+        }
+        const libraryId = match[1];
+        const body = request.postDataJSON() as {
+          sharedEditionId: string;
+          copyMedium: string;
+        };
+        controller.reuses.push({
+          libraryId,
+          csrf: request.headers()["x-csrf-token"] ?? null,
+          idempotencyKey: request.headers()["idempotency-key"] ?? null,
+          body,
+        });
+        const edition = controller.editions.find(
+          (candidate) => candidate.sharedEditionId === body.sharedEditionId,
+        );
+        if (edition === undefined) {
+          return problem(
+            route,
+            404,
+            "legivum.catalog.shared_edition_not_found",
+          );
+        }
+        if (
+          !(compatibleMedia[edition.format] ?? []).includes(body.copyMedium)
+        ) {
+          return problem(route, 400, "legivum.libraries.book_request_invalid");
+        }
+        const ordinal = controller.reuses.length;
+        const item: BookListItem = {
+          id: `01989d56-e1db-7d8f-bf38-${ordinal.toString().padStart(12, "0")}`,
+          catalogEntryId: `01989d56-e1db-7d8f-cf38-${ordinal.toString().padStart(12, "0")}`,
+          title: edition.title,
+          subtitle: edition.subtitle,
+          isbn: edition.isbn,
+          format: edition.format,
+          medium: body.copyMedium,
+          scope: "Shared",
+          sharedEditionId: edition.sharedEditionId,
+          authors: edition.authors,
+          translators: edition.translators,
+          createdAt: `2026-08-13T16:30:0${String(ordinal)}Z`,
+        };
+        books.itemsByLibrary[libraryId] = [
+          item,
+          ...(books.itemsByLibrary[libraryId] ?? []),
+        ];
+        return json(route, 201, {
+          id: item.id,
+          libraryId,
+          catalogEntryId: item.catalogEntryId,
+          format: item.format,
+          medium: item.medium,
+          state: "Active",
+          createdAt: item.createdAt,
+        });
       });
 
       await use(controller);
