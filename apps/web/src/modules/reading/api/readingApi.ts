@@ -7,6 +7,7 @@ export type ReadingAttempt = components["schemas"]["ReadingAttemptResponse"];
 export type StartReadingRequest = components["schemas"]["StartReadingRequest"];
 export type ReadingStatus = ReadingAttempt["status"];
 export type ReadingState = components["schemas"]["ReadingStateResponse"];
+export type ReadingSession = components["schemas"]["ReadingSessionResponse"];
 export type ProgressUnit =
   components["schemas"]["ReadingProgressResponse"]["unit"];
 
@@ -152,6 +153,77 @@ export async function changeReadingStatus(
       },
     );
     if (data !== undefined) return { kind: "ok", attempt: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type ListReadingSessionsOutcome =
+  | {
+      readonly kind: "ok";
+      readonly active: ReadingSession | null;
+      readonly items: readonly ReadingSession[];
+    }
+  | ReadFailure;
+
+export async function listReadingSessions(
+  client: LegivumApiClient,
+  readingId: string,
+): Promise<ListReadingSessionsOutcome> {
+  try {
+    const { data, response } = await client.GET("/api/v1/reading-sessions", {
+      params: { query: { readingId, limit: 20 } },
+    });
+    if (data !== undefined) {
+      return { kind: "ok", active: data.active, items: data.items };
+    }
+    return readFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type ReadingSessionMutationOutcome =
+  { readonly kind: "ok"; readonly session: ReadingSession } | MutationFailure;
+
+export async function startReadingSession(
+  client: LegivumApiClient,
+  readingId: string,
+  timeZoneId: string,
+  utcOffsetMinutes: number,
+  note: string | null,
+): Promise<ReadingSessionMutationOutcome> {
+  try {
+    const { data, response } = await client.POST("/api/v1/reading-sessions", {
+      body: { readingId, timeZoneId, utcOffsetMinutes, note },
+      params: { header: { "X-CSRF-Token": "managed-by-auth-provider" } },
+    });
+    if (data !== undefined) return { kind: "ok", session: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function stopReadingSession(
+  client: LegivumApiClient,
+  sessionId: string,
+  expectedRevision: number | string,
+  note: string | null,
+): Promise<ReadingSessionMutationOutcome> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/reading-sessions/{sessionId}/stop",
+      {
+        body: { expectedRevision, note },
+        params: {
+          path: { sessionId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", session: data };
     return mutationFailure(response.status);
   } catch {
     return { kind: "error" };

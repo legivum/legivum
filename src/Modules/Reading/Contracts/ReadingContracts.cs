@@ -69,3 +69,30 @@ public sealed record ReadingDetailResponse(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<ReadingAttemptResponse> Attempts,
     bool IsHistoryTruncated);
+
+public sealed record StartReadingSessionRequest(
+    Guid? ReadingId,
+    string TimeZoneId,
+    short UtcOffsetMinutes,
+    string? Note = null);
+
+public sealed record StopReadingSessionRequest(
+    long ExpectedRevision,
+    string? Note = null);
+
+public sealed record ReadingSessionResponse(
+    Guid Id,
+    Guid? ReadingId,
+    string? ReadingTitle,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    long? DurationSeconds,
+    string TimeZoneId,
+    short UtcOffsetMinutes,
+    string? Note,
+    string Source,
+    long Revision);
+
+public sealed record ReadingSessionListResponse(
+    ReadingSessionResponse? Active,
+    IReadOnlyList<ReadingSessionResponse> Items);

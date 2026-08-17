@@ -17,6 +17,7 @@ public static class ModuleRegistration
                 ReadingModelConfiguration>());
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<ReadingService>();
+        services.AddScoped<ReadingSessionService>();
         return services;
     }
 

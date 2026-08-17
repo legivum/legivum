@@ -1618,6 +1618,99 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("ReadingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reading_id");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<short>("UtcOffsetMinutes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("utc_offset_minutes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reading_sessions");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reading_sessions_one_active")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("AccountId", "StartedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_reading_sessions_account_started_id_desc");
+
+                    b.HasIndex("ReadingId", "StartedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_reading_sessions_reading_started_id_desc")
+                        .HasFilter("reading_id IS NOT NULL");
+
+                    b.ToTable("sessions", "reading", t =>
+                        {
+                            t.HasCheckConstraint("ck_reading_sessions_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND (reading_id IS NULL OR reading_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_reading_sessions_note", "note IS NULL OR char_length(note) BETWEEN 1 AND 2000");
+
+                            t.HasCheckConstraint("ck_reading_sessions_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_reading_sessions_source", "source = 'Web'");
+
+                            t.HasCheckConstraint("ck_reading_sessions_time_order", "ended_at IS NULL OR ended_at >= started_at");
+
+                            t.HasCheckConstraint("ck_reading_sessions_timestamps", "created_at <= updated_at AND updated_at >= started_at");
+
+                            t.HasCheckConstraint("ck_reading_sessions_timezone", "char_length(time_zone_id) BETWEEN 1 AND 100 AND time_zone_id = btrim(time_zone_id) AND position(chr(10) in time_zone_id) = 0 AND position(chr(13) in time_zone_id) = 0 AND utc_offset_minutes BETWEEN -840 AND 840");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogEditionPromotion", b =>
                 {
                     b.HasOne("Legivum.Modules.Catalog.Domain.CatalogWorkPromotion", null)
@@ -1962,6 +2055,15 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_reading_attempts_readings_reading_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingSession", b =>
+                {
+                    b.HasOne("Legivum.Modules.Reading.Domain.ReadingRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ReadingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reading_sessions_readings_reading_id");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Contributor", b =>

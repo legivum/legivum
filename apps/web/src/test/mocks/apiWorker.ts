@@ -9,6 +9,9 @@ const handlers = [
     }),
   ),
   http.get("/api/v1/reading-states", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/reading-sessions", () =>
+    HttpResponse.json({ active: null, items: [] }),
+  ),
 ];
 
 export const apiWorker = setupWorker(...handlers);

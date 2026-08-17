@@ -59,7 +59,10 @@ internal static class OpenApiContractPolicy
                 "getReading" or
                 "getReadingStates" or
                 "changeReadingStatus" or
-                "appendReadingProgress")
+                "appendReadingProgress" or
+                "startReadingSession" or
+                "listReadingSessions" or
+                "stopReadingSession")
             {
                 operation.Security =
                 [
@@ -83,7 +86,9 @@ internal static class OpenApiContractPolicy
                 "restoreLibraryCopy" or
                 "startReading" or
                 "changeReadingStatus" or
-                "appendReadingProgress")
+                "appendReadingProgress" or
+                "startReadingSession" or
+                "stopReadingSession")
             {
                 AddRequiredHeader(
                     operation,
@@ -135,6 +140,15 @@ internal static class OpenApiContractPolicy
                 state.Description =
                     "Copy lifecycle state. Defaults to Active.";
                 SetStringEnum(GetMutableSchema(state), "Active", "Archived");
+            }
+
+            if (operation.OperationId is "listReadingSessions")
+            {
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Maximum recent sessions between 1 and 50. Defaults to 20.";
+                OpenApiSchema limitSchema = GetMutableSchema(limit);
+                limitSchema.Minimum = "1";
+                limitSchema.Maximum = "50";
             }
         }
 
@@ -351,6 +365,36 @@ internal static class OpenApiContractPolicy
                  propertyName == "Unit")
         {
             SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
+        }
+        else if (declaringType ==
+                 "Legivum.Modules.Reading.Contracts.StartReadingSessionRequest")
+        {
+            if (propertyName == "TimeZoneId")
+            {
+                schema.MinLength = 1;
+                schema.MaxLength = 100;
+            }
+            else if (propertyName == "UtcOffsetMinutes")
+            {
+                schema.Minimum = "-840";
+                schema.Maximum = "840";
+            }
+            else if (propertyName == "Note")
+            {
+                schema.MaxLength = 2_000;
+            }
+        }
+        else if (declaringType ==
+                     "Legivum.Modules.Reading.Contracts.StopReadingSessionRequest" &&
+                 propertyName == "Note")
+        {
+            schema.MaxLength = 2_000;
+        }
+        else if (declaringType ==
+                     "Legivum.Modules.Reading.Contracts.ReadingSessionResponse" &&
+                 propertyName == "Source")
+        {
+            SetStringEnum(schema, "Web");
         }
     }
 

@@ -67,6 +67,34 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapPost("/api/v1/reading-sessions", StartReadingSessionAsync)
+            .WithName("startReadingSession")
+            .WithSummary("Start the personal reading timer")
+            .WithDescription("Starts one server-timed session or returns the already active session.")
+            .WithTags("Reading")
+            .Produces<ReadingSessionResponse>(StatusCodes.Status200OK)
+            .Produces<ReadingSessionResponse>(StatusCodes.Status201Created)
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapGet("/api/v1/reading-sessions", ListReadingSessionsAsync)
+            .WithName("listReadingSessions")
+            .WithSummary("Get the active timer and recent personal sessions")
+            .WithTags("Reading")
+            .Produces<ReadingSessionListResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPost("/api/v1/reading-sessions/{sessionId:guid}/stop", StopReadingSessionAsync)
+            .WithName("stopReadingSession")
+            .WithSummary("Stop the personal reading timer")
+            .WithTags("Reading")
+            .Produces<ReadingSessionResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         return endpoints;
     }
 
@@ -220,6 +248,102 @@ public static class ReadingEndpointRouteBuilderExtensions
             attemptId,
             request,
             cancellationToken));
+    }
+
+    private static async Task<IResult> StartReadingSessionAsync(
+        StartReadingSessionRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingSessionService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return AuthenticationOrCsrfProblem(context);
+        }
+        ReadingSessionResult result = await service.StartAsync(
+            actor.AccountId,
+            request,
+            cancellationToken);
+        return result.Status switch
+        {
+            ReadingSessionResultStatus.Created => Results.Json(
+                result.Session,
+                statusCode: StatusCodes.Status201Created),
+            ReadingSessionResultStatus.Existing => TypedResults.Ok(result.Session),
+            ReadingSessionResultStatus.Invalid => InvalidProblem(),
+            ReadingSessionResultStatus.NotFound => NotFoundProblem(),
+            ReadingSessionResultStatus.Conflict => ConflictProblem("session_conflict"),
+            _ => throw new InvalidOperationException("The session start result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> ListReadingSessionsAsync(
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingSessionService service,
+        Guid? readingId = null,
+        int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        ReadingSessionResult result = await service.ListAsync(
+            actor.AccountId,
+            readingId,
+            limit,
+            cancellationToken);
+        return result.Status switch
+        {
+            ReadingSessionResultStatus.Listed => TypedResults.Ok(result.List),
+            ReadingSessionResultStatus.Invalid => InvalidProblem(),
+            ReadingSessionResultStatus.NotFound => NotFoundProblem(),
+            _ => throw new InvalidOperationException("The session list result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> StopReadingSessionAsync(
+        Guid sessionId,
+        StopReadingSessionRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingSessionService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return AuthenticationOrCsrfProblem(context);
+        }
+        ReadingSessionResult result = await service.StopAsync(
+            actor.AccountId,
+            sessionId,
+            request,
+            cancellationToken);
+        return result.Status switch
+        {
+            ReadingSessionResultStatus.Updated => TypedResults.Ok(result.Session),
+            ReadingSessionResultStatus.Invalid => InvalidProblem(),
+            ReadingSessionResultStatus.NotFound => NotFoundProblem(),
+            ReadingSessionResultStatus.Conflict => ConflictProblem("session_conflict"),
+            ReadingSessionResultStatus.RevisionConflict => ConflictProblem("revision_conflict"),
+            _ => throw new InvalidOperationException("The session stop result is invalid."),
+        };
     }
 
     private static IResult MapMutation(ReadingResult result) =>

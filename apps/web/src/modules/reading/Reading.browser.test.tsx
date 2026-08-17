@@ -250,4 +250,91 @@ describe("reading", () => {
       within(book).queryByRole("button", { name: "Mark as read" }),
     ).not.toBeInTheDocument();
   });
+
+  it("shows a persistent live timer and the stopped session interval", async () => {
+    const sessionId = "0198ba45-4b40-7d87-b299-5099e34e0a08";
+    const startedAt = new Date(Date.now() - 10_000).toISOString();
+    const endedAt = new Date().toISOString();
+    let listCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
+      http.get("/api/v1/reading-sessions", () => {
+        listCalls += 1;
+        return HttpResponse.json(
+          listCalls === 1
+            ? { active: null, items: [] }
+            : {
+                active: null,
+                items: [
+                  {
+                    id: sessionId,
+                    readingId,
+                    readingTitle: detail.title,
+                    startedAt,
+                    endedAt,
+                    durationSeconds: 10,
+                    timeZoneId: "Europe/Istanbul",
+                    utcOffsetMinutes: 180,
+                    note: "Compared the opening argument",
+                    source: "Web",
+                    revision: 2,
+                  },
+                ],
+              },
+        );
+      }),
+      http.post("/api/v1/reading-sessions", () =>
+        HttpResponse.json(
+          {
+            id: sessionId,
+            readingId,
+            readingTitle: detail.title,
+            startedAt,
+            endedAt: null,
+            durationSeconds: null,
+            timeZoneId: "Europe/Istanbul",
+            utcOffsetMinutes: 180,
+            note: null,
+            source: "Web",
+            revision: 1,
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("/api/v1/reading-sessions/:sessionId/stop", () =>
+        HttpResponse.json({
+          id: sessionId,
+          readingId,
+          readingTitle: detail.title,
+          startedAt,
+          endedAt,
+          durationSeconds: 10,
+          timeZoneId: "Europe/Istanbul",
+          utcOffsetMinutes: 180,
+          note: "Compared the opening argument",
+          source: "Web",
+          revision: 2,
+        }),
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Start session" }),
+    );
+    expect(await screen.findByText("Live")).toBeVisible();
+    expect(screen.getByText(/00:00:1\d/)).toBeVisible();
+    await userEvent.type(
+      screen.getByLabelText("Session note (optional)"),
+      "Compared the opening argument",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Stop session" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Recent sessions" }),
+    ).toBeVisible();
+    expect(screen.getByText("00:00:10")).toBeVisible();
+    expect(screen.getByText("Compared the opening argument")).toBeVisible();
+  });
 });

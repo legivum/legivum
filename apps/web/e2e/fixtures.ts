@@ -229,6 +229,9 @@ export const test = base.extend<{
       await page.route("**/api/v1/reading-states**", (route) =>
         json(route, 200, { items: [] }),
       );
+      await page.route("**/api/v1/reading-sessions**", (route) =>
+        json(route, 200, { active: null, items: [] }),
+      );
       await page.route("**/api/v1/libraries/*/books**", async (route) => {
         const request = route.request();
         const url = new URL(request.url());
