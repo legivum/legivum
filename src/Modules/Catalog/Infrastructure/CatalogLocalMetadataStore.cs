@@ -147,8 +147,12 @@ internal sealed class CatalogLocalMetadataStore(
         await ReplaceContributorsAsync(work, edition, update.Draft, now, cancellationToken);
 
         await database.SaveChangesAsync(cancellationToken);
+        CatalogLocalMetadata updated = await ReadAsync(
+            new CatalogLocalMetadataQuery(update.Draft.LibraryId, update.CatalogEntryId),
+            cancellationToken)
+            ?? throw new InvalidOperationException("Updated catalog metadata could not be read.");
         await transaction.CommitAsync(cancellationToken);
-        return new(CatalogLocalMetadataUpdateStatus.Updated, binding.Revision);
+        return new(CatalogLocalMetadataUpdateStatus.Updated, binding.Revision, updated);
     }
 
     private IQueryable<LocalMetadataHeader> ReadHeader(CatalogLocalMetadataQuery query) =>

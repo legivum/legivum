@@ -184,6 +184,11 @@ public sealed class CatalogPromotionIntegrationTests
                     timeout.Token);
             Assert.Equal(CatalogLocalMetadataUpdateStatus.Updated, updated.Status);
             Assert.Equal(2, updated.Revision);
+            CatalogLocalMetadata updatedMetadata = Assert.IsType<CatalogLocalMetadata>(
+                updated.Metadata);
+            Assert.Equal(2, updatedMetadata.Revision);
+            Assert.Equal("Devlet", updatedMetadata.Title);
+            Assert.Equal(["Platon", "İkinci yazar"], updatedMetadata.Authors);
         }
 
         await using AsyncServiceScope firstRaceScope = services.CreateAsyncScope();

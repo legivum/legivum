@@ -547,6 +547,7 @@ export interface components {
       translators: string[];
       /** @enum {string} */
       state: "Active" | "Archived";
+      canEditMetadata: boolean;
       /** Format: int64 */
       revision: number | string;
       /** Format: date-time */

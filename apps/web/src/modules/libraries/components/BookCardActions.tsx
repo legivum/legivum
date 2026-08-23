@@ -29,7 +29,7 @@ export function BookCardActions({
   const isPromoted = book.sharedEditionId !== null;
   const showBadge = boundToSharedCatalog || isPromoted;
   const showPromotion = !boundToSharedCatalog && isInstanceAdmin;
-  const showEdit = !boundToSharedCatalog;
+  const showEdit = !boundToSharedCatalog && book.canEditMetadata;
   if (!showBadge && !showPromotion && !showEdit) return null;
 
   const promote = async () => {

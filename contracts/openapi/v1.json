@@ -2635,6 +2635,7 @@
           "authors",
           "translators",
           "state",
+          "canEditMetadata",
           "revision",
           "createdAt"
         ],
@@ -2691,6 +2692,9 @@
           "state": {
             "enum": ["Active", "Archived"],
             "type": "string"
+          },
+          "canEditMetadata": {
+            "type": "boolean"
           },
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

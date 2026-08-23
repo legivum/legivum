@@ -305,7 +305,8 @@ public enum CatalogLocalMetadataUpdateStatus
 
 public sealed record CatalogLocalMetadataUpdateResult(
     CatalogLocalMetadataUpdateStatus Status,
-    long? Revision);
+    long? Revision,
+    CatalogLocalMetadata? Metadata = null);
 
 public interface ICatalogLocalMetadataStore
 {

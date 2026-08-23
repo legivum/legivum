@@ -125,8 +125,8 @@ internal sealed class LibraryBookMetadataService(
             throw new InvalidOperationException("The catalog metadata update result is invalid.");
         }
 
-        CatalogLocalMetadata updated = await catalogStore.ReadAsync(query, cancellationToken)
-            ?? throw new InvalidOperationException("Updated catalog metadata could not be read.");
+        CatalogLocalMetadata updated = update.Metadata
+            ?? throw new InvalidOperationException("The catalog update did not return metadata.");
         return LibraryBookMetadataResult.Updated(ToResponse(updated));
     }
 

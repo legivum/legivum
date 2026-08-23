@@ -60,7 +60,22 @@ export function BookMetadataEditor({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    const element = dialog.current;
+    const returnFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    if (element !== null && !element.open) element.showModal();
+    return () => {
+      if (element?.open) element.close();
+      if (returnFocus?.isConnected) returnFocus.focus();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -91,16 +106,6 @@ export function BookMetadataEditor({
     };
   }, [catalogEntryId, client, libraryId]);
 
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pending) onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose, pending]);
-
   const change = (key: keyof Fields, value: string) => {
     setFields((current) =>
       current === null ? null : { ...current, [key]: value },
@@ -110,7 +115,7 @@ export function BookMetadataEditor({
   };
 
   const save = async () => {
-    if (metadata === null || fields === null) return;
+    if (saving.current || metadata === null || fields === null) return;
     const request = createUpdateRequest(metadata, fields);
     if (request === null) {
       setValidation(t("books.edit.validation"));
@@ -118,46 +123,54 @@ export function BookMetadataEditor({
       return;
     }
 
+    saving.current = true;
     setPending(true);
     setValidation(null);
     setMessage(null);
-    const outcome = await updateLibraryBookMetadata(
-      client,
-      libraryId,
-      catalogEntryId,
-      request,
-    );
-    if (outcome.kind === "ok") {
-      setMetadata(outcome.metadata);
-      setFields(toFields(outcome.metadata));
-      const refreshed = await onUpdated();
-      setMessage(
-        refreshed ? t("books.edit.success") : t("books.edit.refreshError"),
+    try {
+      const outcome = await updateLibraryBookMetadata(
+        client,
+        libraryId,
+        catalogEntryId,
+        request,
       );
-    } else if (outcome.kind !== "unauthorized") {
-      setMessage(
-        outcome.kind === "invalid"
-          ? t("books.edit.validation")
-          : outcome.kind === "forbidden"
-            ? t("books.edit.forbidden")
-            : outcome.kind === "not-found"
-              ? t("books.edit.notFound")
-              : outcome.kind === "conflict"
-                ? t("books.edit.conflict")
-                : t("books.edit.error"),
-      );
+      if (outcome.kind === "ok") {
+        setMetadata(outcome.metadata);
+        setFields(toFields(outcome.metadata));
+        const refreshed = await onUpdated();
+        setMessage(
+          refreshed ? t("books.edit.success") : t("books.edit.refreshError"),
+        );
+      } else if (outcome.kind !== "unauthorized") {
+        setMessage(
+          outcome.kind === "invalid"
+            ? t("books.edit.validation")
+            : outcome.kind === "forbidden"
+              ? t("books.edit.forbidden")
+              : outcome.kind === "not-found"
+                ? t("books.edit.notFound")
+                : outcome.kind === "conflict"
+                  ? t("books.edit.conflict")
+                  : t("books.edit.error"),
+        );
+      }
+    } finally {
+      saving.current = false;
+      setPending(false);
     }
-    setPending(false);
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/35 p-4 sm:p-8">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="book-metadata-editor-title"
-        className="mx-auto w-full max-w-3xl rounded-2xl border border-line bg-paper p-5 shadow-xl sm:p-7"
-      >
+    <dialog
+      ref={dialog}
+      aria-labelledby="book-metadata-editor-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!pending) onClose();
+      }}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent p-4 backdrop:bg-ink/35 sm:p-8"
+    >
+      <section className="mx-auto w-full max-w-3xl rounded-2xl border border-line bg-paper p-5 shadow-xl sm:p-7">
         <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
           <div>
             <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
@@ -172,6 +185,7 @@ export function BookMetadataEditor({
           </div>
           <button
             type="button"
+            autoFocus
             disabled={pending}
             onClick={onClose}
             className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
@@ -201,179 +215,189 @@ export function BookMetadataEditor({
               void save();
             }}
           >
-            <label
-              className="block text-sm font-semibold"
-              htmlFor="edit-book-title"
-            >
-              {t("books.add.titleLabel")}
-              <input
-                ref={titleInput}
-                id="edit-book-title"
-                value={fields.title}
-                onChange={(event) => {
-                  change("title", event.target.value);
-                }}
-                required
-                autoComplete="off"
-                className={inputClass}
-              />
-            </label>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <EditorInput
-                id="edit-book-authors"
-                label={t("books.add.authorsLabel")}
-                value={fields.authors}
-                onChange={(value) => {
-                  change("authors", value);
-                }}
-              />
-              <EditorInput
-                id="edit-book-translators"
-                label={t("books.add.translatorsLabel")}
-                value={fields.translators}
-                onChange={(value) => {
-                  change("translators", value);
-                }}
-              />
-              <EditorInput
-                id="edit-book-isbn"
-                label={t("books.add.isbnLabel")}
-                value={fields.isbn}
-                onChange={(value) => {
-                  change("isbn", value);
-                }}
-              />
-              <EditorInput
-                id="edit-book-year"
-                label={t("books.add.yearLabel")}
-                value={fields.publicationYear}
-                onChange={(value) => {
-                  change("publicationYear", value);
-                }}
-                type="number"
-              />
-              <EditorInput
-                id="edit-book-pages"
-                label={t("books.add.pagesLabel")}
-                value={fields.pageCount}
-                onChange={(value) => {
-                  change("pageCount", value);
-                }}
-                type="number"
-              />
-              <label className="text-sm font-semibold">
-                {t("books.add.formatLabel")}
-                <span className="mt-2 flex min-h-11 items-center rounded-xl border border-line bg-brand-soft/30 px-3 text-ink">
-                  {metadata.format}
-                </span>
+            <fieldset disabled={pending} className="contents">
+              <label
+                className="block text-sm font-semibold"
+                htmlFor="edit-book-title"
+              >
+                {t("books.add.titleLabel")}
+                <input
+                  ref={titleInput}
+                  id="edit-book-title"
+                  value={fields.title}
+                  onChange={(event) => {
+                    change("title", event.target.value);
+                  }}
+                  required
+                  autoComplete="off"
+                  className={inputClass}
+                />
               </label>
-            </div>
-            <details className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
-              <summary className="min-h-11 cursor-pointer content-center rounded-md text-sm font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                {t("books.add.moreDetails")}
-              </summary>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <EditorInput
-                  id="edit-book-title-language"
-                  label={t("books.add.titleLanguageLabel")}
-                  value={fields.titleLanguage}
+                  id="edit-book-authors"
+                  label={t("books.add.authorsLabel")}
+                  value={fields.authors}
                   onChange={(value) => {
-                    change("titleLanguage", value);
+                    change("authors", value);
                   }}
                 />
                 <EditorInput
-                  id="edit-book-subtitle"
-                  label={t("books.add.subtitleLabel")}
-                  value={fields.subtitle}
+                  id="edit-book-translators"
+                  label={t("books.add.translatorsLabel")}
+                  value={fields.translators}
                   onChange={(value) => {
-                    change("subtitle", value);
+                    change("translators", value);
                   }}
                 />
                 <EditorInput
-                  id="edit-book-original-title"
-                  label={t("books.add.originalTitleLabel")}
-                  value={fields.originalTitle}
+                  id="edit-book-isbn"
+                  label={t("books.add.isbnLabel")}
+                  value={fields.isbn}
                   onChange={(value) => {
-                    change("originalTitle", value);
+                    change("isbn", value);
                   }}
                 />
                 <EditorInput
-                  id="edit-book-original-title-language"
-                  label={t("books.add.originalTitleLanguageLabel")}
-                  value={fields.originalTitleLanguage}
+                  id="edit-book-year"
+                  label={t("books.add.yearLabel")}
+                  value={fields.publicationYear}
                   onChange={(value) => {
-                    change("originalTitleLanguage", value);
-                  }}
-                />
-                <EditorInput
-                  id="edit-book-edition-language"
-                  label={t("books.add.editionLanguageLabel")}
-                  value={fields.editionLanguage}
-                  onChange={(value) => {
-                    change("editionLanguage", value);
-                  }}
-                />
-                <EditorInput
-                  id="edit-book-publisher"
-                  label={t("books.add.publisherLabel")}
-                  value={fields.publisher}
-                  onChange={(value) => {
-                    change("publisher", value);
-                  }}
-                />
-                <EditorInput
-                  id="edit-book-edition-number"
-                  label={t("books.add.editionNumberLabel")}
-                  value={fields.editionNumber}
-                  onChange={(value) => {
-                    change("editionNumber", value);
+                    change("publicationYear", value);
                   }}
                   type="number"
                 />
                 <EditorInput
-                  id="edit-book-edition-statement"
-                  label={t("books.add.editionStatementLabel")}
-                  value={fields.editionStatement}
+                  id="edit-book-pages"
+                  label={t("books.add.pagesLabel")}
+                  value={fields.pageCount}
                   onChange={(value) => {
-                    change("editionStatement", value);
+                    change("pageCount", value);
                   }}
+                  type="number"
                 />
-                {metadata.format === "Audiobook" ? (
+                <label className="text-sm font-semibold">
+                  {t("books.add.formatLabel")}
+                  <span className="mt-2 flex min-h-11 items-center rounded-xl border border-line bg-brand-soft/30 px-3 text-ink">
+                    {t(formatTranslationKey(metadata.format))}
+                  </span>
+                </label>
+              </div>
+              <details className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
+                <summary className="min-h-11 cursor-pointer content-center rounded-md text-sm font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                  {t("books.add.moreDetails")}
+                </summary>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <EditorInput
-                    id="edit-book-duration"
-                    label={t("books.add.durationLabel")}
-                    value={fields.durationSeconds}
+                    id="edit-book-title-language"
+                    label={t("books.add.titleLanguageLabel")}
+                    value={fields.titleLanguage}
                     onChange={(value) => {
-                      change("durationSeconds", value);
+                      change("titleLanguage", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-subtitle"
+                    label={t("books.add.subtitleLabel")}
+                    value={fields.subtitle}
+                    onChange={(value) => {
+                      change("subtitle", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-original-title"
+                    label={t("books.add.originalTitleLabel")}
+                    value={fields.originalTitle}
+                    onChange={(value) => {
+                      change("originalTitle", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-original-title-language"
+                    label={t("books.add.originalTitleLanguageLabel")}
+                    value={fields.originalTitleLanguage}
+                    onChange={(value) => {
+                      change("originalTitleLanguage", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-edition-language"
+                    label={t("books.add.editionLanguageLabel")}
+                    value={fields.editionLanguage}
+                    onChange={(value) => {
+                      change("editionLanguage", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-publisher"
+                    label={t("books.add.publisherLabel")}
+                    value={fields.publisher}
+                    onChange={(value) => {
+                      change("publisher", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-edition-number"
+                    label={t("books.add.editionNumberLabel")}
+                    value={fields.editionNumber}
+                    onChange={(value) => {
+                      change("editionNumber", value);
                     }}
                     type="number"
                   />
-                ) : null}
-              </div>
-            </details>
-            {validation === null ? null : (
-              <p role="alert" className="mt-4 text-sm font-semibold text-ink">
-                {validation}
-              </p>
-            )}
-            {message === null ? null : (
-              <p role="status" className="mt-4 text-sm leading-6 text-muted">
-                {message}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={pending}
-              aria-busy={pending}
-              className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70 sm:w-auto"
-            >
-              {pending ? t("books.edit.saving") : t("books.edit.save")}
-            </button>
+                  <EditorInput
+                    id="edit-book-edition-statement"
+                    label={t("books.add.editionStatementLabel")}
+                    value={fields.editionStatement}
+                    onChange={(value) => {
+                      change("editionStatement", value);
+                    }}
+                  />
+                  {metadata.format === "Audiobook" ? (
+                    <EditorInput
+                      id="edit-book-duration"
+                      label={t("books.add.durationLabel")}
+                      value={fields.durationSeconds}
+                      onChange={(value) => {
+                        change("durationSeconds", value);
+                      }}
+                      type="number"
+                    />
+                  ) : null}
+                </div>
+              </details>
+              {validation === null ? null : (
+                <p role="alert" className="mt-4 text-sm font-semibold text-ink">
+                  {validation}
+                </p>
+              )}
+              {message === null ? null : (
+                <p role="status" className="mt-4 text-sm leading-6 text-muted">
+                  {message}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={pending}
+                aria-busy={pending}
+                className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70 sm:w-auto"
+              >
+                {pending ? t("books.edit.saving") : t("books.edit.save")}
+              </button>
+            </fieldset>
           </form>
         )}
       </section>
-    </div>
+    </dialog>
   );
+}
+
+function formatTranslationKey(
+  format: BookMetadata["format"],
+): "books.formats.print" | "books.formats.ebook" | "books.formats.audiobook" {
+  if (format === "EBook") return "books.formats.ebook";
+  if (format === "Audiobook") return "books.formats.audiobook";
+  return "books.formats.print";
 }
 
 function EditorInput({

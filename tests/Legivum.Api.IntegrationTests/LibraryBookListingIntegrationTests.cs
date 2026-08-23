@@ -98,6 +98,8 @@ public sealed class LibraryBookListingIntegrationTests(
             .ToArray();
         Assert.Equal([newest, middle], ReadIds(firstItems));
         Assert.Equal(["Newest", "Middle"], ReadTitles(firstItems));
+        Assert.All(firstItems, item =>
+            Assert.False(item.GetProperty("canEditMetadata").GetBoolean()));
         Assert.Equal(
             ["Author Three"],
             firstItems[0].GetProperty("authors").EnumerateArray()
