@@ -261,9 +261,12 @@ export const test = base.extend<{
         if (request.method() === "GET") {
           const requestedState = url.searchParams.get("state") ?? "Active";
           return json(route, 200, {
-            items: (controller.itemsByLibrary[libraryId] ?? []).filter(
-              (item) => item.state === requestedState,
-            ),
+            items: (controller.itemsByLibrary[libraryId] ?? [])
+              .filter((item) => item.state === requestedState)
+              .map((item) => ({
+                ...item,
+                canEditMetadata: item.scope === "Local",
+              })),
             nextCursor: null,
           });
         }
