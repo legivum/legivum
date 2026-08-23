@@ -304,7 +304,7 @@ export const resources = {
         },
         session: {
           eyebrow: "Reading time",
-          title: "Reading session",
+          title: "Reading timer",
           loading: "Loading the reading timer…",
           ready:
             "Start a timed session when you begin reading. It will keep running if you reload the page.",
@@ -321,6 +321,12 @@ export const resources = {
           open: "Open reading",
           conflict: "This timer changed elsewhere. Reload and try again.",
           error: "The reading session could not be updated. Try again.",
+          progressTitle: "Update your progress?",
+          progressDescription:
+            "Optionally record where you finished. Your previous position is filled in for you.",
+          endingPosition: "Ending position",
+          saveProgress: "Save session progress",
+          skipProgress: "Skip for now",
         },
         status: {
           Reading: "Reading",
@@ -722,7 +728,7 @@ export const resources = {
         },
         session: {
           eyebrow: "Okuma süresi",
-          title: "Okuma seansı",
+          title: "Okuma sayacı",
           loading: "Okuma sayacı yükleniyor…",
           ready:
             "Okumaya başladığında süreli bir seans başlat. Sayfayı yenilesen de çalışmaya devam eder.",
@@ -739,6 +745,12 @@ export const resources = {
           open: "Okumayı aç",
           conflict: "Bu sayaç başka yerde değişti. Yenileyip tekrar dene.",
           error: "Okuma seansı güncellenemedi. Tekrar dene.",
+          progressTitle: "İlerlemeni güncellemek ister misin?",
+          progressDescription:
+            "İstersen kaldığın yeri kaydet. Önceki konumun senin için doldurulur.",
+          endingPosition: "Bitiş konumu",
+          saveProgress: "Seans ilerlemesini kaydet",
+          skipProgress: "Şimdilik atla",
         },
         status: {
           Reading: "Okunuyor",
