@@ -11,6 +11,7 @@ internal sealed class LibraryEditionBinding
     internal Guid EditionId { get; private set; }
     internal Guid EditionScopeKey { get; private set; }
     internal string EditionFormat { get; private set; } = string.Empty;
+    internal long Revision { get; private set; }
     internal DateTimeOffset CreatedAt { get; private set; }
 
     internal static LibraryEditionBinding Create(
@@ -33,7 +34,19 @@ internal sealed class LibraryEditionBinding
             EditionId = edition.Id,
             EditionScopeKey = edition.ScopeKey,
             EditionFormat = edition.Format,
+            Revision = 1,
             CreatedAt = now,
         };
+    }
+
+    internal bool TryAdvanceRevision(long expectedRevision)
+    {
+        if (expectedRevision <= 0 || Revision != expectedRevision)
+        {
+            return false;
+        }
+
+        Revision++;
+        return true;
     }
 }

@@ -129,6 +129,7 @@ public sealed class CatalogSchemaTests
         "ck_editions_statement",
         "ck_editions_subtitle",
         "ck_editions_timestamps",
+        "ck_library_editions_revision",
         "ck_library_editions_scope",
         "ck_work_contributions_credited_as",
         "ck_work_contributions_position",

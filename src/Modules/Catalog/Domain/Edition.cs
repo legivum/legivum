@@ -78,6 +78,44 @@ internal sealed class Edition
         };
     }
 
+    internal void UpdateMetadata(
+        string printedTitle,
+        string? subtitle,
+        string? language,
+        string? publisher,
+        int? publicationYear,
+        int? editionNumber,
+        string? editionStatement,
+        int? pageCount,
+        int? durationSeconds,
+        DateTimeOffset now)
+    {
+        CatalogEditionRules.Validate(
+            ToContractFormat(Enum.Parse<EditionFormat>(Format)),
+            pageCount,
+            durationSeconds,
+            publicationYear,
+            editionNumber);
+        CatalogGuard.Utc(now);
+
+        PrintedTitle = CatalogText.RequiredSingleLine(
+            printedTitle,
+            500,
+            nameof(printedTitle));
+        Subtitle = CatalogText.OptionalSingleLine(subtitle, 500, nameof(subtitle));
+        Language = CatalogLanguage.Canonicalize(language, nameof(language));
+        Publisher = CatalogText.OptionalSingleLine(publisher, 300, nameof(publisher));
+        PublicationYear = publicationYear;
+        EditionNumber = editionNumber;
+        EditionStatement = CatalogText.OptionalSingleLine(
+            editionStatement,
+            120,
+            nameof(editionStatement));
+        PageCount = pageCount;
+        DurationSeconds = durationSeconds;
+        UpdatedAt = now;
+    }
+
     private static CatalogEditionFormat ToContractFormat(EditionFormat format) =>
         format switch
         {

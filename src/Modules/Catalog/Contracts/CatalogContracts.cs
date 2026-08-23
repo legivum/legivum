@@ -263,3 +263,58 @@ public interface ICatalogBookProjectionReader
         CatalogProjectionQuery query,
         CancellationToken cancellationToken);
 }
+
+public sealed record CatalogLocalMetadataQuery(
+    Guid LibraryId,
+    CatalogLibraryEditionId CatalogEntryId);
+
+public sealed record CatalogLocalMetadata(
+    CatalogLibraryEditionId CatalogEntryId,
+    CatalogEditionId EditionId,
+    CatalogWorkId WorkId,
+    long Revision,
+    string Title,
+    string? TitleLanguage,
+    string? OriginalTitle,
+    string? OriginalTitleLanguage,
+    string? Subtitle,
+    string? EditionLanguage,
+    string? Publisher,
+    int? PublicationYear,
+    int? EditionNumber,
+    string? EditionStatement,
+    string? Isbn,
+    int? PageCount,
+    int? DurationSeconds,
+    ImmutableArray<string> Authors,
+    ImmutableArray<string> Translators,
+    CatalogEditionFormat Format);
+
+public sealed record CatalogLocalMetadataUpdate(
+    CatalogLibraryEditionId CatalogEntryId,
+    long ExpectedRevision,
+    ManualCatalogDraft Draft);
+
+public enum CatalogLocalMetadataUpdateStatus
+{
+    Updated = 1,
+    NotFound = 2,
+    RevisionConflict = 3,
+    FormatConflict = 4,
+}
+
+public sealed record CatalogLocalMetadataUpdateResult(
+    CatalogLocalMetadataUpdateStatus Status,
+    long? Revision,
+    CatalogLocalMetadata? Metadata = null);
+
+public interface ICatalogLocalMetadataStore
+{
+    Task<CatalogLocalMetadata?> ReadAsync(
+        CatalogLocalMetadataQuery query,
+        CancellationToken cancellationToken);
+
+    Task<CatalogLocalMetadataUpdateResult> UpdateAsync(
+        CatalogLocalMetadataUpdate update,
+        CancellationToken cancellationToken);
+}

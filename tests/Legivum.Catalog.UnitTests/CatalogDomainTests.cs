@@ -328,4 +328,57 @@ public sealed class CatalogDomainTests
             DateTimeOffset.UtcNow);
         Assert.Equal(CatalogProvenance.Manual, contributor.Provenance);
     }
+
+    [Fact]
+    public void LocalMetadataUpdate_ReplacesCanonicalValuesAndAdvancesOneRevision()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        DateTimeOffset createdAt = new(2026, 8, 17, 20, 0, 0, TimeSpan.Zero);
+        DateTimeOffset updatedAt = createdAt.AddMinutes(5);
+        CatalogOwnership ownership = CatalogOwnership.ForLibrary(libraryId);
+        Work work = Work.Create(ownership, "Old title", "en", createdAt);
+        work.AddOptionalOriginalTitle("Original", "en");
+        Edition edition = Edition.Create(
+            work.Id,
+            ownership,
+            "Old title",
+            EditionFormat.Print,
+            100,
+            null,
+            createdAt);
+        LibraryEditionBinding binding = LibraryEditionBinding.Create(
+            libraryId,
+            edition,
+            createdAt);
+
+        work.UpdateTitles("  Yeni başlık  ", "TR", null, null, updatedAt);
+        edition.UpdateMetadata(
+            "  Yeni başlık  ",
+            " Alt başlık ",
+            "TR",
+            " Yayınevi ",
+            2026,
+            2,
+            " İkinci baskı ",
+            240,
+            null,
+            updatedAt);
+
+        Assert.True(binding.TryAdvanceRevision(1));
+        Assert.False(binding.TryAdvanceRevision(1));
+        Assert.Equal(2, binding.Revision);
+        Assert.Equal(updatedAt, work.UpdatedAt);
+        Assert.Equal(updatedAt, edition.UpdatedAt);
+        WorkTitle preferred = Assert.Single(
+            work.Titles,
+            title => title.Kind == WorkTitleKind.Preferred);
+        Assert.Equal("Yeni başlık", preferred.Value);
+        Assert.Equal("tr", preferred.Language);
+        Assert.DoesNotContain(work.Titles, title => title.Kind == WorkTitleKind.Original);
+        Assert.Equal("Yeni başlık", edition.PrintedTitle);
+        Assert.Equal("Alt başlık", edition.Subtitle);
+        Assert.Equal("Yayınevi", edition.Publisher);
+        Assert.Equal(240, edition.PageCount);
+        Assert.Equal(EditionFormat.Print.ToString(), edition.Format);
+    }
 }

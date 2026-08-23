@@ -48,6 +48,8 @@ internal static class OpenApiContractPolicy
                 "listLibraries" or
                 "addLibraryBook" or
                 "listLibraryBooks" or
+                "getLibraryBookMetadata" or
+                "updateLibraryBookMetadata" or
                 "createLibraryLocation" or
                 "listLibraryLocations" or
                 "getLibraryCopy" or
@@ -80,6 +82,7 @@ internal static class OpenApiContractPolicy
                 "logoutCurrentSession" or
                 "createLibrary" or
                 "addLibraryBook" or
+                "updateLibraryBookMetadata" or
                 "createLibraryLocation" or
                 "updateLibraryCopy" or
                 "archiveLibraryCopy" or
@@ -191,10 +194,9 @@ internal static class OpenApiContractPolicy
             {
                 DeclaringType: { } bookRequestType,
                 Name: { } bookPropertyName,
-            } && string.Equals(
-                bookRequestType.FullName,
-                "Legivum.Modules.Libraries.Contracts.AddBookRequest",
-                StringComparison.Ordinal))
+            } && bookRequestType.FullName is
+                "Legivum.Modules.Libraries.Contracts.AddBookRequest" or
+                "Legivum.Modules.Libraries.Contracts.UpdateBookMetadataRequest")
         {
             ConfigureBookRequestProperty(schema, bookPropertyName);
         }
@@ -297,6 +299,7 @@ internal static class OpenApiContractPolicy
         bool isBookResponse = declaringType is
             "Legivum.Modules.Libraries.Contracts.BookCopyResponse" or
             "Legivum.Modules.Libraries.Contracts.BookListItemResponse" or
+            "Legivum.Modules.Libraries.Contracts.BookMetadataResponse" or
             "Legivum.Modules.Libraries.Contracts.CopyDetailResponse";
         if (!isBookResponse)
         {

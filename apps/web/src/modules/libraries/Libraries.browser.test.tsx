@@ -292,6 +292,7 @@ describe("library books", () => {
     authors: ["Frederick Copleston"],
     translators: [],
     state: "Active",
+    canEditMetadata: true,
     revision: 1,
     createdAt: "2026-08-13T13:30:00Z",
   } as const;
@@ -326,6 +327,244 @@ describe("library books", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
   }
+
+  it("edits local metadata, refreshes the card, and reports a stale revision", async () => {
+    const workId = "01989d56-e1db-7d8f-8f38-4f4b5ec04df3";
+    let editableTitle: string = book.title;
+    const editableAuthors: string[] = [...book.authors];
+    let listedBook = {
+      ...book,
+      workId,
+      scope: "Library",
+      title: editableTitle,
+      authors: [...editableAuthors],
+      translators: [...book.translators] as string[],
+    };
+    let metadata = {
+      catalogEntryId: book.catalogEntryId,
+      editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+      workId,
+      revision: 1,
+      title: editableTitle,
+      titleLanguage: "en",
+      originalTitle: null,
+      originalTitleLanguage: null,
+      subtitle: null,
+      editionLanguage: "en",
+      publisher: "Old Press",
+      publicationYear: 2003,
+      editionNumber: 1,
+      editionStatement: null,
+      isbn: book.isbn,
+      pageCount: 512,
+      durationSeconds: null,
+      authors: [...editableAuthors],
+      translators: [] as string[],
+      format: "Print",
+    };
+    let conflict = false;
+    let sentCsrf: string | null = null;
+    let sentBody: Record<string, unknown> | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [listedBook], nextCursor: null }),
+      ),
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        () => HttpResponse.json(metadata),
+      ),
+      http.put(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        async ({ request }) => {
+          sentCsrf = request.headers.get("x-csrf-token");
+          sentBody = (await request.json()) as Record<string, unknown>;
+          if (conflict) {
+            return HttpResponse.json(
+              {
+                status: 409,
+                code: "legivum.catalog.metadata_revision_conflict",
+                traceId: "trace-test",
+              },
+              { status: 409 },
+            );
+          }
+          metadata = {
+            ...metadata,
+            revision: 2,
+            title: String(sentBody.title),
+            authors: sentBody.authors as string[],
+          };
+          editableTitle = metadata.title;
+          listedBook = {
+            ...listedBook,
+            title: metadata.title,
+            authors: metadata.authors,
+          };
+          return HttpResponse.json(metadata);
+        },
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    const card = await screen.findByRole("article", { name: book.title });
+    const editButton = within(card).getByRole("button", {
+      name: "Edit details",
+    });
+    await userEvent.click(editButton);
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Edit book details",
+    });
+    const title = await within(dialog).findByLabelText("Title");
+    expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+    expect(title).toHaveValue(book.title);
+    expect(within(dialog).getByText("Print")).toBeVisible();
+    await userEvent.clear(title);
+    await userEvent.type(title, "A New History of Philosophy");
+    await userEvent.clear(within(dialog).getByLabelText("Authors (optional)"));
+    await userEvent.type(
+      within(dialog).getByLabelText("Authors (optional)"),
+      "Frederick Copleston, New Author",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    expect(await screen.findByText("Book details updated.")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", {
+        name: "A New History of Philosophy",
+      }),
+    ).toBeVisible();
+    expect(sentCsrf).toBe("csrf-token-value");
+    expect(sentBody).toMatchObject({
+      expectedRevision: 1,
+      title: "A New History of Philosophy",
+      authors: ["Frederick Copleston", "New Author"],
+    });
+    expect(sentBody).not.toHaveProperty("format");
+
+    conflict = true;
+    await userEvent.type(title, " revised");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+    expect(
+      await screen.findByText(/changed elsewhere.*close and reopen/i),
+    ).toBeVisible();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Close" }),
+    );
+    expect(editButton).toHaveFocus();
+  });
+
+  it("hides metadata editing from a viewer", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({
+          items: [{ ...book, canEditMetadata: false }],
+          nextCursor: null,
+        }),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+
+    const card = await screen.findByRole("article", { name: book.title });
+    expect(
+      within(card).queryByRole("button", { name: "Edit details" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("locks the metadata form while one update is in flight", async () => {
+    let releaseUpdate!: () => void;
+    let markStarted!: () => void;
+    const updateGate = new Promise<void>((resolve) => {
+      releaseUpdate = resolve;
+    });
+    const updateStarted = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let updateCalls = 0;
+    const localBook = {
+      ...book,
+      workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+      scope: "Library",
+    } as const;
+    const metadata = {
+      catalogEntryId: localBook.catalogEntryId,
+      editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+      workId: localBook.workId,
+      revision: 1,
+      title: localBook.title,
+      titleLanguage: "en",
+      originalTitle: null,
+      originalTitleLanguage: null,
+      subtitle: null,
+      editionLanguage: "en",
+      publisher: null,
+      publicationYear: null,
+      editionNumber: null,
+      editionStatement: null,
+      isbn: localBook.isbn,
+      pageCount: null,
+      durationSeconds: null,
+      authors: [...localBook.authors],
+      translators: [] as string[],
+      format: "Print" as const,
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [localBook], nextCursor: null }),
+      ),
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        () => HttpResponse.json(metadata),
+      ),
+      http.put(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        async () => {
+          updateCalls += 1;
+          markStarted();
+          await updateGate;
+          return HttpResponse.json({
+            ...metadata,
+            revision: 2,
+            title: "Updated title",
+          });
+        },
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    const card = await screen.findByRole("article", { name: localBook.title });
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Edit details" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Edit book details",
+    });
+    const title = await within(dialog).findByLabelText("Title");
+    const save = within(dialog).getByRole("button", { name: "Save changes" });
+
+    await userEvent.clear(title);
+    await userEvent.type(title, "Updated title");
+    await userEvent.click(save);
+    await updateStarted;
+
+    expect(title).toBeDisabled();
+    expect(save).toBeDisabled();
+    save
+      .closest("form")
+      ?.dispatchEvent(
+        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+    expect(updateCalls).toBe(1);
+
+    releaseUpdate();
+    expect(await screen.findByText("Book details updated.")).toBeVisible();
+    expect(updateCalls).toBe(1);
+  });
 
   it("opens a library, lists its books, and loads the next cursor page", async () => {
     const second = {
@@ -1051,6 +1290,9 @@ describe("library books", () => {
     expect(
       within(local).getByRole("button", { name: "Share with catalog" }),
     ).toBeEnabled();
+    expect(
+      within(local).getByRole("button", { name: "Edit details" }),
+    ).toBeEnabled();
     expect(within(local).queryByText("Shared catalog")).toBeNull();
 
     const promotedCard = screen.getByRole("article", { name: promoted.title });
@@ -1058,11 +1300,17 @@ describe("library books", () => {
       within(promotedCard).getByRole("button", { name: "Share with catalog" }),
     ).toBeDisabled();
     expect(within(promotedCard).getByText("Shared catalog")).toBeVisible();
+    expect(
+      within(promotedCard).getByRole("button", { name: "Edit details" }),
+    ).toBeEnabled();
 
     const sharedCard = screen.getByRole("article", { name: sharedBound.title });
     expect(within(sharedCard).getByText("Shared catalog")).toBeVisible();
     expect(
       within(sharedCard).queryByRole("button", { name: "Share with catalog" }),
+    ).toBeNull();
+    expect(
+      within(sharedCard).queryByRole("button", { name: "Edit details" }),
     ).toBeNull();
   });
 

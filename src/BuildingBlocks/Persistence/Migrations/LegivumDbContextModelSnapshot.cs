@@ -499,6 +499,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("library_id");
 
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
                     b.HasKey("Id")
                         .HasName("pk_library_editions");
 
@@ -517,6 +524,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.ToTable("library_editions", "catalog", t =>
                         {
+                            t.HasCheckConstraint("ck_library_editions_revision", "revision > 0");
+
                             t.HasCheckConstraint("ck_library_editions_scope", "edition_scope_key = '00000000-0000-0000-0000-000000000000'::uuid OR edition_scope_key = library_id");
                         });
                 });

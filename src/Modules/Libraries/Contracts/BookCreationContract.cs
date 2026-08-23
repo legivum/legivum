@@ -51,6 +51,7 @@ public sealed record BookListItemResponse(
     IReadOnlyList<string> Authors,
     IReadOnlyList<string> Translators,
     string State,
+    bool CanEditMetadata,
     long Revision,
     DateTimeOffset CreatedAt);
 

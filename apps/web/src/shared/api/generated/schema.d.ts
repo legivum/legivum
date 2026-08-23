@@ -223,6 +223,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get local book metadata
+     * @description Returns editable metadata only for a library-local catalog entry.
+     */
+    get: operations["getLibraryBookMetadata"];
+    /**
+     * Update local book metadata
+     * @description Updates a library-local catalog entry using optimistic concurrency.
+     */
+    put: operations["updateLibraryBookMetadata"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/locations": {
     parameters: {
       query?: never;
@@ -523,6 +547,7 @@ export interface components {
       translators: string[];
       /** @enum {string} */
       state: "Active" | "Archived";
+      canEditMetadata: boolean;
       /** Format: int64 */
       revision: number | string;
       /** Format: date-time */
@@ -531,6 +556,37 @@ export interface components {
     BookListResponse: {
       items: components["schemas"]["BookListItemResponse"][];
       nextCursor: null | string;
+    };
+    BookMetadataResponse: {
+      /** Format: uuid */
+      catalogEntryId: string;
+      /** Format: uuid */
+      editionId: string;
+      /** Format: uuid */
+      workId: string;
+      /** Format: int64 */
+      revision: number | string;
+      title: string;
+      titleLanguage: null | string;
+      originalTitle: null | string;
+      originalTitleLanguage: null | string;
+      subtitle: null | string;
+      editionLanguage: null | string;
+      publisher: null | string;
+      /** Format: int32 */
+      publicationYear: null | number | string;
+      /** Format: int32 */
+      editionNumber: null | number | string;
+      editionStatement: null | string;
+      isbn: null | string;
+      /** Format: int32 */
+      pageCount: null | number | string;
+      /** Format: int32 */
+      durationSeconds: null | number | string;
+      authors: string[];
+      translators: string[];
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
     };
     CatalogProblemDetails: {
       type?: null | string;
@@ -856,6 +912,29 @@ export interface components {
       /** Format: int64 */
       expectedRevision: number | string;
       note?: null | string;
+    };
+    UpdateBookMetadataRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      title: string;
+      titleLanguage?: null | string;
+      originalTitle?: null | string;
+      originalTitleLanguage?: null | string;
+      subtitle?: null | string;
+      editionLanguage?: null | string;
+      publisher?: null | string;
+      /** Format: int32 */
+      publicationYear?: null | number | string;
+      /** Format: int32 */
+      editionNumber?: null | number | string;
+      editionStatement?: null | string;
+      isbn?: null | string;
+      /** Format: int32 */
+      pageCount?: null | number | string;
+      /** Format: int32 */
+      durationSeconds?: null | number | string;
+      authors?: null | string[];
+      translators?: null | string[];
     };
     UpdateCopyRequest: {
       /** Format: int64 */
@@ -1487,6 +1566,131 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BookCopyResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  getLibraryBookMetadata: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        catalogEntryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookMetadataResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  updateLibraryBookMetadata: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        catalogEntryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateBookMetadataRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookMetadataResponse"];
         };
       };
       /** @description Bad Request */

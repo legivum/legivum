@@ -95,6 +95,7 @@ internal sealed class ListLibraryBooksService(
                     catalog.Authors,
                     catalog.Translators,
                     row.State.ToString(),
+                    LibraryBookAccessPolicy.CanAdd(page.Role),
                     row.Revision,
                     row.CreatedAt);
             }),

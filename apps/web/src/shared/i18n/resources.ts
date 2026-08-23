@@ -158,6 +158,7 @@ export const resources = {
         card: {
           openCopy: "Open copy details for {{title}}",
           manageCopy: "Manage copy",
+          edit: "Edit details",
           sharedBadge: "Shared catalog",
           promote: "Share with catalog",
           promoting: "Sharing…",
@@ -168,6 +169,23 @@ export const resources = {
             "Only an instance administrator can share an edition.",
           promoteNotFound: "This edition is no longer available.",
           promoteError: "The edition could not be shared. Try again.",
+        },
+        edit: {
+          eyebrow: "Local edition",
+          title: "Edit book details",
+          close: "Close",
+          loading: "Loading book details…",
+          save: "Save changes",
+          saving: "Saving…",
+          success: "Book details updated.",
+          refreshError:
+            "Book details were updated, but the list could not be refreshed.",
+          validation: "Check the book details and try again.",
+          conflict:
+            "This book changed elsewhere. Close and reopen the editor before trying again.",
+          forbidden: "Your library role cannot edit book details.",
+          notFound: "This local edition is no longer available.",
+          error: "Book details could not be loaded or saved. Try again.",
         },
         shared: {
           description:
@@ -559,6 +577,7 @@ export const resources = {
         card: {
           openCopy: "{{title}} kopyasının ayrıntılarını aç",
           manageCopy: "Kopyayı yönet",
+          edit: "Bilgileri düzenle",
           sharedBadge: "Ortak katalog",
           promote: "Katalogla paylaş",
           promoting: "Paylaşılıyor…",
@@ -568,6 +587,23 @@ export const resources = {
             "Bir baskıyı yalnızca örnek yöneticisi paylaşabilir.",
           promoteNotFound: "Bu baskı artık mevcut değil.",
           promoteError: "Baskı paylaşılamadı. Tekrar dene.",
+        },
+        edit: {
+          eyebrow: "Yerel baskı",
+          title: "Kitap bilgilerini düzenle",
+          close: "Kapat",
+          loading: "Kitap bilgileri yükleniyor…",
+          save: "Değişiklikleri kaydet",
+          saving: "Kaydediliyor…",
+          success: "Kitap bilgileri güncellendi.",
+          refreshError: "Kitap bilgileri güncellendi ancak liste yenilenemedi.",
+          validation: "Kitap bilgilerini kontrol edip tekrar dene.",
+          conflict:
+            "Bu kitap başka bir yerde değişti. Yeniden denemeden önce düzenleyiciyi kapatıp aç.",
+          forbidden:
+            "Kütüphane rolün kitap bilgilerini düzenlemeye izin vermiyor.",
+          notFound: "Bu yerel baskı artık mevcut değil.",
+          error: "Kitap bilgileri yüklenemedi veya kaydedilemedi. Tekrar dene.",
         },
         shared: {
           description:

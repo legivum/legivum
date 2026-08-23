@@ -140,6 +140,48 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status404NotFound,
                 "application/problem+json");
+        endpoints.MapGet(
+                "/api/v1/libraries/{libraryId:guid}/catalog-entries/{catalogEntryId:guid}",
+                GetBookMetadataAsync)
+            .WithName("getLibraryBookMetadata")
+            .WithSummary("Get local book metadata")
+            .WithDescription(
+                "Returns editable metadata only for a library-local catalog entry.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<BookMetadataResponse>()
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status403Forbidden,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status404NotFound,
+                "application/problem+json");
+        endpoints.MapPut(
+                "/api/v1/libraries/{libraryId:guid}/catalog-entries/{catalogEntryId:guid}",
+                UpdateBookMetadataAsync)
+            .WithName("updateLibraryBookMetadata")
+            .WithSummary("Update local book metadata")
+            .WithDescription(
+                "Updates a library-local catalog entry using optimistic concurrency.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<BookMetadataResponse>()
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status400BadRequest,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status403Forbidden,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status404NotFound,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status409Conflict,
+                "application/problem+json");
         endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/locations", CreateLocationAsync)
             .WithName("createLibraryLocation")
             .WithSummary("Create a library location")
@@ -701,6 +743,83 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "The book creation result is invalid."),
         };
     }
+
+    private static async Task<IResult> GetBookMetadataAsync(
+        Guid libraryId,
+        Guid catalogEntryId,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryBookMetadataService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        LibraryBookMetadataResult result = await service.GetAsync(
+            actor.AccountId,
+            libraryId,
+            catalogEntryId,
+            cancellationToken);
+        return MapBookMetadataResult(result);
+    }
+
+    private static async Task<IResult> UpdateBookMetadataAsync(
+        Guid libraryId,
+        Guid catalogEntryId,
+        UpdateBookMetadataRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryBookMetadataService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        LibraryBookMetadataResult result = await service.UpdateAsync(
+            actor.AccountId,
+            libraryId,
+            catalogEntryId,
+            request,
+            cancellationToken);
+        return MapBookMetadataResult(result);
+    }
+
+    private static IResult MapBookMetadataResult(LibraryBookMetadataResult result) =>
+        result.Status switch
+        {
+            LibraryBookMetadataStatus.Found or LibraryBookMetadataStatus.Updated =>
+                TypedResults.Ok(result.Metadata),
+            LibraryBookMetadataStatus.Invalid => InvalidBookRequestProblem(),
+            LibraryBookMetadataStatus.NotFound => Problem(
+                StatusCodes.Status404NotFound,
+                "The local catalog entry was not found.",
+                "legivum.catalog.entry_not_found"),
+            LibraryBookMetadataStatus.Forbidden => Problem(
+                StatusCodes.Status403Forbidden,
+                "The library role cannot edit book metadata.",
+                "legivum.libraries.book_edit_forbidden"),
+            LibraryBookMetadataStatus.RevisionConflict => Problem(
+                StatusCodes.Status409Conflict,
+                "The book metadata changed before this update was saved.",
+                "legivum.catalog.metadata_revision_conflict"),
+            _ => throw new InvalidOperationException(
+                "The book metadata result is invalid."),
+        };
 
     private static async Task<IResult> ListLibrariesAsync(
         [FromQuery] int? limit,
