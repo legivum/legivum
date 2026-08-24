@@ -167,6 +167,23 @@ public sealed class ReadingTests
     }
 
     [Fact]
+    public void CorrectHistory_WithUnchangedValues_AdvancesRevisionForReplaySafety()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(1));
+        long revision = attempt.Revision;
+
+        attempt.CorrectHistory(
+            ReadingAttemptStatus.Completed,
+            null,
+            new DateOnly(2026, 8, 17),
+            Now.AddMinutes(2));
+
+        Assert.Equal(revision + 1, attempt.Revision);
+        Assert.Equal(Now.AddMinutes(2), attempt.UpdatedAt);
+    }
+
+    [Fact]
     public void TrashAndRestore_PreserveAttemptAndProgress()
     {
         ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);

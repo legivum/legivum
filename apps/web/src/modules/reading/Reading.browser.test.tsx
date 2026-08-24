@@ -431,6 +431,40 @@ describe("reading", () => {
     ).toBeVisible();
   });
 
+  it("associates reading tabs with panels and supports keyboard navigation", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+
+    const readingTab = await screen.findByRole("tab", { name: "Reading" });
+    const historyTab = screen.getByRole("tab", { name: "History" });
+    expect(readingTab).toHaveAttribute(
+      "aria-controls",
+      "reading-detail-panel-reading",
+    );
+    expect(screen.getByRole("tabpanel", { name: "Reading" })).toHaveAttribute(
+      "aria-labelledby",
+      "reading-detail-tab-reading",
+    );
+
+    readingTab.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(historyTab).toHaveFocus();
+    expect(historyTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "History" })).toBeVisible();
+
+    await userEvent.keyboard("{Home}");
+    expect(readingTab).toHaveFocus();
+    expect(readingTab).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{End}");
+    expect(historyTab).toHaveFocus();
+  });
+
   it("moves history to recoverable trash and restores it", async () => {
     let trashedAt: string | null = null;
     let revision = 1;

@@ -113,11 +113,6 @@ internal sealed class ReadingAttempt
         {
             throw new ArgumentOutOfRangeException(nameof(finishedOn));
         }
-        if (Status == status && StartedOn == startedOn && FinishedOn == finishedOn)
-        {
-            return;
-        }
-
         Status = status;
         StartedOn = startedOn;
         FinishedOn = finishedOn;

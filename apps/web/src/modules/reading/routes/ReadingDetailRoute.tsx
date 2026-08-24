@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 
@@ -33,6 +39,28 @@ function AuthenticatedReadingDetail({
     "loading" | "ready" | "unavailable" | "error"
   >("loading");
   const [activeTab, setActiveTab] = useState<"reading" | "history">("reading");
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const tabs = ["reading", "history"] as const;
+
+  const moveTabFocus = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight")
+      nextIndex = (currentIndex + 1) % tabs.length;
+    if (event.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex === null) return;
+    const nextTab = tabs[nextIndex];
+    if (nextTab === undefined) return;
+
+    event.preventDefault();
+    setActiveTab(nextTab);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   const load = useCallback(async () => {
     const outcome = await getReading(client, readingId);
@@ -100,14 +128,23 @@ function AuthenticatedReadingDetail({
         aria-label={t("reading.detail.sections")}
         className="mt-7 flex gap-2 border-b border-line"
       >
-        {(["reading", "history"] as const).map((tab) => (
+        {tabs.map((tab, index) => (
           <button
             key={tab}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            id={`reading-detail-tab-${tab}`}
             type="button"
             role="tab"
             aria-selected={activeTab === tab}
+            aria-controls={`reading-detail-panel-${tab}`}
+            tabIndex={activeTab === tab ? 0 : -1}
             onClick={() => {
               setActiveTab(tab);
+            }}
+            onKeyDown={(event) => {
+              moveTabFocus(event, index);
             }}
             className="min-h-12 border-b-2 border-transparent px-4 text-sm font-bold text-muted aria-selected:border-brand aria-selected:text-brand"
           >
@@ -116,7 +153,12 @@ function AuthenticatedReadingDetail({
         ))}
       </div>
       {activeTab === "reading" ? (
-        <div role="tabpanel" className="mt-7 grid gap-5">
+        <div
+          id="reading-detail-panel-reading"
+          role="tabpanel"
+          aria-labelledby="reading-detail-tab-reading"
+          className="mt-7 grid gap-5"
+        >
           {currentAttempt === null ? (
             <article className="rounded-2xl border border-dashed border-line bg-paper/50 p-6">
               <h2 className="font-display text-2xl font-semibold">
@@ -176,7 +218,11 @@ function AuthenticatedReadingDetail({
           )}
         </div>
       ) : (
-        <div role="tabpanel">
+        <div
+          id="reading-detail-panel-history"
+          role="tabpanel"
+          aria-labelledby="reading-detail-tab-history"
+        >
           <ReadingHistoryPanel
             client={client}
             attempts={reading.attempts}

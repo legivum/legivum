@@ -518,7 +518,11 @@ internal sealed class ReadingService(
         List<ReadingAttemptRow> attempts = await database.Set<ReadingAttempt>()
             .AsNoTracking()
             .Where(attempt => attempt.ReadingId == readingId)
-            .OrderByDescending(attempt => attempt.CreatedAt)
+            .OrderByDescending(attempt =>
+                attempt.TrashedAt == null &&
+                (attempt.Status == ReadingAttemptStatus.Reading ||
+                 attempt.Status == ReadingAttemptStatus.Paused))
+            .ThenByDescending(attempt => attempt.CreatedAt)
             .ThenByDescending(attempt => attempt.Id)
             .Take(MaximumAttemptHistory + 1)
             .Select(attempt => ReadingAttemptRow.From(attempt))

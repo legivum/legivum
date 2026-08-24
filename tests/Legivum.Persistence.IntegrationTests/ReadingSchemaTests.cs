@@ -4,6 +4,8 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Reading;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -15,6 +17,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class ReadingSchemaTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
+    private const string PreviousMigration = "20260817210749_LocalCatalogMetadataEditing";
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -151,6 +154,85 @@ public sealed class ReadingSchemaTests
             ("value", 100.001m));
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Migration_FromPreviousPreview_PreservesAttemptsAndProgress()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using PostgreSqlContainer database = CreateDatabase();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using ServiceProvider services = BuildServices(connectionString);
+
+        await using (AsyncServiceScope scope = services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
+            var migrator = context.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(PreviousMigration, timeout.Token);
+        }
+
+        Guid readingId = Guid.CreateVersion7();
+        Guid openAttemptId = Guid.CreateVersion7();
+        Guid terminalAttemptId = Guid.CreateVersion7();
+        await InsertReadingAsync(
+            connectionString,
+            readingId,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            timeout.Token);
+        await InsertAttemptAsync(
+            connectionString,
+            openAttemptId,
+            readingId,
+            "Reading",
+            null,
+            timeout.Token);
+        await InsertAttemptAsync(
+            connectionString,
+            terminalAttemptId,
+            readingId,
+            "Completed",
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            timeout.Token);
+        await InsertProgressAsync(
+            connectionString,
+            terminalAttemptId,
+            1,
+            "Page",
+            42m,
+            timeout.Token);
+
+        await MigrationRunner.RunAsync(services, timeout.Token);
+
+        Assert.Equal(
+            2,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM reading.attempts WHERE reading_id = @reading_id AND trashed_at IS NULL;",
+                timeout.Token,
+                ("reading_id", readingId)));
+        Assert.Equal(
+            1,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM reading.progress_observations WHERE attempt_id = @attempt_id AND value = 42;",
+                timeout.Token,
+                ("attempt_id", terminalAttemptId)));
+
+        await ExecuteAsync(
+            connectionString,
+            "UPDATE reading.attempts SET trashed_at = NOW(), updated_at = NOW() WHERE id = @id;",
+            timeout.Token,
+            ("id", openAttemptId));
+        await InsertAttemptAsync(
+            connectionString,
+            Guid.CreateVersion7(),
+            readingId,
+            "Paused",
+            null,
+            timeout.Token);
+    }
+
     private const string ProgressInsertSql =
         """
         INSERT INTO reading.progress_observations
@@ -276,13 +358,18 @@ public sealed class ReadingSchemaTests
     private static async Task<int> CountAsync(
         string connectionString,
         string sql,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        params (string Name, object? Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
-        object? value = await command.ExecuteScalarAsync(cancellationToken);
-        return Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
+        foreach ((string name, object? value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        }
+        object? result = await command.ExecuteScalarAsync(cancellationToken);
+        return Convert.ToInt32(result, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static async Task ExecuteAsync(

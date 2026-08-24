@@ -156,11 +156,45 @@ public sealed class ReadingIntegrationTests(
         Assert.Equal("Abandoned", correctedBody.RootElement.GetProperty("status").GetString());
         Assert.Equal(4, correctedBody.RootElement.GetProperty("revision").GetInt64());
 
+        var unchangedCorrection = new
+        {
+            expectedRevision = 4,
+            status = "Abandoned",
+            startedOn = "2026-08-02",
+            finishedOn = "2026-08-16",
+        };
+        using HttpResponseMessage unchangedCorrected = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{firstAttemptId:D}/history",
+            unchangedCorrection,
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, unchangedCorrected.StatusCode);
+        using JsonDocument unchangedCorrectedBody = await ReadJsonAsync(
+            unchangedCorrected,
+            timeout.Token);
+        Assert.Equal(5, unchangedCorrectedBody.RootElement.GetProperty("revision").GetInt64());
+        using HttpResponseMessage correctionReplay = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{firstAttemptId:D}/history",
+            unchangedCorrection,
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            correctionReplay,
+            HttpStatusCode.Conflict,
+            "legivum.reading.revision_conflict",
+            timeout.Token);
+
         using HttpResponseMessage reopened = await SendMutationAsync(
             client,
             HttpMethod.Post,
             $"/api/v1/reading-attempts/{firstAttemptId:D}/reopen",
-            new { expectedRevision = 4 },
+            new { expectedRevision = 5 },
             cookie,
             csrf,
             timeout.Token);
@@ -173,7 +207,7 @@ public sealed class ReadingIntegrationTests(
             client,
             HttpMethod.Post,
             $"/api/v1/reading-attempts/{firstAttemptId:D}/trash",
-            new { expectedRevision = 5 },
+            new { expectedRevision = 6 },
             cookie,
             csrf,
             timeout.Token);
@@ -196,7 +230,7 @@ public sealed class ReadingIntegrationTests(
             client,
             HttpMethod.Post,
             $"/api/v1/reading-attempts/{firstAttemptId:D}/restore",
-            new { expectedRevision = 6 },
+            new { expectedRevision = 7 },
             cookie,
             csrf,
             timeout.Token);
@@ -208,7 +242,7 @@ public sealed class ReadingIntegrationTests(
             client,
             HttpMethod.Put,
             $"/api/v1/reading-attempts/{firstAttemptId:D}/status",
-            new { expectedRevision = 7, status = "Completed", finishedOn = "2026-08-17" },
+            new { expectedRevision = 8, status = "Completed", finishedOn = "2026-08-17" },
             cookie,
             csrf,
             timeout.Token);
@@ -261,11 +295,16 @@ public sealed class ReadingIntegrationTests(
             csrf,
             timeout.Token);
         Assert.Equal(HttpStatusCode.Created, activeReread.StatusCode);
+        using JsonDocument activeRereadBody = await ReadJsonAsync(activeReread, timeout.Token);
+        JsonElement activeRereadAttempt = activeRereadBody.RootElement.GetProperty("attempts")
+            .EnumerateArray()
+            .Single(attempt => attempt.GetProperty("status").GetString() == "Reading");
+        Guid activeRereadAttemptId = activeRereadAttempt.GetProperty("id").GetGuid();
         using HttpResponseMessage conflictingReopen = await SendMutationAsync(
             client,
             HttpMethod.Post,
             $"/api/v1/reading-attempts/{firstAttemptId:D}/reopen",
-            new { expectedRevision = 8 },
+            new { expectedRevision = 9 },
             cookie,
             csrf,
             timeout.Token);
@@ -274,6 +313,45 @@ public sealed class ReadingIntegrationTests(
             HttpStatusCode.Conflict,
             "legivum.reading.state_conflict",
             timeout.Token);
+
+        using HttpResponseMessage trashActiveReread = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{activeRereadAttemptId:D}/trash",
+            new { expectedRevision = 1 },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, trashActiveReread.StatusCode);
+        using HttpResponseMessage reopenOldAttempt = await SendMutationAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{firstAttemptId:D}/reopen",
+            new { expectedRevision = 9 },
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, reopenOldAttempt.StatusCode);
+        await InsertTerminalAttemptsAsync(
+            factory.ConnectionString,
+            readingId,
+            100,
+            timeout.Token);
+
+        using HttpResponseMessage boundedDetail = await GetAsync(
+            client,
+            $"/api/v1/readings/{readingId:D}",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, boundedDetail.StatusCode);
+        using JsonDocument boundedDetailBody = await ReadJsonAsync(boundedDetail, timeout.Token);
+        JsonElement boundedAttempts = boundedDetailBody.RootElement.GetProperty("attempts");
+        Assert.Equal(100, boundedAttempts.GetArrayLength());
+        Assert.True(boundedDetailBody.RootElement.GetProperty("isHistoryTruncated").GetBoolean());
+        JsonElement projectedCurrent = boundedAttempts.EnumerateArray().Single(attempt =>
+            attempt.GetProperty("trashedAt").ValueKind == JsonValueKind.Null &&
+            attempt.GetProperty("status").GetString() is "Reading" or "Paused");
+        Assert.Equal(firstAttemptId, projectedCurrent.GetProperty("id").GetGuid());
 
         using HttpResponseMessage list = await GetAsync(
             client,
@@ -562,6 +640,32 @@ public sealed class ReadingIntegrationTests(
         command.Parameters.AddWithValue("session_id", sessionId);
         Assert.Equal(3, await command.ExecuteNonQueryAsync(cancellationToken));
         return (readingId, attemptId, sessionId);
+    }
+
+    private static async Task InsertTerminalAttemptsAsync(
+        string connectionString,
+        Guid readingId,
+        int count,
+        CancellationToken cancellationToken)
+    {
+        Guid[] attemptIds = [.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7())];
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO reading.attempts
+                (id, reading_id, status, started_on, finished_on, revision,
+                 created_at, updated_at)
+            SELECT generated.id, @reading_id, 'Completed', CURRENT_DATE,
+                   CURRENT_DATE, 1,
+                   NOW() + generated.ordinality * INTERVAL '1 microsecond',
+                   NOW() + generated.ordinality * INTERVAL '1 microsecond'
+            FROM unnest(@attempt_ids) WITH ORDINALITY AS generated(id, ordinality);
+            """,
+            connection);
+        command.Parameters.AddWithValue("reading_id", readingId);
+        command.Parameters.AddWithValue("attempt_ids", attemptIds);
+        Assert.Equal(count, await command.ExecuteNonQueryAsync(cancellationToken));
     }
 
     private static async Task RemoveMembershipAsync(
