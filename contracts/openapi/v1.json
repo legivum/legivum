@@ -475,6 +475,551 @@
         ]
       }
     },
+    "/api/v1/libraries/{libraryId}/invitations": {
+      "post": {
+        "tags": ["Libraries"],
+        "summary": "Create a library invitation",
+        "description": "Creates a seven-day, single-use invitation and returns its credential once.",
+        "operationId": "createLibraryInvitation",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Actor-scoped UUID used to safely replay this create request.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "get": {
+        "tags": ["Libraries"],
+        "summary": "List pending library invitations",
+        "description": "Returns a bounded pending invitation page without invitation credentials.",
+        "operationId": "listLibraryInvitations",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size between 1 and 50. Defaults to 25.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque cursor returned by the previous page.",
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryInvitationListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{libraryId}/invitations/{invitationId}/revoke": {
+      "post": {
+        "tags": ["Libraries"],
+        "summary": "Revoke a pending library invitation",
+        "operationId": "revokeLibraryInvitation",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/invitations/inspect": {
+      "post": {
+        "tags": ["Libraries"],
+        "summary": "Inspect a library invitation",
+        "description": "Returns bounded public metadata for a valid pending invitation.",
+        "operationId": "inspectLibraryInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invitations/accept": {
+      "post": {
+        "tags": ["Libraries"],
+        "summary": "Accept a library invitation",
+        "description": "Atomically consumes a valid invitation for the authenticated account.",
+        "operationId": "acceptLibraryInvitation",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/invitations/accept-new": {
+      "post": {
+        "tags": ["Libraries", "Identity"],
+        "summary": "Create an account from a library invitation",
+        "description": "Atomically creates a non-administrator account, session and invited membership.",
+        "operationId": "acceptNewAccountLibraryInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptNewLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptNewLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{libraryId}/books": {
       "post": {
         "tags": ["Libraries", "Catalog"],
@@ -2779,6 +3324,90 @@
   },
   "components": {
     "schemas": {
+      "AcceptLibraryInvitationRequest": {
+        "required": ["credential"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          }
+        }
+      },
+      "AcceptLibraryInvitationResponse": {
+        "required": ["libraryId", "role", "joinedAt"],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AcceptNewLibraryInvitationRequest": {
+        "required": ["credential", "username", "password"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "minLength": 3,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "type": "string"
+          }
+        }
+      },
+      "AcceptNewLibraryInvitationResponse": {
+        "required": [
+          "accountId",
+          "username",
+          "isInstanceAdmin",
+          "libraryId",
+          "role",
+          "csrfToken"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "isInstanceAdmin": {
+            "type": "boolean"
+          },
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "csrfToken": {
+            "type": "string"
+          }
+        }
+      },
       "AddBookRequest": {
         "required": ["title", "format", "copyMedium"],
         "type": "object",
@@ -3479,6 +4108,56 @@
           }
         }
       },
+      "CreateLibraryInvitationRequest": {
+        "required": ["role"],
+        "type": "object",
+        "properties": {
+          "role": {
+            "maxLength": 16,
+            "minLength": 5,
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          }
+        }
+      },
+      "CreateLibraryInvitationResponse": {
+        "required": [
+          "id",
+          "role",
+          "allowsAccountCreation",
+          "credential",
+          "expiresAt",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "allowsAccountCreation": {
+            "type": "boolean"
+          },
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          }
+        }
+      },
       "CreateLibraryRequest": {
         "required": ["name"],
         "type": "object",
@@ -3547,6 +4226,42 @@
           }
         }
       },
+      "InspectLibraryInvitationRequest": {
+        "required": ["credential"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          }
+        }
+      },
+      "InspectLibraryInvitationResponse": {
+        "required": [
+          "libraryName",
+          "role",
+          "expiresAt",
+          "allowsAccountCreation"
+        ],
+        "type": "object",
+        "properties": {
+          "libraryName": {
+            "type": "string"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allowsAccountCreation": {
+            "type": "boolean"
+          }
+        }
+      },
       "LibrariesProblemDetails": {
         "required": ["code", "traceId"],
         "type": "object",
@@ -3572,6 +4287,62 @@
           },
           "traceId": {
             "type": "string"
+          }
+        }
+      },
+      "LibraryInvitationListItemResponse": {
+        "required": [
+          "id",
+          "role",
+          "allowsAccountCreation",
+          "effectiveAllowsAccountCreation",
+          "expiresAt",
+          "revision",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "allowsAccountCreation": {
+            "type": "boolean"
+          },
+          "effectiveAllowsAccountCreation": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LibraryInvitationListResponse": {
+        "required": ["items", "nextCursor"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryInvitationListItemResponse"
+            }
+          },
+          "nextCursor": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -4096,6 +4867,19 @@
           },
           "copyMedium": {
             "type": "string"
+          }
+        }
+      },
+      "RevokeLibraryInvitationRequest": {
+        "required": ["expectedRevision"],
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "maximum": 9223372036854776000,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
           }
         }
       },

@@ -11,6 +11,8 @@ export type AuthAccount = Readonly<{
   isInstanceAdmin: boolean;
 }>;
 
+export type EstablishedSession = AuthAccount & Readonly<{ csrfToken: string }>;
+
 export type LoginResultKind =
   "authenticated" | "invalid" | "rateLimited" | "error";
 
@@ -33,6 +35,7 @@ export interface AuthContextValue {
     password: string,
   ) => Promise<SetupResultKind>;
   readonly signOut: () => Promise<SignOutResultKind>;
+  readonly adoptSession: (session: EstablishedSession) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

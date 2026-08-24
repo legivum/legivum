@@ -11,6 +11,8 @@ import { apiWorker } from "../../test/mocks/apiWorker";
 import {
   authenticatedMe,
   mockAccount,
+  setupStatus,
+  unauthenticatedMe,
 } from "../../test/mocks/identityHandlers";
 
 const library = {
@@ -25,6 +27,7 @@ const library = {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/");
   document.documentElement.lang = "en";
 });
 
@@ -1419,5 +1422,266 @@ describe("library books", () => {
       screen.getByRole("button", { name: "Share with catalog" }),
     ).toBeEnabled();
     expect(screen.queryByText("Shared catalog")).toBeNull();
+  });
+});
+
+describe("library invitations", () => {
+  const credential = `v1.${"A".repeat(43)}`;
+  const invitation = {
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df9",
+    role: "Editor",
+    allowsAccountCreation: true,
+    effectiveAllowsAccountCreation: true,
+    expiresAt: "2026-08-31T12:00:00Z",
+    revision: 1,
+    createdAt: "2026-08-24T12:00:00Z",
+  } as const;
+
+  it("creates, shows once, lists and revokes an invitation", async () => {
+    let listCalls = 0;
+    let createCsrf: string | null = null;
+    let revokeCsrf: string | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/invitations", () => {
+        listCalls += 1;
+        return HttpResponse.json({
+          items: listCalls === 1 ? [] : [invitation],
+          nextCursor: null,
+        });
+      }),
+      http.post("/api/v1/libraries/:libraryId/invitations", ({ request }) => {
+        createCsrf = request.headers.get("x-csrf-token");
+        return HttpResponse.json(
+          { ...invitation, credential },
+          { status: 201 },
+        );
+      }),
+      http.post(
+        "/api/v1/libraries/:libraryId/invitations/:invitationId/revoke",
+        ({ request }) => {
+          revokeCsrf = request.headers.get("x-csrf-token");
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+    );
+
+    await renderApplication(undefined, `/libraries/${library.id}/invitations`);
+    expect(
+      await screen.findByText("There are no pending invitations."),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create invitation" }),
+    );
+
+    expect(
+      await screen.findByDisplayValue(
+        `${window.location.origin}/join#${credential}`,
+      ),
+    ).toBeVisible();
+    expect(await screen.findByText("Can create an account")).toBeVisible();
+    expect(createCsrf).toBe("csrf-token-value");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByText("Invitation revoked.")).toBeVisible();
+    expect(screen.queryByText("Can create an account")).toBeNull();
+    expect(revokeCsrf).toBe("csrf-token-value");
+  });
+
+  it("reuses the idempotency key after an ambiguous creation failure", async () => {
+    const requestKeys: string[] = [];
+    let listCalls = 0;
+    let createCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/invitations", () => {
+        listCalls += 1;
+        return HttpResponse.json({
+          items: listCalls === 1 ? [] : [invitation],
+          nextCursor: null,
+        });
+      }),
+      http.post("/api/v1/libraries/:libraryId/invitations", ({ request }) => {
+        createCalls += 1;
+        requestKeys.push(request.headers.get("idempotency-key") ?? "");
+        if (createCalls === 1) return HttpResponse.error();
+        return HttpResponse.json(
+          {
+            status: 409,
+            code: "legivum.libraries.invitation_credential_already_issued",
+            traceId: "trace-test",
+          },
+          { status: 409 },
+        );
+      }),
+    );
+
+    await renderApplication(undefined, `/libraries/${library.id}/invitations`);
+    await screen.findByText("There are no pending invitations.");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create invitation" }),
+    );
+    expect(
+      await screen.findByText("The invitation request failed. Try again."),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create invitation" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "A link was already issued for this request. Revoke it and create another.",
+      ),
+    ).toBeVisible();
+    expect(await screen.findByText("Can create an account")).toBeVisible();
+    expect(requestKeys).toHaveLength(2);
+    expect(requestKeys[0]).not.toBe("");
+    expect(requestKeys[1]).toBe(requestKeys[0]);
+  });
+
+  it("clears the fragment and creates a non-admin account from an invitation", async () => {
+    let acceptedBody: unknown;
+    window.history.replaceState(null, "", `/join#${credential}`);
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(false),
+      http.post("/api/v1/invitations/inspect", async ({ request }) => {
+        expect(await request.clone().json()).toEqual({ credential });
+        expect(window.location.hash).toBe("");
+        return HttpResponse.json({
+          libraryName: library.name,
+          role: "Editor",
+          expiresAt: invitation.expiresAt,
+          allowsAccountCreation: true,
+        });
+      }),
+      http.post("/api/v1/invitations/accept-new", async ({ request }) => {
+        acceptedBody = await request.clone().json();
+        return HttpResponse.json({
+          accountId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa",
+          username: "InvitedReader",
+          isInstanceAdmin: false,
+          libraryId: library.id,
+          role: "Editor",
+          csrfToken: "invited-csrf",
+        });
+      }),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+
+    await renderApplication(undefined, "/join");
+    expect(
+      await screen.findByRole("heading", { name: library.name }),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Create an account" }),
+    ).toBeVisible();
+    await userEvent.type(
+      screen.getByLabelText("Username", { selector: "#join-new-username" }),
+      "InvitedReader",
+    );
+    const password = "a sufficiently long password";
+    await userEvent.type(
+      screen.getByLabelText("Password", { selector: "#join-new-password" }),
+      password,
+    );
+    await userEvent.type(screen.getByLabelText("Repeat password"), password);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create account and join" }),
+    );
+
+    expect(await screen.findByText("No books here yet")).toBeVisible();
+    expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
+    expect(acceptedBody).toEqual({
+      credential,
+      username: "InvitedReader",
+      password,
+    });
+  });
+
+  it("hides invitation management after a permission denial", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/invitations", () =>
+        HttpResponse.json(
+          {
+            status: 403,
+            code: "legivum.libraries.invitation_forbidden",
+            traceId: "trace-test",
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    await renderApplication(undefined, `/libraries/${library.id}/invitations`);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Invitation management is unavailable.",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Create invitation" }),
+    ).toBeNull();
+  });
+
+  it("shows a uniform unavailable state for an invalid invitation", async () => {
+    let observeSetup!: () => void;
+    const setupObserved = new Promise<void>((resolve) => {
+      observeSetup = resolve;
+    });
+    window.history.replaceState(null, "", "/join#invalid");
+    apiWorker.use(
+      unauthenticatedMe(),
+      http.get("/api/v1/setup/status", () => {
+        observeSetup();
+        return HttpResponse.json({ setupRequired: false });
+      }),
+    );
+
+    await renderApplication(undefined, "/join");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "This invitation is not available.",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Create account and join" }),
+    ).toBeNull();
+    await setupObserved;
+  });
+
+  it("requires sign-in when an invitation cannot create accounts", async () => {
+    window.history.replaceState(null, "", `/join#${credential}`);
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(false),
+      http.post("/api/v1/invitations/inspect", () =>
+        HttpResponse.json({
+          libraryName: library.name,
+          role: "Viewer",
+          expiresAt: invitation.expiresAt,
+          allowsAccountCreation: false,
+        }),
+      ),
+    );
+
+    await renderApplication(undefined, "/join");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "An existing account is required",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Already have an account?" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Create an account" }),
+    ).toBeNull();
   });
 });

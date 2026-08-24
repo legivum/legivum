@@ -17,6 +17,29 @@ internal sealed class LibraryMembership
     internal static LibraryMembership CreateOwner(
         Guid libraryId,
         Guid accountId,
+        DateTimeOffset joinedAt) =>
+        Create(libraryId, accountId, LibraryRole.Owner, joinedAt);
+
+    internal static LibraryMembership CreateInvited(
+        Guid libraryId,
+        Guid accountId,
+        LibraryRole role,
+        DateTimeOffset joinedAt)
+    {
+        if (role is LibraryRole.Owner || !Enum.IsDefined(role))
+        {
+            throw new ArgumentException(
+                "Invited library membership role is invalid.",
+                nameof(role));
+        }
+
+        return Create(libraryId, accountId, role, joinedAt);
+    }
+
+    private static LibraryMembership Create(
+        Guid libraryId,
+        Guid accountId,
+        LibraryRole role,
         DateTimeOffset joinedAt)
     {
         if (libraryId == Guid.Empty || accountId == Guid.Empty)
@@ -32,7 +55,7 @@ internal sealed class LibraryMembership
         {
             LibraryId = libraryId,
             AccountId = accountId,
-            Role = LibraryRole.Owner,
+            Role = role,
             JoinedAt = joinedAt,
         };
     }

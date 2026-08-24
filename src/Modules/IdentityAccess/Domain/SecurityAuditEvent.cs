@@ -137,6 +137,138 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: "Owner");
     }
 
+    internal static SecurityAuditEvent LibraryInvitationChanged(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        Guid invitationId,
+        string role,
+        string reason,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Invitation audit metadata is invalid.");
+        if (libraryId == Guid.Empty ||
+            invitationId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer") ||
+            reason is not ("InvitationCreated" or "InvitationRevoked" or "InvitationAccepted"))
+        {
+            throw new ArgumentException("Invitation audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryInvitationChanged",
+            "Succeeded",
+            reason,
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "LibraryInvitation",
+            resourceId: invitationId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
+    internal static SecurityAuditEvent LibraryMembershipAssigned(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        string role,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Membership audit metadata is invalid.");
+        if (libraryId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer"))
+        {
+            throw new ArgumentException("Membership audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryMembershipChanged",
+            "Succeeded",
+            "InvitedRoleAssigned",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Library",
+            resourceId: libraryId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
+    internal static SecurityAuditEvent InvitedAccountCreated(
+        Guid accountId,
+        Guid libraryId,
+        Guid invitationId,
+        string role,
+        DateTimeOffset occurredAt)
+    {
+        if (accountId == Guid.Empty || libraryId == Guid.Empty || invitationId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer") ||
+            occurredAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Invited account audit metadata is invalid.");
+        }
+
+        return Create(
+            "InvitedAccountCreated",
+            "Succeeded",
+            "InvitationAccepted",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            resourceType: "Account",
+            resourceId: accountId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
+    internal static SecurityAuditEvent InvitationRateLimited(
+        byte[] anonymousSubjectDigest,
+        DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(anonymousSubjectDigest);
+        if (anonymousSubjectDigest.Length != 32 || occurredAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Invitation abuse audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryInvitationAbuse",
+            "Denied",
+            "RateLimited",
+            AuditRetentionClass.PseudonymousAbuse,
+            occurredAt,
+            anonymousSubjectDigest: anonymousSubjectDigest);
+    }
+
+    internal static SecurityAuditEvent LibraryInvitationManagementDenied(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        string operation,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Invitation audit metadata is invalid.");
+        if (libraryId == Guid.Empty || operation is not ("Create" or "List" or "Revoke"))
+        {
+            throw new ArgumentException("Invitation audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryInvitationManagement",
+            "Denied",
+            operation + "Forbidden",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Library",
+            resourceId: libraryId,
+            libraryId: libraryId,
+            authorizationSummary: "Forbidden");
+    }
+
     internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
         Create(
             "SecurityAuditRetentionCleanup",

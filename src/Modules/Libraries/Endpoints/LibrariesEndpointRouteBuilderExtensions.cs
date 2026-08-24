@@ -4,6 +4,7 @@ using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
+using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
 using Microsoft.AspNetCore.Antiforgery;
@@ -51,6 +52,77 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status401Unauthorized,
                 "application/problem+json");
+        endpoints.MapPost(
+                "/api/v1/libraries/{libraryId:guid}/invitations",
+                CreateInvitationAsync)
+            .WithName("createLibraryInvitation")
+            .WithSummary("Create a library invitation")
+            .WithDescription(
+                "Creates a seven-day, single-use invitation and returns its credential once.")
+            .WithTags("Libraries")
+            .Produces<CreateLibraryInvitationResponse>(StatusCodes.Status201Created)
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapGet(
+                "/api/v1/libraries/{libraryId:guid}/invitations",
+                ListInvitationsAsync)
+            .WithName("listLibraryInvitations")
+            .WithSummary("List pending library invitations")
+            .WithDescription(
+                "Returns a bounded pending invitation page without invitation credentials.")
+            .WithTags("Libraries")
+            .Produces<LibraryInvitationListResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPost(
+                "/api/v1/libraries/{libraryId:guid}/invitations/{invitationId:guid}/revoke",
+                RevokeInvitationAsync)
+            .WithName("revokeLibraryInvitation")
+            .WithSummary("Revoke a pending library invitation")
+            .WithTags("Libraries")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapPost("/api/v1/invitations/inspect", InspectInvitationAsync)
+            .WithName("inspectLibraryInvitation")
+            .WithSummary("Inspect a library invitation")
+            .WithDescription("Returns bounded public metadata for a valid pending invitation.")
+            .WithTags("Libraries")
+            .Produces<InspectLibraryInvitationResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status415UnsupportedMediaType, "application/problem+json");
+        endpoints.MapPost("/api/v1/invitations/accept", AcceptInvitationAsync)
+            .WithName("acceptLibraryInvitation")
+            .WithSummary("Accept a library invitation")
+            .WithDescription(
+                "Atomically consumes a valid invitation for the authenticated account.")
+            .WithTags("Libraries")
+            .Produces<AcceptLibraryInvitationResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json");
+        endpoints.MapPost("/api/v1/invitations/accept-new", AcceptNewInvitationAsync)
+            .WithName("acceptNewAccountLibraryInvitation")
+            .WithSummary("Create an account from a library invitation")
+            .WithDescription(
+                "Atomically creates a non-administrator account, session and invited membership.")
+            .WithTags("Libraries", "Identity")
+            .Produces<AcceptNewLibraryInvitationResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status415UnsupportedMediaType, "application/problem+json");
         endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/books", AddBookAsync)
             .WithName("addLibraryBook")
             .WithSummary("Add a book copy to a library")
@@ -870,6 +942,298 @@ public static class LibrariesEndpointRouteBuilderExtensions
         return TypedResults.Ok(response);
     }
 
+    private static async Task<IResult> CreateInvitationAsync(
+        Guid libraryId,
+        CreateLibraryInvitationRequest request,
+        [FromHeader(Name = "Idempotency-Key"), Required]
+        string? idempotencyKey,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryInvitationManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        if (libraryId == Guid.Empty ||
+            !TryReadRequestId(context, idempotencyKey, out Guid requestId))
+        {
+            return InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid");
+        }
+
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        CreateInvitationResult result = await service.CreateAsync(
+            actor,
+            libraryId,
+            requestId,
+            request.Role,
+            cancellationToken);
+        return result.Status switch
+        {
+            CreateInvitationStatus.Created => Results.Json(
+                result.Invitation,
+                statusCode: StatusCodes.Status201Created),
+            CreateInvitationStatus.Invalid => InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid"),
+            CreateInvitationStatus.NotFound => LibraryNotFoundProblem(),
+            CreateInvitationStatus.Forbidden => InvitationProblem(
+                StatusCodes.Status403Forbidden,
+                "invitation_forbidden"),
+            CreateInvitationStatus.CredentialAlreadyIssued => InvitationProblem(
+                StatusCodes.Status409Conflict,
+                "invitation_credential_already_issued"),
+            CreateInvitationStatus.IdempotencyConflict => Problem(
+                StatusCodes.Status409Conflict,
+                "The idempotency key was already used with different input.",
+                "legivum.libraries.idempotency_conflict"),
+            _ => throw new InvalidOperationException(
+                "The invitation creation result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> ListInvitationsAsync(
+        Guid libraryId,
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryInvitationManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        int boundedLimit = limit ?? 25;
+        if (libraryId == Guid.Empty || boundedLimit is < 1 or > 50)
+        {
+            return InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_cursor_invalid");
+        }
+        InvitationCursor? position = null;
+        if (cursor is not null)
+        {
+            if (cursor.Length > 512 ||
+                !InvitationCursorCodec.TryDecode(cursor, out InvitationCursor decoded))
+            {
+                return InvitationProblem(
+                    StatusCodes.Status400BadRequest,
+                    "invitation_cursor_invalid");
+            }
+            position = decoded;
+        }
+
+        ListInvitationsResult result = await service.ListAsync(
+            actor,
+            libraryId,
+            boundedLimit,
+            position,
+            cancellationToken);
+        return result.Status switch
+        {
+            ListInvitationsStatus.Found => TypedResults.Ok(result.Response),
+            ListInvitationsStatus.NotFound => LibraryNotFoundProblem(),
+            ListInvitationsStatus.Forbidden => InvitationProblem(
+                StatusCodes.Status403Forbidden,
+                "invitation_forbidden"),
+            _ => throw new InvalidOperationException(
+                "The invitation list result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> RevokeInvitationAsync(
+        Guid libraryId,
+        Guid invitationId,
+        RevokeLibraryInvitationRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryInvitationManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        RevokeInvitationResult result = await service.RevokeAsync(
+            actor,
+            libraryId,
+            invitationId,
+            request.ExpectedRevision,
+            cancellationToken);
+        return result switch
+        {
+            RevokeInvitationResult.Revoked => TypedResults.NoContent(),
+            RevokeInvitationResult.Invalid => InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid"),
+            RevokeInvitationResult.NotFound => InvitationProblem(
+                StatusCodes.Status404NotFound,
+                "invitation_not_found"),
+            RevokeInvitationResult.Forbidden => InvitationProblem(
+                StatusCodes.Status403Forbidden,
+                "invitation_forbidden"),
+            RevokeInvitationResult.RevisionConflict => InvitationProblem(
+                StatusCodes.Status409Conflict,
+                "invitation_revision_conflict"),
+            RevokeInvitationResult.NotPending => InvitationProblem(
+                StatusCodes.Status409Conflict,
+                "invitation_not_pending"),
+            _ => throw new InvalidOperationException(
+                "The invitation revoke result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> AcceptInvitationAsync(
+        AcceptLibraryInvitationRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryInvitationAcceptanceService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        AcceptInvitationResult result = await service.AcceptExistingAsync(
+            actor,
+            request.Credential,
+            ReadClientPartition(context),
+            cancellationToken);
+        return result.Status switch
+        {
+            AcceptInvitationStatus.Accepted => TypedResults.Ok(result.Membership),
+            AcceptInvitationStatus.Invalid => InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid"),
+            AcceptInvitationStatus.AlreadyMember => InvitationProblem(
+                StatusCodes.Status409Conflict,
+                "already_member"),
+            AcceptInvitationStatus.RateLimited => InvitationRateLimited(
+                context,
+                result.RetryAfter),
+            _ => throw new InvalidOperationException(
+                "The invitation acceptance result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> AcceptNewInvitationAsync(
+        AcceptNewLibraryInvitationRequest request,
+        HttpContext context,
+        [FromServices] InvitationRequestOriginPolicy originPolicy,
+        [FromServices] LibraryInvitationAcceptanceService service,
+        [FromServices] IWebSessionResponseWriter sessionResponseWriter,
+        [FromServices] IAntiforgery antiforgery,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!originPolicy.IsSameOrigin(context.Request))
+        {
+            return InvitationProblem(
+                StatusCodes.Status403Forbidden,
+                "cross_site_request_denied");
+        }
+
+        AcceptNewInvitationResult result = await service.AcceptNewAsync(
+            request.Credential,
+            request.Username,
+            request.Password,
+            ReadClientPartition(context),
+            cancellationToken);
+        if (result.Status == AcceptNewInvitationStatus.Accepted)
+        {
+            string csrfToken = sessionResponseWriter.Write(
+                new WebSessionResponseContext(context, antiforgery),
+                result.SessionToken,
+                result.SessionExpiresAt);
+            return TypedResults.Ok(new AcceptNewLibraryInvitationResponse(
+                result.AccountId,
+                result.Username,
+                IsInstanceAdmin: false,
+                result.LibraryId,
+                result.Role,
+                csrfToken));
+        }
+
+        return result.Status switch
+        {
+            AcceptNewInvitationStatus.Invalid => InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid"),
+            AcceptNewInvitationStatus.UsernameUnavailable => Problem(
+                StatusCodes.Status409Conflict,
+                "The username is unavailable.",
+                "legivum.identity.username_unavailable"),
+            AcceptNewInvitationStatus.AccountCreationNotAllowed => InvitationProblem(
+                StatusCodes.Status403Forbidden,
+                "account_creation_not_allowed"),
+            AcceptNewInvitationStatus.RateLimited => InvitationRateLimited(
+                context,
+                result.RetryAfter),
+            _ => throw new InvalidOperationException(
+                "The new-account invitation result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> InspectInvitationAsync(
+        InspectLibraryInvitationRequest request,
+        HttpContext context,
+        [FromServices] LibraryInvitationAcceptanceService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        InspectInvitationResult result = await service.InspectAsync(
+            request.Credential,
+            ReadClientPartition(context),
+            cancellationToken);
+        return result.Status switch
+        {
+            InspectInvitationStatus.Valid => TypedResults.Ok(result.Invitation),
+            InspectInvitationStatus.Invalid => InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid"),
+            InspectInvitationStatus.RateLimited => InvitationRateLimited(
+                context,
+                result.RetryAfter),
+            _ => throw new InvalidOperationException(
+                "The invitation inspection result is invalid."),
+        };
+    }
+
     private static async Task<IResult> CreateLibraryAsync(
         CreateLibraryRequest request,
         [FromHeader(Name = "Idempotency-Key"), Required]
@@ -957,6 +1321,29 @@ public static class LibrariesEndpointRouteBuilderExtensions
             "The book request is invalid.",
             "legivum.libraries.book_invalid");
 
+    private static string ReadClientPartition(HttpContext context) =>
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    private static ProblemHttpResult InvitationRateLimited(
+        HttpContext context,
+        TimeSpan retryAfter)
+    {
+        int seconds = Math.Clamp((int)Math.Ceiling(retryAfter.TotalSeconds), 1, 60);
+        context.Response.Headers.RetryAfter = seconds.ToString(
+            System.Globalization.CultureInfo.InvariantCulture);
+        return InvitationProblem(
+            StatusCodes.Status429TooManyRequests,
+            "invitation_rate_limited");
+    }
+
+    private static ProblemHttpResult InvitationProblem(
+        int status,
+        string suffix) =>
+        Problem(
+            status,
+            "The invitation request could not be completed.",
+            $"legivum.libraries.{suffix}");
+
     private static async Task<bool> ValidateCsrfAsync(
         HttpContext context,
         IAntiforgery antiforgery)
@@ -995,6 +1382,47 @@ public static class LibrariesEndpointRouteBuilderExtensions
             {
                 ["code"] = code,
             });
+
+    private sealed class WebSessionResponseContext(
+        HttpContext context,
+        IAntiforgery antiforgery) : IWebSessionResponseContext
+    {
+        public bool IsHttps => context.Request.IsHttps;
+
+        public string Issue(
+            string cookieName,
+            string sessionToken,
+            WebSessionCookieInstruction instruction)
+        {
+            Microsoft.Extensions.Primitives.StringValues existingCookies =
+                context.Response.Headers.SetCookie;
+            try
+            {
+                string csrfToken = antiforgery.GetAndStoreTokens(context).RequestToken ??
+                    throw new InvalidOperationException(
+                        "An antiforgery token could not be issued.");
+                context.Response.Cookies.Append(
+                    cookieName,
+                    sessionToken,
+                    new CookieOptions
+                    {
+                        HttpOnly = instruction.HttpOnly,
+                        Secure = instruction.Secure,
+                        SameSite = instruction.SameSiteStrict
+                            ? SameSiteMode.Strict
+                            : SameSiteMode.Unspecified,
+                        Path = instruction.Path,
+                        Expires = instruction.ExpiresAt,
+                    });
+                return csrfToken;
+            }
+            catch
+            {
+                context.Response.Headers.SetCookie = existingCookies;
+                throw;
+            }
+        }
+    }
 }
 
 internal sealed class LibrariesProblemDetails : ProblemDetails

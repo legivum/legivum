@@ -46,6 +46,10 @@ internal static class OpenApiContractPolicy
                 "logoutCurrentSession" or
                 "createLibrary" or
                 "listLibraries" or
+                "createLibraryInvitation" or
+                "listLibraryInvitations" or
+                "revokeLibraryInvitation" or
+                "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "listLibraryBooks" or
                 "getLibraryBookMetadata" or
@@ -85,6 +89,9 @@ internal static class OpenApiContractPolicy
             if (operation.OperationId is
                 "logoutCurrentSession" or
                 "createLibrary" or
+                "createLibraryInvitation" or
+                "revokeLibraryInvitation" or
+                "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "updateLibraryBookMetadata" or
                 "createLibraryLocation" or
@@ -109,6 +116,7 @@ internal static class OpenApiContractPolicy
 
             if (operation.OperationId is
                 "createLibrary" or
+                "createLibraryInvitation" or
                 "addLibraryBook" or
                 "createLibraryLocation")
             {
@@ -143,6 +151,19 @@ internal static class OpenApiContractPolicy
                 OpenApiSchema cursorSchema = GetMutableSchema(cursor);
                 cursorSchema.MinLength = 44;
                 cursorSchema.MaxLength = 44;
+            }
+
+            if (operation.OperationId is "listLibraryInvitations")
+            {
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Page size between 1 and 50. Defaults to 25.";
+                OpenApiSchema limitSchema = GetMutableSchema(limit);
+                limitSchema.Minimum = "1";
+                limitSchema.Maximum = "50";
+
+                OpenApiParameter cursor = GetParameter(operation, "cursor");
+                cursor.Description = "Opaque cursor returned by the previous page.";
+                GetMutableSchema(cursor).MaxLength = 512;
             }
 
             if (operation.OperationId is "listLibraryBooks")
@@ -230,7 +251,50 @@ internal static class OpenApiContractPolicy
             ConfigureReadingProperty(schema, readingType.FullName, readingProperty);
         }
 
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            {
+                DeclaringType: { } invitationType,
+                Name: { } invitationProperty,
+            })
+        {
+            ConfigureInvitationProperty(
+                schema,
+                invitationType.FullName,
+                invitationProperty);
+        }
+
         return Task.CompletedTask;
+    }
+
+    private static void ConfigureInvitationProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        if (declaringType ==
+            "Legivum.Modules.Libraries.Contracts.CreateLibraryInvitationRequest" &&
+            propertyName == "Role")
+        {
+            schema.MinLength = 5;
+            schema.MaxLength = 16;
+            SetStringEnum(schema, "Admin", "Editor", "Viewer");
+        }
+        else if (declaringType ==
+            "Legivum.Modules.Libraries.Contracts.RevokeLibraryInvitationRequest" &&
+            propertyName == "ExpectedRevision")
+        {
+            schema.Minimum = "1";
+        }
+        else if (declaringType is
+            "Legivum.Modules.Libraries.Contracts.CreateLibraryInvitationResponse" or
+            "Legivum.Modules.Libraries.Contracts.LibraryInvitationListItemResponse" or
+            "Legivum.Modules.Libraries.Contracts.AcceptLibraryInvitationResponse" or
+            "Legivum.Modules.Libraries.Contracts.InspectLibraryInvitationResponse" or
+            "Legivum.Modules.Libraries.Contracts.AcceptNewLibraryInvitationResponse" &&
+            propertyName == "Role")
+        {
+            SetStringEnum(schema, "Admin", "Editor", "Viewer");
+        }
     }
 
     private static bool IsProblemDetailsStatus(

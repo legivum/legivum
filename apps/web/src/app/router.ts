@@ -3,8 +3,11 @@ import { createBrowserRouter, type RouteObject } from "react-router";
 import { HomeRoute, LoginRoute, SetupRoute } from "../modules/identity-access";
 import {
   CopyDetailRoute,
+  JoinRoute,
   LibrariesRoute,
   LibraryBooksRoute,
+  LibraryInvitationsRoute,
+  readAndClearJoinCredential,
 } from "../modules/libraries";
 import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
 import { AppShell } from "./shell/AppShell";
@@ -40,6 +43,15 @@ export const appRoutes = [
       {
         path: "libraries/:libraryId/copies/:copyId",
         Component: CopyDetailRoute,
+      },
+      {
+        path: "libraries/:libraryId/invitations",
+        Component: LibraryInvitationsRoute,
+      },
+      {
+        path: "join",
+        Component: JoinRoute,
+        loader: () => readAndClearJoinCredential(),
       },
       {
         path: "reading",
