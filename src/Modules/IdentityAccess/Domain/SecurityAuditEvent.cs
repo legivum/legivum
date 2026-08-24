@@ -150,7 +150,7 @@ internal sealed class SecurityAuditEvent
         if (libraryId == Guid.Empty ||
             invitationId == Guid.Empty ||
             role is not ("Admin" or "Editor" or "Viewer") ||
-            reason is not ("InvitationCreated" or "InvitationRevoked"))
+            reason is not ("InvitationCreated" or "InvitationRevoked" or "InvitationAccepted"))
         {
             throw new ArgumentException("Invitation audit metadata is invalid.");
         }
@@ -165,6 +165,34 @@ internal sealed class SecurityAuditEvent
             sessionId,
             resourceType: "LibraryInvitation",
             resourceId: invitationId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
+    internal static SecurityAuditEvent LibraryMembershipAssigned(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        string role,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Membership audit metadata is invalid.");
+        if (libraryId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer"))
+        {
+            throw new ArgumentException("Membership audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryMembershipChanged",
+            "Succeeded",
+            "InvitedRoleAssigned",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Library",
+            resourceId: libraryId,
             libraryId: libraryId,
             authorizationSummary: role);
     }

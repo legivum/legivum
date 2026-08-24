@@ -17,4 +17,10 @@ public interface ILibraryMembershipAuditRecorder
         Guid libraryId,
         Guid invitationId,
         string role);
+
+    void RecordInvitationAccepted(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role);
 }

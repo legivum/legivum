@@ -793,6 +793,83 @@
         ]
       }
     },
+    "/api/v1/invitations/accept": {
+      "post": {
+        "tags": ["Libraries"],
+        "summary": "Accept a library invitation",
+        "description": "Atomically consumes a valid invitation for the authenticated account.",
+        "operationId": "acceptLibraryInvitation",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/libraries/{libraryId}/books": {
       "post": {
         "tags": ["Libraries", "Catalog"],
@@ -3097,6 +3174,35 @@
   },
   "components": {
     "schemas": {
+      "AcceptLibraryInvitationRequest": {
+        "required": ["credential"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          }
+        }
+      },
+      "AcceptLibraryInvitationResponse": {
+        "required": ["libraryId", "role", "joinedAt"],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AddBookRequest": {
         "required": ["title", "format", "copyMedium"],
         "type": "object",

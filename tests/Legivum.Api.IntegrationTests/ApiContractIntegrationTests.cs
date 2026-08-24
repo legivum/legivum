@@ -230,6 +230,26 @@ public sealed class ApiContractIntegrationTests(
                 .GetProperty("expectedRevision")
                 .GetProperty("minimum")
                 .GetInt32());
+        JsonElement acceptInvitation = paths
+            .GetProperty("/api/v1/invitations/accept")
+            .GetProperty("post");
+        AssertCookieSecurity(acceptInvitation);
+        Assert.Contains(
+            acceptInvitation.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                IsRequired(parameter));
+        AssertStringBounds(
+            schemas,
+            "AcceptLibraryInvitationRequest",
+            "credential",
+            46,
+            46);
+        AssertStringEnum(
+            schemas.GetProperty("AcceptLibraryInvitationResponse"),
+            "role",
+            "Admin",
+            "Editor",
+            "Viewer");
 
         JsonElement bookPath = paths.GetProperty(
             "/api/v1/libraries/{libraryId}/books");

@@ -31,6 +31,7 @@ public static class ModuleRegistration
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ListLibrariesService>();
         services.AddScoped<LibraryInvitationManagementService>();
+        services.AddScoped<LibraryInvitationAcceptanceService>();
         services.AddScoped<LocationService>();
         services.AddScoped<CopyManagementService>();
         return services;

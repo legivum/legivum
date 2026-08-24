@@ -49,6 +49,7 @@ internal static class OpenApiContractPolicy
                 "createLibraryInvitation" or
                 "listLibraryInvitations" or
                 "revokeLibraryInvitation" or
+                "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "listLibraryBooks" or
                 "getLibraryBookMetadata" or
@@ -90,6 +91,7 @@ internal static class OpenApiContractPolicy
                 "createLibrary" or
                 "createLibraryInvitation" or
                 "revokeLibraryInvitation" or
+                "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "updateLibraryBookMetadata" or
                 "createLibraryLocation" or
@@ -285,7 +287,8 @@ internal static class OpenApiContractPolicy
         }
         else if (declaringType is
             "Legivum.Modules.Libraries.Contracts.CreateLibraryInvitationResponse" or
-            "Legivum.Modules.Libraries.Contracts.LibraryInvitationListItemResponse" &&
+            "Legivum.Modules.Libraries.Contracts.LibraryInvitationListItemResponse" or
+            "Legivum.Modules.Libraries.Contracts.AcceptLibraryInvitationResponse" &&
             propertyName == "Role")
         {
             SetStringEnum(schema, "Admin", "Editor", "Viewer");

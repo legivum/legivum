@@ -91,6 +91,16 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapPost("/api/v1/invitations/accept", AcceptInvitationAsync)
+            .WithName("acceptLibraryInvitation")
+            .WithSummary("Accept a library invitation")
+            .WithDescription(
+                "Atomically consumes a valid invitation for the authenticated account.")
+            .WithTags("Libraries")
+            .Produces<AcceptLibraryInvitationResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/books", AddBookAsync)
             .WithName("addLibraryBook")
             .WithSummary("Add a book copy to a library")
@@ -1074,6 +1084,44 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "invitation_not_pending"),
             _ => throw new InvalidOperationException(
                 "The invitation revoke result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> AcceptInvitationAsync(
+        AcceptLibraryInvitationRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryInvitationAcceptanceService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        AcceptInvitationResult result = await service.AcceptExistingAsync(
+            actor,
+            request.Credential,
+            cancellationToken);
+        return result.Status switch
+        {
+            AcceptInvitationStatus.Accepted => TypedResults.Ok(result.Membership),
+            AcceptInvitationStatus.Invalid => InvitationProblem(
+                StatusCodes.Status400BadRequest,
+                "invitation_invalid"),
+            AcceptInvitationStatus.AlreadyMember => InvitationProblem(
+                StatusCodes.Status409Conflict,
+                "already_member"),
+            _ => throw new InvalidOperationException(
+                "The invitation acceptance result is invalid."),
         };
     }
 

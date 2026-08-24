@@ -28,3 +28,11 @@ public sealed record LibraryInvitationListResponse(
 
 public sealed record RevokeLibraryInvitationRequest(
     [property: Range(1, long.MaxValue)] long ExpectedRevision);
+
+public sealed record AcceptLibraryInvitationRequest(
+    [property: StringLength(46, MinimumLength = 46)] string Credential);
+
+public sealed record AcceptLibraryInvitationResponse(
+    Guid LibraryId,
+    string Role,
+    DateTimeOffset JoinedAt);

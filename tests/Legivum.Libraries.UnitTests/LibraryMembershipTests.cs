@@ -36,6 +36,36 @@ public sealed class LibraryMembershipTests
     }
 
     [Theory]
+    [InlineData("Admin")]
+    [InlineData("Editor")]
+    [InlineData("Viewer")]
+    public void CreateInvited_WithNonOwnerRole_CreatesMembership(string roleValue)
+    {
+        LibraryRole role = Enum.Parse<LibraryRole>(roleValue);
+        LibraryMembership membership = LibraryMembership.CreateInvited(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            role,
+            JoinedAt);
+
+        Assert.Equal(role, membership.Role);
+        Assert.Equal(JoinedAt, membership.JoinedAt);
+    }
+
+    [Fact]
+    public void CreateInvited_WithOwnerRole_RejectsPrivilegeEscalation()
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+            LibraryMembership.CreateInvited(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                LibraryRole.Owner,
+                JoinedAt));
+
+        Assert.Equal("role", exception.ParamName);
+    }
+
+    [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public void CreateOwner_WithEmptyIdentity_RejectsValue(

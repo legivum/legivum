@@ -44,6 +44,26 @@ internal sealed class LibraryMembershipAuditRecorder(
             role,
             "InvitationRevoked");
 
+    public void RecordInvitationAccepted(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role)
+    {
+        RecordInvitationChanged(
+            actor,
+            libraryId,
+            invitationId,
+            role,
+            "InvitationAccepted");
+        database.Add(SecurityAuditEvent.LibraryMembershipAssigned(
+            actor.AccountId,
+            actor.SessionId,
+            libraryId,
+            role,
+            timeProvider.GetUtcNow()));
+    }
+
     private void RecordInvitationChanged(
         AuthenticatedRequestActor actor,
         Guid libraryId,
