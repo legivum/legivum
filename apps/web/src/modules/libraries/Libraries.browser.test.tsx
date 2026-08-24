@@ -1550,4 +1550,88 @@ describe("library invitations", () => {
       password,
     });
   });
+
+  it("hides invitation management after a permission denial", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/invitations", () =>
+        HttpResponse.json(
+          {
+            status: 403,
+            code: "legivum.libraries.invitation_forbidden",
+            traceId: "trace-test",
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    await renderApplication(undefined, `/libraries/${library.id}/invitations`);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Invitation management is unavailable.",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Create invitation" }),
+    ).toBeNull();
+  });
+
+  it("shows a uniform unavailable state for an invalid invitation", async () => {
+    let observeSetup!: () => void;
+    const setupObserved = new Promise<void>((resolve) => {
+      observeSetup = resolve;
+    });
+    window.history.replaceState(null, "", "/join#invalid");
+    apiWorker.use(
+      unauthenticatedMe(),
+      http.get("/api/v1/setup/status", () => {
+        observeSetup();
+        return HttpResponse.json({ setupRequired: false });
+      }),
+    );
+
+    await renderApplication(undefined, "/join");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "This invitation is not available.",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Create account and join" }),
+    ).toBeNull();
+    await setupObserved;
+  });
+
+  it("requires sign-in when an invitation cannot create accounts", async () => {
+    window.history.replaceState(null, "", `/join#${credential}`);
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(false),
+      http.post("/api/v1/invitations/inspect", () =>
+        HttpResponse.json({
+          libraryName: library.name,
+          role: "Viewer",
+          expiresAt: invitation.expiresAt,
+          allowsAccountCreation: false,
+        }),
+      ),
+    );
+
+    await renderApplication(undefined, "/join");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "An existing account is required",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Already have an account?" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Create an account" }),
+    ).toBeNull();
+  });
 });
