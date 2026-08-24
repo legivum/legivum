@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M1-SES-002",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-architecture",
+    "test-e2e",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

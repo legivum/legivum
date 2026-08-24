@@ -116,12 +116,13 @@ export async function appendReadingProgress(
   expectedRevision: number | string,
   unit: ProgressUnit,
   value: number,
+  occurredAt: string | null = null,
 ): Promise<AttemptMutationOutcome> {
   try {
     const { data, response } = await client.POST(
       "/api/v1/reading-attempts/{attemptId}/progress",
       {
-        body: { expectedRevision, unit, value, occurredAt: null },
+        body: { expectedRevision, unit, value, occurredAt },
         params: {
           path: { attemptId },
           header: { "X-CSRF-Token": "managed-by-auth-provider" },

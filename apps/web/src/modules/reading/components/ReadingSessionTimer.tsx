@@ -7,13 +7,22 @@ import {
   listReadingSessions,
   startReadingSession,
   stopReadingSession,
+  type ReadingAttempt,
   type ReadingSession,
 } from "../api/readingApi";
+import { ReadingProgressForm } from "./ReadingProgressForm";
 
 export function ReadingSessionTimer({
   client,
   readingId,
-}: Readonly<{ client: LegivumApiClient; readingId: string }>) {
+  currentAttempt,
+  onProgressChanged,
+}: Readonly<{
+  client: LegivumApiClient;
+  readingId: string;
+  currentAttempt: ReadingAttempt | null;
+  onProgressChanged: () => Promise<void>;
+}>) {
   const { t, i18n } = useTranslation();
   const [active, setActive] = useState<ReadingSession | null>(null);
   const [history, setHistory] = useState<readonly ReadingSession[]>([]);
@@ -22,6 +31,9 @@ export function ReadingSessionTimer({
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [stoppedSession, setStoppedSession] = useState<ReadingSession | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     const outcome = await listReadingSessions(client, readingId);
@@ -53,6 +65,7 @@ export function ReadingSessionTimer({
   const start = async () => {
     setPending(true);
     setMessage(null);
+    setStoppedSession(null);
     const timeZoneId =
       Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     const outcome = await startReadingSession(
@@ -84,6 +97,9 @@ export function ReadingSessionTimer({
     );
     setPending(false);
     if (outcome.kind === "ok") {
+      setStoppedSession(
+        outcome.session.readingId === readingId ? outcome.session : null,
+      );
       await load();
       return;
     }
@@ -93,6 +109,8 @@ export function ReadingSessionTimer({
         : t("reading.session.error"),
     );
   };
+
+  const progressSession = stoppedSession?.endedAt ? stoppedSession : null;
 
   return (
     <section
@@ -204,6 +222,41 @@ export function ReadingSessionTimer({
             <p role="alert" className="mt-3 text-sm text-muted">
               {message}
             </p>
+          )}
+
+          {progressSession === null || currentAttempt === null ? null : (
+            <div className="mt-6 rounded-xl border border-brand/30 bg-brand-soft/50 p-4 sm:p-5">
+              <h3 className="font-display text-xl font-semibold text-ink">
+                {t("reading.session.progressTitle")}
+              </h3>
+              <p className="mt-1 text-sm leading-6 text-muted">
+                {t("reading.session.progressDescription")}
+              </p>
+              <div className="mt-4">
+                <ReadingProgressForm
+                  key={progressSession.id}
+                  client={client}
+                  attempt={currentAttempt}
+                  initialValue={currentAttempt.latestProgress?.value}
+                  occurredAt={progressSession.endedAt}
+                  valueLabel={t("reading.session.endingPosition")}
+                  submitLabel={t("reading.session.saveProgress")}
+                  onChanged={onProgressChanged}
+                  onSaved={() => {
+                    setStoppedSession(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoppedSession(null);
+                  }}
+                  className="mt-2 min-h-10 px-2 text-xs font-bold text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  {t("reading.session.skipProgress")}
+                </button>
+              </div>
+            </div>
           )}
 
           {history.length === 0 ? null : (

@@ -69,6 +69,11 @@ function AuthenticatedReadingDetail({
     );
   }
 
+  const currentAttempt =
+    reading.attempts.find(
+      (attempt) => attempt.status === "Reading" || attempt.status === "Paused",
+    ) ?? null;
+
   return (
     <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-4xl px-5 py-8 sm:px-8 sm:py-12">
       <Link
@@ -85,7 +90,12 @@ function AuthenticatedReadingDetail({
           {reading.title}
         </h1>
       </header>
-      <ReadingSessionTimer client={client} readingId={reading.id} />
+      <ReadingSessionTimer
+        client={client}
+        readingId={reading.id}
+        currentAttempt={currentAttempt}
+        onProgressChanged={load}
+      />
       <ol className="mt-8 grid gap-5">
         {reading.attempts.map((attempt, index) => (
           <li key={attempt.id}>

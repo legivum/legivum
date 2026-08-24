@@ -255,10 +255,29 @@ describe("reading", () => {
     const sessionId = "0198ba45-4b40-7d87-b299-5099e34e0a08";
     const startedAt = new Date(Date.now() - 10_000).toISOString();
     const endedAt = new Date().toISOString();
+    let progressBody: unknown;
     let listCalls = 0;
+    const sessionDetail = {
+      ...detail,
+      attempts: [
+        {
+          ...attempt,
+          latestProgress: {
+            id: "0198ba45-4b40-7d87-b299-5099e34e0a09",
+            ordinal: 1,
+            unit: "Page" as const,
+            value: 20,
+            occurredAt: "2026-08-17T12:30:00Z",
+            recordedAt: "2026-08-17T12:30:00Z",
+          },
+        },
+      ],
+    };
     apiWorker.use(
       authenticatedMe(),
-      http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json(sessionDetail),
+      ),
       http.get("/api/v1/reading-sessions", () => {
         listCalls += 1;
         return HttpResponse.json(
@@ -317,6 +336,13 @@ describe("reading", () => {
           revision: 2,
         }),
       ),
+      http.post(
+        "/api/v1/reading-attempts/:attemptId/progress",
+        async ({ request }) => {
+          progressBody = await request.clone().json();
+          return HttpResponse.json({ ...attempt, revision: 2 });
+        },
+      ),
     );
     await renderApplication(`/reading/${readingId}`);
 
@@ -331,10 +357,24 @@ describe("reading", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Stop session" }));
 
+    const endingPosition = await screen.findByLabelText("Ending position");
+    expect(endingPosition).toHaveValue(20);
+    await userEvent.clear(endingPosition);
+    await userEvent.type(endingPosition, "42");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save session progress" }),
+    );
+
     expect(
       await screen.findByRole("heading", { name: "Recent sessions" }),
     ).toBeVisible();
     expect(screen.getByText("00:00:10")).toBeVisible();
     expect(screen.getByText("Compared the opening argument")).toBeVisible();
+    expect(progressBody).toEqual({
+      expectedRevision: 1,
+      unit: "Page",
+      value: 42,
+      occurredAt: endedAt,
+    });
   });
 });
