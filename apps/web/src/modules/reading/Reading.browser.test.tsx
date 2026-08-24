@@ -447,16 +447,38 @@ describe("reading", () => {
       "aria-controls",
       "reading-detail-panel-reading",
     );
-    expect(screen.getByRole("tabpanel", { name: "Reading" })).toHaveAttribute(
+    expect(historyTab).toHaveAttribute(
+      "aria-controls",
+      "reading-detail-panel-history",
+    );
+    const readingPanel = document.getElementById(
+      "reading-detail-panel-reading",
+    );
+    const historyPanel = document.getElementById(
+      "reading-detail-panel-history",
+    );
+    expect(readingPanel).toHaveAttribute(
       "aria-labelledby",
       "reading-detail-tab-reading",
     );
+    expect(historyPanel).toHaveAttribute(
+      "aria-labelledby",
+      "reading-detail-tab-history",
+    );
+    expect(readingPanel).not.toHaveAttribute("hidden");
+    expect(historyPanel).toHaveAttribute("hidden");
+    expect(readingPanel).toBeVisible();
+    expect(historyPanel).not.toBeVisible();
 
     readingTab.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(historyTab).toHaveFocus();
     expect(historyTab).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "History" })).toBeVisible();
+    expect(readingPanel).toHaveAttribute("hidden");
+    expect(historyPanel).not.toHaveAttribute("hidden");
+    expect(readingPanel).not.toBeVisible();
+    expect(historyPanel).toBeVisible();
 
     await userEvent.keyboard("{Home}");
     expect(readingTab).toHaveFocus();

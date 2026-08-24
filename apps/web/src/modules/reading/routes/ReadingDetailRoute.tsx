@@ -152,85 +152,81 @@ function AuthenticatedReadingDetail({
           </button>
         ))}
       </div>
-      {activeTab === "reading" ? (
-        <div
-          id="reading-detail-panel-reading"
-          role="tabpanel"
-          aria-labelledby="reading-detail-tab-reading"
-          className="mt-7 grid gap-5"
-        >
-          {currentAttempt === null ? (
-            <article className="rounded-2xl border border-dashed border-line bg-paper/50 p-6">
-              <h2 className="font-display text-2xl font-semibold">
-                {t("reading.current.emptyTitle")}
-              </h2>
-              <p className="mt-2 text-sm text-muted">
-                {t("reading.current.emptyDescription")}
+      <div
+        id="reading-detail-panel-reading"
+        role="tabpanel"
+        aria-labelledby="reading-detail-tab-reading"
+        hidden={activeTab !== "reading"}
+        className="mt-7 grid gap-5"
+      >
+        {currentAttempt === null ? (
+          <article className="rounded-2xl border border-dashed border-line bg-paper/50 p-6">
+            <h2 className="font-display text-2xl font-semibold">
+              {t("reading.current.emptyTitle")}
+            </h2>
+            <p className="mt-2 text-sm text-muted">
+              {t("reading.current.emptyDescription")}
+            </p>
+          </article>
+        ) : (
+          <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
+            <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
+              {t("reading.progress.eyebrow")}
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-semibold">
+              {t("reading.progress.current")}
+            </h2>
+            {currentAttempt.latestProgress === null ? (
+              <p className="mt-3 text-sm text-muted">
+                {t("reading.detail.noProgress")}
               </p>
-            </article>
-          ) : (
-            <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
-              <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-                {t("reading.progress.eyebrow")}
+            ) : (
+              <p className="mt-3 text-xl font-semibold text-ink">
+                {t(
+                  `reading.units.value.${currentAttempt.latestProgress.unit}`,
+                  { value: currentAttempt.latestProgress.value },
+                )}
               </p>
-              <h2 className="mt-2 font-display text-2xl font-semibold">
-                {t("reading.progress.current")}
-              </h2>
-              {currentAttempt.latestProgress === null ? (
-                <p className="mt-3 text-sm text-muted">
-                  {t("reading.detail.noProgress")}
-                </p>
-              ) : (
-                <p className="mt-3 text-xl font-semibold text-ink">
-                  {t(
-                    `reading.units.value.${currentAttempt.latestProgress.unit}`,
-                    { value: currentAttempt.latestProgress.value },
-                  )}
-                </p>
-              )}
-              <div className="mt-5 border-t border-line pt-5">
-                <ReadingProgressForm
-                  client={client}
-                  attempt={currentAttempt}
-                  valueLabel={t("reading.progress.value")}
-                  submitLabel={t("reading.progress.save")}
-                  onChanged={load}
-                />
-              </div>
-              <ProgressHistory
+            )}
+            <div className="mt-5 border-t border-line pt-5">
+              <ReadingProgressForm
+                client={client}
                 attempt={currentAttempt}
-                locale={i18n.language}
+                valueLabel={t("reading.progress.value")}
+                submitLabel={t("reading.progress.save")}
+                onChanged={load}
               />
-            </article>
-          )}
-          <ReadingSessionTimer
+            </div>
+            <ProgressHistory attempt={currentAttempt} locale={i18n.language} />
+          </article>
+        )}
+        <ReadingSessionTimer
+          client={client}
+          readingId={reading.id}
+          currentAttempt={currentAttempt}
+          onProgressChanged={load}
+        />
+        {currentAttempt === null ? null : (
+          <ReadingLifecycleControls
             client={client}
-            readingId={reading.id}
-            currentAttempt={currentAttempt}
-            onProgressChanged={load}
-          />
-          {currentAttempt === null ? null : (
-            <ReadingLifecycleControls
-              client={client}
-              attempt={currentAttempt}
-              onChanged={load}
-            />
-          )}
-        </div>
-      ) : (
-        <div
-          id="reading-detail-panel-history"
-          role="tabpanel"
-          aria-labelledby="reading-detail-tab-history"
-        >
-          <ReadingHistoryPanel
-            client={client}
-            attempts={reading.attempts}
-            locale={i18n.language}
+            attempt={currentAttempt}
             onChanged={load}
           />
-        </div>
-      )}
+        )}
+      </div>
+      <div
+        id="reading-detail-panel-history"
+        role="tabpanel"
+        aria-labelledby="reading-detail-tab-history"
+        hidden={activeTab !== "history"}
+      >
+        <ReadingHistoryPanel
+          client={client}
+          attempts={reading.attempts}
+          locale={i18n.language}
+          onChanged={load}
+        />
+      </div>
       {reading.isHistoryTruncated ? (
         <p className="mt-5 text-sm text-muted">
           {t("reading.detail.truncated")}
