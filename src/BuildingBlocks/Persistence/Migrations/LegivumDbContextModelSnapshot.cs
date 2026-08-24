@@ -20,6 +20,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.4")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogEditionPromotion", b =>
@@ -346,6 +347,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasDatabaseName("ix_editions_owner_library_id")
                         .HasFilter("owner_library_id IS NOT NULL");
 
+                    b.HasIndex("SearchTitle")
+                        .HasDatabaseName("ix_editions_search_title_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchTitle"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchTitle"), new[] { "gin_trgm_ops" });
+
                     b.HasIndex("WorkId", "ScopeKey")
                         .HasDatabaseName("ix_editions_work_scope");
 
@@ -413,8 +420,21 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("scope_key");
 
+                    b.Property<string>("SearchCreditedAs")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("search_credited_as")
+                        .HasComputedColumnSql("lower(credited_as)", true);
+
                     b.HasKey("EditionId", "ContributorId", "Role")
                         .HasName("pk_edition_contributions");
+
+                    b.HasIndex("SearchCreditedAs")
+                        .HasDatabaseName("ix_edition_contributions_search_credited_as_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchCreditedAs"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchCreditedAs"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("ContributorId", "ScopeKey")
                         .HasDatabaseName("ix_edition_contributions_contributor_scope");
@@ -613,8 +633,21 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("scope_key");
 
+                    b.Property<string>("SearchCreditedAs")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("search_credited_as")
+                        .HasComputedColumnSql("lower(credited_as)", true);
+
                     b.HasKey("WorkId", "ContributorId", "Role")
                         .HasName("pk_work_contributions");
+
+                    b.HasIndex("SearchCreditedAs")
+                        .HasDatabaseName("ix_work_contributions_search_credited_as_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchCreditedAs"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchCreditedAs"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("ContributorId", "ScopeKey")
                         .HasDatabaseName("ix_work_contributions_contributor_scope");
@@ -661,6 +694,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("scope_key");
 
+                    b.Property<string>("SearchValue")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("search_value")
+                        .HasComputedColumnSql("lower(value)", true);
+
                     b.Property<string>("Value")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -673,6 +713,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_work_titles");
+
+                    b.HasIndex("SearchValue")
+                        .HasDatabaseName("ix_work_titles_search_value_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchValue"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchValue"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("WorkId")
                         .IsUnique()
@@ -1175,6 +1221,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.HasIndex("LibraryId", "CreatedAt", "Id")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_copies_library_created_id_desc");
+
+                    b.HasIndex("State", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_copies_state_created_id_desc");
 
                     b.ToTable("copies", "libraries", t =>
                         {

@@ -6,6 +6,7 @@ using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
+using Legivum.Modules.Libraries.Features.Search;
 using Legivum.Modules.Libraries.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,6 +37,7 @@ public static class ModuleRegistration
         services.AddSingleton<InvitationAcceptanceAbuseGuard>();
         services.AddScoped<LocationService>();
         services.AddScoped<CopyManagementService>();
+        services.AddScoped<AccessibleBookSearchService>();
         return services;
     }
 

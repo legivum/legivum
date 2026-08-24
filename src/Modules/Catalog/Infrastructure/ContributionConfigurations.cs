@@ -25,6 +25,10 @@ internal sealed class WorkContributionConfiguration : IEntityTypeConfiguration<W
             .HasDatabaseName("ix_work_contributions_work_scope");
         builder.HasIndex(value => new { value.ContributorId, value.ScopeKey })
             .HasDatabaseName("ix_work_contributions_contributor_scope");
+        builder.HasIndex("SearchCreditedAs")
+            .HasDatabaseName("ix_work_contributions_search_credited_as_trgm")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
     }
 
     private static void ConfigureProperties(EntityTypeBuilder<WorkContribution> builder)
@@ -34,6 +38,10 @@ internal sealed class WorkContributionConfiguration : IEntityTypeConfiguration<W
         builder.Property(value => value.ScopeKey).HasColumnName("scope_key");
         builder.Property(value => value.Role).HasColumnName("role").HasMaxLength(24).HasConversion<string>();
         builder.Property(value => value.CreditedAs).HasColumnName("credited_as").HasMaxLength(300);
+        builder.Property<string>("SearchCreditedAs")
+            .HasColumnName("search_credited_as")
+            .HasMaxLength(300)
+            .HasComputedColumnSql("lower(credited_as)", stored: true);
         builder.Property(value => value.Position).HasColumnName("position");
     }
 
@@ -64,6 +72,10 @@ internal sealed class EditionContributionConfiguration : IEntityTypeConfiguratio
         builder.Property(value => value.ScopeKey).HasColumnName("scope_key");
         builder.Property(value => value.Role).HasColumnName("role").HasMaxLength(24).HasConversion<string>();
         builder.Property(value => value.CreditedAs).HasColumnName("credited_as").HasMaxLength(300);
+        builder.Property<string>("SearchCreditedAs")
+            .HasColumnName("search_credited_as")
+            .HasMaxLength(300)
+            .HasComputedColumnSql("lower(credited_as)", stored: true);
         builder.Property(value => value.Position).HasColumnName("position");
         builder.HasOne<Edition>().WithMany()
             .HasForeignKey(value => new { value.EditionId, value.ScopeKey })
@@ -79,5 +91,9 @@ internal sealed class EditionContributionConfiguration : IEntityTypeConfiguratio
             .HasDatabaseName("ix_edition_contributions_edition_scope");
         builder.HasIndex(value => new { value.ContributorId, value.ScopeKey })
             .HasDatabaseName("ix_edition_contributions_contributor_scope");
+        builder.HasIndex("SearchCreditedAs")
+            .HasDatabaseName("ix_edition_contributions_search_credited_as_trgm")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
     }
 }

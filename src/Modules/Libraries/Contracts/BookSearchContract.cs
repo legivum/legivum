@@ -1,0 +1,27 @@
+namespace Legivum.Modules.Libraries.Contracts;
+
+public sealed record BookSearchItemResponse(
+    Guid CopyId,
+    Guid CatalogEntryId,
+    Guid EditionId,
+    Guid WorkId,
+    string Title,
+    string? Subtitle,
+    string? Isbn,
+    string Format,
+    string Medium,
+    string CopyState,
+    Guid LibraryId,
+    string LibraryName,
+    Guid? LocationId,
+    string? LocationName,
+    IReadOnlyList<string> Authors,
+    IReadOnlyList<string> Translators,
+    Guid? ReadingId,
+    string? ReadingStatus,
+    bool HasCompleted,
+    DateTimeOffset CreatedAt);
+
+public sealed record BookSearchResponse(
+    IReadOnlyList<BookSearchItemResponse> Items,
+    string? NextCursor);

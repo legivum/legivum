@@ -42,6 +42,12 @@ export function AppShell() {
               className="flex items-center gap-1.5 sm:gap-3"
               aria-label={t("navigation.utility")}
             >
+              <Link
+                className="inline-flex min-h-11 items-center rounded-full px-2 text-xs font-semibold text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3 sm:text-sm"
+                to="/search"
+              >
+                {t("navigation.search")}
+              </Link>
               <a
                 className="inline-flex min-h-11 items-center rounded-full px-2 text-xs font-semibold text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3 sm:text-sm"
                 href="#main-content"

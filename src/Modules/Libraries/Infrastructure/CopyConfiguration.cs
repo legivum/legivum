@@ -78,6 +78,9 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         builder.HasIndex(value => new { value.LibraryId, value.CreatedAt, value.Id })
             .IsDescending(false, true, true)
             .HasDatabaseName("ix_copies_library_created_id_desc");
+        builder.HasIndex(value => new { value.State, value.CreatedAt, value.Id })
+            .IsDescending(false, true, true)
+            .HasDatabaseName("ix_copies_state_created_id_desc");
         builder.HasIndex(value => new { value.LocationId, value.LibraryId })
             .HasDatabaseName("ix_copies_location_library");
         builder.HasIndex(value => value.ArchivedByAccountId)

@@ -10,6 +10,7 @@ internal sealed class CatalogModelConfiguration : ILegivumModelConfiguration
     public void Configure(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.ApplyConfiguration(new WorkConfiguration());
         modelBuilder.ApplyConfiguration(new WorkTitleConfiguration());
         modelBuilder.ApplyConfiguration(new ContributorConfiguration());

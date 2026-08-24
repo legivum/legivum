@@ -159,6 +159,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/search/books": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search accessible library books
+     * @description Searches copies in all libraries accessible to the current account, with bounded filters and cursor pagination.
+     */
+    get: operations["searchAccessibleBooks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/invitations": {
     parameters: {
       query?: never;
@@ -783,6 +803,40 @@ export interface components {
       translators: string[];
       /** @enum {string} */
       format: "Print" | "EBook" | "Audiobook";
+    };
+    BookSearchItemResponse: {
+      /** Format: uuid */
+      copyId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      /** Format: uuid */
+      editionId: string;
+      /** Format: uuid */
+      workId: string;
+      title: string;
+      subtitle: null | string;
+      isbn: null | string;
+      format: string;
+      medium: string;
+      copyState: string;
+      /** Format: uuid */
+      libraryId: string;
+      libraryName: string;
+      /** Format: uuid */
+      locationId: null | string;
+      locationName: null | string;
+      authors: string[];
+      translators: string[];
+      /** Format: uuid */
+      readingId: null | string;
+      readingStatus: null | string;
+      hasCompleted: boolean;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    BookSearchResponse: {
+      items: components["schemas"]["BookSearchItemResponse"][];
+      nextCursor: null | string;
     };
     CatalogProblemDetails: {
       type?: null | string;
@@ -1566,6 +1620,52 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  searchAccessibleBooks: {
+    parameters: {
+      query?: {
+        query?: string;
+        libraryId?: string;
+        locationId?: string;
+        state?: string;
+        readingStatus?: string;
+        limit?: number | string;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookSearchResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
         headers: {
           [name: string]: unknown;
         };

@@ -1,0 +1,185 @@
+using System.Text;
+using Legivum.Modules.Libraries.Features.Listing;
+
+namespace Legivum.Modules.Libraries.Features.Search;
+
+internal sealed record BookSearchQuery(
+    string Value,
+    string? Isbn,
+    Guid? LibraryId,
+    Guid? LocationId,
+    BookSearchCopyState State,
+    BookSearchReadingStatus? ReadingStatus,
+    int Limit,
+    BookSearchCursor? Cursor)
+{
+    internal const int DefaultLimit = 20;
+    internal const int MaximumLimit = 50;
+    internal const int MaximumQueryScalarCount = 100;
+
+    internal string Pattern => "%" + EscapeLike(Value.ToLowerInvariant()) + "%";
+
+    internal static bool TryCreate(
+        string? query,
+        Guid? libraryId,
+        Guid? locationId,
+        string? state,
+        string? readingStatus,
+        int? limit,
+        string? cursor,
+        out BookSearchQuery? result,
+        out BookSearchValidationError error)
+    {
+        result = null;
+        error = BookSearchValidationError.Query;
+        string value = query?.Trim() ?? string.Empty;
+        if (value.EnumerateRunes().Count() is < 2 or > MaximumQueryScalarCount ||
+            value.IndexOfAny('\r', '\n', '\0') >= 0)
+        {
+            return false;
+        }
+        if (libraryId == Guid.Empty || locationId == Guid.Empty)
+        {
+            error = BookSearchValidationError.Filter;
+            return false;
+        }
+
+        BookSearchCopyState copyState;
+        if (state is null || string.Equals(state, "Active", StringComparison.OrdinalIgnoreCase))
+        {
+            copyState = BookSearchCopyState.Active;
+        }
+        else if (string.Equals(state, "Archived", StringComparison.OrdinalIgnoreCase))
+        {
+            copyState = BookSearchCopyState.Archived;
+        }
+        else
+        {
+            error = BookSearchValidationError.Filter;
+            return false;
+        }
+
+        BookSearchReadingStatus? parsedReadingStatus = null;
+        if (readingStatus is not null)
+        {
+            if (!Enum.TryParse(
+                    readingStatus,
+                    ignoreCase: true,
+                    out BookSearchReadingStatus parsed) ||
+                !string.Equals(parsed.ToString(), readingStatus, StringComparison.OrdinalIgnoreCase))
+            {
+                error = BookSearchValidationError.Filter;
+                return false;
+            }
+            parsedReadingStatus = parsed;
+        }
+
+        int pageSize = limit ?? DefaultLimit;
+        if (pageSize is < 1 or > MaximumLimit)
+        {
+            error = BookSearchValidationError.Limit;
+            return false;
+        }
+
+        BookSearchCursor? position = null;
+        if (cursor is not null)
+        {
+            if (!DescendingCursorTokenCodec.TryDecode(
+                    cursor,
+                    out DateTimeOffset createdAt,
+                    out Guid copyId))
+            {
+                error = BookSearchValidationError.Cursor;
+                return false;
+            }
+            position = new BookSearchCursor(createdAt, copyId);
+        }
+
+        result = new BookSearchQuery(
+            value,
+            TryCanonicalizeIsbn(value),
+            libraryId,
+            locationId,
+            copyState,
+            parsedReadingStatus,
+            pageSize,
+            position);
+        return true;
+    }
+
+    private static string? TryCanonicalizeIsbn(string value)
+    {
+        string canonical = value.Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .ToUpperInvariant();
+        return canonical.Length switch
+        {
+            10 when IsValidIsbn10(canonical) => canonical,
+            13 when IsValidIsbn13(canonical) => canonical,
+            _ => null,
+        };
+    }
+
+    private static bool IsValidIsbn10(string value)
+    {
+        int total = 0;
+        for (int index = 0; index < 10; index++)
+        {
+            int digit = index == 9 && value[index] == 'X'
+                ? 10
+                : value[index] is >= '0' and <= '9' ? value[index] - '0' : -1;
+            if (digit < 0)
+            {
+                return false;
+            }
+            total += (10 - index) * digit;
+        }
+        return total % 11 == 0;
+    }
+
+    private static bool IsValidIsbn13(string value)
+    {
+        if ((!value.StartsWith("978", StringComparison.Ordinal) &&
+             !value.StartsWith("979", StringComparison.Ordinal)) ||
+            value.Any(character => character is < '0' or > '9'))
+        {
+            return false;
+        }
+        int total = 0;
+        for (int index = 0; index < 12; index++)
+        {
+            total += (value[index] - '0') * (index % 2 == 0 ? 1 : 3);
+        }
+        return (10 - total % 10) % 10 == value[12] - '0';
+    }
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+}
+
+internal readonly record struct BookSearchCursor(DateTimeOffset CreatedAt, Guid CopyId);
+
+internal enum BookSearchCopyState
+{
+    Active,
+    Archived,
+}
+
+internal enum BookSearchReadingStatus
+{
+    NotStarted,
+    Reading,
+    Paused,
+    Completed,
+    Abandoned,
+}
+
+internal enum BookSearchValidationError
+{
+    Query,
+    Filter,
+    Limit,
+    Cursor,
+}
