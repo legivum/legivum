@@ -67,6 +67,10 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        MapAttemptMutation<CorrectReadingHistoryRequest>(endpoints, "/api/v1/reading-attempts/{attemptId:guid}/history", "correctReadingHistory", "Correct reading history", CorrectHistoryAsync);
+        MapAttemptMutation<ReadingAttemptRevisionRequest>(endpoints, "/api/v1/reading-attempts/{attemptId:guid}/reopen", "reopenReadingAttempt", "Reopen reading history", ReopenAsync);
+        MapAttemptMutation<ReadingAttemptRevisionRequest>(endpoints, "/api/v1/reading-attempts/{attemptId:guid}/trash", "trashReadingAttempt", "Move reading history to trash", MoveToTrashAsync);
+        MapAttemptMutation<ReadingAttemptRevisionRequest>(endpoints, "/api/v1/reading-attempts/{attemptId:guid}/restore", "restoreReadingAttempt", "Restore reading history", RestoreAsync);
         endpoints.MapPost("/api/v1/reading-sessions", StartReadingSessionAsync)
             .WithName("startReadingSession")
             .WithSummary("Start the personal reading timer")
@@ -96,6 +100,24 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         return endpoints;
+    }
+
+    private static void MapAttemptMutation<TRequest>(
+        IEndpointRouteBuilder endpoints,
+        string pattern,
+        string name,
+        string summary,
+        Func<Guid, TRequest, HttpContext, IAntiforgery, IAuthenticatedRequestActorAccessor, ReadingService, CancellationToken, Task<IResult>> handler)
+    {
+        endpoints.MapPost(pattern, handler)
+            .WithName(name)
+            .WithSummary(summary)
+            .WithTags("Reading")
+            .Produces<ReadingAttemptResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
     }
 
     private static async Task<IResult> StartReadingAsync(
@@ -248,6 +270,71 @@ public static class ReadingEndpointRouteBuilderExtensions
             attemptId,
             request,
             cancellationToken));
+    }
+
+    private static Task<IResult> CorrectHistoryAsync(
+        Guid attemptId,
+        CorrectReadingHistoryRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingService service,
+        CancellationToken cancellationToken) =>
+        RunAttemptMutationAsync(context, antiforgery, actorAccessor,
+            accountId => service.CorrectHistoryAsync(accountId, attemptId, request, cancellationToken),
+            cancellationToken);
+
+    private static Task<IResult> ReopenAsync(
+        Guid attemptId,
+        ReadingAttemptRevisionRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingService service,
+        CancellationToken cancellationToken) =>
+        RunAttemptMutationAsync(context, antiforgery, actorAccessor,
+            accountId => service.ReopenAsync(accountId, attemptId, request, cancellationToken),
+            cancellationToken);
+
+    private static Task<IResult> MoveToTrashAsync(
+        Guid attemptId,
+        ReadingAttemptRevisionRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingService service,
+        CancellationToken cancellationToken) =>
+        RunAttemptMutationAsync(context, antiforgery, actorAccessor,
+            accountId => service.MoveToTrashAsync(accountId, attemptId, request, cancellationToken),
+            cancellationToken);
+
+    private static Task<IResult> RestoreAsync(
+        Guid attemptId,
+        ReadingAttemptRevisionRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingService service,
+        CancellationToken cancellationToken) =>
+        RunAttemptMutationAsync(context, antiforgery, actorAccessor,
+            accountId => service.RestoreAsync(accountId, attemptId, request, cancellationToken),
+            cancellationToken);
+
+    private static async Task<IResult> RunAttemptMutationAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        Func<Guid, Task<ReadingResult>> mutation,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        return actor is null
+            ? AuthenticationOrCsrfProblem(context)
+            : MapMutation(await mutation(actor.AccountId));
     }
 
     private static async Task<IResult> StartReadingSessionAsync(

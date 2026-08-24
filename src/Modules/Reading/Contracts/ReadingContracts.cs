@@ -13,6 +13,14 @@ public sealed record ChangeReadingStatusRequest(
     string Status,
     DateOnly? FinishedOn = null);
 
+public sealed record CorrectReadingHistoryRequest(
+    long ExpectedRevision,
+    string Status,
+    DateOnly? StartedOn,
+    DateOnly? FinishedOn);
+
+public sealed record ReadingAttemptRevisionRequest(long ExpectedRevision);
+
 public sealed record AppendReadingProgressRequest(
     long ExpectedRevision,
     string Unit,
@@ -34,6 +42,7 @@ public sealed record ReadingAttemptResponse(
     string Status,
     DateOnly? StartedOn,
     DateOnly? FinishedOn,
+    DateTimeOffset? TrashedAt,
     long Revision,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,

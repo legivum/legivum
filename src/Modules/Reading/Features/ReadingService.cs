@@ -40,8 +40,9 @@ internal sealed class ReadingService(
 
         ReadingRecord? reading = await database.Set<ReadingRecord>()
             .Include(candidate => candidate.Attempts.Where(attempt =>
-                attempt.Status == ReadingAttemptStatus.Reading ||
-                attempt.Status == ReadingAttemptStatus.Paused))
+                attempt.TrashedAt == null &&
+                (attempt.Status == ReadingAttemptStatus.Reading ||
+                 attempt.Status == ReadingAttemptStatus.Paused)))
             .SingleOrDefaultAsync(candidate =>
                 candidate.AccountId == accountId &&
                 candidate.WorkId == target.WorkId,
@@ -150,6 +151,7 @@ internal sealed class ReadingService(
             .AsNoTracking()
             .Where(attempt =>
                 readingIds.Contains(attempt.ReadingId) &&
+                attempt.TrashedAt == null &&
                 (attempt.Status == ReadingAttemptStatus.Reading ||
                  attempt.Status == ReadingAttemptStatus.Paused))
             .Select(attempt => ReadingAttemptRow.From(attempt))
@@ -200,11 +202,13 @@ internal sealed class ReadingService(
                 reading.Id,
                 reading.Attempts
                     .Where(attempt =>
-                        attempt.Status == ReadingAttemptStatus.Reading ||
-                        attempt.Status == ReadingAttemptStatus.Paused)
+                        attempt.TrashedAt == null &&
+                        (attempt.Status == ReadingAttemptStatus.Reading ||
+                         attempt.Status == ReadingAttemptStatus.Paused))
                     .Select(attempt => attempt.Status.ToString())
                     .SingleOrDefault(),
                 reading.Attempts.Any(attempt =>
+                    attempt.TrashedAt == null &&
                     attempt.Status == ReadingAttemptStatus.Completed)))
             .ToListAsync(cancellationToken);
         return ReadingResult.StatesListed(new ReadingStateListResponse(states));
@@ -273,6 +277,128 @@ internal sealed class ReadingService(
         return ReadingResult.Updated(response);
     }
 
+    internal Task<ReadingResult> CorrectHistoryAsync(
+        Guid accountId,
+        Guid attemptId,
+        CorrectReadingHistoryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.FinishedOn is not DateOnly finishedOn ||
+            !TryParseStatus(request.Status, out ReadingAttemptStatus status))
+        {
+            return Task.FromResult(ReadingResult.Invalid);
+        }
+        return MutateAttemptAsync(
+            accountId,
+            attemptId,
+            request.ExpectedRevision,
+            (attempt, now) => attempt.CorrectHistory(status, request.StartedOn, finishedOn, now),
+            cancellationToken);
+    }
+
+    internal Task<ReadingResult> ReopenAsync(
+        Guid accountId,
+        Guid attemptId,
+        ReadingAttemptRevisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return MutateAttemptAsync(
+            accountId,
+            attemptId,
+            request.ExpectedRevision,
+            static (attempt, now) => attempt.Reopen(now),
+            cancellationToken);
+    }
+
+    internal Task<ReadingResult> MoveToTrashAsync(
+        Guid accountId,
+        Guid attemptId,
+        ReadingAttemptRevisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return MutateAttemptAsync(
+            accountId,
+            attemptId,
+            request.ExpectedRevision,
+            static (attempt, now) => attempt.MoveToTrash(now),
+            cancellationToken);
+    }
+
+    internal Task<ReadingResult> RestoreAsync(
+        Guid accountId,
+        Guid attemptId,
+        ReadingAttemptRevisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return MutateAttemptAsync(
+            accountId,
+            attemptId,
+            request.ExpectedRevision,
+            static (attempt, now) => attempt.Restore(now),
+            cancellationToken);
+    }
+
+    private async Task<ReadingResult> MutateAttemptAsync(
+        Guid accountId,
+        Guid attemptId,
+        long expectedRevision,
+        Action<ReadingAttempt, DateTimeOffset> mutation,
+        CancellationToken cancellationToken)
+    {
+        if (expectedRevision < 1)
+        {
+            return ReadingResult.Invalid;
+        }
+        OwnedAttempt? owned = await FindOwnedAttemptAsync(accountId, attemptId, cancellationToken);
+        if (owned is null)
+        {
+            return ReadingResult.NotFound;
+        }
+        if (owned.Attempt.Revision != expectedRevision)
+        {
+            return ReadingResult.RevisionConflict;
+        }
+
+        try
+        {
+            DateTimeOffset now = timeProvider.GetUtcNow();
+            mutation(owned.Attempt, now);
+            owned.Reading.RecordActivity(now);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.Invalid;
+        }
+        catch (InvalidOperationException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.StateConflict;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.RevisionConflict;
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.StateConflict;
+        }
+
+        ReadingAttemptResponse response = await ReadOwnedAttemptAsync(
+            accountId,
+            attemptId,
+            cancellationToken)
+            ?? throw new InvalidOperationException("The updated reading attempt could not be read.");
+        return ReadingResult.Updated(response);
+    }
+
     internal async Task<ReadingResult> AppendProgressAsync(
         Guid accountId,
         Guid attemptId,
@@ -311,6 +437,11 @@ internal sealed class ReadingService(
         {
             database.ChangeTracker.Clear();
             return ReadingResult.Invalid;
+        }
+        catch (InvalidOperationException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingResult.StateConflict;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -563,6 +694,7 @@ internal sealed class ReadingService(
             attempt.Status,
             attempt.StartedOn,
             attempt.FinishedOn,
+            attempt.TrashedAt,
             attempt.Revision,
             attempt.CreatedAt,
             attempt.UpdatedAt,
@@ -600,6 +732,7 @@ internal sealed class ReadingService(
         string Status,
         DateOnly? StartedOn,
         DateOnly? FinishedOn,
+        DateTimeOffset? TrashedAt,
         long Revision,
         DateTimeOffset CreatedAt,
         DateTimeOffset UpdatedAt)
@@ -613,6 +746,7 @@ internal sealed class ReadingService(
                 attempt.Status.ToString(),
                 attempt.StartedOn,
                 attempt.FinishedOn,
+                attempt.TrashedAt,
                 attempt.Revision,
                 attempt.CreatedAt,
                 attempt.UpdatedAt);
