@@ -18,6 +18,7 @@ public static class CSharpArchitecturePolicy
         new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.IdentityAccess.Domain.Account", ["ArchivedByAccountId"], [], "fk_copies_accounts_archived_by_account_id"),
         new("Legivum.Modules.Libraries.Domain.Location", "Legivum.Modules.IdentityAccess.Domain.Account", ["CreatedByAccountId"], [], "fk_locations_accounts_created_by_account_id"),
         new("Legivum.Modules.Libraries.Domain.CopyLocationHistory", "Legivum.Modules.IdentityAccess.Domain.Account", ["MovedByAccountId"], [], "fk_copy_location_history_accounts_moved_by_account_id"),
+        new("Legivum.Modules.Libraries.Domain.LibraryInvitation", "Legivum.Modules.IdentityAccess.Domain.Account", ["IssuerAccountId"], [], "fk_library_invitations_accounts_issuer_account_id"),
         new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId"], ["Id", "LibraryId"], "fk_copies_library_editions_catalog_entry_library"),
         new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId", "CatalogFormat"], ["Id", "LibraryId", "EditionFormat"], "fk_copies_library_editions_catalog_entry_library_format"),
     ];

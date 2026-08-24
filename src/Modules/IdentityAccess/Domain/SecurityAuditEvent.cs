@@ -137,6 +137,38 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: "Owner");
     }
 
+    internal static SecurityAuditEvent LibraryInvitationChanged(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        Guid invitationId,
+        string role,
+        string reason,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Invitation audit metadata is invalid.");
+        if (libraryId == Guid.Empty ||
+            invitationId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer") ||
+            reason is not ("InvitationCreated" or "InvitationRevoked"))
+        {
+            throw new ArgumentException("Invitation audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryInvitationChanged",
+            "Succeeded",
+            reason,
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "LibraryInvitation",
+            resourceId: invitationId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
     internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
         Create(
             "SecurityAuditRetentionCleanup",

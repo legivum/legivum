@@ -165,6 +165,72 @@ public sealed class ApiContractIntegrationTests(
                 parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 44 &&
                 parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 44);
 
+        JsonElement invitationPath = paths.GetProperty(
+            "/api/v1/libraries/{libraryId}/invitations");
+        JsonElement createInvitation = invitationPath.GetProperty("post");
+        AssertCookieSecurity(createInvitation);
+        JsonElement[] invitationHeaders = createInvitation
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .Where(parameter => parameter.GetProperty("in").GetString() == "header")
+            .ToArray();
+        Assert.Contains(
+            invitationHeaders,
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                IsRequired(parameter));
+        Assert.Contains(
+            invitationHeaders,
+            parameter => parameter.GetProperty("name").GetString() == "Idempotency-Key" &&
+                IsRequired(parameter) &&
+                parameter.GetProperty("schema").GetProperty("format").GetString() == "uuid");
+        AssertCookieSecurity(invitationPath.GetProperty("get"));
+        JsonElement[] invitationListParameters = invitationPath
+            .GetProperty("get")
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .Where(parameter => parameter.GetProperty("in").GetString() == "query")
+            .ToArray();
+        Assert.Contains(
+            invitationListParameters,
+            parameter => parameter.GetProperty("name").GetString() == "limit" &&
+                parameter.GetProperty("schema").GetProperty("minimum").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maximum").GetInt32() == 50);
+        Assert.Contains(
+            invitationListParameters,
+            parameter => parameter.GetProperty("name").GetString() == "cursor" &&
+                parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 512);
+        JsonElement revokeInvitation = paths
+            .GetProperty(
+                "/api/v1/libraries/{libraryId}/invitations/{invitationId}/revoke")
+            .GetProperty("post");
+        AssertCookieSecurity(revokeInvitation);
+        Assert.Contains(
+            revokeInvitation.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                IsRequired(parameter));
+
+        JsonElement createInvitationRequest = schemas.GetProperty(
+            "CreateLibraryInvitationRequest");
+        AssertStringEnum(
+            createInvitationRequest,
+            "role",
+            "Admin",
+            "Editor",
+            "Viewer");
+        AssertStringBounds(
+            schemas,
+            "CreateLibraryInvitationResponse",
+            "credential",
+            46,
+            46);
+        Assert.Equal(
+            1,
+            schemas.GetProperty("RevokeLibraryInvitationRequest")
+                .GetProperty("properties")
+                .GetProperty("expectedRevision")
+                .GetProperty("minimum")
+                .GetInt32());
+
         JsonElement bookPath = paths.GetProperty(
             "/api/v1/libraries/{libraryId}/books");
         JsonElement addBook = bookPath.GetProperty("post");

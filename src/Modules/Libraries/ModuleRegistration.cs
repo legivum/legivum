@@ -3,6 +3,7 @@ using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
+using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
 using Legivum.Modules.Libraries.Infrastructure;
@@ -29,6 +30,7 @@ public static class ModuleRegistration
         services.AddScoped<LibraryBookMetadataService>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ListLibrariesService>();
+        services.AddScoped<LibraryInvitationManagementService>();
         services.AddScoped<LocationService>();
         services.AddScoped<CopyManagementService>();
         return services;

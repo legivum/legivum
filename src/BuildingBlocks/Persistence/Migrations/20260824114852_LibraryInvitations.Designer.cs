@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Legivum.BuildingBlocks.Persistence.Migrations
 {
     [DbContext(typeof(LegivumDbContext))]
-    [Migration("20260824111845_LibraryInvitations")]
+    [Migration("20260824114852_LibraryInvitations")]
     partial class LibraryInvitations
     {
         /// <inheritdoc />
@@ -978,7 +978,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_security_audit_events_correlation_id", "correlation_id ~ '^[0-9a-f]{32}$'");
 
-                            t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary = 'Owner')");
+                            t.HasCheckConstraint("ck_security_audit_events_library_invitation_target", "event <> 'LibraryInvitationChanged' OR (resource_type IS NOT NULL AND resource_type = 'LibraryInvitation' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
+
+                            t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary IN ('Owner', 'Admin', 'Editor', 'Viewer'))");
 
                             t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary <> '')");
 

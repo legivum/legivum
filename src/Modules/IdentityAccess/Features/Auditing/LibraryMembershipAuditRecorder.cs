@@ -19,4 +19,46 @@ internal sealed class LibraryMembershipAuditRecorder(
             libraryId,
             timeProvider.GetUtcNow()));
     }
+
+    public void RecordInvitationCreated(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role) =>
+        RecordInvitationChanged(
+            actor,
+            libraryId,
+            invitationId,
+            role,
+            "InvitationCreated");
+
+    public void RecordInvitationRevoked(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role) =>
+        RecordInvitationChanged(
+            actor,
+            libraryId,
+            invitationId,
+            role,
+            "InvitationRevoked");
+
+    private void RecordInvitationChanged(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role,
+        string reason)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        database.Add(SecurityAuditEvent.LibraryInvitationChanged(
+            actor.AccountId,
+            actor.SessionId,
+            libraryId,
+            invitationId,
+            role,
+            reason,
+            timeProvider.GetUtcNow()));
+    }
 }

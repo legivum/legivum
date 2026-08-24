@@ -11,6 +11,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_security_audit_events_library_membership_target",
+                schema: "identity",
+                table: "security_audit_events");
+
             migrationBuilder.CreateTable(
                 name: "library_invitations",
                 schema: "libraries",
@@ -55,6 +60,18 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_security_audit_events_library_invitation_target",
+                schema: "identity",
+                table: "security_audit_events",
+                sql: "event <> 'LibraryInvitationChanged' OR (resource_type IS NOT NULL AND resource_type = 'LibraryInvitation' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_security_audit_events_library_membership_target",
+                schema: "identity",
+                table: "security_audit_events",
+                sql: "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary IN ('Owner', 'Admin', 'Editor', 'Viewer'))");
+
             migrationBuilder.CreateIndex(
                 name: "ix_library_invitations_issuer_account_id",
                 schema: "libraries",
@@ -90,6 +107,22 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "library_invitations",
                 schema: "libraries");
+
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_security_audit_events_library_invitation_target",
+                schema: "identity",
+                table: "security_audit_events");
+
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_security_audit_events_library_membership_target",
+                schema: "identity",
+                table: "security_audit_events");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_security_audit_events_library_membership_target",
+                schema: "identity",
+                table: "security_audit_events",
+                sql: "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary = 'Owner')");
         }
     }
 }

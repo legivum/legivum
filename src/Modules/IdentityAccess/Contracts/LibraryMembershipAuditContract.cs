@@ -5,4 +5,16 @@ public interface ILibraryMembershipAuditRecorder
     void RecordCreatorOwnerAssigned(
         AuthenticatedRequestActor actor,
         Guid libraryId);
+
+    void RecordInvitationCreated(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role);
+
+    void RecordInvitationRevoked(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid invitationId,
+        string role);
 }
