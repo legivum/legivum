@@ -95,6 +95,51 @@ public sealed class SessionAndCredentialTests
     }
 
     [Fact]
+    public void InvitedAccountAudit_CapturesTypedTargetWithoutUserContent()
+    {
+        Guid accountId = Guid.CreateVersion7();
+        Guid libraryId = Guid.CreateVersion7();
+        Guid invitationId = Guid.CreateVersion7();
+        DateTimeOffset occurredAt = new(2026, 8, 24, 12, 0, 0, TimeSpan.Zero);
+
+        SecurityAuditEvent auditEvent = SecurityAuditEvent.InvitedAccountCreated(
+            accountId,
+            libraryId,
+            invitationId,
+            "Viewer",
+            occurredAt);
+
+        Assert.Equal("InvitedAccountCreated", auditEvent.Event);
+        Assert.Equal("InvitationAccepted", auditEvent.Reason);
+        Assert.Null(auditEvent.ActorAccountId);
+        Assert.Null(auditEvent.SessionId);
+        Assert.Equal("Account", auditEvent.ResourceType);
+        Assert.Equal(accountId, auditEvent.ResourceId);
+        Assert.Equal(libraryId, auditEvent.LibraryId);
+        Assert.Equal("Viewer", auditEvent.AuthorizationSummary);
+        Assert.Null(auditEvent.AnonymousSubjectDigest);
+    }
+
+    [Fact]
+    public void InvitationRateLimitAudit_CapturesOnlyPseudonymousDigest()
+    {
+        byte[] digest = SHA256.HashData("invitation-subject"u8);
+        DateTimeOffset occurredAt = new(2026, 8, 24, 12, 0, 0, TimeSpan.Zero);
+
+        SecurityAuditEvent auditEvent = SecurityAuditEvent.InvitationRateLimited(
+            digest,
+            occurredAt);
+
+        Assert.Equal("LibraryInvitationAbuse", auditEvent.Event);
+        Assert.Equal("Denied", auditEvent.Outcome);
+        Assert.Equal("RateLimited", auditEvent.Reason);
+        Assert.Equal(digest, auditEvent.AnonymousSubjectDigest);
+        Assert.Null(auditEvent.ActorAccountId);
+        Assert.Null(auditEvent.ResourceType);
+        Assert.Null(auditEvent.LibraryId);
+    }
+
+    [Fact]
     public void WebSession_TouchAndRevoke_EnforceLifecycle()
     {
         DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);

@@ -32,6 +32,8 @@ public static class ModuleRegistration
         services.AddScoped<ListLibrariesService>();
         services.AddScoped<LibraryInvitationManagementService>();
         services.AddScoped<LibraryInvitationAcceptanceService>();
+        services.AddScoped<InvitationRequestOriginPolicy>();
+        services.AddSingleton<InvitationAcceptanceAbuseGuard>();
         services.AddScoped<LocationService>();
         services.AddScoped<CopyManagementService>();
         return services;

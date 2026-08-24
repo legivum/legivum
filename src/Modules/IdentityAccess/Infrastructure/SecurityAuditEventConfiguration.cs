@@ -33,6 +33,12 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
                 "resource_id IS NOT NULL AND library_id IS NOT NULL AND " +
                 "authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
             table.HasCheckConstraint(
+                "ck_security_audit_events_invited_account_target",
+                "event <> 'InvitedAccountCreated' OR " +
+                "(resource_type IS NOT NULL AND resource_type = 'Account' AND " +
+                "resource_id IS NOT NULL AND library_id IS NOT NULL AND " +
+                "authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
+            table.HasCheckConstraint(
                 "ck_security_audit_events_retention_class",
                 "retention_class IN ('critical_security_admin', 'standard_account_library', 'pseudonymous_abuse')");
             table.HasCheckConstraint(

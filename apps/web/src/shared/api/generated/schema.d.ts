@@ -200,6 +200,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/invitations/inspect": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Inspect a library invitation
+     * @description Returns bounded public metadata for a valid pending invitation.
+     */
+    post: operations["inspectLibraryInvitation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/invitations/accept": {
     parameters: {
       query?: never;
@@ -214,6 +234,26 @@ export interface paths {
      * @description Atomically consumes a valid invitation for the authenticated account.
      */
     post: operations["acceptLibraryInvitation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invitations/accept-new": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create an account from a library invitation
+     * @description Atomically creates a non-administrator account, session and invited membership.
+     */
+    post: operations["acceptNewAccountLibraryInvitation"];
     delete?: never;
     options?: never;
     head?: never;
@@ -594,6 +634,22 @@ export interface components {
       /** Format: date-time */
       joinedAt: string;
     };
+    AcceptNewLibraryInvitationRequest: {
+      credential: string;
+      username: string;
+      password: string;
+    };
+    AcceptNewLibraryInvitationResponse: {
+      /** Format: uuid */
+      accountId: string;
+      username: string;
+      isInstanceAdmin: boolean;
+      /** Format: uuid */
+      libraryId: string;
+      /** @enum {string} */
+      role: "Admin" | "Editor" | "Viewer";
+      csrfToken: string;
+    };
     AddBookRequest: {
       title: string;
       /** @enum {string} */
@@ -860,6 +916,17 @@ export interface components {
       instance?: null | string;
       code: string;
       traceId: string;
+    };
+    InspectLibraryInvitationRequest: {
+      credential: string;
+    };
+    InspectLibraryInvitationResponse: {
+      libraryName: string;
+      /** @enum {string} */
+      role: "Admin" | "Editor" | "Viewer";
+      /** Format: date-time */
+      expiresAt: string;
+      allowsAccountCreation: boolean;
     };
     LibrariesProblemDetails: {
       type?: null | string;
@@ -1720,6 +1787,57 @@ export interface operations {
       };
     };
   };
+  inspectLibraryInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InspectLibraryInvitationRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InspectLibraryInvitationResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
   acceptLibraryInvitation: {
     parameters: {
       query?: never;
@@ -1765,6 +1883,84 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  acceptNewAccountLibraryInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AcceptNewLibraryInvitationRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AcceptNewLibraryInvitationResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
         headers: {
           [name: string]: unknown;
         };

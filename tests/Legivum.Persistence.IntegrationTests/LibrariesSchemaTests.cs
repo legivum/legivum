@@ -243,6 +243,25 @@ public sealed class LibrariesSchemaTests
             ("id", Guid.CreateVersion7()),
             ("invitation_id", invitationId),
             ("library_id", libraryId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_security_audit_events_invited_account_target",
+            """
+            INSERT INTO identity.security_audit_events
+                (id, event, outcome, reason, resource_type, resource_id,
+                 library_id, authorization_summary, retention_class,
+                 retention_policy_version, occurred_at, expires_at,
+                 legal_or_incident_hold, correlation_id)
+            VALUES
+                (@id, 'InvitedAccountCreated', 'Succeeded',
+                 'InvitationAccepted', 'Library', @account_id,
+                 @library_id, 'Owner', 'standard_account_library', 1,
+                 NOW(), NOW() + INTERVAL '365 days', FALSE, md5('bad-invited-account'));
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("account_id", ownerAccountId),
+            ("library_id", libraryId));
 
         (int Successes, int UniqueViolations) race = await InsertCreationRequestRaceAsync(
             connectionString,

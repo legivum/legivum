@@ -250,6 +250,35 @@ public sealed class ApiContractIntegrationTests(
             "Admin",
             "Editor",
             "Viewer");
+        JsonElement inspectInvitation = paths
+            .GetProperty("/api/v1/invitations/inspect")
+            .GetProperty("post");
+        Assert.False(inspectInvitation.TryGetProperty("security", out _));
+        AssertStringBounds(
+            schemas,
+            "InspectLibraryInvitationRequest",
+            "credential",
+            46,
+            46);
+        AssertStringEnum(
+            schemas.GetProperty("InspectLibraryInvitationResponse"),
+            "role",
+            "Admin",
+            "Editor",
+            "Viewer");
+        JsonElement acceptNew = paths
+            .GetProperty("/api/v1/invitations/accept-new")
+            .GetProperty("post");
+        Assert.False(acceptNew.TryGetProperty("security", out _));
+        AssertStringBounds(schemas, "AcceptNewLibraryInvitationRequest", "credential", 46, 46);
+        AssertStringBounds(schemas, "AcceptNewLibraryInvitationRequest", "username", 3, 64);
+        AssertStringBounds(schemas, "AcceptNewLibraryInvitationRequest", "password", 12, 128);
+        AssertStringEnum(
+            schemas.GetProperty("AcceptNewLibraryInvitationResponse"),
+            "role",
+            "Admin",
+            "Editor",
+            "Viewer");
 
         JsonElement bookPath = paths.GetProperty(
             "/api/v1/libraries/{libraryId}/books");

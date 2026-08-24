@@ -61,6 +61,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 });
 
             migrationBuilder.AddCheckConstraint(
+                name: "ck_security_audit_events_invited_account_target",
+                schema: "identity",
+                table: "security_audit_events",
+                sql: "event <> 'InvitedAccountCreated' OR (resource_type IS NOT NULL AND resource_type = 'Account' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
+
+            migrationBuilder.AddCheckConstraint(
                 name: "ck_security_audit_events_library_invitation_target",
                 schema: "identity",
                 table: "security_audit_events",
@@ -107,6 +113,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "library_invitations",
                 schema: "libraries");
+
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_security_audit_events_invited_account_target",
+                schema: "identity",
+                table: "security_audit_events");
 
             migrationBuilder.DropCheckConstraint(
                 name: "ck_security_audit_events_library_invitation_target",

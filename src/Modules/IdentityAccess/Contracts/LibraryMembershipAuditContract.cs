@@ -23,4 +23,8 @@ public interface ILibraryMembershipAuditRecorder
         Guid libraryId,
         Guid invitationId,
         string role);
+
+    Task TryRecordInvitationRateLimitedAsync(
+        ReadOnlyMemory<byte> anonymousSubjectDigest,
+        CancellationToken cancellationToken);
 }

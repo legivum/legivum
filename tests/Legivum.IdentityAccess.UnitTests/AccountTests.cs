@@ -48,4 +48,19 @@ public sealed class AccountTests
         Assert.Throws<ArgumentException>(() =>
             Account.CreateAdministrator("Arda", now));
     }
+
+    [Fact]
+    public void CreateMember_WithValidUsername_CreatesActiveNonAdministrator()
+    {
+        var now = new DateTimeOffset(2026, 8, 24, 12, 0, 0, TimeSpan.Zero);
+
+        Account account = Account.CreateMember("  InvitedReader  ", now);
+
+        Assert.Equal("InvitedReader", account.Username);
+        Assert.Equal("INVITEDREADER", account.NormalizedUsername);
+        Assert.Equal(AccountStatus.Active, account.Status);
+        Assert.False(account.IsInstanceAdmin);
+        Assert.Equal(now, account.CreatedAt);
+        Assert.Equal(now, account.UpdatedAt);
+    }
 }

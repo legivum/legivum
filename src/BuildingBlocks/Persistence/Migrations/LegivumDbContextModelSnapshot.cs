@@ -975,6 +975,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_security_audit_events_correlation_id", "correlation_id ~ '^[0-9a-f]{32}$'");
 
+                            t.HasCheckConstraint("ck_security_audit_events_invited_account_target", "event <> 'InvitedAccountCreated' OR (resource_type IS NOT NULL AND resource_type = 'Account' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
+
                             t.HasCheckConstraint("ck_security_audit_events_library_invitation_target", "event <> 'LibraryInvitationChanged' OR (resource_type IS NOT NULL AND resource_type = 'LibraryInvitation' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
 
                             t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary IN ('Owner', 'Admin', 'Editor', 'Viewer'))");

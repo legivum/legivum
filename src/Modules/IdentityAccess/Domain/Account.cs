@@ -14,13 +14,14 @@ internal sealed class Account
     private Account(
         string username,
         string normalizedUsername,
+        bool isInstanceAdmin,
         DateTimeOffset now)
     {
         Id = Guid.CreateVersion7();
         Username = username;
         NormalizedUsername = normalizedUsername;
         Status = AccountStatus.Active;
-        IsInstanceAdmin = true;
+        IsInstanceAdmin = isInstanceAdmin;
         SecurityStamp = Guid.NewGuid();
         CreatedAt = now;
         UpdatedAt = now;
@@ -58,7 +59,25 @@ internal sealed class Account
                 nameof(username));
         }
 
-        return new Account(display, normalized, now);
+        return new Account(display, normalized, isInstanceAdmin: true, now);
+    }
+
+    internal static Account CreateMember(
+        string username,
+        DateTimeOffset now)
+    {
+        if (now.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Timestamp must use UTC.", nameof(now));
+        }
+        if (!TryNormalizeUsername(username, out string display, out string normalized))
+        {
+            throw new ArgumentException(
+                $"Username must contain between {MinimumUsernameLength} and {MaximumUsernameLength} characters.",
+                nameof(username));
+        }
+
+        return new Account(display, normalized, isInstanceAdmin: false, now);
     }
 
     internal static bool TryNormalizeUsername(

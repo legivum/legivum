@@ -197,6 +197,51 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: role);
     }
 
+    internal static SecurityAuditEvent InvitedAccountCreated(
+        Guid accountId,
+        Guid libraryId,
+        Guid invitationId,
+        string role,
+        DateTimeOffset occurredAt)
+    {
+        if (accountId == Guid.Empty || libraryId == Guid.Empty || invitationId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer") ||
+            occurredAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Invited account audit metadata is invalid.");
+        }
+
+        return Create(
+            "InvitedAccountCreated",
+            "Succeeded",
+            "InvitationAccepted",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            resourceType: "Account",
+            resourceId: accountId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
+    internal static SecurityAuditEvent InvitationRateLimited(
+        byte[] anonymousSubjectDigest,
+        DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(anonymousSubjectDigest);
+        if (anonymousSubjectDigest.Length != 32 || occurredAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Invitation abuse audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryInvitationAbuse",
+            "Denied",
+            "RateLimited",
+            AuditRetentionClass.PseudonymousAbuse,
+            occurredAt,
+            anonymousSubjectDigest: anonymousSubjectDigest);
+    }
+
     internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
         Create(
             "SecurityAuditRetentionCleanup",

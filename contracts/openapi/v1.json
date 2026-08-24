@@ -793,6 +793,66 @@
         ]
       }
     },
+    "/api/v1/invitations/inspect": {
+      "post": {
+        "tags": ["Libraries"],
+        "summary": "Inspect a library invitation",
+        "description": "Returns bounded public metadata for a valid pending invitation.",
+        "operationId": "inspectLibraryInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invitations/accept": {
       "post": {
         "tags": ["Libraries"],
@@ -861,6 +921,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -868,6 +938,86 @@
             "cookieAuth": []
           }
         ]
+      }
+    },
+    "/api/v1/invitations/accept-new": {
+      "post": {
+        "tags": ["Libraries", "Identity"],
+        "summary": "Create an account from a library invitation",
+        "description": "Atomically creates a non-administrator account, session and invited membership.",
+        "operationId": "acceptNewAccountLibraryInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptNewLibraryInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptNewLibraryInvitationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/libraries/{libraryId}/books": {
@@ -3203,6 +3353,61 @@
           }
         }
       },
+      "AcceptNewLibraryInvitationRequest": {
+        "required": ["credential", "username", "password"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "minLength": 3,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "type": "string"
+          }
+        }
+      },
+      "AcceptNewLibraryInvitationResponse": {
+        "required": [
+          "accountId",
+          "username",
+          "isInstanceAdmin",
+          "libraryId",
+          "role",
+          "csrfToken"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "isInstanceAdmin": {
+            "type": "boolean"
+          },
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "csrfToken": {
+            "type": "string"
+          }
+        }
+      },
       "AddBookRequest": {
         "required": ["title", "format", "copyMedium"],
         "type": "object",
@@ -4018,6 +4223,42 @@
           },
           "traceId": {
             "type": "string"
+          }
+        }
+      },
+      "InspectLibraryInvitationRequest": {
+        "required": ["credential"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          }
+        }
+      },
+      "InspectLibraryInvitationResponse": {
+        "required": [
+          "libraryName",
+          "role",
+          "expiresAt",
+          "allowsAccountCreation"
+        ],
+        "type": "object",
+        "properties": {
+          "libraryName": {
+            "type": "string"
+          },
+          "role": {
+            "enum": ["Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allowsAccountCreation": {
+            "type": "boolean"
           }
         }
       },

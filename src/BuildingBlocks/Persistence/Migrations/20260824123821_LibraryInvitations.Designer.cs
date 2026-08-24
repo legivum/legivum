@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Legivum.BuildingBlocks.Persistence.Migrations
 {
     [DbContext(typeof(LegivumDbContext))]
-    [Migration("20260824114852_LibraryInvitations")]
+    [Migration("20260824123821_LibraryInvitations")]
     partial class LibraryInvitations
     {
         /// <inheritdoc />
@@ -977,6 +977,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.ToTable("security_audit_events", "identity", t =>
                         {
                             t.HasCheckConstraint("ck_security_audit_events_correlation_id", "correlation_id ~ '^[0-9a-f]{32}$'");
+
+                            t.HasCheckConstraint("ck_security_audit_events_invited_account_target", "event <> 'InvitedAccountCreated' OR (resource_type IS NOT NULL AND resource_type = 'Account' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
 
                             t.HasCheckConstraint("ck_security_audit_events_library_invitation_target", "event <> 'LibraryInvitationChanged' OR (resource_type IS NOT NULL AND resource_type = 'LibraryInvitation' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary IS NOT NULL AND authorization_summary IN ('Admin', 'Editor', 'Viewer'))");
 

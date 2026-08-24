@@ -36,3 +36,25 @@ public sealed record AcceptLibraryInvitationResponse(
     Guid LibraryId,
     string Role,
     DateTimeOffset JoinedAt);
+
+public sealed record InspectLibraryInvitationRequest(
+    [property: StringLength(46, MinimumLength = 46)] string Credential);
+
+public sealed record InspectLibraryInvitationResponse(
+    string LibraryName,
+    string Role,
+    DateTimeOffset ExpiresAt,
+    bool AllowsAccountCreation);
+
+public sealed record AcceptNewLibraryInvitationRequest(
+    [property: StringLength(46, MinimumLength = 46)] string Credential,
+    [property: StringLength(64, MinimumLength = 3)] string Username,
+    [property: StringLength(128, MinimumLength = 12)] string Password);
+
+public sealed record AcceptNewLibraryInvitationResponse(
+    Guid AccountId,
+    string Username,
+    bool IsInstanceAdmin,
+    Guid LibraryId,
+    string Role,
+    string CsrfToken);

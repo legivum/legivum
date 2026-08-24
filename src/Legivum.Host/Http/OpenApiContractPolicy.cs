@@ -288,7 +288,9 @@ internal static class OpenApiContractPolicy
         else if (declaringType is
             "Legivum.Modules.Libraries.Contracts.CreateLibraryInvitationResponse" or
             "Legivum.Modules.Libraries.Contracts.LibraryInvitationListItemResponse" or
-            "Legivum.Modules.Libraries.Contracts.AcceptLibraryInvitationResponse" &&
+            "Legivum.Modules.Libraries.Contracts.AcceptLibraryInvitationResponse" or
+            "Legivum.Modules.Libraries.Contracts.InspectLibraryInvitationResponse" or
+            "Legivum.Modules.Libraries.Contracts.AcceptNewLibraryInvitationResponse" &&
             propertyName == "Role")
         {
             SetStringEnum(schema, "Admin", "Editor", "Viewer");

@@ -6,6 +6,7 @@ using Legivum.Modules.IdentityAccess.Features.AccountCapabilities;
 using Legivum.Modules.IdentityAccess.Features.Auditing;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
+using Legivum.Modules.IdentityAccess.Features.InvitedAccounts;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
 using Legivum.Modules.IdentityAccess.Features.SetupState;
@@ -67,6 +68,8 @@ public static class ModuleRegistration
         services.AddScoped<
             IInstanceAdministrationReader,
             InstanceAdministrationReader>();
+        services.AddScoped<IInvitedAccountProvisioner, InvitedAccountProvisioner>();
+        services.AddScoped<IWebSessionResponseWriter, WebSessionResponseWriter>();
         services.AddScoped<SecurityAuditCleanupService>();
         services.AddHostedService<SecurityAuditCleanupWorker>();
         return services;

@@ -8,6 +8,27 @@ internal sealed class LibraryMembershipAuditRecorder(
     LegivumDbContext database,
     TimeProvider timeProvider) : ILibraryMembershipAuditRecorder
 {
+    public async Task TryRecordInvitationRateLimitedAsync(
+        ReadOnlyMemory<byte> anonymousSubjectDigest,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            database.Add(SecurityAuditEvent.InvitationRateLimited(
+                anonymousSubjectDigest.ToArray(),
+                timeProvider.GetUtcNow()));
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            database.ChangeTracker.Clear();
+        }
+    }
+
     public void RecordCreatorOwnerAssigned(
         AuthenticatedRequestActor actor,
         Guid libraryId)
