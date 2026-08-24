@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
@@ -23,6 +29,7 @@ const attempt = {
   status: "Reading" as const,
   startedOn: "2026-08-17",
   finishedOn: null,
+  trashedAt: null,
   revision: 1,
   createdAt: "2026-08-17T12:00:00Z",
   updatedAt: "2026-08-17T12:00:00Z",
@@ -77,30 +84,23 @@ describe("reading", () => {
     expect(document.documentElement).toHaveAttribute("lang", "tr");
   });
 
-  it("shows current reading and appends progress with optimistic revision", async () => {
-    let sentBody: unknown;
-    let sentCsrf: string | null = null;
-    let listCalls = 0;
+  it("shows current reading and keeps editing on the detail screen", async () => {
+    const currentAttempt = {
+      ...attempt,
+      revision: 2,
+      latestProgress: {
+        id: "0198ba45-4b40-7d87-b299-5099e34e0a07",
+        ordinal: 1,
+        unit: "Page" as const,
+        value: 42,
+        occurredAt: "2026-08-17T12:30:00Z",
+        recordedAt: "2026-08-17T12:30:00Z",
+      },
+    };
     apiWorker.use(
       authenticatedMe(),
-      http.get("/api/v1/readings", () => {
-        listCalls += 1;
-        const currentAttempt =
-          listCalls === 1
-            ? attempt
-            : {
-                ...attempt,
-                revision: 2,
-                latestProgress: {
-                  id: "0198ba45-4b40-7d87-b299-5099e34e0a07",
-                  ordinal: 1,
-                  unit: "Page" as const,
-                  value: 42,
-                  occurredAt: "2026-08-17T12:30:00Z",
-                  recordedAt: "2026-08-17T12:30:00Z",
-                },
-              };
-        return HttpResponse.json({
+      http.get("/api/v1/readings", () =>
+        HttpResponse.json({
           items: [
             {
               id: readingId,
@@ -111,15 +111,7 @@ describe("reading", () => {
             },
           ],
           nextCursor: null,
-        });
-      }),
-      http.post(
-        "/api/v1/reading-attempts/:attemptId/progress",
-        async ({ request }) => {
-          sentCsrf = request.headers.get("x-csrf-token");
-          sentBody = await request.clone().json();
-          return HttpResponse.json({ ...attempt, revision: 2 });
-        },
+        }),
       ),
     );
     await renderApplication("/reading");
@@ -127,19 +119,11 @@ describe("reading", () => {
     expect(
       await screen.findByRole("heading", { name: "The Republic" }),
     ).toBeVisible();
-    await userEvent.type(screen.getByLabelText("Progress"), "42");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Save progress" }),
-    );
-
-    expect(await screen.findByText("Page 42")).toBeVisible();
-    expect(sentCsrf).toBe("csrf-token-value");
-    expect(sentBody).toEqual({
-      expectedRevision: 1,
-      unit: "Page",
-      value: 42,
-      occurredAt: null,
-    });
+    expect(screen.getByText("Page 42")).toBeVisible();
+    expect(screen.queryByLabelText("Progress")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Open reading history" }),
+    ).toHaveAttribute("href", `/reading/${readingId}`);
   });
 
   it("starts from a library book and opens its personal reading history", async () => {
@@ -185,7 +169,9 @@ describe("reading", () => {
       }),
     );
 
-    expect(await screen.findByText("Reading 1")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Current progress" }),
+    ).toBeVisible();
     expect(router.state.location.pathname).toBe(`/reading/${readingId}`);
     expect(startBody).toEqual({
       targetKind: "LibraryCatalogEntry",
@@ -364,6 +350,11 @@ describe("reading", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Save session progress" }),
     );
+    await waitFor(() => {
+      expect(
+        screen.queryByLabelText("Ending position"),
+      ).not.toBeInTheDocument();
+    });
 
     expect(
       await screen.findByRole("heading", { name: "Recent sessions" }),
@@ -376,5 +367,178 @@ describe("reading", () => {
       value: 42,
       occurredAt: endedAt,
     });
+  });
+
+  it("confirms completion and lets the user reopen it from History", async () => {
+    let status: "Reading" | "Completed" | "Paused" = "Reading";
+    let revision = 1;
+    let statusCalls = 0;
+    const currentDetail = () => ({
+      ...detail,
+      attempts: [
+        {
+          ...attempt,
+          status,
+          revision,
+          finishedOn: status === "Completed" ? "2026-08-17" : null,
+        },
+      ],
+    });
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json(currentDetail()),
+      ),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+      http.put(
+        "/api/v1/reading-attempts/:attemptId/status",
+        async ({ request }) => {
+          statusCalls += 1;
+          expect(await request.clone().json()).toEqual({
+            expectedRevision: 1,
+            status: "Completed",
+            finishedOn: null,
+          });
+          status = "Completed";
+          revision = 2;
+          return HttpResponse.json(currentDetail().attempts[0]);
+        },
+      ),
+      http.post("/api/v1/reading-attempts/:attemptId/reopen", () => {
+        status = "Paused";
+        revision = 3;
+        return HttpResponse.json(currentDetail().attempts[0]);
+      }),
+    );
+    await renderApplication(`/reading/${readingId}`);
+
+    await userEvent.click(await screen.findByText("Finish or abandon reading"));
+    await userEvent.click(screen.getByRole("button", { name: "Complete" }));
+    expect(statusCalls).toBe(0);
+    expect(
+      screen.getByRole("heading", { name: "Finish this reading?" }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await userEvent.click(await screen.findByRole("tab", { name: "History" }));
+    expect(await screen.findByText("Completed")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Reading" }));
+    expect(
+      await screen.findByRole("heading", { name: "Current progress" }),
+    ).toBeVisible();
+  });
+
+  it("associates reading tabs with panels and supports keyboard navigation", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+
+    const readingTab = await screen.findByRole("tab", { name: "Reading" });
+    const historyTab = screen.getByRole("tab", { name: "History" });
+    expect(readingTab).toHaveAttribute(
+      "aria-controls",
+      "reading-detail-panel-reading",
+    );
+    expect(historyTab).toHaveAttribute(
+      "aria-controls",
+      "reading-detail-panel-history",
+    );
+    const readingPanel = document.getElementById(
+      "reading-detail-panel-reading",
+    );
+    const historyPanel = document.getElementById(
+      "reading-detail-panel-history",
+    );
+    expect(readingPanel).toHaveAttribute(
+      "aria-labelledby",
+      "reading-detail-tab-reading",
+    );
+    expect(historyPanel).toHaveAttribute(
+      "aria-labelledby",
+      "reading-detail-tab-history",
+    );
+    expect(readingPanel).not.toHaveAttribute("hidden");
+    expect(historyPanel).toHaveAttribute("hidden");
+    expect(readingPanel).toBeVisible();
+    expect(historyPanel).not.toBeVisible();
+
+    readingTab.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(historyTab).toHaveFocus();
+    expect(historyTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "History" })).toBeVisible();
+    expect(readingPanel).toHaveAttribute("hidden");
+    expect(historyPanel).not.toHaveAttribute("hidden");
+    expect(readingPanel).not.toBeVisible();
+    expect(historyPanel).toBeVisible();
+
+    await userEvent.keyboard("{Home}");
+    expect(readingTab).toHaveFocus();
+    expect(readingTab).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{End}");
+    expect(historyTab).toHaveFocus();
+  });
+
+  it("moves history to recoverable trash and restores it", async () => {
+    let trashedAt: string | null = null;
+    let revision = 1;
+    const historyDetail = () => ({
+      ...detail,
+      attempts: [
+        {
+          ...attempt,
+          status: "Completed" as const,
+          finishedOn: "2026-08-17",
+          trashedAt,
+          revision,
+        },
+      ],
+    });
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json(historyDetail()),
+      ),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+      http.post("/api/v1/reading-attempts/:attemptId/trash", () => {
+        trashedAt = "2026-08-18T12:00:00Z";
+        revision = 2;
+        return HttpResponse.json(historyDetail().attempts[0]);
+      }),
+      http.post("/api/v1/reading-attempts/:attemptId/restore", () => {
+        trashedAt = null;
+        revision = 3;
+        return HttpResponse.json(historyDetail().attempts[0]);
+      }),
+    );
+    await renderApplication(`/reading/${readingId}`);
+
+    await userEvent.click(await screen.findByRole("tab", { name: "History" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move to trash" }),
+    );
+    expect(screen.getByText("Move this reading to trash?")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm move to trash" }),
+    );
+
+    expect(await screen.findByRole("heading", { name: "Trash" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: "Restore" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText("Completed")).toBeVisible();
   });
 });

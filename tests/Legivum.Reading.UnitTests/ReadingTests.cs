@@ -135,6 +135,87 @@ public sealed class ReadingTests
     }
 
     [Fact]
+    public void Reopen_TerminalAttempt_ReturnsItPausedWithoutLosingProgress()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.AppendProgress(ReadingProgressUnit.Page, 42, Now, Now.AddMinutes(1));
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(2));
+
+        attempt.Reopen(Now.AddMinutes(3));
+
+        Assert.Equal(ReadingAttemptStatus.Paused, attempt.Status);
+        Assert.Null(attempt.FinishedOn);
+        Assert.Single(attempt.Progress);
+        Assert.Equal(4, attempt.Revision);
+    }
+
+    [Fact]
+    public void CorrectHistory_ChangesTerminalOutcomeAndDates()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(1));
+
+        attempt.CorrectHistory(
+            ReadingAttemptStatus.Abandoned,
+            new DateOnly(2026, 8, 1),
+            new DateOnly(2026, 8, 16),
+            Now.AddMinutes(2));
+
+        Assert.Equal(ReadingAttemptStatus.Abandoned, attempt.Status);
+        Assert.Equal(new DateOnly(2026, 8, 1), attempt.StartedOn);
+        Assert.Equal(new DateOnly(2026, 8, 16), attempt.FinishedOn);
+    }
+
+    [Fact]
+    public void CorrectHistory_WithUnchangedValues_AdvancesRevisionForReplaySafety()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(1));
+        long revision = attempt.Revision;
+
+        attempt.CorrectHistory(
+            ReadingAttemptStatus.Completed,
+            null,
+            new DateOnly(2026, 8, 17),
+            Now.AddMinutes(2));
+
+        Assert.Equal(revision + 1, attempt.Revision);
+        Assert.Equal(Now.AddMinutes(2), attempt.UpdatedAt);
+    }
+
+    [Fact]
+    public void TrashAndRestore_PreserveAttemptAndProgress()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.AppendProgress(ReadingProgressUnit.Percent, 100, Now, Now.AddMinutes(1));
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(2));
+
+        attempt.MoveToTrash(Now.AddMinutes(3));
+        Assert.True(attempt.IsTrashed);
+        Assert.Throws<InvalidOperationException>(() => attempt.AppendProgress(
+            ReadingProgressUnit.Page,
+            1,
+            Now,
+            Now.AddMinutes(4)));
+
+        attempt.Restore(Now.AddMinutes(5));
+
+        Assert.False(attempt.IsTrashed);
+        Assert.Single(attempt.Progress);
+        Assert.Equal(5, attempt.Revision);
+    }
+
+    [Fact]
+    public void Reopen_TrashedAttempt_IsRejected()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(1));
+        attempt.MoveToTrash(Now.AddMinutes(2));
+
+        Assert.Throws<InvalidOperationException>(() => attempt.Reopen(Now.AddMinutes(3)));
+    }
+
+    [Fact]
     public void Session_StartAndStop_PreservesClockContextAndPlainTextNote()
     {
         Guid accountId = Guid.CreateVersion7();

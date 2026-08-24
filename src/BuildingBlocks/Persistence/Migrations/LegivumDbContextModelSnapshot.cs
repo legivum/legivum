@@ -1544,6 +1544,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
+                    b.Property<DateTimeOffset?>("TrashedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trashed_at");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1554,7 +1558,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.HasIndex("ReadingId")
                         .IsUnique()
                         .HasDatabaseName("ux_reading_attempts_one_open")
-                        .HasFilter("status IN ('Reading', 'Paused')");
+                        .HasFilter("trashed_at IS NULL AND status IN ('Reading', 'Paused')");
 
                     b.HasIndex("ReadingId", "CreatedAt", "Id")
                         .IsDescending(false, true, true)
@@ -1575,6 +1579,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_reading_attempts_status", "status IN ('Reading', 'Paused', 'Completed', 'Abandoned')");
 
                             t.HasCheckConstraint("ck_reading_attempts_timestamps", "created_at <= updated_at");
+
+                            t.HasCheckConstraint("ck_reading_attempts_trash_timestamp", "trashed_at IS NULL OR (created_at <= trashed_at AND trashed_at <= updated_at)");
                         });
                 });
 

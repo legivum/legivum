@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
-import { ReadingAttemptControls } from "../components/ReadingAttemptControls";
+import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
+import { ReadingLifecycleControls } from "../components/ReadingLifecycleControls";
+import { ReadingProgressForm } from "../components/ReadingProgressForm";
 import { ReadingSessionTimer } from "../components/ReadingSessionTimer";
 
 export function ReadingDetailRoute() {
@@ -30,6 +38,29 @@ function AuthenticatedReadingDetail({
   const [state, setState] = useState<
     "loading" | "ready" | "unavailable" | "error"
   >("loading");
+  const [activeTab, setActiveTab] = useState<"reading" | "history">("reading");
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const tabs = ["reading", "history"] as const;
+
+  const moveTabFocus = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight")
+      nextIndex = (currentIndex + 1) % tabs.length;
+    if (event.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex === null) return;
+    const nextTab = tabs[nextIndex];
+    if (nextTab === undefined) return;
+
+    event.preventDefault();
+    setActiveTab(nextTab);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   const load = useCallback(async () => {
     const outcome = await getReading(client, readingId);
@@ -71,7 +102,9 @@ function AuthenticatedReadingDetail({
 
   const currentAttempt =
     reading.attempts.find(
-      (attempt) => attempt.status === "Reading" || attempt.status === "Paused",
+      (attempt) =>
+        attempt.trashedAt === null &&
+        (attempt.status === "Reading" || attempt.status === "Paused"),
     ) ?? null;
 
   return (
@@ -90,84 +123,151 @@ function AuthenticatedReadingDetail({
           {reading.title}
         </h1>
       </header>
-      <ReadingSessionTimer
-        client={client}
-        readingId={reading.id}
-        currentAttempt={currentAttempt}
-        onProgressChanged={load}
-      />
-      <ol className="mt-8 grid gap-5">
-        {reading.attempts.map((attempt, index) => (
-          <li key={attempt.id}>
-            <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-                    {t("reading.detail.attempt", {
-                      number: reading.attempts.length - index,
-                    })}
-                  </p>
-                  <h2 className="mt-2 font-display text-2xl font-semibold">
-                    {t(`reading.status.${attempt.status}`)}
-                  </h2>
-                </div>
-                <p className="text-sm text-muted">
-                  {formatDate(attempt.createdAt, i18n.language)}
-                </p>
-              </div>
-              {attempt.latestProgress === null ? (
-                <p className="mt-4 text-sm text-muted">
-                  {t("reading.detail.noProgress")}
-                </p>
-              ) : (
-                <p className="mt-4 text-lg font-semibold text-ink">
-                  {t(`reading.units.value.${attempt.latestProgress.unit}`, {
-                    value: attempt.latestProgress.value,
-                  })}
-                </p>
-              )}
-              {attempt.progress.length === 0 ? null : (
-                <details className="mt-4 rounded-xl border border-line bg-canvas/60 p-4">
-                  <summary className="min-h-10 cursor-pointer content-center text-sm font-semibold text-brand">
-                    {t("reading.detail.progressHistory")}
-                  </summary>
-                  <ol className="mt-3 grid gap-2">
-                    {attempt.progress.map((progress) => (
-                      <li
-                        key={progress.id}
-                        className="flex flex-wrap justify-between gap-2 border-t border-line pt-2 text-sm"
-                      >
-                        <span className="font-semibold">
-                          {t(`reading.units.value.${progress.unit}`, {
-                            value: progress.value,
-                          })}
-                        </span>
-                        <time
-                          className="text-muted"
-                          dateTime={progress.occurredAt}
-                        >
-                          {formatDate(progress.occurredAt, i18n.language)}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-              <ReadingAttemptControls
+      <div
+        role="tablist"
+        aria-label={t("reading.detail.sections")}
+        className="mt-7 flex gap-2 border-b border-line"
+      >
+        {tabs.map((tab, index) => (
+          <button
+            key={tab}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            id={`reading-detail-tab-${tab}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            aria-controls={`reading-detail-panel-${tab}`}
+            tabIndex={activeTab === tab ? 0 : -1}
+            onClick={() => {
+              setActiveTab(tab);
+            }}
+            onKeyDown={(event) => {
+              moveTabFocus(event, index);
+            }}
+            className="min-h-12 border-b-2 border-transparent px-4 text-sm font-bold text-muted aria-selected:border-brand aria-selected:text-brand"
+          >
+            {t(`reading.detail.tabs.${tab}`)}
+          </button>
+        ))}
+      </div>
+      <div
+        id="reading-detail-panel-reading"
+        role="tabpanel"
+        aria-labelledby="reading-detail-tab-reading"
+        hidden={activeTab !== "reading"}
+        className="mt-7 grid gap-5"
+      >
+        {currentAttempt === null ? (
+          <article className="rounded-2xl border border-dashed border-line bg-paper/50 p-6">
+            <h2 className="font-display text-2xl font-semibold">
+              {t("reading.current.emptyTitle")}
+            </h2>
+            <p className="mt-2 text-sm text-muted">
+              {t("reading.current.emptyDescription")}
+            </p>
+          </article>
+        ) : (
+          <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
+            <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
+              {t("reading.progress.eyebrow")}
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-semibold">
+              {t("reading.progress.current")}
+            </h2>
+            {currentAttempt.latestProgress === null ? (
+              <p className="mt-3 text-sm text-muted">
+                {t("reading.detail.noProgress")}
+              </p>
+            ) : (
+              <p className="mt-3 text-xl font-semibold text-ink">
+                {t(
+                  `reading.units.value.${currentAttempt.latestProgress.unit}`,
+                  { value: currentAttempt.latestProgress.value },
+                )}
+              </p>
+            )}
+            <div className="mt-5 border-t border-line pt-5">
+              <ReadingProgressForm
                 client={client}
-                attempt={attempt}
+                attempt={currentAttempt}
+                valueLabel={t("reading.progress.value")}
+                submitLabel={t("reading.progress.save")}
                 onChanged={load}
               />
-            </article>
-          </li>
-        ))}
-      </ol>
+            </div>
+            <ProgressHistory attempt={currentAttempt} locale={i18n.language} />
+          </article>
+        )}
+        <ReadingSessionTimer
+          client={client}
+          readingId={reading.id}
+          currentAttempt={currentAttempt}
+          onProgressChanged={load}
+        />
+        {currentAttempt === null ? null : (
+          <ReadingLifecycleControls
+            client={client}
+            attempt={currentAttempt}
+            onChanged={load}
+          />
+        )}
+      </div>
+      <div
+        id="reading-detail-panel-history"
+        role="tabpanel"
+        aria-labelledby="reading-detail-tab-history"
+        hidden={activeTab !== "history"}
+      >
+        <ReadingHistoryPanel
+          client={client}
+          attempts={reading.attempts}
+          locale={i18n.language}
+          onChanged={load}
+        />
+      </div>
       {reading.isHistoryTruncated ? (
         <p className="mt-5 text-sm text-muted">
           {t("reading.detail.truncated")}
         </p>
       ) : null}
     </section>
+  );
+}
+
+function ProgressHistory({
+  attempt,
+  locale,
+}: Readonly<{
+  attempt: ReadingDetail["attempts"][number];
+  locale: string;
+}>) {
+  const { t } = useTranslation();
+  if (attempt.progress.length === 0) return null;
+  return (
+    <details className="mt-4 rounded-xl border border-line bg-canvas/60 p-4">
+      <summary className="min-h-10 cursor-pointer content-center text-sm font-semibold text-brand">
+        {t("reading.detail.progressHistory")}
+      </summary>
+      <ol className="mt-3 grid gap-2">
+        {attempt.progress.map((progress) => (
+          <li
+            key={progress.id}
+            className="flex flex-wrap justify-between gap-2 border-t border-line pt-2 text-sm"
+          >
+            <span className="font-semibold">
+              {t(`reading.units.value.${progress.unit}`, {
+                value: progress.value,
+              })}
+            </span>
+            <time className="text-muted" dateTime={progress.occurredAt}>
+              {formatDate(progress.occurredAt, locale)}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

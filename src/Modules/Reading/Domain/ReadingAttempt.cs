@@ -15,13 +15,16 @@ internal sealed class ReadingAttempt
     internal ReadingAttemptStatus Status { get; private set; }
     internal DateOnly? StartedOn { get; private set; }
     internal DateOnly? FinishedOn { get; private set; }
+    internal DateTimeOffset? TrashedAt { get; private set; }
     internal long Revision { get; private set; }
     internal long ProgressSequence { get; private set; }
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
     internal IReadOnlyCollection<ProgressObservation> Progress => progress;
     internal ProgressObservation? LatestProgress => progress.Count == 0 ? null : progress[^1];
-    internal bool IsOpen => Status is ReadingAttemptStatus.Reading or ReadingAttemptStatus.Paused;
+    internal bool IsOpen => TrashedAt is null &&
+        Status is ReadingAttemptStatus.Reading or ReadingAttemptStatus.Paused;
+    internal bool IsTrashed => TrashedAt is not null;
 
     internal static ReadingAttempt Start(
         Guid readingId,
@@ -90,12 +93,76 @@ internal sealed class ReadingAttempt
         AdvanceRevision(now);
     }
 
+    internal void CorrectHistory(
+        ReadingAttemptStatus status,
+        DateOnly? startedOn,
+        DateOnly finishedOn,
+        DateTimeOffset now)
+    {
+        if (IsTrashed || Status is not (ReadingAttemptStatus.Completed or ReadingAttemptStatus.Abandoned))
+        {
+            throw new InvalidOperationException("Only active history can be corrected.");
+        }
+        if (status is not (ReadingAttemptStatus.Completed or ReadingAttemptStatus.Abandoned))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status));
+        }
+        EnsureUtcAfterCurrent(now);
+        DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
+        if (startedOn > today || finishedOn > today || startedOn > finishedOn)
+        {
+            throw new ArgumentOutOfRangeException(nameof(finishedOn));
+        }
+        Status = status;
+        StartedOn = startedOn;
+        FinishedOn = finishedOn;
+        AdvanceRevision(now);
+    }
+
+    internal void Reopen(DateTimeOffset now)
+    {
+        if (IsTrashed || Status is not (ReadingAttemptStatus.Completed or ReadingAttemptStatus.Abandoned))
+        {
+            throw new InvalidOperationException("Only active history can be reopened.");
+        }
+        EnsureUtcAfterCurrent(now);
+        Status = ReadingAttemptStatus.Paused;
+        FinishedOn = null;
+        AdvanceRevision(now);
+    }
+
+    internal void MoveToTrash(DateTimeOffset now)
+    {
+        if (IsTrashed)
+        {
+            throw new InvalidOperationException("The reading attempt is already in trash.");
+        }
+        EnsureUtcAfterCurrent(now);
+        TrashedAt = now;
+        AdvanceRevision(now);
+    }
+
+    internal void Restore(DateTimeOffset now)
+    {
+        if (!IsTrashed)
+        {
+            throw new InvalidOperationException("The reading attempt is not in trash.");
+        }
+        EnsureUtcAfterCurrent(now);
+        TrashedAt = null;
+        AdvanceRevision(now);
+    }
+
     internal ProgressObservation AppendProgress(
         ReadingProgressUnit unit,
         decimal value,
         DateTimeOffset occurredAt,
         DateTimeOffset recordedAt)
     {
+        if (IsTrashed)
+        {
+            throw new InvalidOperationException("Progress cannot be added to a trashed reading attempt.");
+        }
         EnsureUtc(occurredAt, nameof(occurredAt));
         EnsureUtcAfterCurrent(recordedAt);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(occurredAt, recordedAt);

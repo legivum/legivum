@@ -273,11 +273,29 @@ export const resources = {
         current: {
           title: "Currently reading",
           empty: "No active reading right now.",
+          emptyTitle: "No active reading",
+          emptyDescription:
+            "Your completed and abandoned readings remain available in History.",
         },
         history: {
           title: "History",
           empty: "Completed and abandoned readings will appear here.",
           completed: "Reading history",
+          eyebrow: "Reading timeline",
+          edit: "Edit",
+          reopen: "Reopen",
+          moveToTrash: "Move to trash",
+          confirmTrash: "Move this reading to trash?",
+          confirmMoveToTrash: "Confirm move to trash",
+          trashDescription:
+            "Its progress stays safe and you can restore it later.",
+          trash: "Trash",
+          trashHelp: "These records are hidden from your reading status.",
+          restore: "Restore",
+          outcome: "Outcome",
+          startedOn: "Started on",
+          finishedOn: "Finished on",
+          save: "Save changes",
         },
         empty: {
           title: "No reading history yet",
@@ -354,12 +372,26 @@ export const resources = {
           save: "Save progress",
           saved: "Progress saved.",
           invalid: "Enter a valid progress value.",
+          eyebrow: "Current position",
+          current: "Current progress",
         },
         actions: {
           pause: "Pause",
           resume: "Resume",
           complete: "Complete",
           abandon: "Abandon",
+        },
+        manage: {
+          eyebrow: "Reading status",
+          title: "Manage reading",
+          status: "Current status: {{status}}",
+          more: "Finish or abandon reading",
+          confirmComplete: "Finish this reading?",
+          confirmAbandon: "Abandon this reading?",
+          confirmDescription:
+            "You can correct or reopen this record later from History.",
+          confirm: "Confirm",
+          cancel: "Cancel",
         },
         mutation: {
           conflict:
@@ -374,6 +406,11 @@ export const resources = {
           progressHistory: "Progress history",
           truncated: "Only the most recent history is shown.",
           unavailable: "This reading is unavailable.",
+          sections: "Reading detail sections",
+          tabs: {
+            reading: "Reading",
+            history: "History",
+          },
         },
       },
       copy: {
@@ -699,11 +736,29 @@ export const resources = {
         current: {
           title: "Şu an okunanlar",
           empty: "Şu anda aktif bir okuma yok.",
+          emptyTitle: "Aktif okuma yok",
+          emptyDescription:
+            "Tamamlanan ve bırakılan okumaların Geçmiş bölümünde korunur.",
         },
         history: {
           title: "Geçmiş",
           empty: "Tamamlanan ve bırakılan okumalar burada görünür.",
           completed: "Okuma geçmişi",
+          eyebrow: "Okuma zaman çizelgesi",
+          edit: "Düzenle",
+          reopen: "Yeniden aç",
+          moveToTrash: "Çöpe taşı",
+          confirmTrash: "Bu okumayı çöpe taşımak istiyor musun?",
+          confirmMoveToTrash: "Çöpe taşımayı onayla",
+          trashDescription:
+            "İlerleme kaydı korunur ve daha sonra geri yükleyebilirsin.",
+          trash: "Çöp",
+          trashHelp: "Bu kayıtlar okuma durumunda görünmez.",
+          restore: "Geri yükle",
+          outcome: "Sonuç",
+          startedOn: "Başlangıç tarihi",
+          finishedOn: "Bitiş tarihi",
+          save: "Değişiklikleri kaydet",
         },
         empty: {
           title: "Henüz okuma geçmişi yok",
@@ -780,12 +835,26 @@ export const resources = {
           save: "İlerlemeyi kaydet",
           saved: "İlerleme kaydedildi.",
           invalid: "Geçerli bir ilerleme değeri gir.",
+          eyebrow: "Güncel konum",
+          current: "Güncel ilerleme",
         },
         actions: {
           pause: "Duraklat",
           resume: "Devam et",
           complete: "Tamamla",
           abandon: "Bırak",
+        },
+        manage: {
+          eyebrow: "Okuma durumu",
+          title: "Okumayı yönet",
+          status: "Güncel durum: {{status}}",
+          more: "Okumayı tamamla veya bırak",
+          confirmComplete: "Bu okumayı tamamlamak istiyor musun?",
+          confirmAbandon: "Bu okumayı bırakmak istiyor musun?",
+          confirmDescription:
+            "Bu kaydı daha sonra Geçmiş bölümünden düzeltebilir veya yeniden açabilirsin.",
+          confirm: "Onayla",
+          cancel: "İptal",
         },
         mutation: {
           conflict: "Bu okuma başka yerde değişti. Son durum yeniden yüklendi.",
@@ -799,6 +868,11 @@ export const resources = {
           progressHistory: "İlerleme geçmişi",
           truncated: "Yalnızca en yakın geçmiş gösteriliyor.",
           unavailable: "Bu okuma mevcut değil.",
+          sections: "Okuma ayrıntısı bölümleri",
+          tabs: {
+            reading: "Okuma",
+            history: "Geçmiş",
+          },
         },
       },
       copy: {

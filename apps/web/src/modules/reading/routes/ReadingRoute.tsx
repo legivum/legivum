@@ -10,7 +10,6 @@ import {
   type ReadingAttempt,
   type ReadingListItem,
 } from "../api/readingApi";
-import { ReadingAttemptControls } from "../components/ReadingAttemptControls";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -32,15 +31,15 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   const requestVersion = useRef(0);
 
   const load = useCallback(
-    async (cursor?: string, preserve = false) => {
+    async (cursor?: string) => {
       const version = ++requestVersion.current;
-      if (!preserve && cursor === undefined) setState("loading");
+      if (cursor === undefined) setState("loading");
       if (cursor !== undefined) setLoadingMore(true);
       const outcome = await listReadings(client, cursor);
       if (version !== requestVersion.current) return;
       setLoadingMore(false);
       if (outcome.kind !== "ok") {
-        if (!preserve) setState("error");
+        setState("error");
         return;
       }
       setItems((current) =>
@@ -61,8 +60,6 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
 
   const current = items.filter((item) => item.currentAttempt !== null);
   const history = items.filter((item) => item.currentAttempt === null);
-  const refresh = async () => load(undefined, true);
-
   return (
     <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
       <header className="border-b border-line pb-7">
@@ -100,13 +97,7 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
             empty={t("reading.current.empty")}
           >
             {current.map((item) => (
-              <ReadingCard
-                key={item.id}
-                item={item}
-                client={client}
-                locale={i18n.language}
-                onChanged={refresh}
-              />
+              <ReadingCard key={item.id} item={item} locale={i18n.language} />
             ))}
           </ReadingSection>
           <ReadingSection
@@ -118,9 +109,7 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
               <ReadingCard
                 key={item.id}
                 item={item}
-                client={client}
                 locale={i18n.language}
-                onChanged={refresh}
                 compact
               />
             ))}
@@ -172,15 +161,11 @@ function ReadingSection({
 
 function ReadingCard({
   item,
-  client,
   locale,
-  onChanged,
   compact = false,
 }: Readonly<{
   item: ReadingListItem;
-  client: LegivumApiClient;
   locale: string;
-  onChanged: () => Promise<void>;
   compact?: boolean;
 }>) {
   const { t } = useTranslation();
@@ -205,13 +190,6 @@ function ReadingCard({
           </p>
         )}
       </div>
-      {item.currentAttempt === null ? null : (
-        <ReadingAttemptControls
-          client={client}
-          attempt={item.currentAttempt}
-          onChanged={onChanged}
-        />
-      )}
       <Link
         to={`/reading/${item.id}`}
         className="mt-4 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"

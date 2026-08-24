@@ -56,6 +56,7 @@ test("start a reading, record progress, and keep the attempt in personal history
     status,
     startedOn: "2026-08-17",
     finishedOn: status === "Completed" ? "2026-08-17" : null,
+    trashedAt: null,
     revision,
     createdAt: "2026-08-17T12:00:00Z",
     updatedAt: "2026-08-17T12:30:00Z",
@@ -129,6 +130,9 @@ test("start a reading, record progress, and keep the attempt in personal history
         occurredAt: "2026-08-17T12:30:00Z",
         recordedAt: "2026-08-17T12:30:00Z",
       };
+    } else if (request.url().endsWith("/reopen")) {
+      status = "Paused";
+      revision += 1;
     } else {
       const body = request.postDataJSON() as { status: typeof status };
       status = body.status;
@@ -191,7 +195,9 @@ test("start a reading, record progress, and keep the attempt in personal history
   const card = page.getByRole("article", { name: "The Republic" });
   await card.getByRole("button", { name: "Set as currently reading" }).click();
   await expect(page).toHaveURL(`/reading/${readingId}`);
-  await expect(page.getByText("Reading 1")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Current progress" }),
+  ).toBeVisible();
   expect(startCsrf).toBe("csrf-token-value");
 
   await page.getByRole("button", { name: "Start session" }).click();
@@ -210,8 +216,19 @@ test("start a reading, record progress, and keep the attempt in personal history
   await expect(page.getByText("Page 42").first()).toBeVisible();
   expect(mutationCsrf).toBe("csrf-token-value");
 
+  await page.getByText("Finish or abandon reading").click();
   await page.getByRole("button", { name: "Complete" }).click();
-  await expect(page.getByRole("heading", { name: "Completed" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Finish this reading?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("tab", { name: "History" }).click();
+  await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Reopen" }).click();
+  await page.getByRole("tab", { name: "Reading" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Current progress" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Back to reading" }).click();
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
   await expect(

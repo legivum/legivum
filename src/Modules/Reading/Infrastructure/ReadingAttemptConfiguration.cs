@@ -30,6 +30,9 @@ internal sealed class ReadingAttemptConfiguration : IEntityTypeConfiguration<Rea
                 "ck_reading_attempts_date_order",
                 "started_on IS NULL OR finished_on IS NULL OR started_on <= finished_on");
             table.HasCheckConstraint("ck_reading_attempts_timestamps", "created_at <= updated_at");
+            table.HasCheckConstraint(
+                "ck_reading_attempts_trash_timestamp",
+                "trashed_at IS NULL OR (created_at <= trashed_at AND trashed_at <= updated_at)");
         });
         builder.HasKey(value => value.Id).HasName("pk_reading_attempts");
         builder.Property(value => value.Id).HasColumnName("id").ValueGeneratedNever();
@@ -39,6 +42,7 @@ internal sealed class ReadingAttemptConfiguration : IEntityTypeConfiguration<Rea
         builder.Property(value => value.Status).HasColumnName("status").HasMaxLength(16).HasConversion<string>();
         builder.Property(value => value.StartedOn).HasColumnName("started_on");
         builder.Property(value => value.FinishedOn).HasColumnName("finished_on");
+        builder.Property(value => value.TrashedAt).HasColumnName("trashed_at");
         builder.Property(value => value.Revision).HasColumnName("revision")
             .HasDefaultValue(1L).IsConcurrencyToken();
         builder.Property(value => value.ProgressSequence).HasColumnName("progress_sequence")
@@ -51,7 +55,7 @@ internal sealed class ReadingAttemptConfiguration : IEntityTypeConfiguration<Rea
             .HasConstraintName("fk_progress_observations_attempts_attempt_id");
         builder.HasIndex(value => value.ReadingId)
             .IsUnique()
-            .HasFilter("status IN ('Reading', 'Paused')")
+            .HasFilter("trashed_at IS NULL AND status IN ('Reading', 'Paused')")
             .HasDatabaseName("ux_reading_attempts_one_open");
         builder.HasIndex(value => new { value.ReadingId, value.CreatedAt, value.Id })
             .IsDescending(false, true, true)
