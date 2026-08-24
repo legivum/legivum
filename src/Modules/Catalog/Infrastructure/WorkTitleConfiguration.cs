@@ -21,6 +21,10 @@ internal sealed class WorkTitleConfiguration : IEntityTypeConfiguration<WorkTitl
         builder.Property(value => value.ScopeKey).HasColumnName("scope_key");
         builder.Property(value => value.Kind).HasColumnName("kind").HasMaxLength(16).HasConversion<string>();
         builder.Property(value => value.Value).HasColumnName("value").HasMaxLength(500);
+        builder.Property<string>("SearchValue")
+            .HasColumnName("search_value")
+            .HasMaxLength(500)
+            .HasComputedColumnSql("lower(value)", stored: true);
         builder.Property(value => value.Language).HasColumnName("language").HasMaxLength(35);
         builder.Property(value => value.Position).HasColumnName("position");
         builder.HasOne<Work>().WithMany(value => value.Titles)
@@ -37,5 +41,9 @@ internal sealed class WorkTitleConfiguration : IEntityTypeConfiguration<WorkTitl
         builder.HasIndex(value => new { value.WorkId, value.Language }).IsUnique()
             .AreNullsDistinct(false).HasFilter("kind = 'Preferred'")
             .HasDatabaseName("ux_work_titles_preferred_language");
+        builder.HasIndex("SearchValue")
+            .HasDatabaseName("ix_work_titles_search_value_trgm")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
     }
 }

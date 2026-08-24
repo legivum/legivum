@@ -475,6 +475,101 @@
         ]
       }
     },
+    "/api/v1/search/books": {
+      "get": {
+        "tags": ["Search", "Libraries", "Catalog"],
+        "summary": "Search accessible library books",
+        "description": "Searches copies in all libraries accessible to the current account, with bounded filters and cursor pagination.",
+        "operationId": "searchAccessibleBooks",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "readingStatus",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{libraryId}/invitations": {
       "post": {
         "tags": ["Libraries"],
@@ -3838,6 +3933,122 @@
           }
         }
       },
+      "BookSearchItemResponse": {
+        "required": [
+          "copyId",
+          "catalogEntryId",
+          "editionId",
+          "workId",
+          "title",
+          "subtitle",
+          "isbn",
+          "format",
+          "medium",
+          "copyState",
+          "libraryId",
+          "libraryName",
+          "locationId",
+          "locationName",
+          "authors",
+          "translators",
+          "readingId",
+          "readingStatus",
+          "hasCompleted",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogEntryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "editionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "format": {
+            "type": "string"
+          },
+          "medium": {
+            "type": "string"
+          },
+          "copyState": {
+            "type": "string"
+          },
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "libraryName": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": ["null", "string"]
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "readingId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "readingStatus": {
+            "type": ["null", "string"]
+          },
+          "hasCompleted": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BookSearchResponse": {
+        "required": ["items", "nextCursor"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookSearchItemResponse"
+            }
+          },
+          "nextCursor": {
+            "type": ["null", "string"]
+          }
+        }
+      },
       "CatalogProblemDetails": {
         "required": ["code", "traceId"],
         "type": "object",
@@ -5165,6 +5376,9 @@
     },
     {
       "name": "Libraries"
+    },
+    {
+      "name": "Search"
     },
     {
       "name": "Reading"

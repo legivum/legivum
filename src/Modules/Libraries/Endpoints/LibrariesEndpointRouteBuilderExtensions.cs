@@ -7,6 +7,7 @@ using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
+using Legivum.Modules.Libraries.Features.Search;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -52,6 +53,15 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status401Unauthorized,
                 "application/problem+json");
+        endpoints.MapGet("/api/v1/search/books", SearchBooksAsync)
+            .WithName("searchAccessibleBooks")
+            .WithSummary("Search accessible library books")
+            .WithDescription(
+                "Searches copies in all libraries accessible to the current account, with bounded filters and cursor pagination.")
+            .WithTags("Search", "Libraries", "Catalog")
+            .Produces<BookSearchResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
         endpoints.MapPost(
                 "/api/v1/libraries/{libraryId:guid}/invitations",
                 CreateInvitationAsync)
@@ -735,6 +745,65 @@ public static class LibrariesEndpointRouteBuilderExtensions
             _ => throw new InvalidOperationException(
                 "The book list result is invalid."),
         };
+    }
+
+    private static async Task<IResult> SearchBooksAsync(
+        [FromQuery] string? query,
+        [FromQuery] Guid? libraryId,
+        [FromQuery] Guid? locationId,
+        [FromQuery] string? state,
+        [FromQuery] string? readingStatus,
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] AccessibleBookSearchService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        if (!BookSearchQuery.TryCreate(
+                query,
+                libraryId,
+                locationId,
+                state,
+                readingStatus,
+                limit,
+                cursor,
+                out BookSearchQuery? search,
+                out BookSearchValidationError error))
+        {
+            return error switch
+            {
+                BookSearchValidationError.Query => Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The search query is invalid.",
+                    "legivum.search.query_invalid"),
+                BookSearchValidationError.Filter => Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The search filter is invalid.",
+                    "legivum.search.filter_invalid"),
+                BookSearchValidationError.Limit => Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The search limit is invalid.",
+                    "legivum.search.limit_invalid"),
+                BookSearchValidationError.Cursor => Problem(
+                    StatusCodes.Status400BadRequest,
+                    "The search cursor is invalid.",
+                    "legivum.search.cursor_invalid"),
+                _ => throw new InvalidOperationException("The search validation result is invalid."),
+            };
+        }
+
+        return TypedResults.Ok(await service.SearchAsync(
+            actor.AccountId,
+            search!,
+            cancellationToken));
     }
 
     private static async Task<IResult> AddBookAsync(

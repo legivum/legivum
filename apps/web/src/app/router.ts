@@ -10,6 +10,7 @@ import {
   readAndClearJoinCredential,
 } from "../modules/libraries";
 import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
+import { SearchRoute } from "../modules/search";
 import { AppShell } from "./shell/AppShell";
 import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
 import { RoutePending } from "./shell/RoutePending";
@@ -60,6 +61,10 @@ export const appRoutes = [
       {
         path: "reading/:readingId",
         Component: ReadingDetailRoute,
+      },
+      {
+        path: "search",
+        Component: SearchRoute,
       },
       {
         path: "*",

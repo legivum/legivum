@@ -60,5 +60,9 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.HasIndex("Scope", "SearchTitle", "Id")
             .HasDatabaseName("ix_editions_shared_search_title")
             .HasOperators("text_ops", "text_pattern_ops", "uuid_ops");
+        builder.HasIndex("SearchTitle")
+            .HasDatabaseName("ix_editions_search_title_trgm")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
     }
 }
