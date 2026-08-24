@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
@@ -20,6 +21,7 @@ public sealed class LibrariesSchemaTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
     private const string IdentityMigration = "20260806170731_IdentityAccess";
+    private const string PreviousMigration = "20260824091834_ReadingAttemptManagement";
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -35,10 +37,17 @@ public sealed class LibrariesSchemaTests
 
         string[] tables = await ReadLibraryTablesAsync(connectionString, timeout.Token);
         Assert.Equal(
-            ["copies", "copy_location_history", "libraries", "library_memberships", "locations"],
+            [
+                "copies",
+                "copy_location_history",
+                "libraries",
+                "library_invitations",
+                "library_memberships",
+                "locations",
+            ],
             tables);
         Assert.Equal(
-            2,
+            4,
             await CountAsync(
                 connectionString,
                 """
@@ -46,9 +55,11 @@ public sealed class LibrariesSchemaTests
                 FROM pg_constraint
                 WHERE conname IN
                     ('fk_libraries_accounts_created_by_account_id',
-                     'fk_library_memberships_accounts_account_id')
+                     'fk_library_memberships_accounts_account_id',
+                     'fk_library_invitations_libraries_library_id',
+                     'fk_library_invitations_accounts_issuer_account_id')
                   AND contype = 'f'
-                  AND confdeltype = 'r';
+                  AND confdeltype IN ('c', 'r');
                 """,
                 timeout.Token));
 
@@ -70,6 +81,20 @@ public sealed class LibrariesSchemaTests
             libraryId,
             ownerAccountId,
             "Owner",
+            timeout.Token);
+        Guid invitationId = Guid.CreateVersion7();
+        Guid invitationRequestId = Guid.CreateVersion7();
+        byte[] invitationHash = Enumerable.Range(0, 32)
+            .Select(static value => (byte)value)
+            .ToArray();
+        await InsertInvitationAsync(
+            connectionString,
+            invitationId,
+            libraryId,
+            ownerAccountId,
+            invitationRequestId,
+            invitationHash,
+            "Editor",
             timeout.Token);
 
         await AssertConstraintAsync(
@@ -119,6 +144,73 @@ public sealed class LibrariesSchemaTests
             ("account_id", otherAccountId));
         await AssertConstraintAsync(
             connectionString,
+            "ck_library_invitations_role",
+            """
+            INSERT INTO libraries.library_invitations
+                (id, library_id, issuer_account_id, role, allows_account_creation,
+                 credential_hash, credential_version, creation_request_id,
+                 expires_at, revision, created_at, updated_at)
+            VALUES
+                (@id, @library_id, @account_id, 'Owner', FALSE,
+                 @credential_hash, 1, @request_id,
+                 NOW() + INTERVAL '7 days', 1, NOW(), NOW());
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("library_id", libraryId),
+            ("account_id", ownerAccountId),
+            ("credential_hash", RandomNumberGenerator.GetBytes(32)),
+            ("request_id", Guid.CreateVersion7()));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_library_invitations_credential",
+            """
+            INSERT INTO libraries.library_invitations
+                (id, library_id, issuer_account_id, role, allows_account_creation,
+                 credential_hash, credential_version, creation_request_id,
+                 expires_at, revision, created_at, updated_at)
+            VALUES
+                (@id, @library_id, @account_id, 'Viewer', FALSE,
+                 @credential_hash, 1, @request_id,
+                 NOW() + INTERVAL '7 days', 1, NOW(), NOW());
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("library_id", libraryId),
+            ("account_id", ownerAccountId),
+            ("credential_hash", RandomNumberGenerator.GetBytes(31)),
+            ("request_id", Guid.CreateVersion7()));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_library_invitations_lifecycle",
+            """
+            UPDATE libraries.library_invitations
+            SET consumed_at = NOW(), revoked_at = NOW(), updated_at = NOW()
+            WHERE id = @id;
+            """,
+            timeout.Token,
+            ("id", invitationId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ux_library_invitations_issuer_request",
+            """
+            INSERT INTO libraries.library_invitations
+                (id, library_id, issuer_account_id, role, allows_account_creation,
+                 credential_hash, credential_version, creation_request_id,
+                 expires_at, revision, created_at, updated_at)
+            VALUES
+                (@id, @library_id, @account_id, 'Viewer', FALSE,
+                 @credential_hash, 1, @request_id,
+                 NOW() + INTERVAL '7 days', 1, NOW(), NOW());
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("library_id", libraryId),
+            ("account_id", ownerAccountId),
+            ("credential_hash", RandomNumberGenerator.GetBytes(32)),
+            ("request_id", invitationRequestId));
+        await AssertConstraintAsync(
+            connectionString,
             "ck_security_audit_events_library_membership_target",
             """
             INSERT INTO identity.security_audit_events
@@ -141,7 +233,10 @@ public sealed class LibrariesSchemaTests
 
         string[] indexes = await ReadLibraryIndexesAsync(connectionString, timeout.Token);
         Assert.Contains("ix_library_memberships_account_cursor", indexes);
+        Assert.Contains("ix_library_invitations_pending_cursor", indexes);
         Assert.Contains("ux_libraries_creator_request", indexes);
+        Assert.Contains("ux_library_invitations_credential_hash", indexes);
+        Assert.Contains("ux_library_invitations_issuer_request", indexes);
         Assert.Contains("ux_library_memberships_owner", indexes);
     }
 
@@ -179,7 +274,7 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("id", preservedAccountId)));
         Assert.Equal(
-            5,
+            6,
             (await ReadLibraryTablesAsync(connectionString, timeout.Token)).Length);
         Assert.Equal(
             4,
@@ -194,6 +289,64 @@ public sealed class LibrariesSchemaTests
                       ('resource_type', 'resource_id', 'library_id', 'authorization_summary');
                 """,
                 timeout.Token));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Migration_FromPreviousVersion_PreservesLibraryDataAndAddsInvitations()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using var database = CreateDatabase();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using ServiceProvider services = BuildServices(connectionString);
+
+        await using (AsyncServiceScope scope = services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
+            var migrator = context.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(PreviousMigration, timeout.Token);
+        }
+
+        Guid accountId = Guid.CreateVersion7();
+        Guid libraryId = Guid.CreateVersion7();
+        await InsertAccountAsync(connectionString, accountId, "ExistingOwner", timeout.Token);
+        await InsertLibraryAsync(
+            connectionString,
+            libraryId,
+            accountId,
+            Guid.NewGuid(),
+            "Existing library",
+            timeout.Token);
+        await InsertMembershipAsync(connectionString, libraryId, accountId, "Owner", timeout.Token);
+
+        await MigrationRunner.RunAsync(services, timeout.Token);
+
+        Assert.Equal(
+            1,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM libraries.libraries WHERE id = @id;",
+                timeout.Token,
+                ("id", libraryId)));
+        Assert.Equal(
+            1,
+            await CountAsync(
+                connectionString,
+                """
+                SELECT count(*)
+                FROM libraries.library_memberships
+                WHERE library_id = @library_id AND account_id = @account_id AND role = 'Owner';
+                """,
+                timeout.Token,
+                ("library_id", libraryId),
+                ("account_id", accountId)));
+        Assert.Contains(
+            "library_invitations",
+            await ReadLibraryTablesAsync(connectionString, timeout.Token));
+        Assert.Contains(
+            "ix_library_invitations_issuer_account_id",
+            await ReadLibraryIndexesAsync(connectionString, timeout.Token));
     }
 
     private static PostgreSqlContainer CreateDatabase() =>
@@ -281,6 +434,35 @@ public sealed class LibrariesSchemaTests
             ("library_id", libraryId),
             ("account_id", accountId),
             ("role", role));
+
+    private static Task InsertInvitationAsync(
+        string connectionString,
+        Guid invitationId,
+        Guid libraryId,
+        Guid issuerAccountId,
+        Guid creationRequestId,
+        byte[] credentialHash,
+        string role,
+        CancellationToken cancellationToken) =>
+        ExecuteAsync(
+            connectionString,
+            """
+            INSERT INTO libraries.library_invitations
+                (id, library_id, issuer_account_id, role, allows_account_creation,
+                 credential_hash, credential_version, creation_request_id,
+                 expires_at, revision, created_at, updated_at)
+            VALUES
+                (@id, @library_id, @account_id, @role, FALSE,
+                 @credential_hash, 1, @request_id,
+                 NOW() + INTERVAL '7 days', 1, NOW(), NOW());
+            """,
+            cancellationToken,
+            ("id", invitationId),
+            ("library_id", libraryId),
+            ("account_id", issuerAccountId),
+            ("role", role),
+            ("credential_hash", credentialHash),
+            ("request_id", creationRequestId));
 
     private static async Task<(int Successes, int UniqueViolations)> InsertCreationRequestRaceAsync(
         string connectionString,

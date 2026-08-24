@@ -57,6 +57,13 @@ internal static class RelationalModelBridgeConfiguration
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_locations_accounts_created_by_account_id");
 
+        modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryInvitation")
+            .HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+            .WithMany(null)
+            .HasForeignKey("IssuerAccountId")
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_library_invitations_accounts_issuer_account_id");
+
         modelBuilder.Entity("Legivum.Modules.Libraries.Domain.CopyLocationHistory")
             .HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
             .WithMany(null)

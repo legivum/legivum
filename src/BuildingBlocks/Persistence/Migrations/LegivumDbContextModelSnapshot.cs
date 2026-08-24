@@ -1306,6 +1306,104 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowsAccountCreation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allows_account_creation");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
+                    b.Property<byte[]>("CredentialHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("credential_hash");
+
+                    b.Property<short>("CredentialVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("credential_version");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("IssuerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issuer_account_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_library_invitations");
+
+                    b.HasIndex("CredentialHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_library_invitations_credential_hash");
+
+                    b.HasIndex("IssuerAccountId")
+                        .HasDatabaseName("ix_library_invitations_issuer_account_id");
+
+                    b.HasIndex("LibraryId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_library_invitations_pending_cursor")
+                        .HasFilter("consumed_at IS NULL AND revoked_at IS NULL");
+
+                    b.HasIndex("LibraryId", "IssuerAccountId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_library_invitations_issuer_request");
+
+                    b.ToTable("library_invitations", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_library_invitations_credential", "octet_length(credential_hash) = 32 AND credential_version > 0");
+
+                            t.HasCheckConstraint("ck_library_invitations_identity", "library_id <> '00000000-0000-0000-0000-000000000000'::uuid AND issuer_account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND creation_request_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_library_invitations_lifecycle", "created_at <= updated_at AND created_at < expires_at AND (consumed_at IS NULL OR (consumed_at >= created_at AND consumed_at <= updated_at)) AND (revoked_at IS NULL OR (revoked_at >= created_at AND revoked_at <= updated_at)) AND NOT (consumed_at IS NOT NULL AND revoked_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_library_invitations_revision", "revision > 0");
+
+                            t.HasCheckConstraint("ck_library_invitations_role", "role IN ('Admin', 'Editor', 'Viewer')");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembership", b =>
                 {
                     b.Property<Guid>("LibraryId")
@@ -2016,6 +2114,23 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasPrincipalKey("Id", "LibraryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_copy_location_history_previous_location_library");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryInvitation", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("IssuerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_invitations_accounts_issuer_account_id");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_invitations_libraries_library_id");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembership", b =>
