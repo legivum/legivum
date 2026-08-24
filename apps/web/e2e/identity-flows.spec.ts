@@ -50,7 +50,10 @@ test("setup completes from a fragment token and the fragment is cleared", async 
   expect(new URL(page.url()).hash).toBe("");
 
   await page.getByLabel("Username").fill("FirstAdmin");
-  await page.getByLabel("Password").fill("correct horse battery staple");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("correct horse battery staple");
+  await page.getByLabel("Repeat password").fill("correct horse battery staple");
   await page.getByRole("button", { name: "Create administrator" }).click();
 
   await expect(page.getByText(/signed in as FirstAdmin/i)).toBeVisible();

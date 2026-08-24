@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 export function TextField({
   id,
   label,
@@ -5,6 +7,8 @@ export function TextField({
   value,
   autoComplete,
   hint,
+  error,
+  inputRef,
   disabled = false,
   minLength,
   onChange,
@@ -15,11 +19,15 @@ export function TextField({
   value: string;
   autoComplete: string;
   hint?: string;
+  error?: string | undefined;
+  inputRef?: Ref<HTMLInputElement>;
   disabled?: boolean;
   minLength?: number;
   onChange: (value: string) => void;
 }) {
   const hintId = hint === undefined ? undefined : `${id}-hint`;
+  const errorId = error === undefined ? undefined : `${id}-error`;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="space-y-2">
@@ -27,6 +35,7 @@ export function TextField({
         {label}
       </label>
       <input
+        ref={inputRef}
         id={id}
         name={id}
         type={type}
@@ -35,7 +44,8 @@ export function TextField({
         required
         disabled={disabled}
         minLength={minLength}
-        aria-describedby={hintId}
+        aria-describedby={describedBy}
+        aria-invalid={error === undefined ? undefined : true}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -44,6 +54,15 @@ export function TextField({
       {hint === undefined ? null : (
         <p id={hintId} className="text-sm text-muted">
           {hint}
+        </p>
+      )}
+      {error === undefined ? null : (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-sm font-semibold text-red-700"
+        >
+          {error}
         </p>
       )}
     </div>
