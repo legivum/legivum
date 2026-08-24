@@ -29,4 +29,24 @@ internal sealed class InstanceAdministrationReader(LegivumDbContext database)
             .ToArrayAsync(cancellationToken);
         return administratorIds.ToHashSet();
     }
+
+    public async Task<ActiveAccountAdministration?> LockActiveAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken)
+    {
+        if (accountId == Guid.Empty || database.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "An active transaction and account identifier are required.");
+        }
+
+        Account? account = await database.Set<Account>()
+            .FromSqlInterpolated(
+                $"SELECT * FROM identity.accounts WHERE id = {accountId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        return account?.Status == AccountStatus.Active
+            ? new ActiveAccountAdministration(account.IsInstanceAdmin)
+            : null;
+    }
 }

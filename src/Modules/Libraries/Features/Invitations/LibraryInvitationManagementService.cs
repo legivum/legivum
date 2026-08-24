@@ -11,6 +11,7 @@ internal sealed class LibraryInvitationManagementService(
     LegivumDbContext database,
     ILibraryMembershipAuditRecorder auditRecorder,
     IInstanceAdministrationReader administrationReader,
+    InvitationAcceptanceAbuseGuard abuseGuard,
     TimeProvider timeProvider)
 {
     private const string CreationRequestConstraint =
@@ -30,20 +31,36 @@ internal sealed class LibraryInvitationManagementService(
             return CreateInvitationResult.Invalid;
         }
 
-        ManagementAccessStatus access = await ReadManagementAccessAsync(
+        await using var transaction = await database.Database
+            .BeginTransactionAsync(cancellationToken);
+        ManagementAccessStatus access = await LockManagementAccessAsync(
             actor.AccountId,
             libraryId,
             cancellationToken);
         if (access == ManagementAccessStatus.NotFound)
         {
+            await transaction.RollbackAsync(cancellationToken);
             return CreateInvitationResult.NotFound;
         }
         if (access == ManagementAccessStatus.Forbidden)
         {
+            await transaction.RollbackAsync(cancellationToken);
+            await TryRecordForbiddenAsync(actor, libraryId, "Create", cancellationToken);
             return CreateInvitationResult.Forbidden;
         }
 
-        bool allowsAccountCreation = actor.IsInstanceAdmin;
+        ActiveAccountAdministration? administration =
+            await administrationReader.LockActiveAccountAsync(
+                actor.AccountId,
+                cancellationToken);
+        if (administration is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            await TryRecordForbiddenAsync(actor, libraryId, "Create", cancellationToken);
+            return CreateInvitationResult.Forbidden;
+        }
+
+        bool allowsAccountCreation = administration.IsInstanceAdministrator;
         IssuedInvitationCredential issued = InvitationCredentialCodec.Issue();
         DateTimeOffset now = timeProvider.GetUtcNow();
         LibraryInvitation invitation = LibraryInvitation.Create(
@@ -57,8 +74,6 @@ internal sealed class LibraryInvitationManagementService(
             now,
             now.AddDays(7));
 
-        await using var transaction = await database.Database
-            .BeginTransactionAsync(cancellationToken);
         database.Add(invitation);
         auditRecorder.RecordInvitationCreated(
             actor,
@@ -97,8 +112,7 @@ internal sealed class LibraryInvitationManagementService(
                 throw;
             }
 
-            return existing.Role == role &&
-                existing.AllowsAccountCreation == allowsAccountCreation
+            return existing.Role == role
                 ? CreateInvitationResult.CredentialAlreadyIssued
                 : CreateInvitationResult.IdempotencyConflict;
         }
@@ -122,6 +136,7 @@ internal sealed class LibraryInvitationManagementService(
         }
         if (access == ManagementAccessStatus.Forbidden)
         {
+            await TryRecordForbiddenAsync(actor, libraryId, "List", cancellationToken);
             return ListInvitationsResult.Forbidden;
         }
 
@@ -205,19 +220,6 @@ internal sealed class LibraryInvitationManagementService(
             return RevokeInvitationResult.Invalid;
         }
 
-        ManagementAccessStatus access = await ReadManagementAccessAsync(
-            actor.AccountId,
-            libraryId,
-            cancellationToken);
-        if (access == ManagementAccessStatus.NotFound)
-        {
-            return RevokeInvitationResult.NotFound;
-        }
-        if (access == ManagementAccessStatus.Forbidden)
-        {
-            return RevokeInvitationResult.Forbidden;
-        }
-
         await using var transaction = await database.Database
             .BeginTransactionAsync(cancellationToken);
         LibraryInvitation? invitation = await database.Set<LibraryInvitation>()
@@ -229,6 +231,21 @@ internal sealed class LibraryInvitationManagementService(
                 FOR UPDATE
                 """)
             .SingleOrDefaultAsync(cancellationToken);
+        ManagementAccessStatus access = await LockManagementAccessAsync(
+            actor.AccountId,
+            libraryId,
+            cancellationToken);
+        if (access == ManagementAccessStatus.NotFound)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return RevokeInvitationResult.NotFound;
+        }
+        if (access == ManagementAccessStatus.Forbidden)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            await TryRecordForbiddenAsync(actor, libraryId, "Revoke", cancellationToken);
+            return RevokeInvitationResult.Forbidden;
+        }
         if (invitation is null)
         {
             await transaction.RollbackAsync(cancellationToken);
@@ -297,11 +314,61 @@ internal sealed class LibraryInvitationManagementService(
             : ManagementAccessStatus.NotFound;
     }
 
+    private async Task<ManagementAccessStatus> LockManagementAccessAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken)
+    {
+        LibraryMembership? membership = await database.Set<LibraryMembership>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT *
+                FROM libraries.library_memberships
+                WHERE library_id = {libraryId} AND account_id = {accountId}
+                FOR UPDATE
+                """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        if (membership?.Role is LibraryRole.Owner or LibraryRole.Admin)
+        {
+            return ManagementAccessStatus.Allowed;
+        }
+        if (membership is not null)
+        {
+            return ManagementAccessStatus.Forbidden;
+        }
+
+        bool exists = await database.Set<Library>()
+            .AsNoTracking()
+            .AnyAsync(library => library.Id == libraryId, cancellationToken);
+        return exists
+            ? ManagementAccessStatus.Forbidden
+            : ManagementAccessStatus.NotFound;
+    }
+
     private static bool TryParseInvitableRole(
         string? value,
         out LibraryRole role) =>
         Enum.TryParse(value, ignoreCase: false, out role) &&
         role is LibraryRole.Admin or LibraryRole.Editor or LibraryRole.Viewer;
+
+    private async Task TryRecordForbiddenAsync(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        string operation,
+        CancellationToken cancellationToken)
+    {
+        using InvitationAuditLease lease = abuseGuard.TryAcquireAudit(
+            $"management:{actor.AccountId:D}:{libraryId:D}:{operation}");
+        if (lease.IsAcquired)
+        {
+            await auditRecorder.TryRecordInvitationManagementDeniedAsync(
+                actor,
+                libraryId,
+                operation,
+                cancellationToken);
+        }
+    }
 
     private static bool IsCreationRequestConflict(DbUpdateException exception)
     {

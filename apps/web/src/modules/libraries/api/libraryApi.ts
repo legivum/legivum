@@ -70,6 +70,7 @@ export async function createLibraryInvitation(
   client: LegivumApiClient,
   libraryId: string,
   role: "Admin" | "Editor" | "Viewer",
+  idempotencyKey: string,
 ): Promise<
   | {
       readonly kind: "created";
@@ -85,7 +86,7 @@ export async function createLibraryInvitation(
         params: {
           path: { libraryId },
           header: {
-            "Idempotency-Key": crypto.randomUUID(),
+            "Idempotency-Key": idempotencyKey,
             "X-CSRF-Token": "managed-by-auth-provider",
           },
         },

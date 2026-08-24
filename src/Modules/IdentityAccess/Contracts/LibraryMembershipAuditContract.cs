@@ -27,4 +27,10 @@ public interface ILibraryMembershipAuditRecorder
     Task TryRecordInvitationRateLimitedAsync(
         ReadOnlyMemory<byte> anonymousSubjectDigest,
         CancellationToken cancellationToken);
+
+    Task TryRecordInvitationManagementDeniedAsync(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        string operation,
+        CancellationToken cancellationToken);
 }

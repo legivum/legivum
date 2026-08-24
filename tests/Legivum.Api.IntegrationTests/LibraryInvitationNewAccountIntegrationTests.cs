@@ -241,6 +241,27 @@ public sealed class LibraryInvitationNewAccountIntegrationTests(
             Assert.Equal("60", Assert.Single(values));
             Assert.False(limited.Headers.Contains("Set-Cookie"));
         }
+        HttpResponseMessage[] repeatedLimits = await Task.WhenAll(
+            Enumerable.Range(0, 8)
+                .Select(_ => InspectAsync(
+                    client,
+                    "v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    timeout.Token)));
+        try
+        {
+            Assert.All(
+                repeatedLimits,
+                response => Assert.Equal(
+                    HttpStatusCode.TooManyRequests,
+                    response.StatusCode));
+        }
+        finally
+        {
+            foreach (HttpResponseMessage response in repeatedLimits)
+            {
+                response.Dispose();
+            }
+        }
         Assert.Equal(
             1,
             await CountRateLimitAuditsAsync(factory.ConnectionString, timeout.Token));

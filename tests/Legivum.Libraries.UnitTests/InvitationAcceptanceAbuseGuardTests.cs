@@ -61,4 +61,65 @@ public sealed class InvitationAcceptanceAbuseGuardTests
             }
         }
     }
+
+    [Fact]
+    public void RejectionAudit_IsDeduplicatedAndGloballyBounded()
+    {
+        using var duplicateGuard = new InvitationAcceptanceAbuseGuard(TimeProvider.System);
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            using InvitationAbuseLease acquired = duplicateGuard.TryAcquire(
+                "bounded-client",
+                $"seed-{attempt}");
+            Assert.True(acquired.IsAcquired);
+        }
+
+        using (InvitationAbuseLease first = duplicateGuard.TryAcquire(
+            "bounded-client",
+            "duplicate"))
+        {
+            Assert.False(first.IsAcquired);
+            Assert.True(first.ShouldAuditRejection);
+        }
+        using (InvitationAbuseLease duplicate = duplicateGuard.TryAcquire(
+            "bounded-client",
+            "duplicate"))
+        {
+            Assert.False(duplicate.IsAcquired);
+            Assert.False(duplicate.ShouldAuditRejection);
+        }
+
+        using var budgetGuard = new InvitationAcceptanceAbuseGuard(TimeProvider.System);
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            using InvitationAbuseLease acquired = budgetGuard.TryAcquire(
+                "budget-client",
+                $"budget-seed-{attempt}");
+            Assert.True(acquired.IsAcquired);
+        }
+
+        int auditable = 0;
+        for (int attempt = 0; attempt < 64; attempt++)
+        {
+            using InvitationAbuseLease rejected = budgetGuard.TryAcquire(
+                "budget-client",
+                $"unique-{attempt}");
+            Assert.False(rejected.IsAcquired);
+            if (rejected.ShouldAuditRejection) auditable++;
+        }
+        Assert.Equal(32, auditable);
+    }
+
+    [Fact]
+    public void AuditConcurrency_IsBoundedToTwoWrites()
+    {
+        using var guard = new InvitationAcceptanceAbuseGuard(TimeProvider.System);
+        using InvitationAuditLease first = guard.TryAcquireAudit("first");
+        using InvitationAuditLease second = guard.TryAcquireAudit("second");
+        using InvitationAuditLease third = guard.TryAcquireAudit("third");
+
+        Assert.True(first.IsAcquired);
+        Assert.True(second.IsAcquired);
+        Assert.False(third.IsAcquired);
+    }
 }

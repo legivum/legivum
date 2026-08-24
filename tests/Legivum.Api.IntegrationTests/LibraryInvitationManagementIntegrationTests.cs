@@ -285,6 +285,12 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             HttpStatusCode.Forbidden,
             "legivum.libraries.invitation_forbidden",
             timeout.Token);
+        Assert.Equal(
+            2,
+            await CountManagementDenialAuditsAsync(
+                factory.ConnectionString,
+                libraryId,
+                timeout.Token));
 
         using HttpResponseMessage anonymous = await GetInvitationsAsync(
             client,
@@ -322,6 +328,45 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             HttpStatusCode.BadRequest,
             "legivum.libraries.invitation_cursor_invalid",
             timeout.Token);
+
+        await using (var demotionConnection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await demotionConnection.OpenAsync(timeout.Token);
+            await using NpgsqlTransaction demotion =
+                await demotionConnection.BeginTransactionAsync(timeout.Token);
+            await using (var command = new NpgsqlCommand(
+                """
+                UPDATE libraries.library_memberships
+                SET role = 'Editor'
+                WHERE library_id = @library_id AND account_id = @account_id;
+                """,
+                demotionConnection,
+                demotion))
+            {
+                command.Parameters.AddWithValue("library_id", libraryId);
+                command.Parameters.AddWithValue("account_id", accountId);
+                Assert.Equal(1, await command.ExecuteNonQueryAsync(timeout.Token));
+            }
+
+            Task<HttpResponseMessage> racedCreate = CreateInvitationAsync(
+                client,
+                libraryId,
+                cookie,
+                csrf,
+                Guid.NewGuid(),
+                "Viewer",
+                timeout.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
+            Assert.False(racedCreate.IsCompleted);
+            await demotion.CommitAsync(timeout.Token);
+
+            using HttpResponseMessage deniedAfterDemotion = await racedCreate;
+            await AssertProblemAsync(
+                deniedAfterDemotion,
+                HttpStatusCode.Forbidden,
+                "legivum.libraries.invitation_forbidden",
+                timeout.Token);
+        }
     }
 
     private static async Task<(Guid AccountId, string Cookie, string Csrf)> CompleteSetupAsync(
@@ -510,6 +555,28 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             """,
             connection);
         command.Parameters.AddWithValue("id", invitationId);
+        return Convert.ToInt32(
+            await command.ExecuteScalarAsync(cancellationToken),
+            CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<int> CountManagementDenialAuditsAsync(
+        string connectionString,
+        Guid libraryId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT count(*)
+            FROM identity.security_audit_events
+            WHERE event = 'LibraryInvitationManagement'
+              AND outcome = 'Denied'
+              AND library_id = @library_id;
+            """,
+            connection);
+        command.Parameters.AddWithValue("library_id", libraryId);
         return Convert.ToInt32(
             await command.ExecuteScalarAsync(cancellationToken),
             CultureInfo.InvariantCulture);

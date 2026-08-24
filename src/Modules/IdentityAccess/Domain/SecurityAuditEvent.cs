@@ -242,6 +242,33 @@ internal sealed class SecurityAuditEvent
             anonymousSubjectDigest: anonymousSubjectDigest);
     }
 
+    internal static SecurityAuditEvent LibraryInvitationManagementDenied(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        string operation,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Invitation audit metadata is invalid.");
+        if (libraryId == Guid.Empty || operation is not ("Create" or "List" or "Revoke"))
+        {
+            throw new ArgumentException("Invitation audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryInvitationManagement",
+            "Denied",
+            operation + "Forbidden",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Library",
+            resourceId: libraryId,
+            libraryId: libraryId,
+            authorizationSummary: "Forbidden");
+    }
+
     internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
         Create(
             "SecurityAuditRetentionCleanup",

@@ -41,7 +41,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     table.PrimaryKey("pk_library_invitations", x => x.id);
                     table.CheckConstraint("ck_library_invitations_credential", "octet_length(credential_hash) = 32 AND credential_version > 0");
                     table.CheckConstraint("ck_library_invitations_identity", "library_id <> '00000000-0000-0000-0000-000000000000'::uuid AND issuer_account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND creation_request_id <> '00000000-0000-0000-0000-000000000000'::uuid");
-                    table.CheckConstraint("ck_library_invitations_lifecycle", "created_at <= updated_at AND created_at < expires_at AND (consumed_at IS NULL OR (consumed_at >= created_at AND consumed_at <= updated_at)) AND (revoked_at IS NULL OR (revoked_at >= created_at AND revoked_at <= updated_at)) AND NOT (consumed_at IS NOT NULL AND revoked_at IS NOT NULL)");
+                    table.CheckConstraint("ck_library_invitations_lifecycle", "created_at <= updated_at AND created_at < expires_at AND (consumed_at IS NULL OR (consumed_at >= created_at AND consumed_at <= updated_at AND consumed_at < expires_at)) AND (revoked_at IS NULL OR (revoked_at >= created_at AND revoked_at <= updated_at AND revoked_at < expires_at)) AND NOT (consumed_at IS NOT NULL AND revoked_at IS NOT NULL)");
                     table.CheckConstraint("ck_library_invitations_revision", "revision > 0");
                     table.CheckConstraint("ck_library_invitations_role", "role IN ('Admin', 'Editor', 'Viewer')");
                     table.ForeignKey(

@@ -29,6 +29,33 @@ internal sealed class LibraryMembershipAuditRecorder(
         }
     }
 
+    public async Task TryRecordInvitationManagementDeniedAsync(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        string operation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        try
+        {
+            database.Add(SecurityAuditEvent.LibraryInvitationManagementDenied(
+                actor.AccountId,
+                actor.SessionId,
+                libraryId,
+                operation,
+                timeProvider.GetUtcNow()));
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            database.ChangeTracker.Clear();
+        }
+    }
+
     public void RecordCreatorOwnerAssigned(
         AuthenticatedRequestActor actor,
         Guid libraryId)

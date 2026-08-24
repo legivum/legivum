@@ -1487,6 +1487,58 @@ describe("library invitations", () => {
     expect(revokeCsrf).toBe("csrf-token-value");
   });
 
+  it("reuses the idempotency key after an ambiguous creation failure", async () => {
+    const requestKeys: string[] = [];
+    let listCalls = 0;
+    let createCalls = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/invitations", () => {
+        listCalls += 1;
+        return HttpResponse.json({
+          items: listCalls === 1 ? [] : [invitation],
+          nextCursor: null,
+        });
+      }),
+      http.post("/api/v1/libraries/:libraryId/invitations", ({ request }) => {
+        createCalls += 1;
+        requestKeys.push(request.headers.get("idempotency-key") ?? "");
+        if (createCalls === 1) return HttpResponse.error();
+        return HttpResponse.json(
+          {
+            status: 409,
+            code: "legivum.libraries.invitation_credential_already_issued",
+            traceId: "trace-test",
+          },
+          { status: 409 },
+        );
+      }),
+    );
+
+    await renderApplication(undefined, `/libraries/${library.id}/invitations`);
+    await screen.findByText("There are no pending invitations.");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create invitation" }),
+    );
+    expect(
+      await screen.findByText("The invitation request failed. Try again."),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create invitation" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "A link was already issued for this request. Revoke it and create another.",
+      ),
+    ).toBeVisible();
+    expect(await screen.findByText("Can create an account")).toBeVisible();
+    expect(requestKeys).toHaveLength(2);
+    expect(requestKeys[0]).not.toBe("");
+    expect(requestKeys[1]).toBe(requestKeys[0]);
+  });
+
   it("clears the fragment and creates a non-admin account from an invitation", async () => {
     let acceptedBody: unknown;
     window.history.replaceState(null, "", `/join#${credential}`);

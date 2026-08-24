@@ -30,9 +30,12 @@ internal sealed class LibraryInvitationAcceptanceService(
             credential);
         if (!lease.IsAcquired)
         {
-            await auditRecorder.TryRecordInvitationRateLimitedAsync(
-                lease.SubjectDigest,
-                cancellationToken);
+            if (lease.ShouldAuditRejection)
+            {
+                await auditRecorder.TryRecordInvitationRateLimitedAsync(
+                    lease.SubjectDigest,
+                    cancellationToken);
+            }
             return AcceptInvitationResult.RateLimited(lease.RetryAfter);
         }
         if (!InvitationCredentialCodec.TryHash(
@@ -76,13 +79,10 @@ internal sealed class LibraryInvitationAcceptanceService(
             return AcceptInvitationResult.Invalid;
         }
 
-        LibraryRole? issuerRole = await database.Set<LibraryMembership>()
-            .AsNoTracking()
-            .Where(membership =>
-                membership.LibraryId == invitation.LibraryId &&
-                membership.AccountId == invitation.IssuerAccountId)
-            .Select(membership => (LibraryRole?)membership.Role)
-            .SingleOrDefaultAsync(cancellationToken);
+        LibraryRole? issuerRole = await LockIssuerRoleAsync(
+            invitation.LibraryId,
+            invitation.IssuerAccountId,
+            cancellationToken);
         if (issuerRole is not (LibraryRole.Owner or LibraryRole.Admin))
         {
             await transaction.RollbackAsync(cancellationToken);
@@ -152,9 +152,12 @@ internal sealed class LibraryInvitationAcceptanceService(
             invitationCredential);
         if (!lease.IsAcquired)
         {
-            await auditRecorder.TryRecordInvitationRateLimitedAsync(
-                lease.SubjectDigest,
-                cancellationToken);
+            if (lease.ShouldAuditRejection)
+            {
+                await auditRecorder.TryRecordInvitationRateLimitedAsync(
+                    lease.SubjectDigest,
+                    cancellationToken);
+            }
             return AcceptNewInvitationResult.RateLimited(lease.RetryAfter);
         }
         if (password is null || password.Length is < 12 or > 128)
@@ -201,19 +204,16 @@ internal sealed class LibraryInvitationAcceptanceService(
                 return AcceptNewInvitationResult.Invalid;
             }
 
-            LibraryRole? issuerRole = await database.Set<LibraryMembership>()
-                .AsNoTracking()
-                .Where(membership =>
-                    membership.LibraryId == invitation.LibraryId &&
-                    membership.AccountId == invitation.IssuerAccountId)
-                .Select(membership => (LibraryRole?)membership.Role)
-                .SingleOrDefaultAsync(cancellationToken);
-            IReadOnlySet<Guid> administratorIds =
-                await administrationReader.ReadActiveAdministratorIdsAsync(
-                    [invitation.IssuerAccountId],
+            LibraryRole? issuerRole = await LockIssuerRoleAsync(
+                invitation.LibraryId,
+                invitation.IssuerAccountId,
+                cancellationToken);
+            ActiveAccountAdministration? administration =
+                await administrationReader.LockActiveAccountAsync(
+                    invitation.IssuerAccountId,
                     cancellationToken);
             if (issuerRole is not (LibraryRole.Owner or LibraryRole.Admin) ||
-                !administratorIds.Contains(invitation.IssuerAccountId) ||
+                administration?.IsInstanceAdministrator != true ||
                 database.Entry(invitation).State != EntityState.Unchanged)
             {
                 await RollbackAndClearAsync(transaction, cancellationToken);
@@ -289,9 +289,12 @@ internal sealed class LibraryInvitationAcceptanceService(
             credential);
         if (!lease.IsAcquired)
         {
-            await auditRecorder.TryRecordInvitationRateLimitedAsync(
-                lease.SubjectDigest,
-                cancellationToken);
+            if (lease.ShouldAuditRejection)
+            {
+                await auditRecorder.TryRecordInvitationRateLimitedAsync(
+                    lease.SubjectDigest,
+                    cancellationToken);
+            }
             return InspectInvitationResult.RateLimited(lease.RetryAfter);
         }
         if (!InvitationCredentialCodec.TryHash(
@@ -359,6 +362,24 @@ internal sealed class LibraryInvitationAcceptanceService(
     {
         await transaction.RollbackAsync(cancellationToken);
         database.ChangeTracker.Clear();
+    }
+
+    private async Task<LibraryRole?> LockIssuerRoleAsync(
+        Guid libraryId,
+        Guid issuerAccountId,
+        CancellationToken cancellationToken)
+    {
+        LibraryMembership? membership = await database.Set<LibraryMembership>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT *
+                FROM libraries.library_memberships
+                WHERE library_id = {libraryId} AND account_id = {issuerAccountId}
+                FOR UPDATE
+                """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        return membership?.Role;
     }
 
     private static bool IsMembershipConflict(DbUpdateException exception)

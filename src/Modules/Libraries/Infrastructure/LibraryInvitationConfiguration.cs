@@ -25,8 +25,8 @@ internal sealed class LibraryInvitationConfiguration :
             table.HasCheckConstraint(
                 "ck_library_invitations_lifecycle",
                 "created_at <= updated_at AND created_at < expires_at AND " +
-                "(consumed_at IS NULL OR (consumed_at >= created_at AND consumed_at <= updated_at)) AND " +
-                "(revoked_at IS NULL OR (revoked_at >= created_at AND revoked_at <= updated_at)) AND " +
+                "(consumed_at IS NULL OR (consumed_at >= created_at AND consumed_at <= updated_at AND consumed_at < expires_at)) AND " +
+                "(revoked_at IS NULL OR (revoked_at >= created_at AND revoked_at <= updated_at AND revoked_at < expires_at)) AND " +
                 "NOT (consumed_at IS NOT NULL AND revoked_at IS NOT NULL)");
             table.HasCheckConstraint(
                 "ck_library_invitations_revision",

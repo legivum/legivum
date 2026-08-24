@@ -175,6 +175,68 @@ public sealed class LibraryInvitationAcceptanceIntegrationTests(
             factory.ConnectionString,
             staleIssuerId,
             timeout.Token));
+
+        await SetMembershipRoleAsync(
+            factory.ConnectionString,
+            libraryId,
+            ownerId,
+            "Admin",
+            timeout.Token);
+        (Guid racedInvitationId, string racedCredential) =
+            await CreateInvitationAsync(
+                client,
+                libraryId,
+                ownerCookie,
+                ownerCsrf,
+                "Viewer",
+                timeout.Token);
+        (Guid AccountId, string Cookie, string Csrf) racedRecipient =
+            await CreateActorAsync(
+                client,
+                factory.ConnectionString,
+                "RacedInvitationRecipient",
+                timeout.Token);
+
+        await using (var demotionConnection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await demotionConnection.OpenAsync(timeout.Token);
+            await using NpgsqlTransaction demotion =
+                await demotionConnection.BeginTransactionAsync(timeout.Token);
+            await using (var command = new NpgsqlCommand(
+                """
+                UPDATE libraries.library_memberships
+                SET role = 'Editor'
+                WHERE library_id = @library_id AND account_id = @account_id;
+                """,
+                demotionConnection,
+                demotion))
+            {
+                command.Parameters.AddWithValue("library_id", libraryId);
+                command.Parameters.AddWithValue("account_id", ownerId);
+                Assert.Equal(1, await command.ExecuteNonQueryAsync(timeout.Token));
+            }
+
+            Task<HttpResponseMessage> racedAcceptance = AcceptAsync(
+                client,
+                racedRecipient.Cookie,
+                racedRecipient.Csrf,
+                racedCredential,
+                timeout.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
+            Assert.False(racedAcceptance.IsCompleted);
+            await demotion.CommitAsync(timeout.Token);
+
+            using HttpResponseMessage deniedAfterDemotion = await racedAcceptance;
+            await AssertProblemAsync(
+                deniedAfterDemotion,
+                HttpStatusCode.BadRequest,
+                "legivum.libraries.invitation_invalid",
+                timeout.Token);
+        }
+        Assert.False(await IsInvitationConsumedAsync(
+            factory.ConnectionString,
+            racedInvitationId,
+            timeout.Token));
     }
 
     private static async Task<(Guid AccountId, string Cookie, string Csrf)> CompleteSetupAsync(

@@ -140,6 +140,31 @@ public sealed class SessionAndCredentialTests
     }
 
     [Fact]
+    public void InvitationManagementDenialAudit_CapturesTypedSafeMetadata()
+    {
+        Guid actorId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        Guid libraryId = Guid.NewGuid();
+
+        SecurityAuditEvent auditEvent =
+            SecurityAuditEvent.LibraryInvitationManagementDenied(
+                actorId,
+                sessionId,
+                libraryId,
+                "Create",
+                DateTimeOffset.UtcNow);
+
+        Assert.Equal("LibraryInvitationManagement", auditEvent.Event);
+        Assert.Equal("Denied", auditEvent.Outcome);
+        Assert.Equal("CreateForbidden", auditEvent.Reason);
+        Assert.Equal(actorId, auditEvent.ActorAccountId);
+        Assert.Equal(sessionId, auditEvent.SessionId);
+        Assert.Equal(libraryId, auditEvent.LibraryId);
+        Assert.Equal("Forbidden", auditEvent.AuthorizationSummary);
+        Assert.Null(auditEvent.AnonymousSubjectDigest);
+    }
+
+    [Fact]
     public void WebSession_TouchAndRevoke_EnforceLifecycle()
     {
         DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);

@@ -192,6 +192,16 @@ public sealed class LibrariesSchemaTests
             ("id", invitationId));
         await AssertConstraintAsync(
             connectionString,
+            "ck_library_invitations_lifecycle",
+            """
+            UPDATE libraries.library_invitations
+            SET consumed_at = expires_at, updated_at = expires_at
+            WHERE id = @id;
+            """,
+            timeout.Token,
+            ("id", invitationId));
+        await AssertConstraintAsync(
+            connectionString,
             "ux_library_invitations_issuer_request",
             """
             INSERT INTO libraries.library_invitations

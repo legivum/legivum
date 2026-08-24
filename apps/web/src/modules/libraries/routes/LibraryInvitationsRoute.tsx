@@ -53,6 +53,10 @@ export function AuthenticatedLibraryInvitations({
   const [message, setMessage] = useState<string | null>(null);
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const requestVersion = useRef(0);
+  const creationAttempt = useRef<{
+    readonly id: string;
+    readonly role: "Admin" | "Editor" | "Viewer";
+  } | null>(null);
 
   const load = useCallback(
     async (cursor?: string, preserve = false) => {
@@ -96,8 +100,19 @@ export function AuthenticatedLibraryInvitations({
     setPending(true);
     setMessage(null);
     setCreatedUrl(null);
-    const outcome = await createLibraryInvitation(client, libraryId, role);
+    const attempt =
+      creationAttempt.current?.role === role
+        ? creationAttempt.current
+        : { id: crypto.randomUUID(), role };
+    creationAttempt.current = attempt;
+    const outcome = await createLibraryInvitation(
+      client,
+      libraryId,
+      role,
+      attempt.id,
+    );
     if (outcome.kind === "created") {
+      creationAttempt.current = null;
       const url = `${window.location.origin}/join#${outcome.invitation.credential}`;
       setCreatedUrl(url);
       const refreshed = await load(undefined, true);
@@ -106,7 +121,12 @@ export function AuthenticatedLibraryInvitations({
           ? t("invitations.manage.created")
           : t("invitations.manage.createdRefreshError"),
       );
+    } else if (outcome.kind === "credential-issued") {
+      creationAttempt.current = null;
+      await load(undefined, true);
+      setMessage(t("invitations.manage.results.credential-issued"));
     } else {
+      if (outcome.kind !== "error") creationAttempt.current = null;
       setMessage(t(`invitations.manage.results.${outcome.kind}`));
     }
     setPending(false);
