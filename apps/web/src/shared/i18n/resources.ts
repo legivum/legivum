@@ -18,7 +18,9 @@ export const resources = {
           subtitle: "Choose the credentials for this Legivum instance.",
           usernameLabel: "Username",
           passwordLabel: "Password",
+          repeatPasswordLabel: "Repeat password",
           passwordHint: "Use at least 12 characters.",
+          passwordMismatch: "Passwords do not match.",
           submit: "Create administrator",
           submitting: "Creating…",
           invalid:
@@ -445,7 +447,9 @@ export const resources = {
           subtitle: "Bu Legivum örneği için kimlik bilgilerini belirle.",
           usernameLabel: "Kullanıcı adı",
           passwordLabel: "Parola",
+          repeatPasswordLabel: "Parolayı tekrar gir",
           passwordHint: "En az 12 karakter kullan.",
+          passwordMismatch: "Parolalar eşleşmiyor.",
           submit: "Yöneticiyi oluştur",
           submitting: "Oluşturuluyor…",
           invalid:

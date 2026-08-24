@@ -91,6 +91,45 @@ describe("identity access bootstrap", () => {
 });
 
 describe("first administrator setup", () => {
+  it("does not submit until the repeated password matches", async () => {
+    window.location.hash = `#token=${validToken}`;
+    let submitted = false;
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(true),
+      setupCompletes(() => {
+        submitted = true;
+      }),
+    );
+    await renderApplication("/setup");
+
+    await userEvent.type(
+      await screen.findByLabelText("Username"),
+      "FirstAdmin",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Password", { exact: true }),
+      "correct horse battery staple",
+    );
+    const repeatedPassword = screen.getByLabelText("Repeat password");
+    await userEvent.type(repeatedPassword, "different horse battery staple");
+    await userEvent.click(
+      screen.getByRole("button", { name: /create administrator/i }),
+    );
+
+    expect(await screen.findByText("Passwords do not match.")).toBeVisible();
+    expect(submitted).toBe(false);
+    expect(repeatedPassword).toHaveFocus();
+
+    await userEvent.clear(repeatedPassword);
+    await userEvent.type(repeatedPassword, "correct horse battery staple");
+    await userEvent.click(
+      screen.getByRole("button", { name: /create administrator/i }),
+    );
+    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(submitted).toBe(true);
+  });
+
   it("completes setup from a memory-only fragment token and clears the URL", async () => {
     window.location.hash = `#token=${validToken}`;
     let sentCredential: unknown;
@@ -112,7 +151,11 @@ describe("first administrator setup", () => {
 
     await userEvent.type(screen.getByLabelText(/username/i), "FirstAdmin");
     await userEvent.type(
-      screen.getByLabelText(/password/i),
+      screen.getByLabelText("Password", { exact: true }),
+      "correct horse battery staple",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Repeat password"),
       "correct horse battery staple",
     );
     await userEvent.click(
@@ -137,7 +180,11 @@ describe("first administrator setup", () => {
       "FirstAdmin",
     );
     await userEvent.type(
-      screen.getByLabelText(/password/i),
+      screen.getByLabelText("Password", { exact: true }),
+      "correct horse battery staple",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Repeat password"),
       "correct horse battery staple",
     );
     await userEvent.click(
@@ -176,7 +223,11 @@ describe("first administrator setup", () => {
       "FirstAdmin",
     );
     await userEvent.type(
-      screen.getByLabelText(/password/i),
+      screen.getByLabelText("Password", { exact: true }),
+      "correct horse battery staple",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Repeat password"),
       "correct horse battery staple",
     );
     await userEvent.click(
