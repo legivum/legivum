@@ -184,6 +184,62 @@ public sealed class LibraryInvitationNewAccountIntegrationTests(
                 "ROLLBACKREADER",
                 timeout.Token));
 
+        (Guid racedInvitationId, string racedCredential) =
+            await CreateInvitationAsync(
+                client,
+                libraryId,
+                ownerCookie,
+                ownerCsrf,
+                timeout.Token);
+        await using (var demotionConnection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await demotionConnection.OpenAsync(timeout.Token);
+            await using NpgsqlTransaction demotion =
+                await demotionConnection.BeginTransactionAsync(timeout.Token);
+            await using (var command = new NpgsqlCommand(
+                """
+                UPDATE identity.accounts
+                SET is_instance_admin = FALSE
+                WHERE normalized_username = 'INVITATIONOWNER';
+                """,
+                demotionConnection,
+                demotion))
+            {
+                Assert.Equal(1, await command.ExecuteNonQueryAsync(timeout.Token));
+            }
+
+            Task<HttpResponseMessage> racedAcceptance = AcceptNewAsync(
+                client,
+                racedCredential,
+                "RacedNewReader",
+                origin: "https://library.example",
+                timeout.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
+            Assert.False(racedAcceptance.IsCompleted);
+            await demotion.CommitAsync(timeout.Token);
+
+            using HttpResponseMessage deniedAfterDemotion = await racedAcceptance;
+            await AssertProblemAsync(
+                deniedAfterDemotion,
+                HttpStatusCode.Forbidden,
+                "legivum.libraries.account_creation_not_allowed",
+                timeout.Token);
+        }
+        Assert.False(await IsInvitationConsumedAsync(
+            factory.ConnectionString,
+            racedInvitationId,
+            timeout.Token));
+        Assert.Equal(
+            0,
+            await CountAccountsAsync(
+                factory.ConnectionString,
+                "RACEDNEWREADER",
+                timeout.Token));
+        await SetInstanceAdministratorAsync(
+            factory.ConnectionString,
+            isAdministrator: true,
+            timeout.Token);
+
         (Guid staleInvitationId, string staleCredential) = await CreateInvitationAsync(
             client,
             libraryId,

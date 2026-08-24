@@ -112,7 +112,8 @@ internal sealed class LibraryInvitationManagementService(
                 throw;
             }
 
-            return existing.Role == role
+            return existing.Role == role &&
+                existing.AllowsAccountCreation == allowsAccountCreation
                 ? CreateInvitationResult.CredentialAlreadyIssued
                 : CreateInvitationResult.IdempotencyConflict;
         }

@@ -150,6 +150,20 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             staleBody.RootElement.GetProperty("items").EnumerateArray());
         Assert.True(staleItem.GetProperty("allowsAccountCreation").GetBoolean());
         Assert.False(staleItem.GetProperty("effectiveAllowsAccountCreation").GetBoolean());
+        using HttpResponseMessage capabilityDowngradeReplay =
+            await CreateInvitationAsync(
+                client,
+                libraryId,
+                cookie,
+                csrf,
+                requestId,
+                "Editor",
+                timeout.Token);
+        await AssertProblemAsync(
+            capabilityDowngradeReplay,
+            HttpStatusCode.Conflict,
+            "legivum.libraries.idempotency_conflict",
+            timeout.Token);
 
         using HttpResponseMessage staleRevision = await RevokeInvitationAsync(
             client,
@@ -307,6 +321,25 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             factory.ConnectionString,
             libraryId,
             "Admin",
+            timeout.Token);
+        await SetInstanceAdministratorAsync(
+            factory.ConnectionString,
+            accountId,
+            isAdministrator: true,
+            timeout.Token);
+        using HttpResponseMessage capabilityUpgradeReplay =
+            await CreateInvitationAsync(
+                client,
+                libraryId,
+                cookie,
+                csrf,
+                concurrentRequestId,
+                "Viewer",
+                timeout.Token);
+        await AssertProblemAsync(
+            capabilityUpgradeReplay,
+            HttpStatusCode.Conflict,
+            "legivum.libraries.idempotency_conflict",
             timeout.Token);
         using HttpResponseMessage invalidLimit = await GetAsync(
             client,

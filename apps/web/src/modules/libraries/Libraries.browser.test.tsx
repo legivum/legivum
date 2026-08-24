@@ -1592,10 +1592,8 @@ describe("library invitations", () => {
       screen.getByRole("button", { name: "Create account and join" }),
     );
 
-    expect(
-      await screen.findByRole("heading", { name: library.name }),
-    ).toBeVisible();
     expect(await screen.findByText("No books here yet")).toBeVisible();
+    expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
     expect(acceptedBody).toEqual({
       credential,
       username: "InvitedReader",
