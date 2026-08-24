@@ -102,6 +102,26 @@ public sealed class ReadingSchemaTests
             ("id", Guid.CreateVersion7()),
             ("reading_id", readingId));
 
+        await ExecuteAsync(
+            connectionString,
+            "UPDATE reading.attempts SET trashed_at = NOW(), updated_at = NOW() WHERE id = @id;",
+            timeout.Token,
+            ("id", attemptId));
+        Guid replacementAttemptId = Guid.CreateVersion7();
+        await InsertAttemptAsync(
+            connectionString,
+            replacementAttemptId,
+            readingId,
+            "Paused",
+            null,
+            timeout.Token);
+        await AssertConstraintAsync(
+            connectionString,
+            "ux_reading_attempts_one_open",
+            "UPDATE reading.attempts SET trashed_at = NULL, updated_at = NOW() WHERE id = @id;",
+            timeout.Token,
+            ("id", attemptId));
+
         await InsertProgressAsync(
             connectionString,
             attemptId,

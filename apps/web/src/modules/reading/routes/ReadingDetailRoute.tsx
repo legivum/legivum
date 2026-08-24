@@ -5,7 +5,9 @@ import { Link, Navigate, useParams } from "react-router";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
-import { ReadingAttemptControls } from "../components/ReadingAttemptControls";
+import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
+import { ReadingLifecycleControls } from "../components/ReadingLifecycleControls";
+import { ReadingProgressForm } from "../components/ReadingProgressForm";
 import { ReadingSessionTimer } from "../components/ReadingSessionTimer";
 
 export function ReadingDetailRoute() {
@@ -30,6 +32,7 @@ function AuthenticatedReadingDetail({
   const [state, setState] = useState<
     "loading" | "ready" | "unavailable" | "error"
   >("loading");
+  const [activeTab, setActiveTab] = useState<"reading" | "history">("reading");
 
   const load = useCallback(async () => {
     const outcome = await getReading(client, readingId);
@@ -71,7 +74,9 @@ function AuthenticatedReadingDetail({
 
   const currentAttempt =
     reading.attempts.find(
-      (attempt) => attempt.status === "Reading" || attempt.status === "Paused",
+      (attempt) =>
+        attempt.trashedAt === null &&
+        (attempt.status === "Reading" || attempt.status === "Paused"),
     ) ?? null;
 
   return (
@@ -90,84 +95,137 @@ function AuthenticatedReadingDetail({
           {reading.title}
         </h1>
       </header>
-      <ReadingSessionTimer
-        client={client}
-        readingId={reading.id}
-        currentAttempt={currentAttempt}
-        onProgressChanged={load}
-      />
-      <ol className="mt-8 grid gap-5">
-        {reading.attempts.map((attempt, index) => (
-          <li key={attempt.id}>
+      <div
+        role="tablist"
+        aria-label={t("reading.detail.sections")}
+        className="mt-7 flex gap-2 border-b border-line"
+      >
+        {(["reading", "history"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            onClick={() => {
+              setActiveTab(tab);
+            }}
+            className="min-h-12 border-b-2 border-transparent px-4 text-sm font-bold text-muted aria-selected:border-brand aria-selected:text-brand"
+          >
+            {t(`reading.detail.tabs.${tab}`)}
+          </button>
+        ))}
+      </div>
+      {activeTab === "reading" ? (
+        <div role="tabpanel" className="mt-7 grid gap-5">
+          {currentAttempt === null ? (
+            <article className="rounded-2xl border border-dashed border-line bg-paper/50 p-6">
+              <h2 className="font-display text-2xl font-semibold">
+                {t("reading.current.emptyTitle")}
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                {t("reading.current.emptyDescription")}
+              </p>
+            </article>
+          ) : (
             <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-                    {t("reading.detail.attempt", {
-                      number: reading.attempts.length - index,
-                    })}
-                  </p>
-                  <h2 className="mt-2 font-display text-2xl font-semibold">
-                    {t(`reading.status.${attempt.status}`)}
-                  </h2>
-                </div>
-                <p className="text-sm text-muted">
-                  {formatDate(attempt.createdAt, i18n.language)}
-                </p>
-              </div>
-              {attempt.latestProgress === null ? (
-                <p className="mt-4 text-sm text-muted">
+              <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
+                {t("reading.progress.eyebrow")}
+              </p>
+              <h2 className="mt-2 font-display text-2xl font-semibold">
+                {t("reading.progress.current")}
+              </h2>
+              {currentAttempt.latestProgress === null ? (
+                <p className="mt-3 text-sm text-muted">
                   {t("reading.detail.noProgress")}
                 </p>
               ) : (
-                <p className="mt-4 text-lg font-semibold text-ink">
-                  {t(`reading.units.value.${attempt.latestProgress.unit}`, {
-                    value: attempt.latestProgress.value,
-                  })}
+                <p className="mt-3 text-xl font-semibold text-ink">
+                  {t(
+                    `reading.units.value.${currentAttempt.latestProgress.unit}`,
+                    { value: currentAttempt.latestProgress.value },
+                  )}
                 </p>
               )}
-              {attempt.progress.length === 0 ? null : (
-                <details className="mt-4 rounded-xl border border-line bg-canvas/60 p-4">
-                  <summary className="min-h-10 cursor-pointer content-center text-sm font-semibold text-brand">
-                    {t("reading.detail.progressHistory")}
-                  </summary>
-                  <ol className="mt-3 grid gap-2">
-                    {attempt.progress.map((progress) => (
-                      <li
-                        key={progress.id}
-                        className="flex flex-wrap justify-between gap-2 border-t border-line pt-2 text-sm"
-                      >
-                        <span className="font-semibold">
-                          {t(`reading.units.value.${progress.unit}`, {
-                            value: progress.value,
-                          })}
-                        </span>
-                        <time
-                          className="text-muted"
-                          dateTime={progress.occurredAt}
-                        >
-                          {formatDate(progress.occurredAt, i18n.language)}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-              <ReadingAttemptControls
-                client={client}
-                attempt={attempt}
-                onChanged={load}
+              <div className="mt-5 border-t border-line pt-5">
+                <ReadingProgressForm
+                  client={client}
+                  attempt={currentAttempt}
+                  valueLabel={t("reading.progress.value")}
+                  submitLabel={t("reading.progress.save")}
+                  onChanged={load}
+                />
+              </div>
+              <ProgressHistory
+                attempt={currentAttempt}
+                locale={i18n.language}
               />
             </article>
-          </li>
-        ))}
-      </ol>
+          )}
+          <ReadingSessionTimer
+            client={client}
+            readingId={reading.id}
+            currentAttempt={currentAttempt}
+            onProgressChanged={load}
+          />
+          {currentAttempt === null ? null : (
+            <ReadingLifecycleControls
+              client={client}
+              attempt={currentAttempt}
+              onChanged={load}
+            />
+          )}
+        </div>
+      ) : (
+        <div role="tabpanel">
+          <ReadingHistoryPanel
+            client={client}
+            attempts={reading.attempts}
+            locale={i18n.language}
+            onChanged={load}
+          />
+        </div>
+      )}
       {reading.isHistoryTruncated ? (
         <p className="mt-5 text-sm text-muted">
           {t("reading.detail.truncated")}
         </p>
       ) : null}
     </section>
+  );
+}
+
+function ProgressHistory({
+  attempt,
+  locale,
+}: Readonly<{
+  attempt: ReadingDetail["attempts"][number];
+  locale: string;
+}>) {
+  const { t } = useTranslation();
+  if (attempt.progress.length === 0) return null;
+  return (
+    <details className="mt-4 rounded-xl border border-line bg-canvas/60 p-4">
+      <summary className="min-h-10 cursor-pointer content-center text-sm font-semibold text-brand">
+        {t("reading.detail.progressHistory")}
+      </summary>
+      <ol className="mt-3 grid gap-2">
+        {attempt.progress.map((progress) => (
+          <li
+            key={progress.id}
+            className="flex flex-wrap justify-between gap-2 border-t border-line pt-2 text-sm"
+          >
+            <span className="font-semibold">
+              {t(`reading.units.value.${progress.unit}`, {
+                value: progress.value,
+              })}
+            </span>
+            <time className="text-muted" dateTime={progress.occurredAt}>
+              {formatDate(progress.occurredAt, locale)}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

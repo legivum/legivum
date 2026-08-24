@@ -160,6 +160,78 @@ export async function changeReadingStatus(
   }
 }
 
+export async function correctReadingHistory(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+  status: "Completed" | "Abandoned",
+  startedOn: string | null,
+  finishedOn: string,
+): Promise<AttemptMutationOutcome> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/reading-attempts/{attemptId}/history",
+      {
+        body: { expectedRevision, status, startedOn, finishedOn },
+        params: {
+          path: { attemptId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", attempt: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function reopenReadingAttempt(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+): Promise<AttemptMutationOutcome> {
+  return mutateAttempt(client, attemptId, expectedRevision, "reopen");
+}
+
+export async function trashReadingAttempt(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+): Promise<AttemptMutationOutcome> {
+  return mutateAttempt(client, attemptId, expectedRevision, "trash");
+}
+
+export async function restoreReadingAttempt(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+): Promise<AttemptMutationOutcome> {
+  return mutateAttempt(client, attemptId, expectedRevision, "restore");
+}
+
+async function mutateAttempt(
+  client: LegivumApiClient,
+  attemptId: string,
+  expectedRevision: number | string,
+  action: "reopen" | "trash" | "restore",
+): Promise<AttemptMutationOutcome> {
+  try {
+    const path = `/api/v1/reading-attempts/{attemptId}/${action}` as const;
+    const { data, response } = await client.POST(path, {
+      body: { expectedRevision },
+      params: {
+        path: { attemptId },
+        header: { "X-CSRF-Token": "managed-by-auth-provider" },
+      },
+    });
+    if (data !== undefined) return { kind: "ok", attempt: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
 export type ListReadingSessionsOutcome =
   | {
       readonly kind: "ok";

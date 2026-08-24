@@ -62,6 +62,10 @@ internal static class OpenApiContractPolicy
                 "getReadingStates" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
+                "correctReadingHistory" or
+                "reopenReadingAttempt" or
+                "trashReadingAttempt" or
+                "restoreReadingAttempt" or
                 "startReadingSession" or
                 "listReadingSessions" or
                 "stopReadingSession")
@@ -90,6 +94,10 @@ internal static class OpenApiContractPolicy
                 "startReading" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
+                "correctReadingHistory" or
+                "reopenReadingAttempt" or
+                "trashReadingAttempt" or
+                "restoreReadingAttempt" or
                 "startReadingSession" or
                 "stopReadingSession")
             {
