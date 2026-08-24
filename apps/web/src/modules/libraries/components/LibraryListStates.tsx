@@ -85,6 +85,15 @@ export function LibraryList({ items }: { items: readonly LibraryListItem[] }) {
               {library.description}
             </p>
           )}
+          {library.role === "Owner" || library.role === "Admin" ? (
+            <Link
+              to={`/libraries/${library.id}/invitations`}
+              state={{ libraryName: library.name }}
+              className="mt-4 inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-4 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              {t("invitations.manage.open")}
+            </Link>
+          ) : null}
         </li>
       ))}
     </ul>

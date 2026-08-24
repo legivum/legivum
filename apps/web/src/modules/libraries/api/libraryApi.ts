@@ -17,6 +17,194 @@ export type LibraryLocation = components["schemas"]["LocationResponse"];
 export type CreateLocationRequest =
   components["schemas"]["CreateLocationRequest"];
 export type CopyLifecycleState = "Active" | "Archived";
+export type LibraryInvitation =
+  components["schemas"]["LibraryInvitationListItemResponse"];
+export type InvitationInspection =
+  components["schemas"]["InspectLibraryInvitationResponse"];
+export type AcceptedInvitation =
+  components["schemas"]["AcceptLibraryInvitationResponse"];
+export type AcceptedNewAccount =
+  components["schemas"]["AcceptNewLibraryInvitationResponse"];
+
+export type InvitationOutcomeKind =
+  | "invalid"
+  | "unauthorized"
+  | "forbidden"
+  | "not-found"
+  | "conflict"
+  | "rate-limited"
+  | "error";
+
+export async function listLibraryInvitations(
+  client: LegivumApiClient,
+  libraryId: string,
+  cursor?: string,
+): Promise<
+  | {
+      readonly kind: "ok";
+      readonly items: readonly LibraryInvitation[];
+      readonly nextCursor: string | null;
+    }
+  | { readonly kind: InvitationOutcomeKind }
+> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}/invitations",
+      {
+        params: {
+          path: { libraryId },
+          query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        },
+      },
+    );
+    if (data !== undefined) {
+      return { kind: "ok", items: data.items, nextCursor: data.nextCursor };
+    }
+    return { kind: invitationFailure(response.status) };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function createLibraryInvitation(
+  client: LegivumApiClient,
+  libraryId: string,
+  role: "Admin" | "Editor" | "Viewer",
+): Promise<
+  | {
+      readonly kind: "created";
+      readonly invitation: components["schemas"]["CreateLibraryInvitationResponse"];
+    }
+  | { readonly kind: InvitationOutcomeKind | "credential-issued" }
+> {
+  try {
+    const { data, error, response } = await client.POST(
+      "/api/v1/libraries/{libraryId}/invitations",
+      {
+        body: { role },
+        params: {
+          path: { libraryId },
+          header: {
+            "Idempotency-Key": crypto.randomUUID(),
+            "X-CSRF-Token": "managed-by-auth-provider",
+          },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "created", invitation: data };
+    if (
+      response.status === 409 &&
+      error.code === "legivum.libraries.invitation_credential_already_issued"
+    ) {
+      return { kind: "credential-issued" };
+    }
+    return { kind: invitationFailure(response.status) };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function revokeLibraryInvitation(
+  client: LegivumApiClient,
+  libraryId: string,
+  invitationId: string,
+  expectedRevision: number,
+): Promise<"revoked" | InvitationOutcomeKind> {
+  try {
+    const { response } = await client.POST(
+      "/api/v1/libraries/{libraryId}/invitations/{invitationId}/revoke",
+      {
+        body: { expectedRevision },
+        params: {
+          path: { libraryId, invitationId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    return response.status === 204
+      ? "revoked"
+      : invitationFailure(response.status);
+  } catch {
+    return "error";
+  }
+}
+
+export async function inspectLibraryInvitation(
+  client: LegivumApiClient,
+  credential: string,
+): Promise<
+  | { readonly kind: "ok"; readonly invitation: InvitationInspection }
+  | { readonly kind: "invalid" | "rate-limited" | "error" }
+> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/invitations/inspect",
+      { body: { credential } },
+    );
+    if (data !== undefined) return { kind: "ok", invitation: data };
+    if (response.status === 400) return { kind: "invalid" };
+    if (response.status === 429) return { kind: "rate-limited" };
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function acceptLibraryInvitation(
+  client: LegivumApiClient,
+  credential: string,
+): Promise<
+  | { readonly kind: "accepted"; readonly membership: AcceptedInvitation }
+  | { readonly kind: InvitationOutcomeKind }
+> {
+  try {
+    const { data, response } = await client.POST("/api/v1/invitations/accept", {
+      body: { credential },
+      params: { header: { "X-CSRF-Token": "managed-by-auth-provider" } },
+    });
+    if (data !== undefined) return { kind: "accepted", membership: data };
+    return { kind: invitationFailure(response.status) };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function acceptNewAccountInvitation(
+  client: LegivumApiClient,
+  credential: string,
+  username: string,
+  password: string,
+): Promise<
+  | { readonly kind: "accepted"; readonly account: AcceptedNewAccount }
+  | { readonly kind: InvitationOutcomeKind | "username-unavailable" }
+> {
+  try {
+    const { data, error, response } = await client.POST(
+      "/api/v1/invitations/accept-new",
+      { body: { credential, username, password } },
+    );
+    if (data !== undefined) return { kind: "accepted", account: data };
+    if (
+      response.status === 409 &&
+      error.code === "legivum.identity.username_unavailable"
+    ) {
+      return { kind: "username-unavailable" };
+    }
+    return { kind: invitationFailure(response.status) };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+function invitationFailure(status: number): InvitationOutcomeKind {
+  if (status === 400) return "invalid";
+  if (status === 401) return "unauthorized";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not-found";
+  if (status === 409) return "conflict";
+  if (status === 429) return "rate-limited";
+  return "error";
+}
 
 export type ListLibrariesOutcome =
   | {

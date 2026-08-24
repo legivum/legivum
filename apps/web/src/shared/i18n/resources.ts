@@ -119,6 +119,91 @@ export const resources = {
           owner: "Owner",
         },
       },
+      invitations: {
+        manage: {
+          open: "Members & invites",
+          back: "Back to books",
+          eyebrow: "Library access",
+          title: "Members & invites",
+          description:
+            "Create a private, seven-day link for someone you trust. Each link works once.",
+          loading: "Loading invitations…",
+          createTitle: "Create an invitation",
+          createDescription:
+            "Choose the role this person will receive when they join.",
+          roleLabel: "Library role",
+          create: "Create invitation",
+          creating: "Creating…",
+          created:
+            "Invitation created. Copy the link before leaving this page.",
+          createdRefreshError:
+            "Invitation created, but the pending list could not be refreshed.",
+          copyOnce: "This link is shown only once",
+          linkLabel: "Invitation link",
+          copy: "Copy link",
+          copied: "Invitation link copied.",
+          pendingTitle: "Pending invitations",
+          empty: "There are no pending invitations.",
+          newAccountAllowed: "Can create an account",
+          expires: "Expires {{date}}",
+          revoke: "Revoke",
+          revoked: "Invitation revoked.",
+          unavailableTitle: "Invitation management is unavailable.",
+          unavailableDescription:
+            "Only a library owner or administrator can manage invitations.",
+          errorTitle: "Invitations could not be loaded.",
+          errorDescription: "Check your connection and try again.",
+          results: {
+            invalid: "The invitation request was invalid.",
+            unauthorized: "Your session has expired.",
+            forbidden: "Your library role cannot manage invitations.",
+            "not-found": "This library is no longer available.",
+            conflict:
+              "This invitation changed elsewhere. Refresh and try again.",
+            "rate-limited": "Too many attempts. Wait a minute and try again.",
+            "credential-issued":
+              "A link was already issued for this request. Revoke it and create another.",
+            error: "The invitation request failed. Try again.",
+          },
+        },
+        join: {
+          eyebrow: "Library invitation",
+          title: "Join a library",
+          loading: "Checking this invitation…",
+          role: "Role",
+          expires: "Expires",
+          signedIn: "You are signed in as {{username}}.",
+          acceptExisting: "Join with this account",
+          accepting: "Joining…",
+          unavailableTitle: "This invitation is not available.",
+          unavailableDescription:
+            "It may be invalid, expired, revoked, or already used.",
+          rateLimited: "Too many attempts. Wait a minute and try again.",
+          error: "The invitation could not be checked. Try again.",
+          newAccountTitle: "Create an account",
+          newAccountDescription:
+            "Create a local account for this Legivum instance and join immediately.",
+          newAccountValidation:
+            "Use a 3–64 character username and a 12–128 character password.",
+          createAccount: "Create account and join",
+          existingOnlyTitle: "An existing account is required",
+          existingOnlyDescription:
+            "Sign in to an account on this Legivum instance to accept the invitation.",
+          existingAccountTitle: "Already have an account?",
+          existingAccountDescription:
+            "Sign in here. The invitation stays in memory while you sign in.",
+          results: {
+            invalid: "This invitation is no longer available.",
+            unauthorized: "Sign in before accepting this invitation.",
+            forbidden: "This invitation can no longer create an account.",
+            "not-found": "This invitation is no longer available.",
+            conflict: "This account is already a member of the library.",
+            "rate-limited": "Too many attempts. Wait a minute and try again.",
+            "username-unavailable": "That username is already in use.",
+            error: "The invitation could not be accepted. Try again.",
+          },
+        },
+      },
       books: {
         eyebrow: "Selected library",
         title: "Books",
@@ -583,6 +668,91 @@ export const resources = {
         },
         roles: {
           owner: "Sahip",
+        },
+      },
+      invitations: {
+        manage: {
+          open: "Üyeler ve davetler",
+          back: "Kitaplara dön",
+          eyebrow: "Kütüphane erişimi",
+          title: "Üyeler ve davetler",
+          description:
+            "Güvendiğin biri için yedi gün geçerli, tek kullanımlık özel bir bağlantı oluştur.",
+          loading: "Davetler yükleniyor…",
+          createTitle: "Davet oluştur",
+          createDescription: "Katılan kişiye verilecek kütüphane rolünü seç.",
+          roleLabel: "Kütüphane rolü",
+          create: "Davet oluştur",
+          creating: "Oluşturuluyor…",
+          created:
+            "Davet oluşturuldu. Bu sayfadan ayrılmadan bağlantıyı kopyala.",
+          createdRefreshError:
+            "Davet oluşturuldu ancak bekleyenler listesi yenilenemedi.",
+          copyOnce: "Bu bağlantı yalnızca bir kez gösterilir",
+          linkLabel: "Davet bağlantısı",
+          copy: "Bağlantıyı kopyala",
+          copied: "Davet bağlantısı kopyalandı.",
+          pendingTitle: "Bekleyen davetler",
+          empty: "Bekleyen davet yok.",
+          newAccountAllowed: "Hesap oluşturabilir",
+          expires: "Bitiş: {{date}}",
+          revoke: "İptal et",
+          revoked: "Davet iptal edildi.",
+          unavailableTitle: "Davet yönetimi kullanılamıyor.",
+          unavailableDescription:
+            "Davetleri yalnızca kütüphane sahibi veya yöneticisi düzenleyebilir.",
+          errorTitle: "Davetler yüklenemedi.",
+          errorDescription: "Bağlantını kontrol edip tekrar dene.",
+          results: {
+            invalid: "Davet isteği geçersizdi.",
+            unauthorized: "Oturumunun süresi doldu.",
+            forbidden: "Kütüphane rolün davetleri yönetmeye izin vermiyor.",
+            "not-found": "Bu kütüphane artık mevcut değil.",
+            conflict: "Bu davet başka yerde değişti. Yenileyip tekrar dene.",
+            "rate-limited":
+              "Çok fazla deneme. Bir dakika bekleyip tekrar dene.",
+            "credential-issued":
+              "Bu istek için bağlantı zaten üretildi. Daveti iptal edip yenisini oluştur.",
+            error: "Davet isteği başarısız oldu. Tekrar dene.",
+          },
+        },
+        join: {
+          eyebrow: "Kütüphane daveti",
+          title: "Kütüphaneye katıl",
+          loading: "Davet kontrol ediliyor…",
+          role: "Rol",
+          expires: "Bitiş",
+          signedIn: "{{username}} olarak giriş yaptın.",
+          acceptExisting: "Bu hesapla katıl",
+          accepting: "Katılınıyor…",
+          unavailableTitle: "Bu davet kullanılamıyor.",
+          unavailableDescription:
+            "Davet geçersiz, süresi dolmuş, iptal edilmiş veya kullanılmış olabilir.",
+          rateLimited: "Çok fazla deneme. Bir dakika bekleyip tekrar dene.",
+          error: "Davet kontrol edilemedi. Tekrar dene.",
+          newAccountTitle: "Hesap oluştur",
+          newAccountDescription:
+            "Bu Legivum örneğinde yerel bir hesap oluşturup hemen katıl.",
+          newAccountValidation:
+            "3–64 karakterlik kullanıcı adı ve 12–128 karakterlik parola kullan.",
+          createAccount: "Hesap oluştur ve katıl",
+          existingOnlyTitle: "Mevcut bir hesap gerekli",
+          existingOnlyDescription:
+            "Daveti kabul etmek için bu Legivum örneğindeki bir hesaba giriş yap.",
+          existingAccountTitle: "Zaten hesabın var mı?",
+          existingAccountDescription:
+            "Buradan giriş yap. Giriş sırasında davet yalnızca bellekte tutulur.",
+          results: {
+            invalid: "Bu davet artık kullanılamıyor.",
+            unauthorized: "Daveti kabul etmeden önce giriş yap.",
+            forbidden: "Bu davet artık hesap oluşturamaz.",
+            "not-found": "Bu davet artık kullanılamıyor.",
+            conflict: "Bu hesap zaten kütüphanenin üyesi.",
+            "rate-limited":
+              "Çok fazla deneme. Bir dakika bekleyip tekrar dene.",
+            "username-unavailable": "Bu kullanıcı adı zaten kullanılıyor.",
+            error: "Davet kabul edilemedi. Tekrar dene.",
+          },
         },
       },
       books: {

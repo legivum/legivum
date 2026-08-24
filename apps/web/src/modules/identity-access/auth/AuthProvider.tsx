@@ -192,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       completeSetup,
       signOut,
+      adoptSession: applyAuthenticated,
     }),
     [
       state.status,
@@ -202,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       completeSetup,
       signOut,
+      applyAuthenticated,
     ],
   );
 
