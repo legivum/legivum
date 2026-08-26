@@ -32,6 +32,16 @@ services:
       PGDATABASE: ${LEGIVUM_RECOVERY_PGDATABASE:-}
       PGUSER: ${LEGIVUM_RECOVERY_PGUSER:-}
 
+  restore-database:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-database
+
+  restore-check:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-check
+
 volumes:
   data-protection-keys:
 

@@ -5,6 +5,8 @@ export const RECOVERY_IMAGE =
 
 const BACKUP_SERVICE = "backup";
 const DATABASE_SERVICE = "database";
+const RESTORE_DATABASE_SERVICE = "restore-database";
+const RESTORE_CHECK_SERVICE = "restore-check";
 const RECOVERY_PROFILE = "recovery";
 const PASSWORD_SECRET = "recovery_database_password";
 const PASSWORD_TARGET = "/run/secrets/recovery_database_password";
@@ -29,6 +31,12 @@ export function evaluateRecoveryComposeStructure(
     ? services[BACKUP_SERVICE]
     : {};
   const environment = isObject(backup.environment) ? backup.environment : {};
+  const restoreDatabase = isObject(services[RESTORE_DATABASE_SERVICE])
+    ? services[RESTORE_DATABASE_SERVICE]
+    : {};
+  const restoreCheck = isObject(services[RESTORE_CHECK_SERVICE])
+    ? services[RESTORE_CHECK_SERVICE]
+    : {};
 
   return [
     {
@@ -121,7 +129,96 @@ export function evaluateRecoveryComposeStructure(
             isObject(services[DATABASE_SERVICE]) &&
             dependencyCondition(backup, DATABASE_SERVICE) === "service_healthy",
         },
+    {
+      name: "restore-services-are-present",
+      passed:
+        isObject(services[RESTORE_DATABASE_SERVICE]) &&
+        isObject(services[RESTORE_CHECK_SERVICE]),
+    },
+    {
+      name: "restore-database-is-ephemeral-and-unpublished",
+      passed:
+        restoreDatabase.image === RECOVERY_IMAGE &&
+        arraysEqual(restoreDatabase.profiles, [RECOVERY_PROFILE]) &&
+        restoreDatabase.restart === "no" &&
+        toArray(restoreDatabase.ports).length === 0 &&
+        toArray(restoreDatabase.volumes).length === 0 &&
+        isExactTmpfsTarget(restoreDatabase, "/var/lib/postgresql", "256m"),
+    },
+    {
+      name: "restore-database-is-hardened",
+      passed: isHardenedService(restoreDatabase),
+    },
+    {
+      name: "restore-database-secret-is-wired",
+      passed: consumesPasswordSecret(restoreDatabase),
+    },
+    {
+      name: "restore-check-target-is-fixed",
+      passed:
+        restoreCheck.image === RECOVERY_IMAGE &&
+        arraysEqual(restoreCheck.profiles, [RECOVERY_PROFILE]) &&
+        arraysEqual(restoreCheck.entrypoint, [
+          `${SCRIPT_TARGET}/restore-check.sh`,
+        ]) &&
+        restoreCheck.environment?.PGHOST === RESTORE_DATABASE_SERVICE &&
+        restoreCheck.environment?.PGPORT === "5432" &&
+        restoreCheck.environment?.PGDATABASE === "legivum_restore" &&
+        restoreCheck.environment?.PGUSER === "postgres" &&
+        dependencyCondition(restoreCheck, RESTORE_DATABASE_SERVICE) ===
+          "service_healthy",
+    },
+    {
+      name: "restore-check-is-hardened-and-unpublished",
+      passed:
+        restoreCheck.restart === "no" &&
+        toArray(restoreCheck.ports).length === 0 &&
+        isHardenedService(restoreCheck),
+    },
+    {
+      name: "restore-check-mounts-artifacts-and-scripts-read-only",
+      passed:
+        hasExactBind(restoreCheck, BACKUP_TARGET, { readOnly: true }) &&
+        hasExactBind(restoreCheck, SCRIPT_TARGET, { readOnly: true }),
+    },
+    {
+      name: "restore-check-secret-is-wired",
+      passed:
+        restoreCheck.environment?.LEGIVUM_POSTGRES_PASSWORD_FILE ===
+          PASSWORD_TARGET && consumesPasswordSecret(restoreCheck),
+    },
   ];
+}
+
+function isHardenedService(service) {
+  return (
+    isNonRootUser(service.user) &&
+    service.read_only === true &&
+    toArray(service.security_opt).includes("no-new-privileges:true") &&
+    toArray(service.cap_drop).length === 1 &&
+    service.cap_drop[0].toUpperCase() === "ALL" &&
+    toArray(service.tmpfs).some(
+      (entry) => typeof entry === "string" && entry.startsWith("/tmp:"),
+    )
+  );
+}
+
+function isExactTmpfsTarget(service, target, size) {
+  return toArray(service.tmpfs).some(
+    (entry) =>
+      typeof entry === "string" &&
+      entry.startsWith(`${target}:`) &&
+      entry.includes(`:size=${size}`),
+  );
+}
+
+function consumesPasswordSecret(service) {
+  return toArray(service.secrets).some(
+    (entry) =>
+      isObject(entry) &&
+      entry.source === PASSWORD_SECRET &&
+      (entry.target === PASSWORD_SECRET || entry.target === PASSWORD_TARGET),
+  );
 }
 
 function hasExactBind(service, target, { readOnly }) {

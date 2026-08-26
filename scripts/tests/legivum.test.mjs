@@ -96,11 +96,7 @@ function commitFixture(fixtureRoot, message) {
 }
 
 async function readSingleArtifact(fixtureRoot) {
-  const artifactRoot = path.join(
-    fixtureRoot,
-    "artifacts",
-    "verification",
-  );
+  const artifactRoot = path.join(fixtureRoot, "artifacts", "verification");
   const artifactDirectories = await readdir(artifactRoot);
   assert.equal(artifactDirectories.length, 1);
   const artifactPath = path.join(
@@ -132,6 +128,7 @@ test("command surface contains every canonical command", () => {
       "test-security",
       "test-deployment",
       "test-performance-smoke",
+      "test-recovery",
       "build-production",
       "verify",
       "verify-work-item",
@@ -155,8 +152,7 @@ test("parseCliArguments requires exactly one work-item ID", () => {
   assert.throws(
     () => parseCliArguments(["verify-work-item"]),
     (error) =>
-      error instanceof ContractError &&
-      error.exitCode === EXIT_CODES.usage,
+      error instanceof ContractError && error.exitCode === EXIT_CODES.usage,
   );
   assert.throws(
     () => parseCliArguments(["verify-work-item", "M0-CMD-001", "extra"]),
@@ -233,10 +229,7 @@ test("validateManifest rejects executable injection and invalid policy", () => {
       ),
     ContractError,
   );
-  assert.throws(
-    () => validateManifest(valid, "M0-OTHER-001"),
-    ContractError,
-  );
+  assert.throws(() => validateManifest(valid, "M0-OTHER-001"), ContractError);
 });
 
 test("aggregateStatus fails on failure and skips only without passed work", () => {
@@ -273,13 +266,7 @@ test("processInvocation uses a fixed Windows host for the Corepack shim", () => 
     processInvocation("corepack", ["pnpm", "--version"], "win32"),
     {
       executable: "cmd.exe",
-      arguments: [
-        "/d",
-        "/c",
-        "corepack.cmd",
-        "pnpm",
-        "--version",
-      ],
+      arguments: ["/d", "/c", "corepack.cmd", "pnpm", "--version"],
     },
   );
   assert.deepEqual(
@@ -448,8 +435,12 @@ test("required package scripts cannot become silent architecture skips", () => {
   );
 });
 
-test("deployment and security package scripts are mandatory targets", () => {
-  for (const scriptName of ["test:deployment", "test:security"]) {
+test("deployment, recovery, and security package scripts are mandatory targets", () => {
+  for (const scriptName of [
+    "test:deployment",
+    "test:recovery",
+    "test:security",
+  ]) {
     assert.deepEqual(packageScriptRequirement({ scripts: {} }, scriptName), {
       configured: false,
       arguments: null,
@@ -464,6 +455,10 @@ test("repository package scripts use the guarded deployment entrypoints", async 
   );
 
   assert.equal(
+    packageManifest.scripts["test:recovery"],
+    "node ./scripts/recovery/recovery-smoke.mjs",
+  );
+  assert.equal(
     packageManifest.scripts["test:deployment"],
     "node ./scripts/deployment/deployment-smoke.mjs",
   );
@@ -473,9 +468,10 @@ test("repository package scripts use the guarded deployment entrypoints", async 
   );
 });
 
-test("deployment and security commands fail instead of skipping missing targets", async () => {
+test("deployment, recovery, and security commands fail instead of skipping missing targets", async () => {
   for (const [command, expectedStep] of [
     ["test-deployment", "package-test-deployment"],
+    ["test-recovery", "package-test-recovery"],
     ["test-security", "package-test-security"],
   ]) {
     const fixtureRoot = await createCliFixture(`legivum-${command}-target-`);
@@ -634,10 +630,7 @@ test(
       );
 
       assert.equal(result.status, EXIT_CODES.tooling);
-      assert.match(
-        result.stderr,
-        /Required executable is unavailable: node/,
-      );
+      assert.match(result.stderr, /Required executable is unavailable: node/);
     } finally {
       await rm(fixturePath, { recursive: true, force: true });
     }
@@ -663,10 +656,9 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
   );
 
   try {
-    await mkdir(
-      path.join(fixtureRoot, ".legivum", "verification"),
-      { recursive: true },
-    );
+    await mkdir(path.join(fixtureRoot, ".legivum", "verification"), {
+      recursive: true,
+    });
     await mkdir(path.join(fixtureRoot, "scripts"), { recursive: true });
     await cp(
       path.join(repositoryRoot, "scripts", "legivum.mjs"),
@@ -691,12 +683,7 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
       "<Solution></Solution>\n",
     );
     await writeFile(
-      path.join(
-        fixtureRoot,
-        ".legivum",
-        "verification",
-        "TEST-SKIP-001.json",
-      ),
+      path.join(fixtureRoot, ".legivum", "verification", "TEST-SKIP-001.json"),
       `${JSON.stringify(
         {
           schemaVersion: 1,
@@ -727,11 +714,7 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
 
     const result = spawnSync(
       process.execPath,
-      [
-        "scripts/legivum.mjs",
-        "verify-work-item",
-        "TEST-SKIP-001",
-      ],
+      ["scripts/legivum.mjs", "verify-work-item", "TEST-SKIP-001"],
       {
         cwd: fixtureRoot,
         encoding: "utf8",
@@ -760,8 +743,7 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
     assert.equal(
       summary.steps.some(
         (step) =>
-          step.name === "policy:test-integration" &&
-          step.status === "failed",
+          step.name === "policy:test-integration" && step.status === "failed",
       ),
       true,
     );
@@ -771,9 +753,7 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
 });
 
 test("format-check rejects whitespace already committed to a clean tree", async () => {
-  const fixtureRoot = await createCliFixture(
-    "legivum-committed-whitespace-",
-  );
+  const fixtureRoot = await createCliFixture("legivum-committed-whitespace-");
 
   try {
     await writeFile(
@@ -799,8 +779,7 @@ test("format-check rejects whitespace already committed to a clean tree", async 
     assert.equal(
       summary.steps.some(
         (step) =>
-          step.name === "git-full-tree-diff-check" &&
-          step.status === "failed",
+          step.name === "git-full-tree-diff-check" && step.status === "failed",
       ),
       true,
     );
@@ -810,9 +789,7 @@ test("format-check rejects whitespace already committed to a clean tree", async 
 });
 
 test("format-check rejects whitespace staged in the index", async () => {
-  const fixtureRoot = await createCliFixture(
-    "legivum-staged-whitespace-",
-  );
+  const fixtureRoot = await createCliFixture("legivum-staged-whitespace-");
 
   try {
     commitFixture(fixtureRoot, "Commit clean fixture");
@@ -820,11 +797,7 @@ test("format-check rejects whitespace staged in the index", async () => {
       path.join(fixtureRoot, "staged-whitespace.md"),
       "staged trailing whitespace \n",
     );
-    runFixtureCommand(
-      "git",
-      ["add", "staged-whitespace.md"],
-      fixtureRoot,
-    );
+    runFixtureCommand("git", ["add", "staged-whitespace.md"], fixtureRoot);
 
     const result = spawnSync(
       process.execPath,
@@ -841,8 +814,7 @@ test("format-check rejects whitespace staged in the index", async () => {
     assert.equal(
       summary.steps.some(
         (step) =>
-          step.name === "git-index-diff-check" &&
-          step.status === "failed",
+          step.name === "git-index-diff-check" && step.status === "failed",
       ),
       true,
     );
@@ -852,12 +824,8 @@ test("format-check rejects whitespace staged in the index", async () => {
 });
 
 test("version mismatch artifacts do not contain captured command output", async () => {
-  const fixtureRoot = await createCliFixture(
-    "legivum-version-output-",
-  );
-  const toolRoot = await mkdtemp(
-    path.join(tmpdir(), "legivum-version-tools-"),
-  );
+  const fixtureRoot = await createCliFixture("legivum-version-output-");
+  const toolRoot = await mkdtemp(path.join(tmpdir(), "legivum-version-tools-"));
   const sensitiveOutput = "sensitive-shim-output /private/local/path";
 
   try {
@@ -881,10 +849,7 @@ test("version mismatch artifacts do not contain captured command output", async 
       dotnetPath,
       `#!/bin/sh\nprintf '%s\\n' '${sensitiveOutput}'\n`,
     );
-    await writeFile(
-      corepackPath,
-      "#!/bin/sh\nprintf '%s\\n' '11.17.0'\n",
-    );
+    await writeFile(corepackPath, "#!/bin/sh\nprintf '%s\\n' '11.17.0'\n");
     await chmod(dotnetPath, 0o755);
     await chmod(corepackPath, 0o755);
 
@@ -908,8 +873,7 @@ test("version mismatch artifacts do not contain captured command output", async 
     const summary = JSON.parse(artifact.raw);
     assert.equal(summary.status, "failed");
     assert.equal(
-      summary.steps.find((step) => step.name === "dotnet-version")
-        ?.reason,
+      summary.steps.find((step) => step.name === "dotnet-version")?.reason,
       "Required dotnet version does not match the repository pin.",
     );
   } finally {
@@ -980,12 +944,7 @@ test("every quality gate the runner delegates to stays declared", async () => {
 test("M1 identity manifest requires the password performance smoke", async () => {
   const manifest = JSON.parse(
     await readFile(
-      path.join(
-        repositoryRoot,
-        ".legivum",
-        "verification",
-        "M1-IA-001.json",
-      ),
+      path.join(repositoryRoot, ".legivum", "verification", "M1-IA-001.json"),
       "utf8",
     ),
   );
@@ -1113,10 +1072,7 @@ test("the documented toolchain satisfies the repository SDK pin", async () => {
   const globalConfiguration = JSON.parse(
     await readFile(path.join(repositoryRoot, "global.json"), "utf8"),
   );
-  const readme = await readFile(
-    path.join(repositoryRoot, "README.md"),
-    "utf8",
-  );
+  const readme = await readFile(path.join(repositoryRoot, "README.md"), "utf8");
   const documented = /^- \.NET SDK `([^`]+)`/m.exec(readme);
 
   assert.ok(documented, "README must document the required .NET SDK version");
@@ -1136,8 +1092,9 @@ test("the pinned build image satisfies the repository SDK pin", async () => {
     path.join(repositoryRoot, "Dockerfile"),
     "utf8",
   );
-  const imageVersion =
-    /mcr\.microsoft\.com\/dotnet\/sdk:(\d+\.\d+\.\d+)/.exec(dockerfile);
+  const imageVersion = /mcr\.microsoft\.com\/dotnet\/sdk:(\d+\.\d+\.\d+)/.exec(
+    dockerfile,
+  );
 
   assert.ok(imageVersion, "Dockerfile must pin an explicit SDK image version");
   const result = evaluateSdkVersion(imageVersion[1], globalConfiguration.sdk);

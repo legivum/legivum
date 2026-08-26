@@ -74,6 +74,16 @@ services:
       database:
         condition: service_healthy
 
+  restore-database:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-database
+
+  restore-check:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-check
+
 volumes:
   database-data:
   data-protection-keys:

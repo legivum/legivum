@@ -61,6 +61,63 @@ function recoveryConfig({ external = false } = {}) {
             },
           }),
     },
+    "restore-database": {
+      image: RECOVERY_IMAGE,
+      profiles: ["recovery"],
+      restart: "no",
+      user: "70:70",
+      read_only: true,
+      cap_drop: ["ALL"],
+      security_opt: ["no-new-privileges:true"],
+      tmpfs: [
+        "/var/lib/postgresql:size=256m,uid=70,gid=70,mode=0700",
+        "/var/run/postgresql:size=4m,uid=70,gid=70,mode=0775",
+        "/tmp:size=16m,uid=70,gid=70,mode=1777",
+      ],
+      secrets: [{ source: PASSWORD_SECRET, target: PASSWORD_TARGET }],
+    },
+    "restore-check": {
+      image: RECOVERY_IMAGE,
+      profiles: ["recovery"],
+      entrypoint: ["/opt/legivum/recovery/restore-check.sh"],
+      command: ["/backups/legivum-backup-example"],
+      restart: "no",
+      user: "1000:1000",
+      read_only: true,
+      cap_drop: ["ALL"],
+      security_opt: ["no-new-privileges:true"],
+      tmpfs: ["/tmp:size=16m,mode=1777"],
+      environment: {
+        LEGIVUM_POSTGRES_PASSWORD_FILE: PASSWORD_TARGET,
+        PGHOST: "restore-database",
+        PGPORT: "5432",
+        PGDATABASE: "legivum_restore",
+        PGUSER: "postgres",
+      },
+      secrets: [{ source: PASSWORD_SECRET, target: PASSWORD_TARGET }],
+      volumes: [
+        {
+          type: "bind",
+          source: "/srv/legivum/backups",
+          target: "/backups",
+          read_only: true,
+          bind: { create_host_path: false },
+        },
+        {
+          type: "bind",
+          source: "/srv/legivum/scripts/recovery",
+          target: "/opt/legivum/recovery",
+          read_only: true,
+          bind: { create_host_path: false },
+        },
+      ],
+      depends_on: {
+        "restore-database": {
+          condition: "service_healthy",
+          required: true,
+        },
+      },
+    },
   };
   if (!external) {
     services.database = { image: "postgres:18.4-alpine" };
@@ -222,4 +279,40 @@ test("real recovery profile renders both hardened topologies", () => {
 test("real recovery profile rejects a root uid override", () => {
   const config = renderCompose({ profile: true, uid: "0" });
   assert.equal(assertionMap(config).get("backup-runs-as-non-root"), false);
+});
+
+test("restore-check cannot target production and restore storage stays ephemeral", () => {
+  const published = recoveryConfig();
+  published.services["restore-database"].ports = ["5432:5432"];
+  assert.equal(
+    assertionMap(published).get(
+      "restore-database-is-ephemeral-and-unpublished",
+    ),
+    false,
+  );
+
+  const persistent = recoveryConfig();
+  persistent.services["restore-database"].volumes = [
+    { type: "volume", source: "database-data", target: "/var/lib/postgresql" },
+  ];
+  assert.equal(
+    assertionMap(persistent).get(
+      "restore-database-is-ephemeral-and-unpublished",
+    ),
+    false,
+  );
+
+  const redirected = recoveryConfig();
+  redirected.services["restore-check"].environment.PGHOST = "database";
+  assert.equal(
+    assertionMap(redirected).get("restore-check-target-is-fixed"),
+    false,
+  );
+
+  const writable = recoveryConfig();
+  writable.services["restore-check"].read_only = false;
+  assert.equal(
+    assertionMap(writable).get("restore-check-is-hardened-and-unpublished"),
+    false,
+  );
 });

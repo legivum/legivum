@@ -23,6 +23,7 @@ export const COMMANDS = Object.freeze([
   "test-security",
   "test-deployment",
   "test-performance-smoke",
+  "test-recovery",
   "build-production",
   "verify",
   "verify-work-item",
@@ -1066,6 +1067,15 @@ async function executeLeafCommand(command) {
           packageManifest,
           "test:performance:smoke",
           "package-test-performance-smoke",
+        ),
+      ];
+
+    case "test-recovery":
+      return [
+        await runRequiredPackageScript(
+          packageManifest,
+          "test:recovery",
+          "package-test-recovery",
         ),
       ];
 

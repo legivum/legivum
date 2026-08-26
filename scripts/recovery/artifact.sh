@@ -53,31 +53,32 @@ recovery_validate_artifact() {
     NR == 4 { valid = valid && ($0 ~ /^postgres_dump_major=[0-9]{1,2}$/); next }
     NR == 5 { valid = valid && ($0 ~ /^migration_count=[0-9]{1,10}$/); next }
     NR == 6 { valid = valid && ($0 ~ /^latest_migration=[0-9]{14}_[A-Za-z0-9_]{1,150}$/); next }
-    NR == 7 { valid = valid && ($0 ~ /^legivum_image=[A-Za-z0-9][A-Za-z0-9._:@/+\-]{0,255}$/); next }
+    NR == 7 {
+      image = substr($0, length("legivum_image=") + 1)
+      valid = valid && index($0, "legivum_image=") == 1 &&
+        length(image) >= 1 && length(image) <= 256 &&
+        substr(image, 1, 1) ~ /^[A-Za-z0-9]$/ &&
+        image !~ /[^A-Za-z0-9._:@\/+\-]/
+      next
+    }
     { valid = 0 }
     END { exit !(NR == 7 && valid) }
   ' "$recovery_artifact_directory/manifest.txt" || recovery_fail "$recovery_failure_message"
 
   [ "$(wc -c < "$recovery_artifact_directory/SHA256SUMS")" -le 512 ] ||
     recovery_fail "$recovery_failure_message"
-  awk '
-    NR == 1 {
-      hash = substr($0, 1, 64)
-      valid = (length($0) == 79 && hash ~ /^[0-9a-f]+$/ && substr($0, 65) == "  database.dump")
-      next
-    }
-    NR == 2 {
-      hash = substr($0, 1, 64)
-      valid = valid && (length($0) == 78 && hash ~ /^[0-9a-f]+$/ && substr($0, 65) == "  manifest.txt")
-      next
-    }
-    { valid = 0 }
-    END { exit !(NR == 2 && valid) }
-  ' "$recovery_artifact_directory/SHA256SUMS" || recovery_fail "$recovery_failure_message"
+  [ "$(wc -l < "$recovery_artifact_directory/SHA256SUMS")" -eq 2 ] ||
+    recovery_fail "$recovery_failure_message"
+  sed -n '1p' "$recovery_artifact_directory/SHA256SUMS" |
+    grep -Eq '^[0-9a-f]{64}  database[.]dump$' ||
+    recovery_fail "$recovery_failure_message"
+  sed -n '2p' "$recovery_artifact_directory/SHA256SUMS" |
+    grep -Eq '^[0-9a-f]{64}  manifest[.]txt$' ||
+    recovery_fail "$recovery_failure_message"
 
   (
     cd -- "$recovery_artifact_directory"
-    sha256sum --check SHA256SUMS
+    sha256sum -c SHA256SUMS
   ) >/dev/null 2>&1 || recovery_fail "$recovery_failure_message"
 
   pg_restore --list "$recovery_artifact_directory/database.dump" >/dev/null 2>&1 ||
