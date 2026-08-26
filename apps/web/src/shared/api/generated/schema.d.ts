@@ -203,6 +203,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/members": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List library members
+     * @description Returns a bounded member page to the library owner or an administrator.
+     */
+    get: operations["listLibraryMembers"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/members/{accountId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove a library member
+     * @description Removes a non-owner membership from the library.
+     */
+    delete: operations["removeLibraryMember"];
+    options?: never;
+    head?: never;
+    /**
+     * Change a library member role
+     * @description Changes a non-owner member to Admin, Editor or Viewer.
+     */
+    patch: operations["changeLibraryMemberRole"];
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/invitations/{invitationId}/revoke": {
     parameters: {
       query?: never;
@@ -856,6 +900,9 @@ export interface components {
       /** Format: uuid */
       sharedWorkId: string;
     };
+    ChangeLibraryMemberRoleRequest: {
+      role: string;
+    };
     ChangeReadingStatusRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
@@ -1023,6 +1070,18 @@ export interface components {
     };
     LibraryListResponse: {
       items: components["schemas"]["LibraryListItemResponse"][];
+      nextCursor: null | string;
+    };
+    LibraryMemberListItemResponse: {
+      /** Format: uuid */
+      accountId: string;
+      username: string;
+      role: string;
+      /** Format: date-time */
+      joinedAt: string;
+    };
+    LibraryMemberListResponse: {
+      items: components["schemas"]["LibraryMemberListItemResponse"][];
       nextCursor: null | string;
     };
     LibraryResponse: {
@@ -1766,6 +1825,211 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["CreateLibraryInvitationResponse"];
         };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraryMembers: {
+    parameters: {
+      query?: {
+        /** @description Page size between 1 and 50. Defaults to 25. */
+        limit?: number | string;
+        /** @description Opaque cursor returned by the previous page. */
+        cursor?: string;
+      };
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryMemberListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  removeLibraryMember: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        accountId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  changeLibraryMemberRole: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        accountId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeLibraryMemberRoleRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Bad Request */
       400: {

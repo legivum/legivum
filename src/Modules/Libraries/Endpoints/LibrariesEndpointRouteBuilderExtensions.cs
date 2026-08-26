@@ -7,6 +7,7 @@ using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
+using Legivum.Modules.Libraries.Features.Members;
 using Legivum.Modules.Libraries.Features.Search;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -89,6 +90,46 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapGet(
+                "/api/v1/libraries/{libraryId:guid}/members",
+                ListMembersAsync)
+            .WithName("listLibraryMembers")
+            .WithSummary("List library members")
+            .WithDescription(
+                "Returns a bounded member page to the library owner or an administrator.")
+            .WithTags("Libraries")
+            .Produces<LibraryMemberListResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPatch(
+                "/api/v1/libraries/{libraryId:guid}/members/{accountId:guid}",
+                ChangeMemberRoleAsync)
+            .WithName("changeLibraryMemberRole")
+            .WithSummary("Change a library member role")
+            .WithDescription(
+                "Changes a non-owner member to Admin, Editor or Viewer.")
+            .WithTags("Libraries")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapDelete(
+                "/api/v1/libraries/{libraryId:guid}/members/{accountId:guid}",
+                RemoveMemberAsync)
+            .WithName("removeLibraryMember")
+            .WithSummary("Remove a library member")
+            .WithDescription("Removes a non-owner membership from the library.")
+            .WithTags("Libraries")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         endpoints.MapPost(
                 "/api/v1/libraries/{libraryId:guid}/invitations/{invitationId:guid}/revoke",
                 RevokeInvitationAsync)
@@ -1178,6 +1219,131 @@ public static class LibrariesEndpointRouteBuilderExtensions
         };
     }
 
+    private static async Task<IResult> ListMembersAsync(
+        Guid libraryId,
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryMemberManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        int boundedLimit = limit ?? 25;
+        if (libraryId == Guid.Empty || boundedLimit is < 1 or > 50)
+        {
+            return MemberProblem(StatusCodes.Status400BadRequest, "cursor_invalid");
+        }
+        MemberCursor? position = null;
+        if (cursor is not null)
+        {
+            if (cursor.Length > 512 || !MemberCursorCodec.TryDecode(cursor, out MemberCursor decoded))
+            {
+                return MemberProblem(StatusCodes.Status400BadRequest, "cursor_invalid");
+            }
+            position = decoded;
+        }
+
+        ListMembersResult result = await service.ListAsync(
+            actor,
+            libraryId,
+            boundedLimit,
+            position,
+            cancellationToken);
+        return result.Status switch
+        {
+            ListMembersStatus.Found => TypedResults.Ok(result.Response),
+            ListMembersStatus.NotFound => LibraryNotFoundProblem(),
+            ListMembersStatus.Forbidden => MemberProblem(
+                StatusCodes.Status403Forbidden,
+                "forbidden"),
+            _ => throw new InvalidOperationException("The member list result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> ChangeMemberRoleAsync(
+        Guid libraryId,
+        Guid accountId,
+        ChangeLibraryMemberRoleRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryMemberManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        MemberMutationResult result = await service.ChangeRoleAsync(
+            actor,
+            libraryId,
+            accountId,
+            request.Role,
+            cancellationToken);
+        return MemberMutationResponse(result);
+    }
+
+    private static async Task<IResult> RemoveMemberAsync(
+        Guid libraryId,
+        Guid accountId,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryMemberManagementService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+
+        MemberMutationResult result = await service.RemoveAsync(
+            actor,
+            libraryId,
+            accountId,
+            cancellationToken);
+        return MemberMutationResponse(result);
+    }
+
+    private static IResult MemberMutationResponse(MemberMutationResult result) =>
+        result switch
+        {
+            MemberMutationResult.Succeeded => TypedResults.NoContent(),
+            MemberMutationResult.Invalid => MemberProblem(
+                StatusCodes.Status400BadRequest,
+                "invalid"),
+            MemberMutationResult.NotFound => MemberProblem(
+                StatusCodes.Status404NotFound,
+                "not_found"),
+            MemberMutationResult.Forbidden => MemberProblem(
+                StatusCodes.Status403Forbidden,
+                "forbidden"),
+            MemberMutationResult.OwnerProtected => MemberProblem(
+                StatusCodes.Status409Conflict,
+                "owner_protected"),
+            _ => throw new InvalidOperationException("The member mutation result is invalid."),
+        };
+
     private static async Task<IResult> AcceptInvitationAsync(
         AcceptLibraryInvitationRequest request,
         HttpContext context,
@@ -1412,6 +1578,12 @@ public static class LibrariesEndpointRouteBuilderExtensions
             status,
             "The invitation request could not be completed.",
             $"legivum.libraries.{suffix}");
+
+    private static ProblemHttpResult MemberProblem(int status, string suffix) =>
+        Problem(
+            status,
+            "The library member request could not be completed.",
+            $"legivum.libraries.member_{suffix}");
 
     private static async Task<bool> ValidateCsrfAsync(
         HttpContext context,

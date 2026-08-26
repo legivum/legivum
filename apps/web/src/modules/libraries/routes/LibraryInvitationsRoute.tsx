@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useAuth } from "../../identity-access";
+import { LibraryMembersPanel } from "../components/LibraryMembersPanel";
 import {
   createLibraryInvitation,
   listLibraryInvitations,
@@ -319,6 +320,7 @@ export function AuthenticatedLibraryInvitations({
           </div>
         </div>
       )}
+      <LibraryMembersPanel client={client} libraryId={libraryId} />
     </section>
   );
 }

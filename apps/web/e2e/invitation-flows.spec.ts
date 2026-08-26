@@ -91,6 +91,93 @@ test("an owner creates and revokes a one-time invitation", async ({ page }) => {
   expect(await hasHorizontalOverflow(page)).toBe(false);
 });
 
+test("an owner changes a member role and removes access", async ({ page }) => {
+  const memberId = "01989d56-e1db-7d8f-8f38-4f4b5ec04da1";
+  let members = [
+    {
+      accountId: memberId,
+      username: "AdaReader",
+      role: "Editor",
+      joinedAt: "2026-08-25T12:00:00Z",
+    },
+    {
+      accountId: "00000000-0000-0000-0000-0000000000a1",
+      username: "FirstAdmin",
+      role: "Owner",
+      joinedAt: "2026-08-24T12:00:00Z",
+    },
+  ];
+  let roleCsrf: string | undefined;
+  let removeCsrf: string | undefined;
+
+  await page.route(`**/api/v1/libraries/${libraryId}/invitations**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [], nextCursor: null }),
+    }),
+  );
+  await page.route(
+    `**/api/v1/libraries/${libraryId}/members**`,
+    async (route) => {
+      const request = route.request();
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: members, nextCursor: null }),
+        });
+        return;
+      }
+      if (request.method() === "PATCH") {
+        roleCsrf = request.headers()["x-csrf-token"];
+        expect(request.postDataJSON()).toEqual({ role: "Admin" });
+        members = members.map((member) =>
+          member.accountId === memberId ? { ...member, role: "Admin" } : member,
+        );
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      if (request.method() === "DELETE") {
+        removeCsrf = request.headers()["x-csrf-token"];
+        members = members.filter((member) => member.accountId !== memberId);
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      await route.abort();
+    },
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/libraries/${libraryId}/invitations`);
+  const role = page.getByRole("combobox", { name: "Role for AdaReader" });
+  await expect(role).toHaveValue("Editor");
+  await expect(page.getByText("FirstAdmin")).toBeVisible();
+  await expect(page.getByText("Owner", { exact: true })).toBeVisible();
+
+  await role.selectOption("Admin");
+  await expect(page.getByText("AdaReader's role was updated.")).toBeVisible();
+  await expect(role).toHaveValue("Admin");
+  expect(roleCsrf).toBe("csrf-token-value");
+
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(
+    page.getByText(
+      "Press Confirm removal to remove AdaReader from this library.",
+    ),
+  ).toBeVisible();
+  expect(removeCsrf).toBeUndefined();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(
+    page.getByText("AdaReader was removed from this library."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Role for AdaReader" }),
+  ).toHaveCount(0);
+  expect(removeCsrf).toBe("csrf-token-value");
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+});
+
 test("a recipient joins from memory without disclosing the fragment", async ({
   page,
   identity,

@@ -197,6 +197,37 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: role);
     }
 
+    internal static SecurityAuditEvent LibraryMemberManaged(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        Guid targetAccountId,
+        string role,
+        string reason,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Membership audit metadata is invalid.");
+        if (libraryId == Guid.Empty || targetAccountId == Guid.Empty ||
+            role is not ("Admin" or "Editor" or "Viewer") ||
+            reason is not ("MemberRoleChanged" or "MemberRemoved"))
+        {
+            throw new ArgumentException("Membership audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryMemberChanged",
+            "Succeeded",
+            reason,
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Account",
+            resourceId: targetAccountId,
+            libraryId: libraryId,
+            authorizationSummary: role);
+    }
+
     internal static SecurityAuditEvent InvitedAccountCreated(
         Guid accountId,
         Guid libraryId,
@@ -257,6 +288,33 @@ internal sealed class SecurityAuditEvent
 
         return Create(
             "LibraryInvitationManagement",
+            "Denied",
+            operation + "Forbidden",
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "Library",
+            resourceId: libraryId,
+            libraryId: libraryId,
+            authorizationSummary: "Forbidden");
+    }
+
+    internal static SecurityAuditEvent LibraryMembershipManagementDenied(
+        Guid accountId,
+        Guid sessionId,
+        Guid libraryId,
+        string operation,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Membership audit metadata is invalid.");
+        if (libraryId == Guid.Empty || operation is not ("List" or "ChangeRole" or "Remove"))
+        {
+            throw new ArgumentException("Membership audit metadata is invalid.");
+        }
+
+        return Create(
+            "LibraryMembershipManagement",
             "Denied",
             operation + "Forbidden",
             AuditRetentionClass.StandardAccountLibrary,

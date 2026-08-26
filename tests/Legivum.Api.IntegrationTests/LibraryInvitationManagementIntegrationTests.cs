@@ -33,6 +33,205 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             cookie,
             csrf,
             timeout.Token);
+
+        using HttpResponseMessage memberInvitation = await CreateInvitationAsync(
+            client,
+            libraryId,
+            cookie,
+            csrf,
+            Guid.NewGuid(),
+            "Editor",
+            timeout.Token);
+        using JsonDocument memberInvitationBody = await ReadJsonAsync(
+            memberInvitation,
+            timeout.Token);
+        string memberCredential = Assert.IsType<string>(
+            memberInvitationBody.RootElement.GetProperty("credential").GetString());
+        (Guid memberAccountId, string memberCookie, string memberCsrf) =
+            await AcceptNewAccountAsync(client, memberCredential, timeout.Token);
+
+        using HttpResponseMessage editorList = await GetMembersAsync(
+            client,
+            libraryId,
+            memberCookie,
+            timeout.Token);
+        await AssertProblemAsync(
+            editorList,
+            HttpStatusCode.Forbidden,
+            "legivum.libraries.member_forbidden",
+            timeout.Token);
+
+        using HttpResponseMessage firstMemberPage = await GetAsync(
+            client,
+            $"/api/v1/libraries/{libraryId:D}/members?limit=1",
+            cookie,
+            timeout.Token);
+        using JsonDocument firstMemberBody = await ReadJsonAsync(
+            firstMemberPage,
+            timeout.Token);
+        JsonElement invitedMember = Assert.Single(
+            firstMemberBody.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(memberAccountId, invitedMember.GetProperty("accountId").GetGuid());
+        Assert.Equal("InvitationMember", invitedMember.GetProperty("username").GetString());
+        Assert.Equal("Editor", invitedMember.GetProperty("role").GetString());
+        string memberCursor = Assert.IsType<string>(
+            firstMemberBody.RootElement.GetProperty("nextCursor").GetString());
+        using HttpResponseMessage secondMemberPage = await GetAsync(
+            client,
+            $"/api/v1/libraries/{libraryId:D}/members?limit=1&cursor={Uri.EscapeDataString(memberCursor)}",
+            cookie,
+            timeout.Token);
+        using JsonDocument secondMemberBody = await ReadJsonAsync(
+            secondMemberPage,
+            timeout.Token);
+        JsonElement ownerMember = Assert.Single(
+            secondMemberBody.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(accountId, ownerMember.GetProperty("accountId").GetGuid());
+        Assert.Equal("Owner", ownerMember.GetProperty("role").GetString());
+        Assert.Equal(JsonValueKind.Null, secondMemberBody.RootElement.GetProperty("nextCursor").ValueKind);
+
+        using HttpResponseMessage missingMemberCsrf = await ChangeMemberRoleAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf: null,
+            "Admin",
+            timeout.Token);
+        await AssertProblemAsync(
+            missingMemberCsrf,
+            HttpStatusCode.BadRequest,
+            "legivum.libraries.csrf_invalid",
+            timeout.Token);
+        using HttpResponseMessage changedMember = await ChangeMemberRoleAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            "Admin",
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.NoContent, changedMember.StatusCode);
+
+        using HttpResponseMessage adminList = await GetMembersAsync(
+            client,
+            libraryId,
+            memberCookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, adminList.StatusCode);
+
+        Guid otherLibraryId = await CreateLibraryAsync(
+            client,
+            cookie,
+            csrf,
+            timeout.Token);
+        using HttpResponseMessage crossLibraryTarget = await ChangeMemberRoleAsync(
+            client,
+            otherLibraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            "Viewer",
+            timeout.Token);
+        await AssertProblemAsync(
+            crossLibraryTarget,
+            HttpStatusCode.NotFound,
+            "legivum.libraries.member_not_found",
+            timeout.Token);
+
+        using HttpResponseMessage ownerProtected = await ChangeMemberRoleAsync(
+            client,
+            libraryId,
+            accountId,
+            memberCookie,
+            memberCsrf,
+            "Viewer",
+            timeout.Token);
+        await AssertProblemAsync(
+            ownerProtected,
+            HttpStatusCode.Conflict,
+            "legivum.libraries.member_owner_protected",
+            timeout.Token);
+        using HttpResponseMessage invalidMemberRole = await ChangeMemberRoleAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            "Owner",
+            timeout.Token);
+        await AssertProblemAsync(
+            invalidMemberRole,
+            HttpStatusCode.BadRequest,
+            "legivum.libraries.member_invalid",
+            timeout.Token);
+
+        using HttpResponseMessage changedToViewer = await ChangeMemberRoleAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            "Viewer",
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.NoContent, changedToViewer.StatusCode);
+        using HttpResponseMessage viewerList = await GetMembersAsync(
+            client,
+            libraryId,
+            memberCookie,
+            timeout.Token);
+        await AssertProblemAsync(
+            viewerList,
+            HttpStatusCode.Forbidden,
+            "legivum.libraries.member_forbidden",
+            timeout.Token);
+        using HttpResponseMessage restoredAdmin = await ChangeMemberRoleAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            "Admin",
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.NoContent, restoredAdmin.StatusCode);
+
+        using HttpResponseMessage removedMember = await RemoveMemberAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.NoContent, removedMember.StatusCode);
+        using HttpResponseMessage removedAgain = await RemoveMemberAsync(
+            client,
+            libraryId,
+            memberAccountId,
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            removedAgain,
+            HttpStatusCode.NotFound,
+            "legivum.libraries.member_not_found",
+            timeout.Token);
+        using HttpResponseMessage formerMemberList = await GetMembersAsync(
+            client,
+            libraryId,
+            memberCookie,
+            timeout.Token);
+        await AssertProblemAsync(
+            formerMemberList,
+            HttpStatusCode.Forbidden,
+            "legivum.libraries.member_forbidden",
+            timeout.Token);
+        Assert.Equal(
+            4,
+            await CountMembershipChangeAuditsAsync(
+                factory.ConnectionString,
+                libraryId,
+                timeout.Token));
+
         Guid requestId = Guid.NewGuid();
 
         using HttpResponseMessage missingCsrf = await CreateInvitationAsync(
@@ -507,6 +706,85 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             cookie,
             cancellationToken);
 
+    private static Task<HttpResponseMessage> GetMembersAsync(
+        HttpClient client,
+        Guid libraryId,
+        string cookie,
+        CancellationToken cancellationToken) =>
+        GetAsync(
+            client,
+            $"/api/v1/libraries/{libraryId:D}/members",
+            cookie,
+            cancellationToken);
+
+    private static Task<HttpResponseMessage> ChangeMemberRoleAsync(
+        HttpClient client,
+        Guid libraryId,
+        Guid accountId,
+        string cookie,
+        string? csrf,
+        string role,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Patch,
+            $"/api/v1/libraries/{libraryId:D}/members/{accountId:D}")
+        {
+            Content = JsonContent.Create(new { role }),
+        };
+        request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        if (csrf is not null)
+        {
+            request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        }
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static Task<HttpResponseMessage> RemoveMemberAsync(
+        HttpClient client,
+        Guid libraryId,
+        Guid accountId,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"/api/v1/libraries/{libraryId:D}/members/{accountId:D}");
+        request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static async Task<(Guid AccountId, string Cookie, string Csrf)> AcceptNewAccountAsync(
+        HttpClient client,
+        string credential,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/invitations/accept-new")
+        {
+            Content = JsonContent.Create(new
+            {
+                credential,
+                username = "InvitationMember",
+                password = "another correct horse battery staple 2026",
+            }),
+        };
+        request.Headers.TryAddWithoutValidation("Origin", "https://library.example");
+        request.Headers.TryAddWithoutValidation("Sec-Fetch-Site", "same-origin");
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        string cookie = string.Join(
+            "; ",
+            response.Headers.GetValues("Set-Cookie")
+                .Select(value => value.Split(';', 2)[0]));
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return (
+            body.RootElement.GetProperty("accountId").GetGuid(),
+            cookie,
+            Assert.IsType<string>(body.RootElement.GetProperty("csrfToken").GetString()));
+    }
+
     private static Task<HttpResponseMessage> GetAsync(
         HttpClient client,
         string path,
@@ -606,6 +884,28 @@ public sealed class LibraryInvitationManagementIntegrationTests(
             FROM identity.security_audit_events
             WHERE event = 'LibraryInvitationManagement'
               AND outcome = 'Denied'
+              AND library_id = @library_id;
+            """,
+            connection);
+        command.Parameters.AddWithValue("library_id", libraryId);
+        return Convert.ToInt32(
+            await command.ExecuteScalarAsync(cancellationToken),
+            CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<int> CountMembershipChangeAuditsAsync(
+        string connectionString,
+        Guid libraryId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT count(*)
+            FROM identity.security_audit_events
+            WHERE event = 'LibraryMemberChanged'
+              AND reason IN ('MemberRoleChanged', 'MemberRemoved')
               AND library_id = @library_id;
             """,
             connection);

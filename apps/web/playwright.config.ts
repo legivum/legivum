@@ -1,5 +1,13 @@
 import { defineConfig } from "@playwright/test";
 
+// Snap-packaged editors can inject host GTK paths that are incompatible with
+// Playwright's bundled WebKit. They are editor process details, not application
+// configuration, so keep browser workers isolated from them.
+delete process.env.GIO_EXTRA_MODULES;
+delete process.env.GIO_MODULE_DIR;
+delete process.env.GTK_PATH;
+delete process.env.LD_LIBRARY_PATH;
+
 const desktopViewport = { width: 1440, height: 1000 };
 const narrowViewport = { width: 390, height: 844 };
 

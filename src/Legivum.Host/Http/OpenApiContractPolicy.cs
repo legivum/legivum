@@ -49,6 +49,9 @@ internal static class OpenApiContractPolicy
                 "createLibraryInvitation" or
                 "listLibraryInvitations" or
                 "revokeLibraryInvitation" or
+                "listLibraryMembers" or
+                "changeLibraryMemberRole" or
+                "removeLibraryMember" or
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "listLibraryBooks" or
@@ -91,6 +94,8 @@ internal static class OpenApiContractPolicy
                 "createLibrary" or
                 "createLibraryInvitation" or
                 "revokeLibraryInvitation" or
+                "changeLibraryMemberRole" or
+                "removeLibraryMember" or
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "updateLibraryBookMetadata" or
@@ -153,7 +158,7 @@ internal static class OpenApiContractPolicy
                 cursorSchema.MaxLength = 44;
             }
 
-            if (operation.OperationId is "listLibraryInvitations")
+            if (operation.OperationId is "listLibraryInvitations" or "listLibraryMembers")
             {
                 OpenApiParameter limit = GetParameter(operation, "limit");
                 limit.Description = "Page size between 1 and 50. Defaults to 25.";
