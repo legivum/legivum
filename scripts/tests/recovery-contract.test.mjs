@@ -41,6 +41,14 @@ async function createFixture() {
   await writeFile(secret, "canary-database-password\n", { mode: 0o600 });
 
   await executable(
+    path.join(tools, "id"),
+    `#!/usr/bin/env sh
+set -eu
+[ "\${1:-}" = -u ]
+printf '%s\\n' "\${FAKE_UID:-1000}"
+`,
+  );
+  await executable(
     path.join(tools, "psql"),
     `#!/usr/bin/env sh
 set -eu
@@ -205,8 +213,35 @@ test("backup rejects relative and symlinked output roots", async (t) => {
       ...fixture.environment,
       LEGIVUM_BACKUP_ROOT: root,
     });
-    assert.notEqual(result.exitCode, 0);
+    assert.notEqual(result.exitCode, 0, root);
     assert.equal(result.stderr, "Backup configuration is invalid.\n");
+  }
+});
+
+test("backup rejects unsafe credential files and root execution", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const linkedSecret = path.join(fixture.root, "linked-password");
+  const multilineSecret = path.join(fixture.root, "multiline-password");
+  await Promise.all([
+    symlink(fixture.secret, linkedSecret),
+    writeFile(multilineSecret, "first\nsecond\n", { mode: 0o600 }),
+  ]);
+
+  const cases = [
+    { LEGIVUM_POSTGRES_PASSWORD_FILE: "relative-password" },
+    { LEGIVUM_POSTGRES_PASSWORD_FILE: linkedSecret },
+    { LEGIVUM_POSTGRES_PASSWORD_FILE: multilineSecret },
+    { FAKE_UID: "0" },
+  ];
+  for (const overrides of cases) {
+    const result = await runScript(backupScript, {
+      ...fixture.environment,
+      ...overrides,
+    });
+    assert.notEqual(result.exitCode, 0, JSON.stringify(overrides));
+    assert.equal(result.stderr, "Backup configuration is invalid.\n");
+    assert.deepEqual(await readdir(fixture.backups), []);
   }
 });
 

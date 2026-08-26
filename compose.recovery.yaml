@@ -1,0 +1,38 @@
+# Shared opt-in PostgreSQL backup service. It is extended by both supported
+# topologies and never starts during a normal `docker compose up`.
+
+services:
+  backup:
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    profiles:
+      - recovery
+    entrypoint: ["/opt/legivum/recovery/backup.sh"]
+    restart: "no"
+    user: "${LEGIVUM_RECOVERY_UID:-1000}:${LEGIVUM_RECOVERY_GID:-1000}"
+    environment:
+      LEGIVUM_BACKUP_ROOT: /backups
+      LEGIVUM_IMAGE_REFERENCE: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+      LEGIVUM_POSTGRES_PASSWORD_FILE: /run/secrets/recovery_database_password
+      PGPORT: "${LEGIVUM_RECOVERY_PGPORT:-5432}"
+    secrets:
+      - source: recovery_database_password
+        target: recovery_database_password
+    volumes:
+      - type: bind
+        source: ${LEGIVUM_BACKUP_DIRECTORY:-./backups}
+        target: /backups
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./scripts/recovery
+        target: /opt/legivum/recovery
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777

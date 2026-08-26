@@ -30,11 +30,12 @@ printf '%s\n' "$image_reference" |
   grep -Eq '^[A-Za-z0-9][A-Za-z0-9._:@/+\-]{0,255}$' ||
   recovery_fail "$CONFIGURATION_ERROR"
 
-for required_command in awk date grep od pg_dump pg_restore psql sha256sum tr wc
+for required_command in awk date grep id od pg_dump pg_restore psql sha256sum tr wc
 do
   command -v "$required_command" >/dev/null 2>&1 ||
     recovery_fail "$CONFIGURATION_ERROR"
 done
+[ "$(id -u)" -ne 0 ] || recovery_fail "$CONFIGURATION_ERROR"
 
 case ${PGPORT:-} in
   ''|*[!0-9]*) recovery_fail "$CONFIGURATION_ERROR" ;;
