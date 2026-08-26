@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M1-MEM-001",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-architecture",
+    "test-integration",
+    "test-migration",
+    "test-contract",
+    "test-e2e",
+    "build-production",
+    "test-security"
+  ],
+  "allowSkippedCommands": []
+}

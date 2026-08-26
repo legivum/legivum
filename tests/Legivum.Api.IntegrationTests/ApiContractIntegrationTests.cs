@@ -199,6 +199,41 @@ public sealed class ApiContractIntegrationTests(
             invitationListParameters,
             parameter => parameter.GetProperty("name").GetString() == "cursor" &&
                 parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 512);
+
+        JsonElement memberPath = paths.GetProperty(
+            "/api/v1/libraries/{libraryId}/members");
+        JsonElement listMembers = memberPath.GetProperty("get");
+        AssertCookieSecurity(listMembers);
+        JsonElement[] memberListParameters = listMembers
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .Where(parameter => parameter.GetProperty("in").GetString() == "query")
+            .ToArray();
+        Assert.Contains(
+            memberListParameters,
+            parameter => parameter.GetProperty("name").GetString() == "limit" &&
+                parameter.GetProperty("schema").GetProperty("minimum").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maximum").GetInt32() == 50);
+        Assert.Contains(
+            memberListParameters,
+            parameter => parameter.GetProperty("name").GetString() == "cursor" &&
+                parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 512);
+
+        JsonElement memberMutationPath = paths.GetProperty(
+            "/api/v1/libraries/{libraryId}/members/{accountId}");
+        JsonElement changeMemberRole = memberMutationPath.GetProperty("patch");
+        JsonElement removeMember = memberMutationPath.GetProperty("delete");
+        AssertCookieSecurity(changeMemberRole);
+        AssertCookieSecurity(removeMember);
+        Assert.Contains(
+            changeMemberRole.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                IsRequired(parameter));
+        Assert.Contains(
+            removeMember.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                IsRequired(parameter));
+
         JsonElement revokeInvitation = paths
             .GetProperty(
                 "/api/v1/libraries/{libraryId}/invitations/{invitationId}/revoke")

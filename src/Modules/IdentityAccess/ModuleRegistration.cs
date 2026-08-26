@@ -68,6 +68,7 @@ public static class ModuleRegistration
         services.AddScoped<
             IInstanceAdministrationReader,
             InstanceAdministrationReader>();
+        services.AddScoped<IAccountDirectoryReader, AccountDirectoryReader>();
         services.AddScoped<IInvitedAccountProvisioner, InvitedAccountProvisioner>();
         services.AddScoped<IWebSessionResponseWriter, WebSessionResponseWriter>();
         services.AddScoped<SecurityAuditCleanupService>();

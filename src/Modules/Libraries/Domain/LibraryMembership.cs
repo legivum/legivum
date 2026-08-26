@@ -36,6 +36,25 @@ internal sealed class LibraryMembership
         return Create(libraryId, accountId, role, joinedAt);
     }
 
+    internal bool ChangeRole(LibraryRole role)
+    {
+        if (Role is LibraryRole.Owner ||
+            role is LibraryRole.Owner ||
+            !Enum.IsDefined(role))
+        {
+            throw new InvalidOperationException(
+                "The owner membership cannot be changed.");
+        }
+
+        if (Role == role)
+        {
+            return false;
+        }
+
+        Role = role;
+        return true;
+    }
+
     private static LibraryMembership Create(
         Guid libraryId,
         Guid accountId,

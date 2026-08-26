@@ -202,6 +202,39 @@ export const resources = {
             error: "The invitation request failed. Try again.",
           },
         },
+        members: {
+          eyebrow: "Current access",
+          title: "Members",
+          description:
+            "Change a member's role or remove their access. Ownership is protected.",
+          loading: "Loading members…",
+          unavailable:
+            "Only a library owner or administrator can view members.",
+          error:
+            "Members could not be loaded. Check your connection and try again.",
+          joined: "Joined {{date}}",
+          owner: "Owner",
+          role: "Role",
+          roleFor: "Role for {{username}}",
+          remove: "Remove",
+          working: "Working…",
+          roleChanged: "{{username}}'s role was updated.",
+          removed: "{{username}} was removed from this library.",
+          confirmRemove: "Confirm removal",
+          confirming:
+            "Press Confirm removal to remove {{username}} from this library.",
+          results: {
+            invalid: "That member change is invalid.",
+            unauthorized: "Your session has expired.",
+            forbidden: "Your library role cannot manage members.",
+            "not-found": "That member is no longer available.",
+            conflict:
+              "That membership changed elsewhere. Refresh and try again.",
+            "owner-protected": "Ownership cannot be changed from this screen.",
+            "rate-limited": "Too many attempts. Wait a minute and try again.",
+            error: "The member change failed. Try again.",
+          },
+        },
         join: {
           eyebrow: "Library invitation",
           title: "Join a library",
@@ -787,6 +820,38 @@ export const resources = {
             "credential-issued":
               "Bu istek için bağlantı zaten üretildi. Daveti iptal edip yenisini oluştur.",
             error: "Davet isteği başarısız oldu. Tekrar dene.",
+          },
+        },
+        members: {
+          eyebrow: "Mevcut erişim",
+          title: "Üyeler",
+          description:
+            "Üyenin rolünü değiştir veya erişimini kaldır. Sahiplik kaydı korunur.",
+          loading: "Üyeler yükleniyor…",
+          unavailable:
+            "Üyeleri yalnızca kütüphane sahibi veya yöneticisi görebilir.",
+          error: "Üyeler yüklenemedi. Bağlantını kontrol edip tekrar dene.",
+          joined: "Katılım: {{date}}",
+          owner: "Sahip",
+          role: "Rol",
+          roleFor: "{{username}} için rol",
+          remove: "Kaldır",
+          working: "İşleniyor…",
+          roleChanged: "{{username}} kullanıcısının rolü güncellendi.",
+          removed: "{{username}} bu kütüphaneden kaldırıldı.",
+          confirmRemove: "Kaldırmayı onayla",
+          confirming:
+            "{{username}} kullanıcısını bu kütüphaneden kaldırmak için Kaldırmayı onayla düğmesine basın.",
+          results: {
+            invalid: "Bu üye değişikliği geçersiz.",
+            unauthorized: "Oturumunun süresi doldu.",
+            forbidden: "Kütüphane rolün üyeleri yönetmeye izin vermiyor.",
+            "not-found": "Bu üye artık mevcut değil.",
+            conflict: "Bu üyelik başka yerde değişti. Yenileyip tekrar dene.",
+            "owner-protected": "Sahiplik bu ekrandan değiştirilemez.",
+            "rate-limited":
+              "Çok fazla deneme. Bir dakika bekleyip tekrar dene.",
+            error: "Üye değişikliği başarısız oldu. Tekrar dene.",
           },
         },
         join: {

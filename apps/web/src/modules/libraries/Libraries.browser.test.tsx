@@ -1443,6 +1443,9 @@ describe("library invitations", () => {
     let revokeCsrf: string | null = null;
     apiWorker.use(
       authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/members", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
       http.get("/api/v1/libraries/:libraryId/invitations", () => {
         listCalls += 1;
         return HttpResponse.json({
@@ -1493,6 +1496,9 @@ describe("library invitations", () => {
     let createCalls = 0;
     apiWorker.use(
       authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/members", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
       http.get("/api/v1/libraries/:libraryId/invitations", () => {
         listCalls += 1;
         return HttpResponse.json({
@@ -1537,6 +1543,82 @@ describe("library invitations", () => {
     expect(requestKeys).toHaveLength(2);
     expect(requestKeys[0]).not.toBe("");
     expect(requestKeys[1]).toBe(requestKeys[0]);
+  });
+
+  it("changes a member role and removes access", async () => {
+    const ownerId = "01989d56-e1db-7d8f-8f38-4f4b5ec04da0";
+    const memberId = "01989d56-e1db-7d8f-8f38-4f4b5ec04da1";
+    let roleCsrf: string | null = null;
+    let removeCsrf: string | null = null;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/invitations", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/libraries/:libraryId/members", () =>
+        HttpResponse.json({
+          items: [
+            {
+              accountId: memberId,
+              username: "AdaReader",
+              role: "Editor",
+              joinedAt: "2026-08-25T12:00:00Z",
+            },
+            {
+              accountId: ownerId,
+              username: "LibraryOwner",
+              role: "Owner",
+              joinedAt: "2026-08-24T12:00:00Z",
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+      http.patch(
+        "/api/v1/libraries/:libraryId/members/:accountId",
+        ({ request }) => {
+          roleCsrf = request.headers.get("x-csrf-token");
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+      http.delete(
+        "/api/v1/libraries/:libraryId/members/:accountId",
+        ({ request }) => {
+          removeCsrf = request.headers.get("x-csrf-token");
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+    );
+
+    await renderApplication(undefined, `/libraries/${library.id}/invitations`);
+    const roleSelect = await screen.findByRole("combobox", {
+      name: "Role for AdaReader",
+    });
+    expect(screen.getByText("LibraryOwner")).toBeVisible();
+    expect(screen.getByText("Owner")).toBeVisible();
+
+    await userEvent.selectOptions(roleSelect, "Admin");
+    expect(
+      await screen.findByText("AdaReader's role was updated."),
+    ).toBeVisible();
+    expect(roleSelect).toHaveValue("Admin");
+    expect(roleCsrf).toBe("csrf-token-value");
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(
+      await screen.findByText(
+        "Press Confirm removal to remove AdaReader from this library.",
+      ),
+    ).toBeVisible();
+    expect(removeCsrf).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm removal" }),
+    );
+    expect(
+      await screen.findByText("AdaReader was removed from this library."),
+    ).toBeVisible();
+    expect(screen.queryByText("AdaReader")).toBeNull();
+    expect(removeCsrf).toBe("csrf-token-value");
   });
 
   it("clears the fragment and creates a non-admin account from an invitation", async () => {
@@ -1604,6 +1686,16 @@ describe("library invitations", () => {
   it("hides invitation management after a permission denial", async () => {
     apiWorker.use(
       authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/members", () =>
+        HttpResponse.json(
+          {
+            status: 403,
+            code: "legivum.libraries.member_forbidden",
+            traceId: "trace-test",
+          },
+          { status: 403 },
+        ),
+      ),
       http.get("/api/v1/libraries/:libraryId/invitations", () =>
         HttpResponse.json(
           {

@@ -56,6 +56,33 @@ internal sealed class LibraryMembershipAuditRecorder(
         }
     }
 
+    public async Task TryRecordMembershipManagementDeniedAsync(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        string operation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        try
+        {
+            database.Add(SecurityAuditEvent.LibraryMembershipManagementDenied(
+                actor.AccountId,
+                actor.SessionId,
+                libraryId,
+                operation,
+                timeProvider.GetUtcNow()));
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            database.ChangeTracker.Clear();
+        }
+    }
+
     public void RecordCreatorOwnerAssigned(
         AuthenticatedRequestActor actor,
         Guid libraryId)
@@ -109,6 +136,43 @@ internal sealed class LibraryMembershipAuditRecorder(
             actor.SessionId,
             libraryId,
             role,
+            timeProvider.GetUtcNow()));
+    }
+
+    public void RecordMemberRoleChanged(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid targetAccountId,
+        string role) =>
+        RecordMembershipChanged(
+            actor,
+            libraryId,
+            targetAccountId,
+            role,
+            "MemberRoleChanged");
+
+    public void RecordMemberRemoved(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid targetAccountId,
+        string role) =>
+        RecordMembershipChanged(actor, libraryId, targetAccountId, role, "MemberRemoved");
+
+    private void RecordMembershipChanged(
+        AuthenticatedRequestActor actor,
+        Guid libraryId,
+        Guid targetAccountId,
+        string role,
+        string reason)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        database.Add(SecurityAuditEvent.LibraryMemberManaged(
+            actor.AccountId,
+            actor.SessionId,
+            libraryId,
+            targetAccountId,
+            role,
+            reason,
             timeProvider.GetUtcNow()));
     }
 

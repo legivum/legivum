@@ -66,6 +66,41 @@ public sealed class LibraryMembershipTests
     }
 
     [Theory]
+    [InlineData("Admin")]
+    [InlineData("Viewer")]
+    public void ChangeRole_ForInvitedMember_ChangesOnlyManagedRoles(string roleValue)
+    {
+        LibraryMembership membership = LibraryMembership.CreateInvited(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            LibraryRole.Editor,
+            JoinedAt);
+
+        bool changed = membership.ChangeRole(Enum.Parse<LibraryRole>(roleValue));
+
+        Assert.True(changed);
+        Assert.Equal(Enum.Parse<LibraryRole>(roleValue), membership.Role);
+        Assert.False(membership.ChangeRole(membership.Role));
+    }
+
+    [Fact]
+    public void ChangeRole_ForOwnerOrOwnerTarget_RejectsOwnershipMutation()
+    {
+        LibraryMembership owner = LibraryMembership.CreateOwner(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            JoinedAt);
+        LibraryMembership member = LibraryMembership.CreateInvited(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            LibraryRole.Editor,
+            JoinedAt);
+
+        Assert.Throws<InvalidOperationException>(() => owner.ChangeRole(LibraryRole.Admin));
+        Assert.Throws<InvalidOperationException>(() => member.ChangeRole(LibraryRole.Owner));
+    }
+
+    [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public void CreateOwner_WithEmptyIdentity_RejectsValue(

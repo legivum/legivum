@@ -165,6 +165,34 @@ public sealed class SessionAndCredentialTests
     }
 
     [Fact]
+    public void LibraryMemberAudit_CapturesActorTargetAndLibraryWithoutContent()
+    {
+        Guid actorId = Guid.CreateVersion7();
+        Guid sessionId = Guid.CreateVersion7();
+        Guid libraryId = Guid.CreateVersion7();
+        Guid targetAccountId = Guid.CreateVersion7();
+
+        SecurityAuditEvent auditEvent = SecurityAuditEvent.LibraryMemberManaged(
+            actorId,
+            sessionId,
+            libraryId,
+            targetAccountId,
+            "Admin",
+            "MemberRoleChanged",
+            DateTimeOffset.UtcNow);
+
+        Assert.Equal("LibraryMemberChanged", auditEvent.Event);
+        Assert.Equal("MemberRoleChanged", auditEvent.Reason);
+        Assert.Equal(actorId, auditEvent.ActorAccountId);
+        Assert.Equal(sessionId, auditEvent.SessionId);
+        Assert.Equal("Account", auditEvent.ResourceType);
+        Assert.Equal(targetAccountId, auditEvent.ResourceId);
+        Assert.Equal(libraryId, auditEvent.LibraryId);
+        Assert.Equal("Admin", auditEvent.AuthorizationSummary);
+        Assert.Null(auditEvent.AnonymousSubjectDigest);
+    }
+
+    [Fact]
     public void WebSession_TouchAndRevoke_EnforceLifecycle()
     {
         DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);

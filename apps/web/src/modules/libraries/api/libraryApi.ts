@@ -19,6 +19,8 @@ export type CreateLocationRequest =
 export type CopyLifecycleState = "Active" | "Archived";
 export type LibraryInvitation =
   components["schemas"]["LibraryInvitationListItemResponse"];
+export type LibraryMember =
+  components["schemas"]["LibraryMemberListItemResponse"];
 export type InvitationInspection =
   components["schemas"]["InspectLibraryInvitationResponse"];
 export type AcceptedInvitation =
@@ -34,6 +36,97 @@ export type InvitationOutcomeKind =
   | "conflict"
   | "rate-limited"
   | "error";
+
+export type MemberOutcomeKind = InvitationOutcomeKind | "owner-protected";
+
+export async function listLibraryMembers(
+  client: LegivumApiClient,
+  libraryId: string,
+  cursor?: string,
+): Promise<
+  | {
+      readonly kind: "ok";
+      readonly items: readonly LibraryMember[];
+      readonly nextCursor: string | null;
+    }
+  | { readonly kind: InvitationOutcomeKind }
+> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}/members",
+      {
+        params: {
+          path: { libraryId },
+          query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        },
+      },
+    );
+    if (data !== undefined) {
+      return { kind: "ok", items: data.items, nextCursor: data.nextCursor };
+    }
+    return { kind: invitationFailure(response.status) };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function changeLibraryMemberRole(
+  client: LegivumApiClient,
+  libraryId: string,
+  accountId: string,
+  role: "Admin" | "Editor" | "Viewer",
+): Promise<"changed" | MemberOutcomeKind> {
+  try {
+    const { error, response } = await client.PATCH(
+      "/api/v1/libraries/{libraryId}/members/{accountId}",
+      {
+        body: { role },
+        params: {
+          path: { libraryId, accountId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (response.status === 204) return "changed";
+    if (
+      response.status === 409 &&
+      error?.code === "legivum.libraries.member_owner_protected"
+    ) {
+      return "owner-protected";
+    }
+    return invitationFailure(response.status);
+  } catch {
+    return "error";
+  }
+}
+
+export async function removeLibraryMember(
+  client: LegivumApiClient,
+  libraryId: string,
+  accountId: string,
+): Promise<"removed" | MemberOutcomeKind> {
+  try {
+    const { error, response } = await client.DELETE(
+      "/api/v1/libraries/{libraryId}/members/{accountId}",
+      {
+        params: {
+          path: { libraryId, accountId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (response.status === 204) return "removed";
+    if (
+      response.status === 409 &&
+      error?.code === "legivum.libraries.member_owner_protected"
+    ) {
+      return "owner-protected";
+    }
+    return invitationFailure(response.status);
+  } catch {
+    return "error";
+  }
+}
 
 export async function listLibraryInvitations(
   client: LegivumApiClient,
