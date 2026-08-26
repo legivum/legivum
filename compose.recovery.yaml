@@ -50,6 +50,8 @@ services:
     secrets:
       - source: recovery_database_password
         target: recovery_database_password
+    networks:
+      - recovery-internal
     read_only: true
     cap_drop:
       - ALL
@@ -83,6 +85,8 @@ services:
     secrets:
       - source: recovery_database_password
         target: recovery_database_password
+    networks:
+      - recovery-internal
     volumes:
       - type: bind
         source: ${LEGIVUM_BACKUP_DIRECTORY:-./backups}

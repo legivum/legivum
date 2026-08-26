@@ -3,8 +3,9 @@
 This guide describes source-based local evaluation of the current Legivum
 foundation. It is not an installable release or a supported production upgrade
 path. First-administrator setup, local username/password authentication, and a
-secure web session now exist and are described below. Backup and restore and a
-first-class TLS deployment profile still do not exist yet.
+secure web session and a verified PostgreSQL backup/restore-check workflow now
+exist and are described below. A first-class TLS deployment profile does not
+exist yet.
 
 The supplied Compose topology publishes Legivum only at `127.0.0.1`. It does
 not support LAN or public Internet exposure. Do not change that bind to
@@ -48,8 +49,11 @@ cp .env.example .env
 ```
 
 The example selects the local image, loopback port `8080`, the canonical origin
-`LEGIVUM_ORIGIN` used to build the setup link, and two secret-file paths. It
-contains no credential. `LEGIVUM_ORIGIN` must be an absolute root URL; loopback
+`LEGIVUM_ORIGIN` used to build the setup link, two secret-file paths, and the
+non-secret backup directory/host UID/GID. It contains no credential. Change
+`LEGIVUM_RECOVERY_UID` and `LEGIVUM_RECOVERY_GID` when `id -u` or `id -g` is not
+`1000`; the non-root backup process uses these IDs to write host-owned
+artifacts. `LEGIVUM_ORIGIN` must be an absolute root URL; loopback
 HTTP and any HTTPS origin are accepted, and it should match how the browser
 reaches the application. Keep real secrets out of `.env`, command-line
 arguments, shell history, and source control.
@@ -175,8 +179,61 @@ docker compose down
 
 Running `docker compose down --volumes` permanently deletes the database volume
 and all Legivum data in it. Use that destructive command only when intentionally
-discarding this local evaluation instance. A backup/restore workflow is not yet
-provided, so do not treat this M0 topology as the only copy of valuable data.
+discarding this local evaluation instance, and only after checking an off-host
+backup where the data matters.
+
+## Back up and restore-check the database
+
+Create the ignored, owner-only artifact directory once:
+
+```bash
+mkdir -p backups
+chmod 0700 backups
+```
+
+Create a logical backup while the bundled database is running:
+
+```bash
+docker compose run --rm backup
+```
+
+The final line reports an artifact name such as
+`legivum-backup-20260826T120000Z-0123456789ab`. Each artifact is an owner-only
+directory containing exactly `database.dump`, `manifest.txt`, and
+`SHA256SUMS`. The dump uses PostgreSQL custom format; the manifest records only
+version and migration compatibility metadata. A partial or structurally
+invalid dump is removed instead of being reported as successful.
+
+Treat the complete artifact as sensitive user data. Copy it to encrypted,
+access-controlled off-host storage and apply your own retention policy. The
+checksums detect corruption; they are not encryption or proof against a
+malicious party that can replace both the dump and its checksums.
+
+Before relying on an artifact, restore it into Legivum's disposable,
+network-internal PostgreSQL service. Use only the artifact name printed by the
+backup command:
+
+```bash
+export LEGIVUM_RESTORE_ARTIFACT=/backups/legivum-backup-20260826T120000Z-0123456789ab
+docker compose rm --force --stop restore-database
+docker compose run --rm restore-check
+docker compose rm --force --stop restore-database
+unset LEGIVUM_RESTORE_ARTIFACT
+```
+
+The restore-check service validates the exact file list, strict manifest,
+checksums, and archive listing before it connects. It can connect only to the
+fresh `restore-database` service, which has no published port and stores its
+entire cluster in bounded tmpfs. It rejects a non-empty target, restores with
+`--no-owner --no-privileges --exit-on-error`, then verifies migration history,
+validated constraints, and valid indexes. It never overwrites the running
+`database` service. A successful check proves that this artifact restored now;
+schedule and monitor repeated checks according to the value of your data.
+
+This database artifact does not contain the `data-protection-keys` volume or
+future attachment storage. Those require separate backup and restore handling.
+Losing the key ring has the browser/session consequences described below even
+when the PostgreSQL restore succeeds.
 
 ## PostgreSQL storage
 
@@ -209,10 +266,10 @@ not cryptographically invalidated by key loss: the next call to
 `GET /api/v1/auth/me` mints fresh antiforgery material for that browser, so a
 still-valid session keeps working and no user account data is lost. Ordinary
 `docker compose down`, container replacement, and app restarts retain the
-volume. Back up the `data-protection-keys` volume together with the database
-volume, and do not run `docker compose down --volumes` unless you intend to
-discard both. A future release process will define the full backup and restore
-workflow.
+volume. Back up the `data-protection-keys` volume separately alongside the
+database artifact, and do not run `docker compose down --volumes` unless you
+intend to discard both. The logical database command above does not copy this
+volume.
 
 ## External PostgreSQL
 
@@ -230,10 +287,29 @@ docker compose --file compose.external-db.yaml logs --follow app migrate
 This topology needs `LEGIVUM_IMAGE`, `LEGIVUM_APP_PORT`, and
 `ConnectionStrings__Database_FILE`; it ignores `LEGIVUM_DB_PASSWORD_FILE`. It
 runs the one-shot migrator and starts the loopback-only application only after
-the migration succeeds. It does not provision, configure, back up, or add TLS
-to the external server. Database reachability and migration compatibility are
+the migration succeeds. It does not provision, configure, or add TLS to the
+external server. Database reachability and migration compatibility are
 reflected by application readiness. Stop or remove this topology by adding
 `--file compose.external-db.yaml` to the corresponding Compose commands above.
+
+To back up an external database, place its database-user password in a
+single-line file inside the owner-only `secrets` directory, make that file mode
+`0644` for the non-root recovery container, and provide the explicit libpq
+coordinates only for the recovery command:
+
+```bash
+export LEGIVUM_RECOVERY_DB_PASSWORD_FILE=./secrets/recovery-database-password
+export LEGIVUM_RECOVERY_PGHOST=postgres.example.internal
+export LEGIVUM_RECOVERY_PGDATABASE=legivum
+export LEGIVUM_RECOVERY_PGUSER=legivum
+docker compose --file compose.external-db.yaml run --rm backup
+unset LEGIVUM_RECOVERY_DB_PASSWORD_FILE LEGIVUM_RECOVERY_PGHOST \
+  LEGIVUM_RECOVERY_PGDATABASE LEGIVUM_RECOVERY_PGUSER
+```
+
+Add `--file compose.external-db.yaml` to the bundled restore-check commands to
+check that artifact. The restore target remains the same isolated ephemeral
+service; these source coordinates are never used as a restore destination.
 
 ## Updates and compatibility
 
@@ -241,8 +317,9 @@ There is no released predecessor or supported upgrade path at M0. To evaluate
 a newer source revision, review its repository changes and migration notes,
 build a new explicit image tag, and run the repository verification gates
 before changing `LEGIVUM_IMAGE`. Never use `latest` as an implicit production
-update policy. A future release process will define backup, restore-check,
-version compatibility, image provenance, and rollback procedures.
+update policy. The backup manifest records compatibility evidence but does not
+create a supported downgrade or rollback promise; release versioning, image
+provenance, and rollback procedures remain future work.
 
 ## Dependency and license inventory
 

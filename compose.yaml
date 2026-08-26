@@ -88,6 +88,10 @@ volumes:
   database-data:
   data-protection-keys:
 
+networks:
+  recovery-internal:
+    internal: true
+
 secrets:
   database_connection:
     file: ${ConnectionStrings__Database_FILE:?set ConnectionStrings__Database_FILE to the connection secret path}

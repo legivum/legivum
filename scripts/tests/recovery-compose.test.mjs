@@ -75,6 +75,7 @@ function recoveryConfig({ external = false } = {}) {
         "/tmp:size=16m,uid=70,gid=70,mode=1777",
       ],
       secrets: [{ source: PASSWORD_SECRET, target: PASSWORD_TARGET }],
+      networks: { "recovery-internal": null },
     },
     "restore-check": {
       image: RECOVERY_IMAGE,
@@ -95,6 +96,7 @@ function recoveryConfig({ external = false } = {}) {
         PGUSER: "postgres",
       },
       secrets: [{ source: PASSWORD_SECRET, target: PASSWORD_TARGET }],
+      networks: { "recovery-internal": null },
       volumes: [
         {
           type: "bind",
@@ -124,6 +126,7 @@ function recoveryConfig({ external = false } = {}) {
   }
   return {
     services,
+    networks: { "recovery-internal": { internal: true } },
     secrets: {
       [PASSWORD_SECRET]: { file: "/srv/legivum/secrets/postgres-password" },
     },
@@ -313,6 +316,26 @@ test("restore-check cannot target production and restore storage stays ephemeral
   writable.services["restore-check"].read_only = false;
   assert.equal(
     assertionMap(writable).get("restore-check-is-hardened-and-unpublished"),
+    false,
+  );
+});
+
+test("only restore services can join the internal recovery network", () => {
+  const publicNetwork = recoveryConfig();
+  publicNetwork.networks["recovery-internal"].internal = false;
+  assert.equal(
+    assertionMap(publicNetwork).get(
+      "restore-services-use-an-isolated-internal-network",
+    ),
+    false,
+  );
+
+  const sourceAttached = recoveryConfig();
+  sourceAttached.services.database.networks = { "recovery-internal": null };
+  assert.equal(
+    assertionMap(sourceAttached).get(
+      "restore-services-use-an-isolated-internal-network",
+    ),
     false,
   );
 });

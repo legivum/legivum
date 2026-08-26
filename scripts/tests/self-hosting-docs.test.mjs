@@ -18,6 +18,9 @@ const expectedEnvironment = Object.freeze({
   LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
   ConnectionStrings__Database_FILE: "./secrets/database-connection",
   LEGIVUM_DB_PASSWORD_FILE: "./secrets/postgres-password",
+  LEGIVUM_BACKUP_DIRECTORY: "./backups",
+  LEGIVUM_RECOVERY_UID: "1000",
+  LEGIVUM_RECOVERY_GID: "1000",
 });
 
 const requiredCommands = Object.freeze([
@@ -110,10 +113,21 @@ test("self-host credential files are excluded from Git by repository policy", as
     "secrets/database-connection",
     "secrets/postgres-password",
   ]) {
-    await execFileAsync("git", ["check-ignore", "--no-index", "--quiet", secretPath], {
-      cwd: repositoryRoot,
-    });
+    await execFileAsync(
+      "git",
+      ["check-ignore", "--no-index", "--quiet", secretPath],
+      {
+        cwd: repositoryRoot,
+      },
+    );
   }
+  await execFileAsync(
+    "git",
+    ["check-ignore", "--no-index", "--quiet", "backups/example"],
+    {
+      cwd: repositoryRoot,
+    },
+  );
 });
 
 test("M0-OPS manifest requires the complete gate set without skips", async () => {
@@ -181,7 +195,10 @@ test("public self-host documentation keeps the M0 safety boundary explicit", asy
   // cryptographically invalidates issued sessions or their cookies.
   assert.match(guide, /key\s+ring/iu);
   assert.match(guide, /antiforgery/iu);
-  assert.match(guide, /(?:lost or deleted|is lost)[^.]*antiforgery[^.]*invalidat/iu);
+  assert.match(
+    guide,
+    /(?:lost or deleted|is lost)[^.]*antiforgery[^.]*invalidat/iu,
+  );
   assert.match(guide, /opaque[^.]*token/iu);
   assert.match(guide, /not\s+cryptographically\s+invalidat/iu);
   assert.match(guide, /auth\/me/iu);
@@ -205,12 +222,34 @@ test("the self-host guide documents the one-shot admin setup workflow", async ()
   const guide = await readRepositoryFile("docs/self-hosting.md");
 
   // The exact public command must appear verbatim and produce a setup link.
-  assert.match(
-    guide,
-    /docker compose run --rm admin setup-link/u,
-  );
+  assert.match(guide, /docker compose run --rm admin setup-link/u);
   // The admin service is opt-in: it must not start with the stack.
   assert.match(guide, /opt-in|profile/iu);
+});
+
+test("the self-host guide documents verified backup without a production restore surface", async () => {
+  const guide = await readRepositoryFile("docs/self-hosting.md");
+  for (const requiredText of [
+    "docker compose run --rm backup",
+    "LEGIVUM_RESTORE_ARTIFACT",
+    "docker compose run --rm restore-check",
+    "restore-database",
+    "database.dump",
+    "manifest.txt",
+    "SHA256SUMS",
+    "does not contain",
+    "data-protection-keys",
+    "never overwrites the running",
+    "encrypted",
+  ]) {
+    assert.match(guide, phrasePattern(requiredText));
+  }
+
+  const manifest = JSON.parse(
+    await readRepositoryFile(".legivum/verification/M1-BKP-001.json"),
+  );
+  assert.ok(manifest.requiredCommands.includes("test-recovery"));
+  assert.deepEqual(manifest.allowSkippedCommands, []);
 });
 
 test("README and self-host guide contain no broken relative links", async () => {

@@ -187,7 +187,27 @@ export function evaluateRecoveryComposeStructure(
         restoreCheck.environment?.LEGIVUM_POSTGRES_PASSWORD_FILE ===
           PASSWORD_TARGET && consumesPasswordSecret(restoreCheck),
     },
+    {
+      name: "restore-services-use-an-isolated-internal-network",
+      passed: recoveryNetworkIsIsolated(config, services),
+    },
   ];
+}
+
+function recoveryNetworkIsIsolated(config, services) {
+  const networkName = "recovery-internal";
+  if (config.networks?.[networkName]?.internal !== true) {
+    return false;
+  }
+  return Object.entries(services).every(([name, service]) => {
+    const attached = Array.isArray(service.networks)
+      ? service.networks.includes(networkName)
+      : isObject(service.networks) &&
+        Object.hasOwn(service.networks, networkName);
+    return [RESTORE_DATABASE_SERVICE, RESTORE_CHECK_SERVICE].includes(name)
+      ? attached
+      : !attached;
+  });
 }
 
 function isHardenedService(service) {
