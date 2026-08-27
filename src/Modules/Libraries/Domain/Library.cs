@@ -15,6 +15,8 @@ internal sealed class Library
 
     internal string? Description { get; private set; }
 
+    internal bool IsVisibleOnProfile { get; private set; }
+
     internal Guid CreatedByAccountId { get; private set; }
 
     internal Guid CreationRequestId { get; private set; }
@@ -28,7 +30,8 @@ internal sealed class Library
         string? description,
         Guid createdByAccountId,
         Guid creationRequestId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool isVisibleOnProfile = false)
     {
         if (createdByAccountId == Guid.Empty || creationRequestId == Guid.Empty)
         {
@@ -47,6 +50,7 @@ internal sealed class Library
             Id = Guid.CreateVersion7(),
             Name = canonicalName,
             Description = canonicalDescription,
+            IsVisibleOnProfile = isVisibleOnProfile,
             CreatedByAccountId = createdByAccountId,
             CreationRequestId = creationRequestId,
             CreatedAt = now,

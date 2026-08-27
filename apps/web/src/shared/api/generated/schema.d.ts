@@ -738,6 +738,8 @@ export interface components {
       durationSeconds?: null | number | string;
       authors?: null | string[];
       translators?: null | string[];
+      /** @default false */
+      hideFromPublic: boolean;
     };
     ApiProblemDetails: {
       type?: null | string;
@@ -783,6 +785,7 @@ export interface components {
       medium: "Physical" | "Digital";
       /** @enum {string} */
       state: "Active";
+      hideFromPublic: boolean;
       /** Format: date-time */
       createdAt: string;
     };
@@ -807,6 +810,7 @@ export interface components {
       translators: string[];
       /** @enum {string} */
       state: "Active" | "Archived";
+      hideFromPublic: boolean;
       canEditMetadata: boolean;
       /** Format: int64 */
       revision: number | string;
@@ -863,6 +867,7 @@ export interface components {
       format: string;
       medium: string;
       copyState: string;
+      hideFromPublic: boolean;
       /** Format: uuid */
       libraryId: string;
       libraryName: string;
@@ -945,6 +950,7 @@ export interface components {
       acquiredOn: null | string;
       acquisitionSource: null | string;
       note: null | string;
+      hideFromPublic: boolean;
       canEdit: boolean;
       /** Format: int64 */
       revision: number | string;
@@ -995,6 +1001,8 @@ export interface components {
     CreateLibraryRequest: {
       name: string;
       description?: null | string;
+      /** @default false */
+      isVisibleOnProfile: boolean;
     };
     CreateLocationRequest: {
       name: string;
@@ -1062,6 +1070,7 @@ export interface components {
       id: string;
       name: string;
       description: null | string;
+      isVisibleOnProfile: boolean;
       role: string;
       /** Format: date-time */
       createdAt: string;
@@ -1089,6 +1098,7 @@ export interface components {
       id: string;
       name: string;
       description: null | string;
+      isVisibleOnProfile: boolean;
       role: string;
       /** Format: date-time */
       createdAt: string;
@@ -1236,6 +1246,8 @@ export interface components {
       /** Format: uuid */
       sharedEditionId: string;
       copyMedium: string;
+      /** @default false */
+      hideFromPublic: boolean;
     };
     RevokeLibraryInvitationRequest: {
       /** Format: int64 */
@@ -1319,6 +1331,7 @@ export interface components {
       acquiredOn?: null | string;
       acquisitionSource?: null | string;
       note?: null | string;
+      hideFromPublic?: null | boolean;
     };
   };
   responses: never;

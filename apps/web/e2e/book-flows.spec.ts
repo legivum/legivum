@@ -206,6 +206,7 @@ test("promote a local edition and reuse it as an independent copy elsewhere", as
   expect(catalog.reuses[0].body).toEqual({
     sharedEditionId: catalog.editions[0].sharedEditionId,
     copyMedium: "Physical",
+    hideFromPublic: false,
   });
 
   // The two libraries hold separate copies of one shared edition.

@@ -23,6 +23,31 @@ public sealed class CopyTests
         Assert.Equal(format.ToString(), copy.CatalogFormat);
         Assert.Equal(medium, copy.Medium);
         Assert.Equal(CopyState.Active, copy.State);
+        Assert.False(copy.HideFromPublic);
+    }
+
+    [Fact]
+    public void Visibility_CanOnlyHideTheCopyAndParticipatesInMetadataRevision()
+    {
+        Copy copy = Create(
+            CatalogEditionFormat.Print,
+            CopyMedium.Physical,
+            new byte[32],
+            hideFromPublic: true);
+
+        Assert.True(copy.HideFromPublic);
+
+        copy.UpdateDetails(
+            null,
+            null,
+            null,
+            null,
+            null,
+            hideFromPublic: false,
+            Now.AddMinutes(1));
+
+        Assert.False(copy.HideFromPublic);
+        Assert.Equal(2, copy.Revision);
     }
 
     [Theory]
@@ -62,6 +87,7 @@ public sealed class CopyTests
             new DateOnly(2026, 8, 1),
             "Used bookshop",
             "Signed by the translator.",
+            false,
             Now.AddMinutes(1));
 
         Assert.True(locationChanged);
@@ -85,6 +111,7 @@ public sealed class CopyTests
             null,
             null,
             null,
+            false,
             Now.AddMinutes(1));
 
         Assert.False(locationChanged);
@@ -126,7 +153,8 @@ public sealed class CopyTests
     private static Copy Create(
         CatalogEditionFormat format,
         CopyMedium medium,
-        byte[] fingerprint) =>
+        byte[] fingerprint,
+        bool hideFromPublic = false) =>
         Copy.Create(
             Guid.CreateVersion7(),
             new CatalogLibraryEditionId(Guid.CreateVersion7()),
@@ -135,5 +163,6 @@ public sealed class CopyTests
             Guid.NewGuid(),
             fingerprint,
             medium,
-            Now);
+            Now,
+            hideFromPublic);
 }

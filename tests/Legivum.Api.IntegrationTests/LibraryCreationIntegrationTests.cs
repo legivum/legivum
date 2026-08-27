@@ -116,6 +116,7 @@ public sealed class LibraryCreationIntegrationTests(
             {
                 name = "  Philosophy  ",
                 description = "Ancient\nphilosophy",
+                isVisibleOnProfile = true,
                 ownerAccountId = injectedOwner,
             },
             timeout.Token);
@@ -126,6 +127,7 @@ public sealed class LibraryCreationIntegrationTests(
         Guid libraryId = createdBody.RootElement.GetProperty("id").GetGuid();
         Assert.Equal(7, libraryId.Version);
         Assert.Equal("Philosophy", createdBody.RootElement.GetProperty("name").GetString());
+        Assert.True(createdBody.RootElement.GetProperty("isVisibleOnProfile").GetBoolean());
         Assert.Equal("Owner", createdBody.RootElement.GetProperty("role").GetString());
         Assert.NotEqual(injectedOwner, await ReadCreatorIdAsync(
             factory.ConnectionString,
@@ -198,7 +200,12 @@ public sealed class LibraryCreationIntegrationTests(
             secondCookie,
             secondCsrf,
             idempotencyKey,
-            new { name = "Philosophy", description = "Ancient\nphilosophy" },
+            new
+            {
+                name = "Philosophy",
+                description = "Ancient\nphilosophy",
+                isVisibleOnProfile = true,
+            },
             timeout.Token);
         Assert.Equal(HttpStatusCode.Created, secondActor.StatusCode);
         using JsonDocument secondActorBody = await ReadJsonAsync(
@@ -218,7 +225,12 @@ public sealed class LibraryCreationIntegrationTests(
             cookie,
             csrf,
             idempotencyKey,
-            new { name = "Philosophy", description = "Ancient\nphilosophy" },
+            new
+            {
+                name = "Philosophy",
+                description = "Ancient\nphilosophy",
+                isVisibleOnProfile = true,
+            },
             timeout.Token);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         using JsonDocument replayBody = await ReadJsonAsync(replay, timeout.Token);

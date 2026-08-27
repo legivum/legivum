@@ -48,6 +48,7 @@ internal sealed class ListLibraryBooksService(
                         copy.CatalogEntryId,
                         copy.Medium,
                         copy.State,
+                        copy.HideFromPublic,
                         copy.Revision,
                         copy.CreatedAt))
                     .Take(limit + 1)
@@ -95,6 +96,7 @@ internal sealed class ListLibraryBooksService(
                     catalog.Authors,
                     catalog.Translators,
                     row.State.ToString(),
+                    row.HideFromPublic,
                     LibraryBookAccessPolicy.CanAdd(page.Role),
                     row.Revision,
                     row.CreatedAt);
@@ -162,6 +164,7 @@ internal sealed record BookCopyPageRow(
     Guid CatalogEntryId,
     CopyMedium Medium,
     CopyState State,
+    bool HideFromPublic,
     long Revision,
     DateTimeOffset CreatedAt);
 

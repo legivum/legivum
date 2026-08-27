@@ -92,6 +92,7 @@ public sealed class CopyManagementIntegrationTests(
                 acquiredOn = "2026-08-01",
                 acquisitionSource = "Used bookshop",
                 note = "Signed by the translator.",
+                hideFromPublic = true,
             },
             cookie,
             csrf,
@@ -100,6 +101,7 @@ public sealed class CopyManagementIntegrationTests(
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         using JsonDocument updated = await ReadJsonAsync(update, timeout.Token);
         Assert.Equal(2, updated.RootElement.GetProperty("revision").GetInt64());
+        Assert.True(updated.RootElement.GetProperty("hideFromPublic").GetBoolean());
         Assert.Equal(shelfId, updated.RootElement.GetProperty("location").GetProperty("id").GetGuid());
 
         using HttpResponseMessage stale = await SendMutationAsync(
@@ -147,6 +149,7 @@ public sealed class CopyManagementIntegrationTests(
             viewerDetail,
             timeout.Token);
         Assert.False(viewerDetailBody.RootElement.GetProperty("canEdit").GetBoolean());
+        Assert.True(viewerDetailBody.RootElement.GetProperty("hideFromPublic").GetBoolean());
         using HttpResponseMessage viewerRestore = await SendMutationAsync(
             client,
             HttpMethod.Post,

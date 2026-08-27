@@ -64,6 +64,7 @@ describe("authenticated API client", () => {
             id: crypto.randomUUID(),
             name: "Istanbul",
             description: null,
+            isVisibleOnProfile: false,
             role: "Owner",
             createdAt: new Date().toISOString(),
           },
@@ -73,7 +74,11 @@ describe("authenticated API client", () => {
     });
 
     await client.POST("/api/v1/libraries", {
-      body: { name: "Istanbul", description: null },
+      body: {
+        name: "Istanbul",
+        description: null,
+        isVisibleOnProfile: false,
+      },
       params: {
         header: {
           "Idempotency-Key": crypto.randomUUID(),

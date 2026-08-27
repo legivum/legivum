@@ -3897,6 +3897,10 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          "hideFromPublic": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -3991,6 +3995,7 @@
           "format",
           "medium",
           "state",
+          "hideFromPublic",
           "createdAt"
         ],
         "type": "object",
@@ -4019,6 +4024,9 @@
             "enum": ["Active"],
             "type": "string"
           },
+          "hideFromPublic": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4040,6 +4048,7 @@
           "authors",
           "translators",
           "state",
+          "hideFromPublic",
           "canEditMetadata",
           "revision",
           "createdAt"
@@ -4097,6 +4106,9 @@
           "state": {
             "enum": ["Active", "Archived"],
             "type": "string"
+          },
+          "hideFromPublic": {
+            "type": "boolean"
           },
           "canEditMetadata": {
             "type": "boolean"
@@ -4246,6 +4258,7 @@
           "format",
           "medium",
           "copyState",
+          "hideFromPublic",
           "libraryId",
           "libraryName",
           "locationId",
@@ -4292,6 +4305,9 @@
           },
           "copyState": {
             "type": "string"
+          },
+          "hideFromPublic": {
+            "type": "boolean"
           },
           "libraryId": {
             "type": "string",
@@ -4482,6 +4498,7 @@
           "acquiredOn",
           "acquisitionSource",
           "note",
+          "hideFromPublic",
           "canEdit",
           "revision",
           "createdAt",
@@ -4546,6 +4563,9 @@
           },
           "note": {
             "type": ["null", "string"]
+          },
+          "hideFromPublic": {
+            "type": "boolean"
           },
           "canEdit": {
             "type": "boolean"
@@ -4693,6 +4713,10 @@
           "description": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "isVisibleOnProfile": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -4874,6 +4898,7 @@
           "id",
           "name",
           "description",
+          "isVisibleOnProfile",
           "role",
           "createdAt",
           "joinedAt"
@@ -4889,6 +4914,9 @@
           },
           "description": {
             "type": ["null", "string"]
+          },
+          "isVisibleOnProfile": {
+            "type": "boolean"
           },
           "role": {
             "type": "string"
@@ -4954,7 +4982,14 @@
         }
       },
       "LibraryResponse": {
-        "required": ["id", "name", "description", "role", "createdAt"],
+        "required": [
+          "id",
+          "name",
+          "description",
+          "isVisibleOnProfile",
+          "role",
+          "createdAt"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -4966,6 +5001,9 @@
           },
           "description": {
             "type": ["null", "string"]
+          },
+          "isVisibleOnProfile": {
+            "type": "boolean"
           },
           "role": {
             "type": "string"
@@ -5425,6 +5463,10 @@
           },
           "copyMedium": {
             "type": "string"
+          },
+          "hideFromPublic": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5698,6 +5740,9 @@
           },
           "note": {
             "type": ["null", "string"]
+          },
+          "hideFromPublic": {
+            "type": ["null", "boolean"]
           }
         }
       }

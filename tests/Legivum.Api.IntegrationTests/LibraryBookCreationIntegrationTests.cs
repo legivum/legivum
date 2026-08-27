@@ -82,6 +82,7 @@ public sealed class LibraryBookCreationIntegrationTests(
         Assert.Equal("Print", createdBody.RootElement.GetProperty("format").GetString());
         Assert.Equal("Physical", createdBody.RootElement.GetProperty("medium").GetString());
         Assert.Equal("Active", createdBody.RootElement.GetProperty("state").GetString());
+        Assert.True(createdBody.RootElement.GetProperty("hideFromPublic").GetBoolean());
         Assert.Equal(
             new GraphCounts(1, 2, 1, 3, 2, 1, 1, 1, 1),
             await ReadGraphCountsAsync(factory.ConnectionString, libraryId, timeout.Token));
@@ -274,7 +275,8 @@ public sealed class LibraryBookCreationIntegrationTests(
         string title = "  Devlet  ",
         string? titleLanguage = "TR-latn-tr",
         string? originalTitle = "Politeia",
-        string? isbn = "978-0-306-40615-7") =>
+        string? isbn = "978-0-306-40615-7",
+        bool hideFromPublic = true) =>
         new
         {
             title,
@@ -293,6 +295,7 @@ public sealed class LibraryBookCreationIntegrationTests(
             translators = new[] { "Translator" },
             format = "Print",
             copyMedium = "Physical",
+            hideFromPublic,
             ownerAccountId = Guid.NewGuid(),
             state = "Archived",
             scope = "Shared",

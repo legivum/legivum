@@ -28,9 +28,10 @@ VALUES
   ('22222222-2222-7222-8222-222222222222', 'RecoveryViewer', 'RECOVERYVIEWER', 'Active', FALSE,
    '22222222-2222-4222-8222-222222222222', '2026-08-26T10:00:00Z', '2026-08-26T10:00:00Z');
 INSERT INTO libraries.libraries
-  (id, name, description, created_by_account_id, creation_request_id, created_at, updated_at)
+  (id, name, description, is_visible_on_profile, created_by_account_id,
+   creation_request_id, created_at, updated_at)
 VALUES
-  ('33333333-3333-7333-8333-333333333333', 'Recovery Library', 'Round-trip fixture',
+  ('33333333-3333-7333-8333-333333333333', 'Recovery Library', 'Round-trip fixture', TRUE,
    '11111111-1111-7111-8111-111111111111', '33333333-3333-4333-8333-333333333333',
    '2026-08-26T10:01:00Z', '2026-08-26T10:01:00Z');
 INSERT INTO libraries.library_memberships (library_id, account_id, role, joined_at)
@@ -58,11 +59,12 @@ VALUES ('66666666-6666-7666-8666-666666666666', '33333333-3333-7333-8333-3333333
   'Print', 1, '2026-08-26T10:05:00Z');
 INSERT INTO libraries.copies
   (id, library_id, catalog_entry_id, catalog_format, created_by_account_id, creation_request_id,
-   request_fingerprint, medium, state, condition, note, revision, created_at, updated_at)
+   request_fingerprint, medium, state, condition, note, hide_from_public, revision,
+   created_at, updated_at)
 VALUES ('77777777-7777-7777-8777-777777777777', '33333333-3333-7333-8333-333333333333',
   '66666666-6666-7666-8666-666666666666', 'Print', '11111111-1111-7111-8111-111111111111',
   '77777777-7777-4777-8777-777777777777', decode(repeat('7a', 32), 'hex'),
-  'Physical', 'Active', 'Good', 'Recovery copy', 1,
+  'Physical', 'Active', 'Good', 'Recovery copy', TRUE, 1,
   '2026-08-26T10:06:00Z', '2026-08-26T10:06:00Z');
 INSERT INTO reading.readings (id, account_id, work_id, title_snapshot, created_at, updated_at)
 VALUES ('88888888-8888-7888-8888-888888888888', '11111111-1111-7111-8111-111111111111',
@@ -89,11 +91,11 @@ const fingerprintSql = `
 SELECT concat_ws('|',
   (SELECT count(*) FROM operations."__EFMigrationsHistory"),
   (SELECT string_agg(username || ':' || status, ',' ORDER BY username) FROM identity.accounts WHERE username LIKE 'Recovery%'),
-  (SELECT string_agg(name || ':' || coalesce(description, ''), ',' ORDER BY id) FROM libraries.libraries),
+  (SELECT string_agg(name || ':' || coalesce(description, '') || ':' || is_visible_on_profile, ',' ORDER BY id) FROM libraries.libraries),
   (SELECT string_agg(role, ',' ORDER BY role) FROM libraries.library_memberships),
   (SELECT string_agg(value, ',' ORDER BY id) FROM catalog.work_titles),
   (SELECT string_agg(printed_title || ':' || format || ':' || page_count, ',' ORDER BY id) FROM catalog.editions),
-  (SELECT string_agg(medium || ':' || state || ':' || coalesce(note, ''), ',' ORDER BY id) FROM libraries.copies),
+  (SELECT string_agg(medium || ':' || state || ':' || coalesce(note, '') || ':' || hide_from_public, ',' ORDER BY id) FROM libraries.copies),
   (SELECT string_agg(title_snapshot, ',' ORDER BY id) FROM reading.readings),
   (SELECT string_agg(status || ':' || progress_sequence, ',' ORDER BY id) FROM reading.attempts),
   (SELECT string_agg(unit || ':' || value, ',' ORDER BY id) FROM reading.progress_observations),

@@ -56,6 +56,9 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         builder.Property(value => value.AcquiredOn).HasColumnName("acquired_on");
         builder.Property(value => value.AcquisitionSource).HasColumnName("acquisition_source").HasMaxLength(200);
         builder.Property(value => value.Note).HasColumnName("note").HasMaxLength(2_000);
+        builder.Property(value => value.HideFromPublic)
+            .HasColumnName("hide_from_public")
+            .HasDefaultValue(false);
         builder.Property(value => value.ArchivedAt).HasColumnName("archived_at");
         builder.Property(value => value.ArchivedByAccountId).HasColumnName("archived_by_account_id");
         builder.Property(value => value.Revision).HasColumnName("revision")

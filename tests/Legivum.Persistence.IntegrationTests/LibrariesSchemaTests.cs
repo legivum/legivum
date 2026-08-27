@@ -286,6 +286,20 @@ public sealed class LibrariesSchemaTests
         Assert.Contains("ux_library_invitations_credential_hash", indexes);
         Assert.Contains("ux_library_invitations_issuer_request", indexes);
         Assert.Contains("ux_library_memberships_owner", indexes);
+        Assert.Equal(
+            2,
+            await CountAsync(
+                connectionString,
+                """
+                SELECT count(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'libraries'
+                  AND ((table_name = 'libraries' AND column_name = 'is_visible_on_profile')
+                    OR (table_name = 'copies' AND column_name = 'hide_from_public'))
+                  AND is_nullable = 'NO'
+                  AND column_default = 'false';
+                """,
+                timeout.Token));
     }
 
     [Fact]
@@ -395,6 +409,13 @@ public sealed class LibrariesSchemaTests
         Assert.Contains(
             "ix_library_invitations_issuer_account_id",
             await ReadLibraryIndexesAsync(connectionString, timeout.Token));
+        Assert.Equal(
+            0,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM libraries.libraries WHERE id = @id AND is_visible_on_profile;",
+                timeout.Token,
+                ("id", libraryId)));
     }
 
     private static PostgreSqlContainer CreateDatabase() =>

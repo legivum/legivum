@@ -85,6 +85,7 @@ export function SharedCatalogForm({
     const body: ReuseSharedBookRequest = {
       sharedEditionId: selected.sharedEditionId,
       copyMedium: medium,
+      hideFromPublic: false,
     };
     const fingerprint = JSON.stringify(body);
     const key =
