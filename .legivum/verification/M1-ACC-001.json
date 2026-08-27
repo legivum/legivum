@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M1-ACC-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-architecture",
+    "test-integration",
+    "test-migration",
+    "test-contract",
+    "test-e2e",
+    "test-recovery",
+    "test-deployment",
+    "test-security",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}
