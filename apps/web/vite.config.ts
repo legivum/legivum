@@ -6,6 +6,9 @@ import { VitePWA } from "vite-plugin-pwa";
 import { PWA_NAVIGATION_FALLBACK_DENYLIST } from "./src/app/pwa/pwaCachePolicy";
 
 export default defineConfig({
+  optimizeDeps: {
+    include: ["dexie"],
+  },
   plugins: [
     react(),
     tailwindcss(),
