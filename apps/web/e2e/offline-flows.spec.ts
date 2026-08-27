@@ -2,12 +2,19 @@ import { expect, test } from "./fixtures";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 
+test.use({ serviceWorkers: "allow" });
+
 test("keeps visited libraries and books readable when the connection drops", async ({
   books,
+  browserName,
   context,
   libraries,
   page,
 }) => {
+  test.skip(
+    browserName !== "chromium",
+    "The production service-worker journey is covered in Chromium; the full suite still runs in Firefox and WebKit with service workers isolated from page-scoped API fixtures.",
+  );
   libraries.items = [
     {
       id: libraryId,
