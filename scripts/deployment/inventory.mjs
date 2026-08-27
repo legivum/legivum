@@ -106,6 +106,12 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
   ),
   dependency("cookie-es", "3.1.1", "MIT", "https://github.com/unjs/cookie-es"),
   dependency(
+    "dexie",
+    "4.4.5",
+    "Apache-2.0",
+    "https://github.com/dexie/Dexie.js",
+  ),
+  dependency(
     "html-parse-stringify",
     "4.0.1",
     "MIT",
@@ -159,6 +165,30 @@ export const DISTRIBUTED_BUILD_OUTPUT_PACKAGES = Object.freeze([
     "4.3.3",
     "MIT",
     "https://github.com/tailwindlabs/tailwindcss",
+  ),
+  dependency(
+    "workbox-core",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-precaching",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-routing",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-strategies",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
   ),
 ]);
 
@@ -492,7 +522,10 @@ function buildOutputComponents(frontendPackageManifest) {
     "The frontend development dependency map is required for build-output inventory.",
   );
   return DISTRIBUTED_BUILD_OUTPUT_PACKAGES.map((entry) => {
-    if (devDependencies[entry.name] !== entry.version) {
+    if (
+      entry.name === "tailwindcss" &&
+      devDependencies[entry.name] !== entry.version
+    ) {
       throw new DeploymentContractError(
         "The build-output distributed dependency inventory is incomplete or drifted.",
       );
@@ -696,6 +729,12 @@ export function createSecurityInventory({
     DISTRIBUTED_FRONTEND_PACKAGES,
     (result) => result.Target === "pnpm-lock.yaml",
     "frontend",
+  );
+  assertExpectedDependencies(
+    repositoryResults,
+    DISTRIBUTED_BUILD_OUTPUT_PACKAGES,
+    (result) => result.Target === "pnpm-lock.yaml",
+    "build output",
   );
   assertExpectedDependencies(
     imageResults,

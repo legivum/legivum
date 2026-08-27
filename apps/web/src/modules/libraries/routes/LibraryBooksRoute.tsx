@@ -106,21 +106,13 @@ export function AuthenticatedLibraryBooks({
           setOffline(true);
           let cached;
           try {
-            cached = await store?.readBookPage(
-              libraryId,
-              copyState,
-              cursor ?? null,
-            );
+            cached = await store?.readBookPage(libraryId, copyState, null);
           } catch {
             cached = undefined;
           }
           if (version !== requestVersion.current) return false;
           if (cached !== null && cached !== undefined) {
-            setItems((current) =>
-              cursor === undefined
-                ? toBookListItems(cached.items)
-                : [...current, ...toBookListItems(cached.items)],
-            );
+            setItems(toBookListItems(cached.items));
             setNextCursor(cached.nextCursor);
             setOfflineFetchedAt(cached.fetchedAt);
             setListState("ready");
@@ -131,6 +123,8 @@ export function AuthenticatedLibraryBooks({
             setNextCursor(null);
             setOfflineFetchedAt(null);
             setListState("offline-empty");
+          } else if (cursor !== undefined) {
+            setNextCursor(null);
           }
           return false;
         }

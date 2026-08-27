@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const webRoot = path.resolve(import.meta.dirname, "../..");
@@ -8,9 +8,23 @@ const [manifestSource, serviceWorker] = await Promise.all([
   readFile(path.join(distributionRoot, "manifest.webmanifest"), "utf8"),
   readFile(path.join(distributionRoot, "sw.js"), "utf8"),
 ]);
+const workboxRuntimeFiles = (await readdir(distributionRoot)).filter((name) =>
+  /^workbox-[a-zA-Z0-9_-]+\.js$/u.test(name),
+);
+const workboxRuntime =
+  workboxRuntimeFiles.length === 1
+    ? await readFile(
+        path.join(distributionRoot, workboxRuntimeFiles[0]),
+        "utf8",
+      )
+    : "";
 
 const manifest = JSON.parse(manifestSource) as unknown;
 const failures: string[] = [];
+
+if (workboxRuntimeFiles.length !== 1) {
+  failures.push("The production build must contain one Workbox runtime.");
+}
 
 if (!isInstallableManifest(manifest)) {
   failures.push("The web manifest does not match the installability contract.");
@@ -67,6 +81,14 @@ if (!serviceWorker.includes("skipWaiting()")) {
 
 if (!serviceWorker.includes("clientsClaim()")) {
   failures.push("The generated service worker does not claim open clients.");
+}
+
+for (const moduleName of ["core", "precaching", "routing", "strategies"]) {
+  if (!workboxRuntime.includes(`workbox:${moduleName}:`)) {
+    failures.push(
+      `The generated service worker is missing Workbox ${moduleName}.`,
+    );
+  }
 }
 
 if (failures.length > 0) {

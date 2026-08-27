@@ -89,17 +89,13 @@ export function AuthenticatedLibraries({
           setOffline(true);
           let cached;
           try {
-            cached = await store?.readLibraryPage(cursor ?? null);
+            cached = await store?.readLibraryPage(null);
           } catch {
             cached = undefined;
           }
           if (version !== requestVersion.current) return false;
           if (cached !== null && cached !== undefined) {
-            setItems((current) =>
-              cursor === undefined
-                ? cached.items
-                : [...current, ...cached.items],
-            );
+            setItems(cached.items);
             setNextCursor(cached.nextCursor);
             setOfflineFetchedAt(cached.fetchedAt);
             setListState("ready");
@@ -110,6 +106,8 @@ export function AuthenticatedLibraries({
             setNextCursor(null);
             setOfflineFetchedAt(null);
             setListState("offline-empty");
+          } else {
+            setNextCursor(null);
           }
           return false;
         }

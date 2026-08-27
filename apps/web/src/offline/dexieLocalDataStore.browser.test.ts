@@ -207,7 +207,7 @@ describe("Dexie LocalDataStore contract", () => {
       await store.replaceLibraryPage({
         cursor: `library-page-${index.toString().padStart(3, "0")}`,
         fetchedAt: new Date(timestamp + index).toISOString(),
-        items: [],
+        items: [library(`bounded-library-${index.toString()}`)],
         nextCursor: null,
       });
     }
@@ -222,7 +222,7 @@ describe("Dexie LocalDataStore contract", () => {
       await store.replaceBookPage({
         cursor: `book-page-${index.toString().padStart(3, "0")}`,
         fetchedAt: new Date(timestamp + index).toISOString(),
-        items: [],
+        items: [book(`bounded-book-${index.toString()}`, "library-1")],
         libraryId: "library-1",
         nextCursor: null,
         state: "Active",
@@ -238,8 +238,43 @@ describe("Dexie LocalDataStore contract", () => {
         `book-page-${LOCAL_BOOK_PAGE_LIMIT.toString().padStart(3, "0")}`,
       ),
     ).resolves.not.toBeNull();
+
+    const databaseName = await deriveLocalPartitionName({
+      accountId: accountA,
+      instanceOrigin: originA,
+    });
+    await expect(countRecords(databaseName, "libraryPages")).resolves.toBe(
+      LOCAL_LIBRARY_PAGE_LIMIT,
+    );
+    await expect(countRecords(databaseName, "libraries")).resolves.toBe(
+      LOCAL_LIBRARY_PAGE_LIMIT,
+    );
+    await expect(countRecords(databaseName, "bookPages")).resolves.toBe(
+      LOCAL_BOOK_PAGE_LIMIT,
+    );
+    await expect(countRecords(databaseName, "books")).resolves.toBe(
+      LOCAL_BOOK_PAGE_LIMIT,
+    );
   });
 });
+
+async function countRecords(
+  databaseName: string,
+  objectStoreName: string,
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(databaseName);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction(objectStoreName, "readonly");
+      const countRequest = transaction.objectStore(objectStoreName).count();
+      countRequest.onerror = () => reject(countRequest.error);
+      countRequest.onsuccess = () => resolve(countRequest.result);
+      transaction.oncomplete = () => database.close();
+    };
+  });
+}
 
 async function openStore(accountId: string) {
   const store = await openDexieLocalDataStore({

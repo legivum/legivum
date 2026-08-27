@@ -160,6 +160,58 @@ describe("libraries", () => {
     expect(screen.queryByText("Offline saved copy")).not.toBeInTheDocument();
   });
 
+  it("never appends a stale cached page when online pagination loses the network", async () => {
+    const staleSecondPage = {
+      ...library,
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04de8",
+      name: "Stale second page",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", ({ request }) =>
+        new URL(request.url).searchParams.has("cursor")
+          ? HttpResponse.json({ items: [staleSecondPage], nextCursor: null })
+          : HttpResponse.json({ items: [library], nextCursor: "next-page" }),
+      ),
+    );
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Load more" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: staleSecondPage.name }),
+    ).toBeVisible();
+
+    cleanup();
+    const freshFirstPage = { ...library, name: "Current first page" };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", ({ request }) =>
+        new URL(request.url).searchParams.has("cursor")
+          ? HttpResponse.error()
+          : HttpResponse.json({
+              items: [freshFirstPage],
+              nextCursor: "next-page",
+            }),
+      ),
+    );
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Load more" }),
+    );
+
+    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: freshFirstPage.name }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: staleSecondPage.name }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a loading state and then the empty state", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
