@@ -92,6 +92,7 @@ internal sealed class CopyManagementService(
                 request.AcquiredOn,
                 request.AcquisitionSource,
                 request.Note,
+                request.HideFromPublic ?? copy.HideFromPublic,
                 timeProvider.GetUtcNow());
             if (locationChanged)
             {
@@ -310,6 +311,7 @@ internal sealed class CopyManagementService(
             copy.AcquiredOn,
             copy.AcquisitionSource,
             copy.Note,
+            copy.HideFromPublic,
             canEdit,
             copy.Revision,
             copy.CreatedAt,

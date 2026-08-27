@@ -24,6 +24,7 @@ internal sealed class ReuseSharedLibraryBookService(
         Guid requestId,
         Guid sharedEditionId,
         string? copyMedium,
+        bool hideFromPublic,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -49,7 +50,8 @@ internal sealed class ReuseSharedLibraryBookService(
         byte[] fingerprint = SharedBookRequestFingerprint.Compute(
             libraryId,
             sharedEditionId,
-            medium);
+            medium,
+            hideFromPublic);
         Copy? existing = await FindExistingAsync(actor.AccountId, requestId, cancellationToken);
         if (existing is not null)
         {
@@ -84,7 +86,8 @@ internal sealed class ReuseSharedLibraryBookService(
                 requestId,
                 fingerprint,
                 medium,
-                timeProvider.GetUtcNow());
+                timeProvider.GetUtcNow(),
+                hideFromPublic);
             database.Add(copy);
             try
             {
@@ -214,15 +217,20 @@ internal sealed class ReuseSharedLibraryBookService(
         copy.CatalogFormat,
         copy.Medium.ToString(),
         copy.State.ToString(),
+        copy.HideFromPublic,
         copy.CreatedAt);
 }
 
 internal static class SharedBookRequestFingerprint
 {
-    internal static byte[] Compute(Guid libraryId, Guid sharedEditionId, CopyMedium medium)
+    internal static byte[] Compute(
+        Guid libraryId,
+        Guid sharedEditionId,
+        CopyMedium medium,
+        bool hideFromPublic)
     {
-        Span<byte> payload = stackalloc byte[34];
-        payload[0] = 1;
+        Span<byte> payload = stackalloc byte[35];
+        payload[0] = 2;
         if (!libraryId.TryWriteBytes(payload[1..17], bigEndian: true, out int libraryBytes) ||
             !sharedEditionId.TryWriteBytes(payload[17..33], bigEndian: true, out int editionBytes) ||
             libraryBytes != 16 || editionBytes != 16)
@@ -230,6 +238,7 @@ internal static class SharedBookRequestFingerprint
             throw new InvalidOperationException("The shared book identity could not be encoded.");
         }
         payload[33] = checked((byte)medium);
+        payload[34] = hideFromPublic ? (byte)1 : (byte)0;
         return SHA256.HashData(payload);
     }
 }

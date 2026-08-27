@@ -62,7 +62,8 @@ internal sealed class AddLibraryBookService(
             requestId,
             draft.Fingerprint,
             draft.Medium,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            draft.HideFromPublic);
         database.Add(copy);
 
         try
@@ -165,6 +166,7 @@ internal sealed class AddLibraryBookService(
             copy.CatalogFormat,
             copy.Medium.ToString(),
             copy.State.ToString(),
+            copy.HideFromPublic,
             copy.CreatedAt);
 }
 

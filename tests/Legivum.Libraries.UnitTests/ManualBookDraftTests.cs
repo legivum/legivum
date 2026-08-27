@@ -1,4 +1,5 @@
 using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Domain;
 using Legivum.Modules.Libraries.Features.Books;
 using Xunit;
 
@@ -48,6 +49,41 @@ public sealed class ManualBookDraftTests
 
         Assert.NotEqual(baseline.Fingerprint, otherLibrary.Fingerprint);
         Assert.NotEqual(baseline.Fingerprint, reordered.Fingerprint);
+    }
+
+    [Fact]
+    public void Create_FingerprintIncludesThePublicVisibilityOverride()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        AddBookRequest visible = Request();
+        AddBookRequest hidden = visible with { HideFromPublic = true };
+
+        ManualBookDraft visibleDraft = ManualBookDraft.Create(libraryId, visible);
+        ManualBookDraft hiddenDraft = ManualBookDraft.Create(libraryId, hidden);
+
+        Assert.False(visibleDraft.HideFromPublic);
+        Assert.True(hiddenDraft.HideFromPublic);
+        Assert.NotEqual(visibleDraft.Fingerprint, hiddenDraft.Fingerprint);
+    }
+
+    [Fact]
+    public void SharedReuseFingerprintIncludesThePublicVisibilityOverride()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        Guid editionId = Guid.CreateVersion7();
+
+        byte[] visible = SharedBookRequestFingerprint.Compute(
+            libraryId,
+            editionId,
+            CopyMedium.Physical,
+            hideFromPublic: false);
+        byte[] hidden = SharedBookRequestFingerprint.Compute(
+            libraryId,
+            editionId,
+            CopyMedium.Physical,
+            hideFromPublic: true);
+
+        Assert.NotEqual(visible, hidden);
     }
 
     [Fact]

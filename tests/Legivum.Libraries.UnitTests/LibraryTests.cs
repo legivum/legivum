@@ -9,6 +9,27 @@ public sealed class LibraryTests
         new(2026, 8, 11, 12, 30, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Create_DefaultsToHiddenAndPreservesExplicitProfileVisibility()
+    {
+        Library hidden = Library.Create(
+            "Private shelves",
+            null,
+            Guid.CreateVersion7(),
+            Guid.NewGuid(),
+            Now);
+        Library visible = Library.Create(
+            "Shared shelves",
+            null,
+            Guid.CreateVersion7(),
+            Guid.NewGuid(),
+            Now,
+            isVisibleOnProfile: true);
+
+        Assert.False(hidden.IsVisibleOnProfile);
+        Assert.True(visible.IsVisibleOnProfile);
+    }
+
+    [Fact]
     public void Create_WithValidMetadata_CreatesVersionSevenLibrary()
     {
         Guid creatorAccountId = Guid.CreateVersion7();

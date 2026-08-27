@@ -42,6 +42,7 @@ public sealed record CopyDetailResponse(
     DateOnly? AcquiredOn,
     string? AcquisitionSource,
     string? Note,
+    bool HideFromPublic,
     bool CanEdit,
     long Revision,
     DateTimeOffset CreatedAt,
@@ -55,6 +56,7 @@ public sealed record UpdateCopyRequest(
     string? Condition = null,
     DateOnly? AcquiredOn = null,
     string? AcquisitionSource = null,
-    string? Note = null);
+    string? Note = null,
+    bool? HideFromPublic = null);
 
 public sealed record CopyLifecycleRequest(long ExpectedRevision);

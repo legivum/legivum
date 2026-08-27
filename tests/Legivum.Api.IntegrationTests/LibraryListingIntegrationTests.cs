@@ -59,6 +59,9 @@ public sealed class LibraryListingIntegrationTests(
         Assert.All(
             firstItems,
             item => Assert.Equal("Owner", item.GetProperty("role").GetString()));
+        Assert.All(
+            firstItems,
+            item => Assert.False(item.GetProperty("isVisibleOnProfile").GetBoolean()));
         string cursor = Assert.IsType<string>(
             firstBody.RootElement.GetProperty("nextCursor").GetString());
 

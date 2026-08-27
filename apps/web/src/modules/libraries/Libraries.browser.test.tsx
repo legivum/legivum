@@ -117,6 +117,7 @@ describe("libraries", () => {
     expect(sentBody).toEqual({
       name: library.name,
       description: library.description,
+      isVisibleOnProfile: false,
     });
     expect(listCalls).toBe(2);
   });
@@ -1169,7 +1170,11 @@ describe("library books", () => {
     expect(
       await screen.findByText("Copy added from the shared catalog."),
     ).toBeVisible();
-    expect(sentBody).toEqual({ sharedEditionId, copyMedium: "Physical" });
+    expect(sentBody).toEqual({
+      sharedEditionId,
+      copyMedium: "Physical",
+      hideFromPublic: false,
+    });
     expect(sentCsrf).toBe("csrf-token-value");
     expect(sentIdempotency).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,

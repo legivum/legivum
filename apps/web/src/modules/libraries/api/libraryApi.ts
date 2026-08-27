@@ -357,7 +357,7 @@ export async function createLibrary(
 ): Promise<CreateLibraryOutcome> {
   try {
     const { data, response } = await client.POST("/api/v1/libraries", {
-      body: { name, description },
+      body: { name, description, isVisibleOnProfile: false },
       params: {
         header: {
           "Idempotency-Key": idempotencyKey,

@@ -11,6 +11,7 @@ public sealed record BookSearchItemResponse(
     string Format,
     string Medium,
     string CopyState,
+    bool HideFromPublic,
     Guid LibraryId,
     string LibraryName,
     Guid? LocationId,

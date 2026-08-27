@@ -32,6 +32,9 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
         builder.Property(library => library.Description)
             .HasColumnName("description")
             .HasMaxLength(2000);
+        builder.Property(library => library.IsVisibleOnProfile)
+            .HasColumnName("is_visible_on_profile")
+            .HasDefaultValue(false);
         builder.Property(library => library.CreatedByAccountId)
             .HasColumnName("created_by_account_id");
         builder.Property(library => library.CreationRequestId)

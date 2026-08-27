@@ -61,6 +61,7 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
             e.format,
             c.medium,
             c.state,
+            c.hide_from_public,
             l.id,
             l.name,
             location.id,
@@ -168,16 +169,17 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
                     reader.GetString(7),
                     reader.GetString(8),
                     reader.GetString(9),
-                    reader.GetGuid(10),
-                    reader.GetString(11),
-                    reader.IsDBNull(12) ? null : reader.GetGuid(12),
-                    reader.IsDBNull(13) ? null : reader.GetString(13),
-                    reader.GetFieldValue<string[]>(14),
+                    reader.GetBoolean(10),
+                    reader.GetGuid(11),
+                    reader.GetString(12),
+                    reader.IsDBNull(13) ? null : reader.GetGuid(13),
+                    reader.IsDBNull(14) ? null : reader.GetString(14),
                     reader.GetFieldValue<string[]>(15),
-                    reader.IsDBNull(16) ? null : reader.GetGuid(16),
-                    reader.IsDBNull(17) ? null : reader.GetString(17),
-                    reader.GetBoolean(18),
-                    reader.GetFieldValue<DateTimeOffset>(19)));
+                    reader.GetFieldValue<string[]>(16),
+                    reader.IsDBNull(17) ? null : reader.GetGuid(17),
+                    reader.IsDBNull(18) ? null : reader.GetString(18),
+                    reader.GetBoolean(19),
+                    reader.GetFieldValue<DateTimeOffset>(20)));
             }
 
             bool hasMore = rows.Count > query.Limit;

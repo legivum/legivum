@@ -12,6 +12,7 @@ namespace Legivum.Modules.Libraries.Features.Books;
 internal sealed record ManualBookDraft(
     ManualCatalogDraft CatalogDraft,
     CopyMedium Medium,
+    bool HideFromPublic,
     byte[] Fingerprint)
 {
     internal static ManualBookDraft Create(Guid libraryId, AddBookRequest request)
@@ -42,7 +43,8 @@ internal sealed record ManualBookDraft(
         return new ManualBookDraft(
             catalogDraft,
             medium,
-            BookRequestFingerprint.Compute(catalogDraft, medium));
+            request.HideFromPublic,
+            BookRequestFingerprint.Compute(catalogDraft, medium, request.HideFromPublic));
     }
 
     private static CatalogEditionFormat ParseFormat(string? value) => value switch
@@ -81,9 +83,12 @@ internal sealed record ManualBookDraft(
 
 internal static class BookRequestFingerprint
 {
-    private const byte Version = 1;
+    private const byte Version = 2;
 
-    internal static byte[] Compute(ManualCatalogDraft draft, CopyMedium medium)
+    internal static byte[] Compute(
+        ManualCatalogDraft draft,
+        CopyMedium medium,
+        bool hideFromPublic)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var writer = new ArrayBufferWriter<byte>();
@@ -106,6 +111,7 @@ internal static class BookRequestFingerprint
         WriteStrings(writer, draft.Translators);
         WriteInt32(writer, (int)draft.Format);
         WriteInt32(writer, (int)medium);
+        WriteByte(writer, hideFromPublic ? (byte)1 : (byte)0);
         return SHA256.HashData(writer.WrittenSpan);
     }
 

@@ -418,6 +418,7 @@ function AddBookForm({
         canonicalTranslators.length === 0 ? null : canonicalTranslators,
       format,
       copyMedium: medium,
+      hideFromPublic: false,
     };
     const fingerprint = JSON.stringify(body);
     const key =

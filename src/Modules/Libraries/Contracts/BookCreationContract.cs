@@ -17,7 +17,8 @@ public sealed record AddBookRequest(
     int? PageCount = null,
     int? DurationSeconds = null,
     IReadOnlyList<string>? Authors = null,
-    IReadOnlyList<string>? Translators = null);
+    IReadOnlyList<string>? Translators = null,
+    bool HideFromPublic = false);
 
 public sealed record BookCopyResponse(
     Guid Id,
@@ -26,11 +27,13 @@ public sealed record BookCopyResponse(
     string Format,
     string Medium,
     string State,
+    bool HideFromPublic,
     DateTimeOffset CreatedAt);
 
 public sealed record ReuseSharedBookRequest(
     Guid SharedEditionId,
-    string CopyMedium);
+    string CopyMedium,
+    bool HideFromPublic = false);
 
 public sealed record CatalogPromotionResponse(
     Guid CatalogEntryId,
@@ -51,6 +54,7 @@ public sealed record BookListItemResponse(
     IReadOnlyList<string> Authors,
     IReadOnlyList<string> Translators,
     string State,
+    bool HideFromPublic,
     bool CanEditMetadata,
     long Revision,
     DateTimeOffset CreatedAt);

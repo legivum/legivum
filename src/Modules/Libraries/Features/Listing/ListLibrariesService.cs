@@ -42,6 +42,7 @@ internal sealed class ListLibrariesService(LegivumDbContext database)
                 item.Library.Id,
                 item.Library.Name,
                 item.Library.Description,
+                item.Library.IsVisibleOnProfile,
                 item.Membership.Role,
                 item.Library.CreatedAt,
                 item.Membership.JoinedAt))
@@ -64,6 +65,7 @@ internal sealed class ListLibrariesService(LegivumDbContext database)
                 row.Id,
                 row.Name,
                 row.Description,
+                row.IsVisibleOnProfile,
                 row.Role.ToString(),
                 row.CreatedAt,
                 row.JoinedAt)),
@@ -76,6 +78,7 @@ internal sealed record LibraryListProjection(
     Guid Id,
     string Name,
     string? Description,
+    bool IsVisibleOnProfile,
     LibraryRole Role,
     DateTimeOffset CreatedAt,
     DateTimeOffset JoinedAt);

@@ -671,6 +671,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             requestId,
             request.SharedEditionId,
             request.CopyMedium,
+            request.HideFromPublic,
             cancellationToken);
         return result.Status switch
         {
@@ -1512,6 +1513,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             requestId,
             request.Name,
             request.Description,
+            request.IsVisibleOnProfile,
             cancellationToken);
         return result.Status switch
         {

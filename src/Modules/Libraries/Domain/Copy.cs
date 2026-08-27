@@ -26,6 +26,7 @@ internal sealed class Copy
     internal DateOnly? AcquiredOn { get; private set; }
     internal string? AcquisitionSource { get; private set; }
     internal string? Note { get; private set; }
+    internal bool HideFromPublic { get; private set; }
     internal DateTimeOffset? ArchivedAt { get; private set; }
     internal Guid? ArchivedByAccountId { get; private set; }
     internal long Revision { get; private set; }
@@ -40,7 +41,8 @@ internal sealed class Copy
         Guid creationRequestId,
         ReadOnlySpan<byte> requestFingerprint,
         CopyMedium medium,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool hideFromPublic = false)
     {
         if (libraryId == Guid.Empty ||
             catalogEntryId.Value == Guid.Empty ||
@@ -64,6 +66,7 @@ internal sealed class Copy
             RequestFingerprint = requestFingerprint.ToArray(),
             Medium = medium,
             State = CopyState.Active,
+            HideFromPublic = hideFromPublic,
             Revision = 1,
             CreatedAt = now,
             UpdatedAt = now,
@@ -76,6 +79,7 @@ internal sealed class Copy
         DateOnly? acquiredOn,
         string? acquisitionSource,
         string? note,
+        bool hideFromPublic,
         DateTimeOffset now)
     {
         EnsureActive();
@@ -95,7 +99,8 @@ internal sealed class Copy
             string.Equals(Condition, canonicalCondition, StringComparison.Ordinal) &&
             AcquiredOn == acquiredOn &&
             string.Equals(AcquisitionSource, canonicalSource, StringComparison.Ordinal) &&
-            string.Equals(Note, canonicalNote, StringComparison.Ordinal))
+            string.Equals(Note, canonicalNote, StringComparison.Ordinal) &&
+            HideFromPublic == hideFromPublic)
         {
             return false;
         }
@@ -105,6 +110,7 @@ internal sealed class Copy
         AcquiredOn = acquiredOn;
         AcquisitionSource = canonicalSource;
         Note = canonicalNote;
+        HideFromPublic = hideFromPublic;
         AdvanceRevision(now);
         return locationChanged;
     }
