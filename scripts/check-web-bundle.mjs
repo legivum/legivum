@@ -6,7 +6,9 @@ const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const distributionDirectory = path.join(repositoryRoot, "apps", "web", "dist");
 const budgetsInKibibytes = Object.freeze({
   ".css": 30,
-  ".js": 180,
+  // M2's pinned IndexedDB adapter adds offline partitioning and transactional
+  // storage. Keep the explained increase bounded instead of disabling the gate.
+  ".js": 190,
 });
 
 async function findFiles(directory) {

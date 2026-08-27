@@ -130,6 +130,35 @@ describe("Dexie LocalDataStore contract", () => {
     ).rejects.toThrow("Local data partition scope mismatch");
   });
 
+  it("persists only the declared projection and can clear or delete its partition", async () => {
+    const store = await openStore(accountA);
+    const taintedLibrary = {
+      ...library("private-library"),
+      csrfToken: "must-not-be-persisted",
+    };
+    await store.replaceLibraryPage({
+      cursor: null,
+      fetchedAt: "2026-08-27T12:00:00.000Z",
+      items: [taintedLibrary],
+      nextCursor: null,
+    });
+
+    const stored = await store.readLibraryPage(null);
+    expect(JSON.stringify(stored)).not.toContain("must-not-be-persisted");
+    await store.clear();
+    await expect(store.readLibraryPage(null)).resolves.toBeNull();
+
+    await store.replaceLibraryPage({
+      cursor: null,
+      fetchedAt: "2026-08-27T12:00:00.000Z",
+      items: [library("recreated-library")],
+      nextCursor: null,
+    });
+    await store.deletePartition();
+    const reopened = await openStore(accountA);
+    await expect(reopened.readLibraryPage(null)).resolves.toBeNull();
+  });
+
   it("keeps 100 libraries and 10,000 books bounded and indexed", async () => {
     const store = await openStore(accountA);
     const libraries = Array.from({ length: 100 }, (_, index) =>

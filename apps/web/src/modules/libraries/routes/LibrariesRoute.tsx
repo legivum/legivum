@@ -3,6 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
 import { useAuth } from "../../identity-access";
+import {
+  OfflineEmptyState,
+  OfflineSavedNotice,
+  useLocalDataStore,
+} from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
   createLibrary,
@@ -16,7 +21,7 @@ import {
   ListError,
 } from "../components/LibraryListStates";
 
-type ListState = "loading" | "ready" | "error";
+type ListState = "loading" | "ready" | "error" | "offline-empty";
 
 type RetryableCreate = Readonly<{
   fingerprint: string;
@@ -60,8 +65,11 @@ export function AuthenticatedLibraries({
   const [items, setItems] = useState<readonly LibraryListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [listState, setListState] = useState<ListState>("loading");
+  const [offline, setOffline] = useState(false);
+  const [offlineFetchedAt, setOfflineFetchedAt] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const requestVersion = useRef(0);
+  const { status: localStoreStatus, store } = useLocalDataStore();
 
   const load = useCallback(
     async (cursor?: string) => {
@@ -77,27 +85,79 @@ export function AuthenticatedLibraries({
       }
       setLoadingMore(false);
       if (outcome.kind !== "ok") {
+        if (outcome.kind === "unavailable") {
+          setOffline(true);
+          let cached;
+          try {
+            cached = await store?.readLibraryPage(cursor ?? null);
+          } catch {
+            cached = undefined;
+          }
+          if (version !== requestVersion.current) return false;
+          if (cached !== null && cached !== undefined) {
+            setItems((current) =>
+              cursor === undefined
+                ? cached.items
+                : [...current, ...cached.items],
+            );
+            setNextCursor(cached.nextCursor);
+            setOfflineFetchedAt(cached.fetchedAt);
+            setListState("ready");
+            return true;
+          }
+          if (cursor === undefined) {
+            setItems([]);
+            setNextCursor(null);
+            setOfflineFetchedAt(null);
+            setListState("offline-empty");
+          }
+          return false;
+        }
         if (outcome.kind !== "unauthorized") {
           setListState("error");
         }
         return false;
       }
+      try {
+        await store?.replaceLibraryPage({
+          cursor: cursor ?? null,
+          fetchedAt: new Date().toISOString(),
+          items: outcome.items,
+          nextCursor: outcome.nextCursor,
+        });
+      } catch {
+        // Local cache failures must not turn a valid server response into an error.
+      }
+      if (version !== requestVersion.current) return false;
       setItems((current) =>
         cursor === undefined ? outcome.items : [...current, ...outcome.items],
       );
       setNextCursor(outcome.nextCursor);
+      setOffline(false);
+      setOfflineFetchedAt(null);
       setListState("ready");
       return true;
     },
-    [client],
+    [client, store],
   );
 
   useEffect(() => {
+    if (localStoreStatus === "opening") return;
     queueMicrotask(() => {
       void load();
     });
     return () => {
       requestVersion.current += 1;
+    };
+  }, [load, localStoreStatus]);
+
+  useEffect(() => {
+    const reloadOnline = () => {
+      void load();
+    };
+    window.addEventListener("online", reloadOnline);
+    return () => {
+      window.removeEventListener("online", reloadOnline);
     };
   }, [load]);
 
@@ -123,9 +183,16 @@ export function AuthenticatedLibraries({
         </Link>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:items-start">
-        <CreateLibraryForm client={client} onCreated={() => load()} />
+      <div
+        className={`mt-8 grid gap-8 lg:items-start ${offline ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(18rem,24rem)_1fr]"}`}
+      >
+        {offline ? null : (
+          <CreateLibraryForm client={client} onCreated={() => load()} />
+        )}
         <div aria-live="polite">
+          {offlineFetchedAt === null ? null : (
+            <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
+          )}
           {listState === "loading" ? (
             <LibrariesPending />
           ) : listState === "error" ? (
@@ -133,6 +200,12 @@ export function AuthenticatedLibraries({
               onRetry={() => {
                 void load();
               }}
+            />
+          ) : listState === "offline-empty" ? (
+            <OfflineEmptyState
+              title={t("offline.librariesEmptyTitle")}
+              description={t("offline.librariesEmptyDescription")}
+              onRetry={() => void load()}
             />
           ) : items.length === 0 ? (
             <EmptyLibraries />

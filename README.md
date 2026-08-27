@@ -91,3 +91,9 @@ The current Compose topology is available for source-based, loopback-only
 evaluation. It is not a public-network production profile or a stable release.
 Follow the [self-hosting guide](docs/self-hosting.md) for its exact requirements,
 security boundary, secret-file setup, and lifecycle commands.
+
+## PWA and offline boundary
+
+The production web build is installable as a Progressive Web App. Its current
+offline behavior and privacy boundary are documented in
+[docs/offline.md](docs/offline.md).

@@ -1,16 +1,38 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router";
 
-import { AuthProvider } from "../../modules/identity-access";
+import { AuthProvider, useAuth } from "../../modules/identity-access";
+import { OfflineDataProvider } from "../../offline";
 import { LanguageSwitcher } from "../../shared/i18n/LanguageSwitcher";
 import { useDocumentLanguage } from "../../shared/i18n/useDocumentLanguage";
 
 export function AppShell() {
-  const { t } = useTranslation();
-  useDocumentLanguage();
-
   return (
     <AuthProvider>
+      <AuthenticatedAppShell />
+    </AuthProvider>
+  );
+}
+
+function AuthenticatedAppShell() {
+  const { t } = useTranslation();
+  const { account, status } = useAuth();
+  useDocumentLanguage();
+
+  const scope = useMemo(
+    () =>
+      status === "authenticated" && account !== null
+        ? {
+            accountId: account.accountId,
+            instanceOrigin: window.location.origin,
+          }
+        : null,
+    [account, status],
+  );
+
+  return (
+    <OfflineDataProvider scope={scope}>
       <div className="min-h-dvh overflow-hidden bg-canvas text-ink">
         <div
           className="pointer-events-none fixed inset-0 opacity-70"
@@ -67,6 +89,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </AuthProvider>
+    </OfflineDataProvider>
   );
 }

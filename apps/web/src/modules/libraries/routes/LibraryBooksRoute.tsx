@@ -3,6 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import {
+  OfflineEmptyState,
+  OfflineSavedNotice,
+  useLocalDataStore,
+  type OfflineBookProjection,
+} from "../../../offline";
 import { useAuth } from "../../identity-access";
 import { StartReadingActions, useReadingStates } from "../../reading";
 import {
@@ -24,7 +30,8 @@ import {
 } from "../components/bookMetadataValidation";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
 
-type ListState = "loading" | "ready" | "error" | "unavailable";
+type ListState =
+  "loading" | "ready" | "error" | "unavailable" | "offline-empty";
 type AddMode = "manual" | "shared";
 type RetryableCreate = Readonly<{ fingerprint: string; key: string }>;
 
@@ -68,12 +75,15 @@ export function AuthenticatedLibraryBooks({
   const [items, setItems] = useState<readonly BookListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [listState, setListState] = useState<ListState>("loading");
+  const [offline, setOffline] = useState(false);
+  const [offlineFetchedAt, setOfflineFetchedAt] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<CopyLifecycleState>("Active");
   const [loadingMore, setLoadingMore] = useState(false);
   const [editingCatalogEntryId, setEditingCatalogEntryId] = useState<
     string | null
   >(null);
   const requestVersion = useRef(0);
+  const { status: localStoreStatus, store } = useLocalDataStore();
 
   const load = useCallback(
     async (cursor?: string, preserveVisibleItems = false) => {
@@ -92,6 +102,38 @@ export function AuthenticatedLibraryBooks({
       if (version !== requestVersion.current) return false;
       setLoadingMore(false);
       if (outcome.kind !== "ok") {
+        if (outcome.kind === "unavailable") {
+          setOffline(true);
+          let cached;
+          try {
+            cached = await store?.readBookPage(
+              libraryId,
+              copyState,
+              cursor ?? null,
+            );
+          } catch {
+            cached = undefined;
+          }
+          if (version !== requestVersion.current) return false;
+          if (cached !== null && cached !== undefined) {
+            setItems((current) =>
+              cursor === undefined
+                ? toBookListItems(cached.items)
+                : [...current, ...toBookListItems(cached.items)],
+            );
+            setNextCursor(cached.nextCursor);
+            setOfflineFetchedAt(cached.fetchedAt);
+            setListState("ready");
+            return true;
+          }
+          if (cursor === undefined && !preserveVisibleItems) {
+            setItems([]);
+            setNextCursor(null);
+            setOfflineFetchedAt(null);
+            setListState("offline-empty");
+          }
+          return false;
+        }
         if (outcome.kind !== "unauthorized" && !preserveVisibleItems) {
           setListState(
             outcome.kind === "forbidden" || outcome.kind === "not-found"
@@ -101,20 +143,46 @@ export function AuthenticatedLibraryBooks({
         }
         return false;
       }
+      try {
+        await store?.replaceBookPage({
+          cursor: cursor ?? null,
+          fetchedAt: new Date().toISOString(),
+          items: outcome.items,
+          libraryId,
+          nextCursor: outcome.nextCursor,
+          state: copyState,
+        });
+      } catch {
+        // Local cache failures must not turn a valid server response into an error.
+      }
+      if (version !== requestVersion.current) return false;
       setItems((current) =>
         cursor === undefined ? outcome.items : [...current, ...outcome.items],
       );
       setNextCursor(outcome.nextCursor);
+      setOffline(false);
+      setOfflineFetchedAt(null);
       setListState("ready");
       return true;
     },
-    [client, copyState, libraryId],
+    [client, copyState, libraryId, store],
   );
 
   useEffect(() => {
+    if (localStoreStatus === "opening") return;
     queueMicrotask(() => void load());
     return () => {
       requestVersion.current += 1;
+    };
+  }, [load, localStoreStatus]);
+
+  useEffect(() => {
+    const reloadOnline = () => {
+      void load();
+    };
+    window.addEventListener("online", reloadOnline);
+    return () => {
+      window.removeEventListener("online", reloadOnline);
     };
   }, [load]);
 
@@ -151,9 +219,20 @@ export function AuthenticatedLibraryBooks({
         </p>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(19rem,25rem)_1fr] lg:items-start">
-        <AddBookPanel client={client} libraryId={libraryId} onCreated={load} />
+      <div
+        className={`mt-8 grid gap-8 lg:items-start ${offline ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(19rem,25rem)_1fr]"}`}
+      >
+        {offline ? null : (
+          <AddBookPanel
+            client={client}
+            libraryId={libraryId}
+            onCreated={load}
+          />
+        )}
         <div aria-live="polite">
+          {offlineFetchedAt === null ? null : (
+            <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
+          )}
           <div
             className="mb-6 inline-flex rounded-full border border-line bg-paper p-1 shadow-sm"
             aria-label={t("books.filters.label")}
@@ -180,6 +259,12 @@ export function AuthenticatedLibraryBooks({
             <BooksError onRetry={() => void load()} />
           ) : listState === "unavailable" ? (
             <BooksUnavailable />
+          ) : listState === "offline-empty" ? (
+            <OfflineEmptyState
+              title={t("offline.booksEmptyTitle")}
+              description={t("offline.booksEmptyDescription")}
+              onRetry={() => void load()}
+            />
           ) : items.length === 0 ? (
             <EmptyBooks archived={copyState === "Archived"} />
           ) : (
@@ -190,6 +275,7 @@ export function AuthenticatedLibraryBooks({
               isInstanceAdmin={isInstanceAdmin}
               onPromoted={refreshVisibleItems}
               onEdit={setEditingCatalogEntryId}
+              readOnly={offline}
             />
           )}
           {listState === "ready" && nextCursor !== null ? (
@@ -835,6 +921,7 @@ function BookList({
   isInstanceAdmin,
   onPromoted,
   onEdit,
+  readOnly,
 }: {
   items: readonly BookListItem[];
   client: LegivumApiClient;
@@ -842,74 +929,32 @@ function BookList({
   isInstanceAdmin: boolean;
   onPromoted: () => Promise<boolean>;
   onEdit: (catalogEntryId: string) => void;
+  readOnly: boolean;
 }) {
   const { t } = useTranslation();
   const readingStates = useReadingStates(
     client,
-    items.map((book) => book.workId),
+    readOnly ? [] : items.map((book) => book.workId),
   );
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5">
       {items.map((book) => {
         const titleId = `book-title-${book.id}`;
-        const formatLabel =
-          book.format === "EBook"
-            ? t("books.formats.ebook")
-            : book.format === "Audiobook"
-              ? t("books.formats.audiobook")
-              : t("books.formats.print");
-        const authorLabel =
-          book.authors.length === 0
-            ? t("books.unknownAuthor")
-            : book.authors.join(", ");
 
         return (
           <li key={book.id} className="min-w-0">
             <article aria-labelledby={titleId} className="min-w-0">
-              <Link
-                to={`/libraries/${libraryId}/copies/${book.id}`}
-                aria-label={t("books.card.openCopy", { title: book.title })}
-                className="block rounded-r-xl rounded-l-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-              >
-                <div
-                  data-book-cover
-                  className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg ${bookCoverTone(book.format)}`}
+              {readOnly ? (
+                <BookCover book={book} titleId={titleId} />
+              ) : (
+                <Link
+                  to={`/libraries/${libraryId}/copies/${book.id}`}
+                  aria-label={t("books.card.openCopy", { title: book.title })}
+                  className="block rounded-r-xl rounded-l-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-3 rounded-r-lg rounded-l-sm border border-line/50"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-canvas/60"
-                  />
-                  <div className="relative flex h-full min-w-0 flex-col px-4 py-4 pl-5 sm:px-5 sm:py-5 sm:pl-6">
-                    <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink backdrop-blur-sm">
-                      {formatLabel}
-                    </span>
-                    <div className="my-auto min-w-0 py-3 text-center">
-                      <h2
-                        id={titleId}
-                        className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-lg font-semibold leading-tight text-ink sm:text-xl"
-                      >
-                        {book.title}
-                      </h2>
-                      {book.subtitle === null ? null : (
-                        <p className="mt-2 overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-xs leading-5 text-ink">
-                          {book.subtitle}
-                        </p>
-                      )}
-                    </div>
-                    <p className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-center text-xs font-semibold leading-5 text-ink">
-                      {authorLabel}
-                    </p>
-                  </div>
-                </div>
-              </Link>
+                  <BookCover book={book} titleId={titleId} />
+                </Link>
+              )}
 
               <div className="mt-3 min-w-0 px-1">
                 {book.translators.length === 0 ? null : (
@@ -927,31 +972,37 @@ function BookList({
                   </span>
                   {book.isbn === null ? null : <span>· ISBN {book.isbn}</span>}
                 </div>
-                <Link
-                  to={`/libraries/${libraryId}/copies/${book.id}`}
-                  className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                >
-                  {t("books.card.manageCopy")}
-                </Link>
-                <StartReadingActions
-                  client={client}
-                  targetKind="LibraryCatalogEntry"
-                  targetId={book.catalogEntryId}
-                  copyId={book.id}
-                  readingState={readingStates.byWorkId.get(book.workId) ?? null}
-                  stateLoaded={readingStates.loaded}
-                  stateAvailable={readingStates.available}
-                />
-                <BookCardActions
-                  client={client}
-                  libraryId={libraryId}
-                  book={book}
-                  isInstanceAdmin={isInstanceAdmin}
-                  onPromoted={onPromoted}
-                  onEdit={() => {
-                    onEdit(book.catalogEntryId);
-                  }}
-                />
+                {readOnly ? null : (
+                  <>
+                    <Link
+                      to={`/libraries/${libraryId}/copies/${book.id}`}
+                      className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      {t("books.card.manageCopy")}
+                    </Link>
+                    <StartReadingActions
+                      client={client}
+                      targetKind="LibraryCatalogEntry"
+                      targetId={book.catalogEntryId}
+                      copyId={book.id}
+                      readingState={
+                        readingStates.byWorkId.get(book.workId) ?? null
+                      }
+                      stateLoaded={readingStates.loaded}
+                      stateAvailable={readingStates.available}
+                    />
+                    <BookCardActions
+                      client={client}
+                      libraryId={libraryId}
+                      book={book}
+                      isInstanceAdmin={isInstanceAdmin}
+                      onPromoted={onPromoted}
+                      onEdit={() => {
+                        onEdit(book.catalogEntryId);
+                      }}
+                    />
+                  </>
+                )}
               </div>
             </article>
           </li>
@@ -961,8 +1012,78 @@ function BookList({
   );
 }
 
+function BookCover({
+  book,
+  titleId,
+}: {
+  readonly book: BookListItem;
+  readonly titleId: string;
+}) {
+  const { t } = useTranslation();
+  const formatLabel =
+    book.format === "EBook"
+      ? t("books.formats.ebook")
+      : book.format === "Audiobook"
+        ? t("books.formats.audiobook")
+        : t("books.formats.print");
+  const authorLabel =
+    book.authors.length === 0
+      ? t("books.unknownAuthor")
+      : book.authors.join(", ");
+  return (
+    <div
+      data-book-cover
+      className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg ${bookCoverTone(book.format)}`}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-3 rounded-r-lg rounded-l-sm border border-line/50"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-canvas/60"
+      />
+      <div className="relative flex h-full min-w-0 flex-col px-4 py-4 pl-5 sm:px-5 sm:py-5 sm:pl-6">
+        <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink backdrop-blur-sm">
+          {formatLabel}
+        </span>
+        <div className="my-auto min-w-0 py-3 text-center">
+          <h2
+            id={titleId}
+            className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-lg font-semibold leading-tight text-ink sm:text-xl"
+          >
+            {book.title}
+          </h2>
+          {book.subtitle === null ? null : (
+            <p className="mt-2 overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-xs leading-5 text-ink">
+              {book.subtitle}
+            </p>
+          )}
+        </div>
+        <p className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-center text-xs font-semibold leading-5 text-ink">
+          {authorLabel}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function bookCoverTone(format: BookListItem["format"]): string {
   if (format === "EBook") return "bg-accent-soft";
   if (format === "Audiobook") return "bg-paper-warm";
   return "bg-brand-soft";
+}
+
+function toBookListItems(
+  items: readonly OfflineBookProjection[],
+): readonly BookListItem[] {
+  return items.map((item) => ({
+    ...item,
+    authors: [...item.authors],
+    translators: [...item.translators],
+  }));
 }

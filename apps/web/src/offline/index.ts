@@ -1,7 +1,6 @@
-export {
-  deriveLocalPartitionName,
-  openDexieLocalDataStore,
-} from "./dexieLocalDataStore";
+export { OfflineDataProvider } from "./OfflineDataProvider";
+export { useLocalDataStore } from "./offlineDataContext";
+export { OfflineEmptyState, OfflineSavedNotice } from "./OfflineReadStates";
 export type {
   LocalDataScope,
   LocalDataStore,

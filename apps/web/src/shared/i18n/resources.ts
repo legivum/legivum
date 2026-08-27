@@ -119,6 +119,18 @@ export const resources = {
           owner: "Owner",
         },
       },
+      offline: {
+        savedTitle: "Offline saved copy",
+        savedDescription:
+          "Read-only data saved on {{date}}. Changes and full details need a connection.",
+        librariesEmptyTitle: "No saved libraries are available offline",
+        librariesEmptyDescription:
+          "Reconnect and open your libraries once to make their current list available here.",
+        booksEmptyTitle: "No saved books are available offline",
+        booksEmptyDescription:
+          "Reconnect and open this library once to save its current book list on this device.",
+        retry: "Try again",
+      },
       search: {
         eyebrow: "Across your shelves",
         title: "Find a book",
@@ -739,6 +751,19 @@ export const resources = {
         roles: {
           owner: "Sahip",
         },
+      },
+      offline: {
+        savedTitle: "Çevrimdışı kayıtlı kopya",
+        savedDescription:
+          "{{date}} tarihinde kaydedilmiş salt okunur veri. Değişiklikler ve tüm ayrıntılar için bağlantı gerekir.",
+        librariesEmptyTitle:
+          "Çevrimdışı kullanılabilecek kayıtlı kütüphane yok",
+        librariesEmptyDescription:
+          "Yeniden bağlanıp güncel listeyi bu cihazda saklamak için kütüphanelerini bir kez aç.",
+        booksEmptyTitle: "Çevrimdışı kullanılabilecek kayıtlı kitap yok",
+        booksEmptyDescription:
+          "Yeniden bağlanıp güncel kitap listesini bu cihazda saklamak için bu kütüphaneyi bir kez aç.",
+        retry: "Tekrar dene",
       },
       search: {
         eyebrow: "Tüm raflarında",
