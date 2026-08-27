@@ -1,4 +1,6 @@
 export const LOCAL_PAGE_LIMIT = 100;
+export const LOCAL_LIBRARY_PAGE_LIMIT = 100;
+export const LOCAL_BOOK_PAGE_LIMIT = 500;
 
 export type OfflineCopyState = "Active" | "Archived";
 

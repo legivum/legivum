@@ -278,7 +278,7 @@ export function AuthenticatedLibraryBooks({
               readOnly={offline}
             />
           )}
-          {listState === "ready" && nextCursor !== null ? (
+          {listState === "ready" && nextCursor !== null && !offline ? (
             <button
               type="button"
               disabled={loadingMore}

@@ -61,6 +61,14 @@ if (
   );
 }
 
+if (!serviceWorker.includes("skipWaiting()")) {
+  failures.push("The generated service worker does not activate updates.");
+}
+
+if (!serviceWorker.includes("clientsClaim()")) {
+  failures.push("The generated service worker does not claim open clients.");
+}
+
 if (failures.length > 0) {
   for (const failure of failures) {
     process.stderr.write(`${failure}\n`);

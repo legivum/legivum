@@ -1,5 +1,8 @@
 interface ServiceWorkerRegistrar {
-  register(scriptUrl: string, options: RegistrationOptions): Promise<unknown>;
+  register(
+    scriptUrl: string,
+    options: RegistrationOptions,
+  ): Promise<{ update(): Promise<unknown> }>;
 }
 
 interface PwaRegistrationEnvironment {
@@ -14,10 +17,11 @@ export async function registerPwaServiceWorker(
     return;
   }
 
-  await environment.serviceWorker.register("/sw.js", {
+  const registration = await environment.serviceWorker.register("/sw.js", {
     scope: "/",
     updateViaCache: "none",
   });
+  await registration.update();
 }
 
 function browserEnvironment(): PwaRegistrationEnvironment {

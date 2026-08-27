@@ -52,6 +52,21 @@ test("keeps visited libraries and books readable when the connection drops", asy
     page.getByRole("article", { name: "A History of Philosophy" }),
   ).toBeVisible();
   await page.evaluate(async () => navigator.serviceWorker.ready);
+  const cachePaths = await page.evaluate(async () => {
+    const requests = await Promise.all(
+      (await caches.keys()).map(async (name) =>
+        (await caches.open(name)).keys(),
+      ),
+    );
+    return requests.flat().map((request) => new URL(request.url).pathname);
+  });
+  expect(
+    cachePaths.some((path) =>
+      ["/api", "/auth", "/setup", "/health", "/openapi"].some(
+        (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+      ),
+    ),
+  ).toBe(false);
 
   libraries.available = false;
   books.available = false;

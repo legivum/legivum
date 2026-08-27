@@ -1,6 +1,8 @@
 import Dexie, { type Table } from "dexie";
 
 import {
+  LOCAL_BOOK_PAGE_LIMIT,
+  LOCAL_LIBRARY_PAGE_LIMIT,
   LOCAL_PAGE_LIMIT,
   type BookPageWrite,
   type LibraryPageWrite,
@@ -57,8 +59,8 @@ class OfflineDatabase extends Dexie {
       metadata: "key",
       libraries: "id",
       libraryPages: "key",
-      books: "id,[libraryId+state]",
-      bookPages: "key,[libraryId+state]",
+      books: "id",
+      bookPages: "key",
     });
   }
 }
@@ -140,13 +142,24 @@ class DexieLocalDataStore implements LocalDataStore {
       this.database.libraries,
       this.database.libraryPages,
       async () => {
+        const key = pageKey(page.cursor);
+        const previousPage = await this.database.libraryPages.get(key);
         await this.database.libraries.bulkPut(items);
         await this.database.libraryPages.put({
-          key: pageKey(page.cursor),
+          key,
           itemIds: items.map((item) => item.id),
           nextCursor: page.nextCursor,
           fetchedAt: page.fetchedAt,
         });
+        const evictedPages = await prunePages(
+          this.database.libraryPages,
+          LOCAL_LIBRARY_PAGE_LIMIT,
+        );
+        await deleteUnreferencedItems(
+          this.database.libraries,
+          this.database.libraryPages,
+          [previousPage, ...evictedPages],
+        );
       },
     );
   }
@@ -193,15 +206,26 @@ class DexieLocalDataStore implements LocalDataStore {
       this.database.books,
       this.database.bookPages,
       async () => {
+        const key = bookPageKey(page.libraryId, page.state, page.cursor);
+        const previousPage = await this.database.bookPages.get(key);
         await this.database.books.bulkPut(items);
         await this.database.bookPages.put({
-          key: bookPageKey(page.libraryId, page.state, page.cursor),
+          key,
           itemIds: items.map((item) => item.id),
           nextCursor: page.nextCursor,
           fetchedAt: page.fetchedAt,
           libraryId: page.libraryId,
           state: page.state,
         });
+        const evictedPages = await prunePages(
+          this.database.bookPages,
+          LOCAL_BOOK_PAGE_LIMIT,
+        );
+        await deleteUnreferencedItems(
+          this.database.books,
+          this.database.bookPages,
+          [previousPage, ...evictedPages],
+        );
       },
     );
   }
@@ -397,4 +421,43 @@ function sanitizeBook(item: OfflineBookProjection): OfflineBookProjection {
 
 function isDefined<T>(value: T | undefined): value is T {
   return value !== undefined;
+}
+
+async function prunePages<TPage extends StoredLibraryPage>(
+  pages: Table<TPage, string>,
+  limit: number,
+): Promise<readonly TPage[]> {
+  if ((await pages.count()) <= limit) return [];
+
+  const storedPages = await pages.toArray();
+  const overflow = storedPages.length - limit;
+  if (overflow <= 0) return [];
+
+  const evicted = storedPages
+    .sort(
+      (left, right) =>
+        Date.parse(left.fetchedAt) - Date.parse(right.fetchedAt) ||
+        left.key.localeCompare(right.key),
+    )
+    .slice(0, overflow);
+  await pages.bulkDelete(evicted.map((page) => page.key));
+  return evicted;
+}
+
+async function deleteUnreferencedItems<TItem, TPage extends StoredLibraryPage>(
+  items: Table<TItem, string>,
+  pages: Table<TPage, string>,
+  candidatePages: readonly (TPage | undefined)[],
+): Promise<void> {
+  const candidateIds = new Set(
+    candidatePages.flatMap((page) => page?.itemIds ?? []),
+  );
+  if (candidateIds.size === 0) return;
+
+  const referencedIds = new Set(
+    (await pages.toArray()).flatMap((page) => page.itemIds),
+  );
+  await items.bulkDelete(
+    [...candidateIds].filter((itemId) => !referencedIds.has(itemId)),
+  );
 }

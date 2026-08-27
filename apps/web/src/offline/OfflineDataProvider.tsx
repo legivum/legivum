@@ -38,6 +38,7 @@ function OpenedOfflineDataProvider({
   readonly children: ReactNode;
   readonly scope: LocalDataScope;
 }) {
+  const { accountId, instanceOrigin } = scope;
   const [value, setValue] = useState<OfflineDataContextValue>({
     status: "opening",
     store: null,
@@ -47,7 +48,9 @@ function OpenedOfflineDataProvider({
     let current = true;
     let openedStore: LocalDataStore | null = null;
     void import("./dexieLocalDataStore")
-      .then(({ openDexieLocalDataStore }) => openDexieLocalDataStore(scope))
+      .then(({ openDexieLocalDataStore }) =>
+        openDexieLocalDataStore({ accountId, instanceOrigin }),
+      )
       .then((store) => {
         openedStore = store;
         if (current) {
@@ -66,7 +69,7 @@ function OpenedOfflineDataProvider({
       current = false;
       openedStore?.close();
     };
-  }, [scope]);
+  }, [accountId, instanceOrigin]);
 
   return <OfflineDataContext value={value}>{children}</OfflineDataContext>;
 }

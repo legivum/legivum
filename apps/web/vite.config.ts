@@ -14,7 +14,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       injectRegister: false,
-      registerType: "prompt",
+      registerType: "autoUpdate",
       manifest: {
         name: "Legivum",
         short_name: "Legivum",
@@ -41,7 +41,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [...PWA_NAVIGATION_FALLBACK_DENYLIST],
         runtimeCaching: [],
-        skipWaiting: false,
+        skipWaiting: true,
       },
     }),
   ],

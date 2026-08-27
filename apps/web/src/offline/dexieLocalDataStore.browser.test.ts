@@ -4,9 +4,11 @@ import {
   deriveLocalPartitionName,
   openDexieLocalDataStore,
 } from "./dexieLocalDataStore";
-import type {
-  OfflineBookProjection,
-  OfflineLibraryProjection,
+import {
+  LOCAL_BOOK_PAGE_LIMIT,
+  LOCAL_LIBRARY_PAGE_LIMIT,
+  type OfflineBookProjection,
+  type OfflineLibraryProjection,
 } from "./localDataStore";
 
 const accountA = "00000000-0000-0000-0000-0000000000a1";
@@ -195,6 +197,47 @@ describe("Dexie LocalDataStore contract", () => {
     console.info(
       `M2-OFF-001 baseline: 100 libraries/10,000 books write=${writeDurationMs.toFixed(1)}ms read=${readDurationMs.toFixed(1)}ms`,
     );
+  });
+
+  it("evicts the oldest pages when partition-wide bounds are reached", async () => {
+    const store = await openStore(accountA);
+    const timestamp = Date.parse("2026-08-27T12:00:00.000Z");
+
+    for (let index = 0; index <= LOCAL_LIBRARY_PAGE_LIMIT; index += 1) {
+      await store.replaceLibraryPage({
+        cursor: `library-page-${index.toString().padStart(3, "0")}`,
+        fetchedAt: new Date(timestamp + index).toISOString(),
+        items: [],
+        nextCursor: null,
+      });
+    }
+    await expect(store.readLibraryPage("library-page-000")).resolves.toBeNull();
+    await expect(
+      store.readLibraryPage(
+        `library-page-${LOCAL_LIBRARY_PAGE_LIMIT.toString().padStart(3, "0")}`,
+      ),
+    ).resolves.not.toBeNull();
+
+    for (let index = 0; index <= LOCAL_BOOK_PAGE_LIMIT; index += 1) {
+      await store.replaceBookPage({
+        cursor: `book-page-${index.toString().padStart(3, "0")}`,
+        fetchedAt: new Date(timestamp + index).toISOString(),
+        items: [],
+        libraryId: "library-1",
+        nextCursor: null,
+        state: "Active",
+      });
+    }
+    await expect(
+      store.readBookPage("library-1", "Active", "book-page-000"),
+    ).resolves.toBeNull();
+    await expect(
+      store.readBookPage(
+        "library-1",
+        "Active",
+        `book-page-${LOCAL_BOOK_PAGE_LIMIT.toString().padStart(3, "0")}`,
+      ),
+    ).resolves.not.toBeNull();
   });
 });
 

@@ -85,7 +85,7 @@ describe("libraries", () => {
     apiWorker.use(
       authenticatedMe(),
       http.get("/api/v1/libraries", () =>
-        HttpResponse.json({ items: [library], nextCursor: null }),
+        HttpResponse.json({ items: [library], nextCursor: "next-page" }),
       ),
     );
     await renderApplication();
@@ -105,6 +105,9 @@ describe("libraries", () => {
     expect(
       screen.queryByRole("heading", { name: "Create a library" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows an honest offline empty state when this account has no saved libraries", async () => {
@@ -122,6 +125,39 @@ describe("libraries", () => {
         name: "Çevrimdışı kullanılabilecek kayıtlı kütüphane yok",
       }),
     ).toBeVisible();
+  });
+
+  it("does not disguise a malformed server response as an offline outage", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: null }),
+      ),
+    );
+    await renderApplication();
+    expect(
+      await screen.findByRole("heading", { name: library.name }),
+    ).toBeVisible();
+
+    cleanup();
+    apiWorker.use(
+      authenticatedMe(),
+      http.get(
+        "/api/v1/libraries",
+        () =>
+          new HttpResponse("{malformed", {
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+    await renderApplication();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Libraries could not be loaded.",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText("Offline saved copy")).not.toBeInTheDocument();
   });
 
   it("shows a loading state and then the empty state", async () => {
@@ -380,7 +416,7 @@ describe("library books", () => {
     apiWorker.use(
       authenticatedMe(),
       http.get("/api/v1/libraries/:libraryId/books", () =>
-        HttpResponse.json({ items: [book], nextCursor: null }),
+        HttpResponse.json({ items: [book], nextCursor: "next-page" }),
       ),
     );
     await renderApplication(undefined, booksPath);
@@ -404,6 +440,9 @@ describe("library books", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Manage copy" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load more" }),
     ).not.toBeInTheDocument();
   });
   const sharedEditionId = "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa";
