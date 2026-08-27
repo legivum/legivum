@@ -18,6 +18,7 @@
     "e2e/**/*.ts",
     "playwright.config.ts",
     "scripts/**/*.ts",
+    "src/app/pwa/pwaCachePolicy.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ]

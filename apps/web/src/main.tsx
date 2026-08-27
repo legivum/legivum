@@ -4,6 +4,7 @@ import { I18nextProvider } from "react-i18next";
 import { RouterProvider } from "react-router";
 
 import { createAppRouter } from "./app/router";
+import { registerPwaServiceWorker } from "./app/pwa/registerServiceWorker";
 import "./app/styles.css";
 import { createAppI18n } from "./shared/i18n/i18n";
 
@@ -26,6 +27,10 @@ async function bootstrap(): Promise<void> {
       </I18nextProvider>
     </StrictMode>,
   );
+
+  // PWA installation is an enhancement; registration failure must not prevent
+  // the online application from starting.
+  void registerPwaServiceWorker().catch(() => undefined);
 }
 
 void bootstrap();
