@@ -1,0 +1,293 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import {
+  chmod,
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
+const repositoryRoot = path.resolve(testDirectory, "../..");
+const backupScript = path.join(repositoryRoot, "scripts/recovery/backup.sh");
+const verifyScript = path.join(
+  repositoryRoot,
+  "scripts/recovery/verify-artifact.sh",
+);
+
+async function executable(filePath, source) {
+  await writeFile(filePath, source, { mode: 0o755 });
+  await chmod(filePath, 0o755);
+}
+
+async function createFixture() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "legivum-recovery-test-"));
+  const tools = path.join(root, "tools");
+  const backups = path.join(root, "backups");
+  const secret = path.join(root, "database-password");
+  await Promise.all([mkdir(tools), mkdir(backups)]);
+  await writeFile(secret, "canary-database-password\n", { mode: 0o600 });
+
+  await executable(
+    path.join(tools, "id"),
+    `#!/usr/bin/env sh
+set -eu
+[ "\${1:-}" = -u ]
+printf '%s\\n' "\${FAKE_UID:-1000}"
+`,
+  );
+  await executable(
+    path.join(tools, "psql"),
+    `#!/usr/bin/env sh
+set -eu
+case "$*" in
+  *server_version_num*) printf '180004\\n' ;;
+  *count*) printf '13\\n' ;;
+  *MigrationId*) printf '20260824161059_AccessibleBookSearchIndexes\\n' ;;
+  *) exit 71 ;;
+esac
+`,
+  );
+  await executable(
+    path.join(tools, "pg_dump"),
+    `#!/usr/bin/env sh
+set -eu
+if [ "\${1:-}" = --version ]; then
+  printf 'pg_dump (PostgreSQL) 18.4\\n'
+  exit 0
+fi
+if [ "\${FAIL_PG_DUMP:-0}" = 1 ]; then
+  printf 'dump failed without credential disclosure\\n' >&2
+  exit 72
+fi
+for argument do
+  case "$argument" in --file=*) target=\${argument#--file=} ;; esac
+done
+[ -n "\${target:-}" ]
+printf 'LEGIVUM-CUSTOM-DUMP\\n' > "$target"
+`,
+  );
+  await executable(
+    path.join(tools, "pg_restore"),
+    `#!/usr/bin/env sh
+set -eu
+[ "\${FAIL_PG_RESTORE_LIST:-0}" != 1 ]
+[ "\${1:-}" = --list ]
+if [ -n "\${RESTORE_MARKER:-}" ]; then : > "$RESTORE_MARKER"; fi
+printf 'archive-list\\n'
+`,
+  );
+
+  return {
+    root,
+    tools,
+    backups,
+    secret,
+    environment: {
+      ...process.env,
+      PATH: `${tools}:${process.env.PATH}`,
+      LEGIVUM_BACKUP_ROOT: backups,
+      LEGIVUM_POSTGRES_PASSWORD_FILE: secret,
+      LEGIVUM_IMAGE_REFERENCE:
+        "ghcr.io/legivum/legivum:0.1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      PGHOST: "database",
+      PGPORT: "5432",
+      PGDATABASE: "legivum",
+      PGUSER: "legivum",
+    },
+  };
+}
+
+async function runScript(script, environment, argument) {
+  try {
+    const result = await execFileAsync(
+      script,
+      argument === undefined ? [] : [argument],
+      { cwd: repositoryRoot, env: environment },
+    );
+    return { exitCode: 0, ...result };
+  } catch (error) {
+    return {
+      exitCode: error.code,
+      stdout: error.stdout ?? "",
+      stderr: error.stderr ?? "",
+    };
+  }
+}
+
+test("backup creates only the verified versioned artifact contract", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+
+  const created = await runScript(backupScript, fixture.environment);
+  assert.equal(created.exitCode, 0, created.stderr);
+  assert.match(
+    created.stdout,
+    /^Backup completed: legivum-backup-[0-9TZ-]+-[0-9a-f]{12}\n$/u,
+  );
+  assert.doesNotMatch(
+    created.stdout + created.stderr,
+    /canary-database-password/u,
+  );
+  assert.doesNotMatch(
+    created.stdout + created.stderr,
+    new RegExp(fixture.root, "u"),
+  );
+
+  const entries = await readdir(fixture.backups);
+  const artifactMatch = /Backup completed: (legivum-backup-[^\n]+)/u.exec(
+    created.stdout,
+  );
+  assert.ok(artifactMatch);
+  const artifactName = artifactMatch[1];
+  assert.deepEqual(entries, [artifactName]);
+  const artifact = path.join(fixture.backups, artifactName);
+  assert.deepEqual((await readdir(artifact)).sort(), [
+    "SHA256SUMS",
+    "database.dump",
+    "manifest.txt",
+  ]);
+  assert.equal((await lstat(artifact)).mode & 0o777, 0o700);
+  assert.equal(
+    (await lstat(path.join(artifact, "database.dump"))).mode & 0o777,
+    0o600,
+  );
+
+  const manifest = await readFile(path.join(artifact, "manifest.txt"), "utf8");
+  assert.match(manifest, /^format=legivum-postgresql-custom-v1$/mu);
+  assert.match(manifest, /^postgres_server_version_num=180004$/mu);
+  assert.match(manifest, /^postgres_dump_major=18$/mu);
+  assert.match(manifest, /^migration_count=13$/mu);
+  assert.match(
+    manifest,
+    /^latest_migration=20260824161059_AccessibleBookSearchIndexes$/mu,
+  );
+  assert.doesNotMatch(manifest, /canary-database-password/u);
+  assert.doesNotMatch(manifest, new RegExp(fixture.root, "u"));
+
+  const verified = await runScript(verifyScript, fixture.environment, artifact);
+  assert.equal(verified.exitCode, 0, verified.stderr);
+  assert.equal(verified.stdout, "Backup artifact verified.\n");
+});
+
+test("failed dump leaves no partial artifact and never echoes the credential", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+
+  const result = await runScript(backupScript, {
+    ...fixture.environment,
+    FAIL_PG_DUMP: "1",
+  });
+  assert.notEqual(result.exitCode, 0);
+  assert.deepEqual(await readdir(fixture.backups), []);
+  assert.doesNotMatch(
+    result.stdout + result.stderr,
+    /canary-database-password/u,
+  );
+  assert.doesNotMatch(
+    result.stdout + result.stderr,
+    new RegExp(fixture.root, "u"),
+  );
+});
+
+test("backup rejects relative and symlinked output roots", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const linkedRoot = path.join(fixture.root, "linked-backups");
+  await symlink(fixture.backups, linkedRoot);
+
+  for (const root of ["relative", linkedRoot]) {
+    const result = await runScript(backupScript, {
+      ...fixture.environment,
+      LEGIVUM_BACKUP_ROOT: root,
+    });
+    assert.notEqual(result.exitCode, 0, root);
+    assert.equal(result.stderr, "Backup configuration is invalid.\n");
+  }
+});
+
+test("backup rejects unsafe credential files and root execution", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const linkedSecret = path.join(fixture.root, "linked-password");
+  const multilineSecret = path.join(fixture.root, "multiline-password");
+  await Promise.all([
+    symlink(fixture.secret, linkedSecret),
+    writeFile(multilineSecret, "first\nsecond\n", { mode: 0o600 }),
+  ]);
+
+  const cases = [
+    { LEGIVUM_POSTGRES_PASSWORD_FILE: "relative-password" },
+    { LEGIVUM_POSTGRES_PASSWORD_FILE: linkedSecret },
+    { LEGIVUM_POSTGRES_PASSWORD_FILE: multilineSecret },
+    { FAKE_UID: "0" },
+  ];
+  for (const overrides of cases) {
+    const result = await runScript(backupScript, {
+      ...fixture.environment,
+      ...overrides,
+    });
+    assert.notEqual(result.exitCode, 0, JSON.stringify(overrides));
+    assert.equal(result.stderr, "Backup configuration is invalid.\n");
+    assert.deepEqual(await readdir(fixture.backups), []);
+  }
+});
+
+test("verification rejects corruption before pg_restore reads the dump", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const created = await runScript(backupScript, fixture.environment);
+  assert.equal(created.exitCode, 0, created.stderr);
+  const artifactMatch = /Backup completed: ([^\n]+)/u.exec(created.stdout);
+  assert.ok(artifactMatch);
+  const artifactName = artifactMatch[1];
+  const artifact = path.join(fixture.backups, artifactName);
+  await writeFile(path.join(artifact, "database.dump"), "CORRUPTED\n");
+  const marker = path.join(fixture.root, "pg-restore-called");
+
+  const result = await runScript(
+    verifyScript,
+    { ...fixture.environment, RESTORE_MARKER: marker },
+    artifact,
+  );
+  assert.notEqual(result.exitCode, 0);
+  assert.equal(result.stderr, "Backup artifact is invalid.\n");
+  await assert.rejects(lstat(marker));
+});
+
+test("verification rejects extra entries and symlinks", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const created = await runScript(backupScript, fixture.environment);
+  assert.equal(created.exitCode, 0, created.stderr);
+  const artifactMatch = /Backup completed: ([^\n]+)/u.exec(created.stdout);
+  assert.ok(artifactMatch);
+  const artifactName = artifactMatch[1];
+  const artifact = path.join(fixture.backups, artifactName);
+  const copy = path.join(fixture.root, "artifact-copy");
+  await cp(artifact, copy, { recursive: true });
+  await writeFile(path.join(copy, "unexpected"), "nope\n");
+  assert.notEqual(
+    (await runScript(verifyScript, fixture.environment, copy)).exitCode,
+    0,
+  );
+
+  await rm(path.join(copy, "unexpected"));
+  await rm(path.join(copy, "database.dump"));
+  await symlink("manifest.txt", path.join(copy, "database.dump"));
+  const linked = await runScript(verifyScript, fixture.environment, copy);
+  assert.notEqual(linked.exitCode, 0);
+  assert.equal(linked.stderr, "Backup artifact is invalid.\n");
+});

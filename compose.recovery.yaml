@@ -1,0 +1,112 @@
+# Shared opt-in PostgreSQL backup service. It is extended by both supported
+# topologies and never starts during a normal `docker compose up`.
+
+services:
+  backup:
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    profiles:
+      - recovery
+    entrypoint: ["/opt/legivum/recovery/backup.sh"]
+    restart: "no"
+    user: "${LEGIVUM_RECOVERY_UID:-1000}:${LEGIVUM_RECOVERY_GID:-1000}"
+    environment:
+      LEGIVUM_BACKUP_ROOT: /backups
+      LEGIVUM_IMAGE_REFERENCE: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
+      LEGIVUM_POSTGRES_PASSWORD_FILE: /run/secrets/recovery_database_password
+      PGPORT: "${LEGIVUM_RECOVERY_PGPORT:-5432}"
+    secrets:
+      - source: recovery_database_password
+        target: recovery_database_password
+    volumes:
+      - type: bind
+        source: ${LEGIVUM_BACKUP_DIRECTORY:-./backups}
+        target: /backups
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./scripts/recovery
+        target: /opt/legivum/recovery
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+  restore-database:
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    profiles:
+      - recovery
+    restart: "no"
+    user: "70:70"
+    environment:
+      POSTGRES_DB: legivum_restore
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/recovery_database_password
+    secrets:
+      - source: recovery_database_password
+        target: recovery_database_password
+    networks:
+      - recovery-internal
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /var/lib/postgresql:size=256m,uid=70,gid=70,mode=0700
+      - /var/run/postgresql:size=4m,uid=70,gid=70,mode=0775
+      - /tmp:size=16m,uid=70,gid=70,mode=1777
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d legivum_restore"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  restore-check:
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    profiles:
+      - recovery
+    entrypoint: ["/opt/legivum/recovery/restore-check.sh"]
+    command: ["${LEGIVUM_RESTORE_ARTIFACT:-}"]
+    restart: "no"
+    user: "${LEGIVUM_RECOVERY_UID:-1000}:${LEGIVUM_RECOVERY_GID:-1000}"
+    environment:
+      LEGIVUM_POSTGRES_PASSWORD_FILE: /run/secrets/recovery_database_password
+      PGHOST: restore-database
+      PGPORT: "5432"
+      PGDATABASE: legivum_restore
+      PGUSER: postgres
+    secrets:
+      - source: recovery_database_password
+        target: recovery_database_password
+    networks:
+      - recovery-internal
+    volumes:
+      - type: bind
+        source: ${LEGIVUM_BACKUP_DIRECTORY:-./backups}
+        target: /backups
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./scripts/recovery
+        target: /opt/legivum/recovery
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      restore-database:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777

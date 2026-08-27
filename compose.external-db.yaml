@@ -23,9 +23,34 @@ services:
       file: compose.runtime.yaml
       service: admin
 
+  backup:
+    extends:
+      file: compose.recovery.yaml
+      service: backup
+    environment:
+      PGHOST: ${LEGIVUM_RECOVERY_PGHOST:-}
+      PGDATABASE: ${LEGIVUM_RECOVERY_PGDATABASE:-}
+      PGUSER: ${LEGIVUM_RECOVERY_PGUSER:-}
+
+  restore-database:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-database
+
+  restore-check:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-check
+
 volumes:
   data-protection-keys:
+
+networks:
+  recovery-internal:
+    internal: true
 
 secrets:
   database_connection:
     file: ${ConnectionStrings__Database_FILE:?set ConnectionStrings__Database_FILE to the connection secret path}
+  recovery_database_password:
+    file: ${LEGIVUM_RECOVERY_DB_PASSWORD_FILE:-./secrets/recovery-database-password}

@@ -62,12 +62,40 @@ services:
       database:
         condition: service_healthy
 
+  backup:
+    extends:
+      file: compose.recovery.yaml
+      service: backup
+    environment:
+      PGHOST: database
+      PGDATABASE: legivum
+      PGUSER: legivum
+    depends_on:
+      database:
+        condition: service_healthy
+
+  restore-database:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-database
+
+  restore-check:
+    extends:
+      file: compose.recovery.yaml
+      service: restore-check
+
 volumes:
   database-data:
   data-protection-keys:
+
+networks:
+  recovery-internal:
+    internal: true
 
 secrets:
   database_connection:
     file: ${ConnectionStrings__Database_FILE:?set ConnectionStrings__Database_FILE to the connection secret path}
   postgres_password:
+    file: ${LEGIVUM_DB_PASSWORD_FILE:?set LEGIVUM_DB_PASSWORD_FILE to the database password secret path}
+  recovery_database_password:
     file: ${LEGIVUM_DB_PASSWORD_FILE:?set LEGIVUM_DB_PASSWORD_FILE to the database password secret path}

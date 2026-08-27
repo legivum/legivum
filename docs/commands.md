@@ -48,6 +48,7 @@ that executable or its arguments.
 | `test-security`          | Run configured security checks                                                                    |
 | `test-deployment`        | Run the required production image and self-host deployment checks                                 |
 | `test-performance-smoke` | Run configured bounded performance smoke tests                                                    |
+| `test-recovery`          | Build a disposable stack and prove a real database backup/restore round trip                      |
 | `build-production`       | Build configured production artifacts                                                             |
 | `verify`                 | Run the repository's currently applicable fast quality gate                                       |
 | `verify-work-item ID`    | Run the required semantic commands declared by a public verification manifest                     |
@@ -140,7 +141,7 @@ missing, the command fails instead of reporting a partial pass. The enforced
 boundaries and extension rules are documented in
 [architecture.md](architecture.md).
 
-`test-security` and `test-deployment` also require real package targets. A
+`test-security`, `test-deployment`, and `test-recovery` also require real package targets. A
 missing target fails instead of reporting `skipped`. Each target additionally
 rejects an empty scenario/assertion set, so a placeholder process that exits
 zero cannot satisfy the command contract.
