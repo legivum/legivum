@@ -264,14 +264,24 @@ async function countRecords(
 ): Promise<number> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(databaseName);
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {
+      reject(request.error ?? new Error("Could not open the local database."));
+    };
     request.onsuccess = () => {
       const database = request.result;
       const transaction = database.transaction(objectStoreName, "readonly");
       const countRequest = transaction.objectStore(objectStoreName).count();
-      countRequest.onerror = () => reject(countRequest.error);
-      countRequest.onsuccess = () => resolve(countRequest.result);
-      transaction.oncomplete = () => database.close();
+      countRequest.onerror = () => {
+        reject(
+          countRequest.error ?? new Error("Could not count local records."),
+        );
+      };
+      countRequest.onsuccess = () => {
+        resolve(countRequest.result);
+      };
+      transaction.oncomplete = () => {
+        database.close();
+      };
     };
   });
 }
