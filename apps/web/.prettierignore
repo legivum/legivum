@@ -3,5 +3,6 @@ dist/
 .vitest-attachments/
 playwright-report/
 src/test/public/
+public/*.svg
 storybook-static/
 test-results/

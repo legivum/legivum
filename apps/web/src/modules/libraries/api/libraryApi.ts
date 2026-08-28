@@ -308,6 +308,7 @@ export type ListLibrariesOutcome =
     }
   | { readonly kind: "unauthorized" }
   | { readonly kind: "invalid" }
+  | { readonly kind: "unavailable" }
   | { readonly kind: "error" };
 
 export async function listLibraries(
@@ -337,8 +338,8 @@ export async function listLibraries(
       return { kind: "invalid" };
     }
     return { kind: "error" };
-  } catch {
-    return { kind: "error" };
+  } catch (error) {
+    return { kind: error instanceof TypeError ? "unavailable" : "error" };
   }
 }
 
@@ -392,7 +393,10 @@ export type ListLibraryBooksOutcome =
       readonly nextCursor: string | null;
     }
   | { readonly kind: "unauthorized" }
-  | { readonly kind: "forbidden" | "not-found" | "invalid" | "error" };
+  | {
+      readonly kind:
+        "forbidden" | "not-found" | "invalid" | "unavailable" | "error";
+    };
 
 export async function listLibraryBooks(
   client: LegivumApiClient,
@@ -422,8 +426,8 @@ export async function listLibraryBooks(
     if (response.status === 403) return { kind: "forbidden" };
     if (response.status === 404) return { kind: "not-found" };
     return { kind: "error" };
-  } catch {
-    return { kind: "error" };
+  } catch (error) {
+    return { kind: error instanceof TypeError ? "unavailable" : "error" };
   }
 }
 

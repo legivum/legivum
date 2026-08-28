@@ -6,7 +6,9 @@ const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const distributionDirectory = path.join(repositoryRoot, "apps", "web", "dist");
 const budgetsInKibibytes = Object.freeze({
   ".css": 30,
-  ".js": 180,
+  // M2 distributes the Workbox service worker and a lazy Dexie adapter. The
+  // measured total is 182.7 KiB versus the 149.1 KiB PWA-shell baseline.
+  ".js": 190,
 });
 
 async function findFiles(directory) {

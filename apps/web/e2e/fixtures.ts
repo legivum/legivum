@@ -18,10 +18,12 @@ export interface IdentityController {
 }
 
 export interface LibrariesController {
+  available: boolean;
   items: {
     id: string;
     name: string;
     description: string | null;
+    isVisibleOnProfile?: boolean;
     role: string;
     createdAt: string;
     joinedAt: string;
@@ -63,11 +65,13 @@ interface BookListItem {
   authors: string[];
   translators: string[];
   state: "Active" | "Archived";
+  hideFromPublic?: boolean;
   revision: number;
   createdAt: string;
 }
 
 export interface BooksController {
+  available: boolean;
   itemsByLibrary: Record<string, BookListItem[]>;
   creates: {
     libraryId: string;
@@ -195,15 +199,22 @@ export const test = base.extend<{
   libraries: [
     async ({ page }, use) => {
       const controller: LibrariesController = {
+        available: true,
         items: [],
         createCsrf: null,
         createIdempotencyKey: null,
       };
       await page.route("**/api/v1/libraries**", async (route) => {
         const request = route.request();
+        if (!controller.available) {
+          return route.abort("internetdisconnected");
+        }
         if (request.method() === "GET") {
           return json(route, 200, {
-            items: controller.items,
+            items: controller.items.map((item) => ({
+              ...item,
+              isVisibleOnProfile: item.isVisibleOnProfile ?? false,
+            })),
             nextCursor: null,
           });
         }
@@ -238,6 +249,7 @@ export const test = base.extend<{
   books: [
     async ({ page }, use) => {
       const controller: BooksController = {
+        available: true,
         itemsByLibrary: {},
         creates: [],
       };
@@ -249,6 +261,9 @@ export const test = base.extend<{
       );
       await page.route("**/api/v1/libraries/*/books**", async (route) => {
         const request = route.request();
+        if (!controller.available) {
+          return route.abort("internetdisconnected");
+        }
         const url = new URL(request.url());
         const match = /^\/api\/v1\/libraries\/([^/]+)\/books$/.exec(
           url.pathname,
@@ -265,6 +280,7 @@ export const test = base.extend<{
               .filter((item) => item.state === requestedState)
               .map((item) => ({
                 ...item,
+                hideFromPublic: item.hideFromPublic ?? false,
                 canEditMetadata: item.scope === "Local",
               })),
             nextCursor: null,
@@ -293,6 +309,7 @@ export const test = base.extend<{
             authors: body.authors ?? [],
             translators: body.translators ?? [],
             state: "Active",
+            hideFromPublic: false,
             revision: 1,
             createdAt: `2026-08-13T15:30:0${String(ordinal)}Z`,
           };

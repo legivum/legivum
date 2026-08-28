@@ -106,6 +106,12 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
   ),
   dependency("cookie-es", "3.1.1", "MIT", "https://github.com/unjs/cookie-es"),
   dependency(
+    "dexie",
+    "4.4.5",
+    "Apache-2.0",
+    "https://github.com/dexie/Dexie.js",
+  ),
+  dependency(
     "html-parse-stringify",
     "4.0.1",
     "MIT",
@@ -159,6 +165,30 @@ export const DISTRIBUTED_BUILD_OUTPUT_PACKAGES = Object.freeze([
     "4.3.3",
     "MIT",
     "https://github.com/tailwindlabs/tailwindcss",
+  ),
+  dependency(
+    "workbox-core",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-precaching",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-routing",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-strategies",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
   ),
 ]);
 

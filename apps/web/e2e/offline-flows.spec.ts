@@ -1,0 +1,90 @@
+import { expect, test } from "./fixtures";
+
+const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+
+test.use({ serviceWorkers: "allow" });
+
+test("keeps visited libraries and books readable when the connection drops", async ({
+  books,
+  browserName,
+  context,
+  libraries,
+  page,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "The production service-worker journey is covered in Chromium; the full suite still runs in Firefox and WebKit with service workers isolated from page-scoped API fixtures.",
+  );
+  libraries.items = [
+    {
+      id: libraryId,
+      name: "Istanbul",
+      description: "Books at home",
+      role: "Owner",
+      createdAt: "2026-08-11T15:30:00Z",
+      joinedAt: "2026-08-11T15:30:00Z",
+    },
+  ];
+  books.itemsByLibrary[libraryId] = [
+    {
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df1",
+      catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df2",
+      workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+      title: "A History of Philosophy",
+      subtitle: null,
+      isbn: "9780192854188",
+      format: "Print",
+      medium: "Physical",
+      scope: "Local",
+      sharedEditionId: null,
+      authors: ["Frederick Copleston"],
+      translators: [],
+      state: "Active",
+      revision: 1,
+      createdAt: "2026-08-13T13:30:00Z",
+    },
+  ];
+
+  await page.goto("/libraries");
+  await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
+  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await expect(
+    page.getByRole("article", { name: "A History of Philosophy" }),
+  ).toBeVisible();
+  await page.evaluate(async () => navigator.serviceWorker.ready);
+  const cachePaths = await page.evaluate(async () => {
+    const requests = await Promise.all(
+      (await caches.keys()).map(async (name) =>
+        (await caches.open(name)).keys(),
+      ),
+    );
+    return requests.flat().map((request) => new URL(request.url).pathname);
+  });
+  expect(
+    cachePaths.some((path) =>
+      ["/api", "/auth", "/setup", "/health", "/openapi"].some(
+        (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+      ),
+    ),
+  ).toBe(false);
+
+  libraries.available = false;
+  books.available = false;
+  await context.setOffline(true);
+  await page.getByRole("link", { name: "Back to libraries" }).click();
+  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Create a library" }),
+  ).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(
+    page.getByRole("article", { name: "A History of Philosophy" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add a book" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("link", { name: "Manage copy" })).toHaveCount(0);
+});

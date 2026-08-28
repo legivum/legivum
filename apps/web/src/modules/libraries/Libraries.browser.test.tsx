@@ -19,13 +19,15 @@ const library = {
   id: "01989d56-e1db-7d8f-8f38-4f4b5ec04de7",
   name: "History of Philosophy",
   description: "Chronological reading library",
+  isVisibleOnProfile: false,
   role: "Owner",
   createdAt: "2026-08-11T15:30:00Z",
   joinedAt: "2026-08-11T15:30:00Z",
 } as const;
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await deleteLocalPartitions();
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
   document.documentElement.lang = "en";
@@ -49,7 +51,167 @@ async function renderApplication(
   );
 }
 
+async function deleteLocalPartitions(): Promise<void> {
+  const databases = await indexedDB.databases();
+  await Promise.all(
+    databases
+      .map((database) => database.name)
+      .filter(
+        (name): name is string => name?.startsWith("legivum-offline-") === true,
+      )
+      .map(
+        (name) =>
+          new Promise<void>((resolve, reject) => {
+            const request = indexedDB.deleteDatabase(name);
+            request.onsuccess = () => {
+              resolve();
+            };
+            request.onerror = () => {
+              reject(
+                request.error ??
+                  new Error(`Could not delete local database: ${name}`),
+              );
+            };
+            request.onblocked = () => {
+              reject(new Error(`Local database deletion was blocked: ${name}`));
+            };
+          }),
+      ),
+  );
+}
+
 describe("libraries", () => {
+  it("falls back to the same account's saved libraries as read-only offline data", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: "next-page" }),
+      ),
+    );
+    await renderApplication();
+    expect(
+      await screen.findByRole("heading", { name: library.name }),
+    ).toBeVisible();
+
+    cleanup();
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+    );
+    await renderApplication();
+
+    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Create a library" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an honest offline empty state when this account has no saved libraries", async () => {
+    apiWorker.use(
+      authenticatedMe({
+        accountId:
+          "00000000-0000-0000-0000-0000000000b2" as typeof mockAccount.accountId,
+      }),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+    );
+    await renderApplication("tr");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Çevrimdışı kullanılabilecek kayıtlı kütüphane yok",
+      }),
+    ).toBeVisible();
+  });
+
+  it("does not disguise a malformed server response as an offline outage", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: null }),
+      ),
+    );
+    await renderApplication();
+    expect(
+      await screen.findByRole("heading", { name: library.name }),
+    ).toBeVisible();
+
+    cleanup();
+    apiWorker.use(
+      authenticatedMe(),
+      http.get(
+        "/api/v1/libraries",
+        () =>
+          new HttpResponse("{malformed", {
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+    await renderApplication();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Libraries could not be loaded.",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText("Offline saved copy")).not.toBeInTheDocument();
+  });
+
+  it("never appends a stale cached page when online pagination loses the network", async () => {
+    const staleSecondPage = {
+      ...library,
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04de8",
+      name: "Stale second page",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", ({ request }) =>
+        new URL(request.url).searchParams.has("cursor")
+          ? HttpResponse.json({ items: [staleSecondPage], nextCursor: null })
+          : HttpResponse.json({ items: [library], nextCursor: "next-page" }),
+      ),
+    );
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Load more" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: staleSecondPage.name }),
+    ).toBeVisible();
+
+    cleanup();
+    const freshFirstPage = { ...library, name: "Current first page" };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", ({ request }) =>
+        new URL(request.url).searchParams.has("cursor")
+          ? HttpResponse.error()
+          : HttpResponse.json({
+              items: [freshFirstPage],
+              nextCursor: "next-page",
+            }),
+      ),
+    );
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Load more" }),
+    );
+
+    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: freshFirstPage.name }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: staleSecondPage.name }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a loading state and then the empty state", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -296,10 +458,45 @@ describe("library books", () => {
     authors: ["Frederick Copleston"],
     translators: [],
     state: "Active",
+    hideFromPublic: false,
     canEditMetadata: true,
     revision: 1,
     createdAt: "2026-08-13T13:30:00Z",
   } as const;
+
+  it("falls back to saved books without exposing online actions", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [book], nextCursor: "next-page" }),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+    expect(
+      await screen.findByRole("article", { name: book.title }),
+    ).toBeVisible();
+
+    cleanup();
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.error(),
+      ),
+    );
+    await renderApplication(undefined, booksPath);
+
+    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(screen.getByRole("article", { name: book.title })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Add a book" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Manage copy" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
+  });
   const sharedEditionId = "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa";
   const sharedEdition = {
     sharedEditionId,

@@ -23,6 +23,10 @@ export default defineConfig({
   reporter: [["line"], ["html", { open: "never" }]],
   use: {
     baseURL: "http://127.0.0.1:4173",
+    // API fixtures are page-scoped. Keep the service worker out of unrelated
+    // journeys so it cannot bypass those mocks; the dedicated offline suite
+    // explicitly opts back in and validates the production worker.
+    serviceWorkers: "block",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     video: "retain-on-failure",

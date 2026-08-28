@@ -33,6 +33,7 @@ const expectedNuget = [
 const expectedFrontend = [
   ["@babel/runtime", "7.29.7", "MIT"],
   ["cookie-es", "3.1.1", "MIT"],
+  ["dexie", "4.4.5", "Apache-2.0"],
   ["html-parse-stringify", "4.0.1", "MIT"],
   ["i18next", "26.3.6", "MIT"],
   ["openapi-fetch", "0.17.0", "MIT"],
@@ -46,7 +47,13 @@ const expectedFrontend = [
   ["use-sync-external-store", "1.6.0", "MIT"],
 ];
 
-const expectedBuildOutput = [["tailwindcss", "4.3.3", "MIT"]];
+const expectedBuildOutput = [
+  ["tailwindcss", "4.3.3", "MIT"],
+  ["workbox-core", "7.4.1", "MIT"],
+  ["workbox-precaching", "7.4.1", "MIT"],
+  ["workbox-routing", "7.4.1", "MIT"],
+  ["workbox-strategies", "7.4.1", "MIT"],
+];
 
 function packageEntry(name, version, ecosystem) {
   const encoded = ecosystem === "npm" ? name.replace("@", "%40") : name;
@@ -63,7 +70,9 @@ function reportFixture() {
   );
   return {
     frontendPackageManifest: {
-      devDependencies: { tailwindcss: "4.3.3" },
+      devDependencies: Object.fromEntries(
+        expectedBuildOutput.map(([name, version]) => [name, version]),
+      ),
     },
     repositoryReport: {
       Results: [
@@ -195,14 +204,13 @@ test("inventory is deterministic, sorted, deduplicated and records truthful imag
     first.components.map(({ purl }) => purl),
     [...first.components.map(({ purl }) => purl)].sort(),
   );
-  assert.deepEqual(first.distributed.buildOutput, [
-    {
-      name: "tailwindcss",
-      version: "4.3.3",
-      license: "MIT",
-      source: "https://github.com/tailwindlabs/tailwindcss",
-    },
-  ]);
+  assert.equal(first.distributed.buildOutput.length, 5);
+  assert.deepEqual(first.distributed.buildOutput[0], {
+    name: "tailwindcss",
+    version: "4.3.3",
+    license: "MIT",
+    source: "https://github.com/tailwindlabs/tailwindcss",
+  });
   assert.deepEqual(
     first.components.find(({ name }) => name === "base-files").licenseEvidence,
     {

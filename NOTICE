@@ -35,6 +35,7 @@ Resolved production frontend packages:
 
 - @babel/runtime 7.29.7 | MIT | https://github.com/babel/babel
 - cookie-es 3.1.1 | MIT | https://github.com/unjs/cookie-es
+- dexie 4.4.5 | Apache-2.0 | https://github.com/dexie/Dexie.js
 - html-parse-stringify 4.0.1 | MIT | https://github.com/HenningM/html-parse-stringify
 - i18next 26.3.6 | MIT | https://github.com/i18next/i18next
 - openapi-fetch 0.17.0 | MIT | https://github.com/openapi-ts/openapi-typescript
@@ -50,8 +51,14 @@ Resolved production frontend packages:
 Production CSS build output:
 
 - tailwindcss 4.3.3 | MIT | https://github.com/tailwindlabs/tailwindcss
+- workbox-core 7.4.1 | MIT | https://github.com/GoogleChrome/workbox
+- workbox-precaching 7.4.1 | MIT | https://github.com/GoogleChrome/workbox
+- workbox-routing 7.4.1 | MIT | https://github.com/GoogleChrome/workbox
+- workbox-strategies 7.4.1 | MIT | https://github.com/GoogleChrome/workbox
 
 The emitted CSS retains Tailwind CSS's `v4.3.3 | MIT License` banner.
+The emitted service worker contains Workbox 7.4.1 core, precaching, routing,
+and strategy modules licensed under MIT.
 
 Npgsql 10.0.3 is Copyright (c) 2002-2025, Npgsql.
 Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 is Copyright (c) 2002-2021,
