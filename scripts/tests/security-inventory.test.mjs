@@ -45,6 +45,10 @@ const expectedFrontend = [
   ["scheduler", "0.27.0", "MIT"],
   ["typescript", "6.0.3", "Apache-2.0"],
   ["use-sync-external-store", "1.6.0", "MIT"],
+  ["workbox-core", "7.4.1", "MIT"],
+  ["workbox-precaching", "7.4.1", "MIT"],
+  ["workbox-routing", "7.4.1", "MIT"],
+  ["workbox-strategies", "7.4.1", "MIT"],
 ];
 
 const expectedBuildOutput = [
@@ -70,9 +74,12 @@ function reportFixture() {
   );
   return {
     frontendPackageManifest: {
-      devDependencies: Object.fromEntries(
-        expectedBuildOutput.map(([name, version]) => [name, version]),
+      dependencies: Object.fromEntries(
+        expectedBuildOutput
+          .filter(([name]) => name !== "tailwindcss")
+          .map(([name, version]) => [name, version]),
       ),
+      devDependencies: { tailwindcss: "4.3.3" },
     },
     repositoryReport: {
       Results: [
@@ -289,7 +296,22 @@ test("inventory fails closed on missing targets, malformed packages and drift", 
       createSecurityInventory({
         ...input,
         frontendPackageManifest: {
+          dependencies: base.frontendPackageManifest.dependencies,
           devDependencies: { tailwindcss: "4.1.18" },
+        },
+      }),
+    DeploymentContractError,
+  );
+  assert.throws(
+    () =>
+      createSecurityInventory({
+        ...input,
+        frontendPackageManifest: {
+          dependencies: {
+            ...base.frontendPackageManifest.dependencies,
+            "workbox-core": "7.4.0",
+          },
+          devDependencies: base.frontendPackageManifest.devDependencies,
         },
       }),
     DeploymentContractError,
