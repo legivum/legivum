@@ -157,6 +157,30 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "MIT",
     "https://github.com/facebook/react",
   ),
+  dependency(
+    "workbox-core",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-precaching",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-routing",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
+  dependency(
+    "workbox-strategies",
+    "7.4.1",
+    "MIT",
+    "https://github.com/GoogleChrome/workbox",
+  ),
 ]);
 
 export const DISTRIBUTED_BUILD_OUTPUT_PACKAGES = Object.freeze([
@@ -517,12 +541,20 @@ function buildOutputComponents(frontendPackageManifest) {
     frontendPackageManifest,
     "The frontend package manifest is required for build-output inventory.",
   );
+  const dependencies = requireObject(
+    frontendPackageManifest.dependencies,
+    "The frontend production dependency map is required for build-output inventory.",
+  );
   const devDependencies = requireObject(
     frontendPackageManifest.devDependencies,
     "The frontend development dependency map is required for build-output inventory.",
   );
   return DISTRIBUTED_BUILD_OUTPUT_PACKAGES.map((entry) => {
-    if (devDependencies[entry.name] !== entry.version) {
+    const declaredVersion =
+      entry.name === "tailwindcss"
+        ? devDependencies[entry.name]
+        : dependencies[entry.name];
+    if (declaredVersion !== entry.version) {
       throw new DeploymentContractError(
         "The build-output distributed dependency inventory is incomplete or drifted.",
       );
