@@ -70,7 +70,9 @@ function reportFixture() {
   );
   return {
     frontendPackageManifest: {
-      devDependencies: { tailwindcss: "4.3.3" },
+      devDependencies: Object.fromEntries(
+        expectedBuildOutput.map(([name, version]) => [name, version]),
+      ),
     },
     repositoryReport: {
       Results: [

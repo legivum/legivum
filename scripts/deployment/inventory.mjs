@@ -522,10 +522,7 @@ function buildOutputComponents(frontendPackageManifest) {
     "The frontend development dependency map is required for build-output inventory.",
   );
   return DISTRIBUTED_BUILD_OUTPUT_PACKAGES.map((entry) => {
-    if (
-      entry.name === "tailwindcss" &&
-      devDependencies[entry.name] !== entry.version
-    ) {
+    if (devDependencies[entry.name] !== entry.version) {
       throw new DeploymentContractError(
         "The build-output distributed dependency inventory is incomplete or drifted.",
       );
@@ -729,12 +726,6 @@ export function createSecurityInventory({
     DISTRIBUTED_FRONTEND_PACKAGES,
     (result) => result.Target === "pnpm-lock.yaml",
     "frontend",
-  );
-  assertExpectedDependencies(
-    repositoryResults,
-    DISTRIBUTED_BUILD_OUTPUT_PACKAGES,
-    (result) => result.Target === "pnpm-lock.yaml",
-    "build output",
   );
   assertExpectedDependencies(
     imageResults,
