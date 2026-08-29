@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Sync.Features;
 using Legivum.Modules.Sync.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,6 +15,8 @@ public static class ModuleRegistration
             ServiceDescriptor.Singleton<
                 ILegivumModelConfiguration,
                 SyncModelConfiguration>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ReadingProgressSyncService>();
         return services;
     }
 

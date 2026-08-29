@@ -13,6 +13,7 @@ using Legivum.Modules.Libraries.Endpoints;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Reading.Endpoints;
 using Legivum.Modules.Sync;
+using Legivum.Modules.Sync.Endpoints;
 using Microsoft.OpenApi;
 using OpenTelemetry;
 
@@ -77,6 +78,7 @@ internal static class HostApplication
         app.MapCatalogEndpoints();
         app.MapLibrariesEndpoints();
         app.MapReadingEndpoints();
+        app.MapSyncEndpoints();
         return app;
     }
 }

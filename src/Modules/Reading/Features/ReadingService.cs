@@ -12,7 +12,7 @@ internal sealed class ReadingService(
     LegivumDbContext database,
     ICatalogReadingTargetReader catalogTargets,
     ILibraryReadingAccessReader libraryAccess,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider) : IReadingProgressMutationPort
 {
     private const int MaximumPageSize = 50;
     private const int MaximumAttemptHistory = 100;
@@ -271,7 +271,7 @@ internal sealed class ReadingService(
 
         ReadingAttemptResponse response = await ReadOwnedAttemptAsync(
             accountId,
-            attempt.Id,
+            attemptId,
             cancellationToken)
             ?? throw new InvalidOperationException("The updated reading attempt could not be read.");
         return ReadingResult.Updated(response);
@@ -405,43 +405,19 @@ internal sealed class ReadingService(
         AppendReadingProgressRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        if (request.ExpectedRevision < 1 ||
-            !Enum.TryParse(request.Unit, ignoreCase: true, out ReadingProgressUnit unit))
-        {
-            return ReadingResult.Invalid;
-        }
-
-        OwnedAttempt? owned = await FindOwnedAttemptAsync(
+        ReadingProgressMutationResult staged = await StageProgressAsync(
             accountId,
             attemptId,
+            request,
             cancellationToken);
-        if (owned is null)
+        if (staged.Status != ReadingProgressMutationStatus.Staged)
         {
-            return ReadingResult.NotFound;
-        }
-        ReadingAttempt attempt = owned.Attempt;
-        if (attempt.Revision != request.ExpectedRevision)
-        {
-            return ReadingResult.RevisionConflict;
+            return MapStagedProgress(staged.Status);
         }
 
-        DateTimeOffset now = timeProvider.GetUtcNow();
         try
         {
-            attempt.AppendProgress(unit, request.Value, request.OccurredAt ?? now, now);
-            owned.Reading.RecordActivity(now);
             await database.SaveChangesAsync(cancellationToken);
-        }
-        catch (ArgumentException)
-        {
-            database.ChangeTracker.Clear();
-            return ReadingResult.Invalid;
-        }
-        catch (InvalidOperationException)
-        {
-            database.ChangeTracker.Clear();
-            return ReadingResult.StateConflict;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -457,11 +433,85 @@ internal sealed class ReadingService(
 
         ReadingAttemptResponse response = await ReadOwnedAttemptAsync(
             accountId,
-            attempt.Id,
+            attemptId,
             cancellationToken)
             ?? throw new InvalidOperationException("The updated reading attempt could not be read.");
         return ReadingResult.Updated(response);
     }
+
+    Task<bool> IReadingProgressMutationPort.IsOwnedAsync(
+        Guid accountId,
+        Guid attemptId,
+        CancellationToken cancellationToken) =>
+        database.Set<ReadingRecord>()
+            .AsNoTracking()
+            .AnyAsync(
+                reading => reading.AccountId == accountId &&
+                    reading.Attempts.Any(attempt => attempt.Id == attemptId),
+                cancellationToken);
+
+    Task<ReadingProgressMutationResult> IReadingProgressMutationPort.StageAsync(
+        Guid accountId,
+        Guid attemptId,
+        AppendReadingProgressRequest request,
+        CancellationToken cancellationToken) =>
+        StageProgressAsync(accountId, attemptId, request, cancellationToken);
+
+    private async Task<ReadingProgressMutationResult> StageProgressAsync(
+        Guid accountId,
+        Guid attemptId,
+        AppendReadingProgressRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.ExpectedRevision < 1 ||
+            !Enum.TryParse(request.Unit, ignoreCase: true, out ReadingProgressUnit unit))
+        {
+            return new(ReadingProgressMutationStatus.Invalid);
+        }
+
+        OwnedAttempt? owned = await FindOwnedAttemptAsync(
+            accountId,
+            attemptId,
+            cancellationToken);
+        if (owned is null)
+        {
+            return new(ReadingProgressMutationStatus.NotFound);
+        }
+        ReadingAttempt attempt = owned.Attempt;
+        if (attempt.Revision != request.ExpectedRevision)
+        {
+            return new(ReadingProgressMutationStatus.RevisionConflict);
+        }
+
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        try
+        {
+            attempt.AppendProgress(unit, request.Value, request.OccurredAt ?? now, now);
+            owned.Reading.RecordActivity(now);
+            return new(ReadingProgressMutationStatus.Staged, attempt.Revision);
+        }
+        catch (ArgumentException)
+        {
+            database.ChangeTracker.Clear();
+            return new(ReadingProgressMutationStatus.Invalid);
+        }
+        catch (InvalidOperationException)
+        {
+            database.ChangeTracker.Clear();
+            return new(ReadingProgressMutationStatus.StateConflict);
+        }
+    }
+
+    private static ReadingResult MapStagedProgress(ReadingProgressMutationStatus status) =>
+        status switch
+        {
+            ReadingProgressMutationStatus.Invalid => ReadingResult.Invalid,
+            ReadingProgressMutationStatus.NotFound => ReadingResult.NotFound,
+            ReadingProgressMutationStatus.RevisionConflict => ReadingResult.RevisionConflict,
+            ReadingProgressMutationStatus.StateConflict => ReadingResult.StateConflict,
+            _ => throw new InvalidOperationException("The staged reading progress result is invalid."),
+        };
 
     private async Task<bool> CanAccessTargetAsync(
         Guid accountId,

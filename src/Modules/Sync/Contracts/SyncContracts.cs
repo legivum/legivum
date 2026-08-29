@@ -11,3 +11,7 @@ public sealed record ApplyReadingProgressOperationRequest(
     string Unit,
     decimal Value,
     DateTimeOffset? ObservedAt = null);
+
+public sealed record ApplyReadingProgressOperationResponse(
+    string Outcome,
+    long ResultingRevision);
