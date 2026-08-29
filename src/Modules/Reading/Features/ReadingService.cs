@@ -405,6 +405,9 @@ internal sealed class ReadingService(
         AppendReadingProgressRequest request,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(
+            cancellationToken);
+        await AcquireProgressMutationLockAsync(attemptId, cancellationToken);
         ReadingProgressMutationResult staged = await StageProgressAsync(
             accountId,
             attemptId,
@@ -412,12 +415,15 @@ internal sealed class ReadingService(
             cancellationToken);
         if (staged.Status != ReadingProgressMutationStatus.Staged)
         {
+            await transaction.RollbackAsync(cancellationToken);
+            database.ChangeTracker.Clear();
             return MapStagedProgress(staged.Status);
         }
 
         try
         {
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -462,11 +468,24 @@ internal sealed class ReadingService(
                 "Cross-module reading progress must be staged in a transaction.");
         }
 
+        await AcquireProgressMutationLockAsync(attemptId, cancellationToken);
+        return await StageProgressAsync(accountId, attemptId, request, cancellationToken);
+    }
+
+    private async Task AcquireProgressMutationLockAsync(
+        Guid attemptId,
+        CancellationToken cancellationToken)
+    {
+        if (database.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Reading progress mutations must run in a transaction.");
+        }
+
         string lockKey = $"reading-progress:{attemptId:D}";
         _ = await database.Database.SqlQuery<int>(
                 $"SELECT 1 AS \"Value\" FROM pg_advisory_xact_lock(hashtextextended({lockKey}, 0))")
             .SingleAsync(cancellationToken);
-        return await StageProgressAsync(accountId, attemptId, request, cancellationToken);
     }
 
     private async Task<ReadingProgressMutationResult> StageProgressAsync(

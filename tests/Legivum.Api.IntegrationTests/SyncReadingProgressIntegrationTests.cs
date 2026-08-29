@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Legivum.Modules.Reading.Contracts;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -15,6 +17,14 @@ public sealed class SyncReadingProgressIntegrationTests(
     IdentityAccessWebApplicationFactory factory)
     : IClassFixture<IdentityAccessWebApplicationFactory>
 {
+    private static readonly string[] RevisionConflictCodes =
+    [
+        "legivum.reading.revision_conflict",
+        "legivum.sync.revision_conflict",
+    ];
+    private static readonly JsonSerializerOptions BaselineJsonOptions =
+        new() { WriteIndented = true };
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task ReadingProgressOperation_IsAtomicReplayableAndAccountScoped()
@@ -404,6 +414,86 @@ public sealed class SyncReadingProgressIntegrationTests(
                 accountId,
                 timeout.Token));
 
+        Guid onlineCompetingAttemptId = await InsertReadingAsync(
+            factory.ConnectionString,
+            accountId,
+            timeout.Token);
+        await using (var blocker = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await blocker.OpenAsync(timeout.Token);
+            await using NpgsqlTransaction blockerTransaction =
+                await blocker.BeginTransactionAsync(timeout.Token);
+            await AcquireProgressLockAsync(
+                blocker,
+                blockerTransaction,
+                onlineCompetingAttemptId,
+                timeout.Token);
+
+            Task<HttpResponseMessage> onlineProgress = PostProgressAsync(
+                client,
+                onlineCompetingAttemptId,
+                new { expectedRevision = 1, unit = "Page", value = 60 },
+                cookie,
+                csrf,
+                timeout.Token);
+            Task<HttpResponseMessage> syncedProgress = PutAsync(
+                client,
+                Guid.CreateVersion7(),
+                new
+                {
+                    readingAttemptId = onlineCompetingAttemptId,
+                    expectedRevision = 1,
+                    unit = "Page",
+                    value = 70,
+                },
+                cookie,
+                csrf,
+                timeout.Token);
+
+            try
+            {
+                await WaitForProgressLockWaitersAsync(
+                    factory.ConnectionString,
+                    onlineCompetingAttemptId,
+                    expectedWaiters: 2,
+                    timeout.Token);
+            }
+            finally
+            {
+                await blockerTransaction.CommitAsync(timeout.Token);
+            }
+
+            HttpResponseMessage[] onlineCompetingResponses = await Task.WhenAll(
+                onlineProgress,
+                syncedProgress);
+            Assert.Equal(
+                [HttpStatusCode.OK, HttpStatusCode.Conflict],
+                onlineCompetingResponses.Select(response => response.StatusCode)
+                    .OrderBy(status => status == HttpStatusCode.OK ? 0 : 1));
+            HttpResponseMessage onlineCompetingConflict = Assert.Single(
+                onlineCompetingResponses,
+                response => response.StatusCode == HttpStatusCode.Conflict);
+            using (JsonDocument conflictBody = await ReadJsonAsync(
+                onlineCompetingConflict,
+                timeout.Token))
+            {
+                Assert.Contains(
+                    conflictBody.RootElement.GetProperty("code").GetString(),
+                    RevisionConflictCodes);
+            }
+            foreach (HttpResponseMessage response in onlineCompetingResponses)
+            {
+                response.Dispose();
+            }
+        }
+        Assert.Equal(
+            (Revision: 2L, Progress: 1, Receipts: 7),
+            await ReadStateAsync(
+                factory.ConnectionString,
+                onlineCompetingAttemptId,
+                accountId,
+                timeout.Token));
+
         Guid lostResponseAttemptId = await InsertReadingAsync(
             factory.ConnectionString,
             accountId,
@@ -440,7 +530,7 @@ public sealed class SyncReadingProgressIntegrationTests(
         Assert.Equal(2, retryAfterLostResponseBody.RootElement
             .GetProperty("resultingRevision").GetInt64());
         Assert.Equal(
-            (Revision: 2L, Progress: 1, Receipts: 7),
+            (Revision: 2L, Progress: 1, Receipts: 8),
             await ReadStateAsync(
                 factory.ConnectionString,
                 lostResponseAttemptId,
@@ -476,9 +566,10 @@ public sealed class SyncReadingProgressIntegrationTests(
             1_000,
             sequentialElapsed.TotalMilliseconds,
             Environment.ProcessorCount,
-            System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
+            RuntimeInformation.FrameworkDescription);
+        await WriteSequentialBaselineAsync(sequentialElapsed, timeout.Token);
         Assert.Equal(
-            (Revision: 1_001L, Progress: 1_000, Receipts: 1_007),
+            (Revision: 1_001L, Progress: 1_000, Receipts: 1_008),
             await ReadStateAsync(
                 factory.ConnectionString,
                 sequentialAttemptId,
@@ -645,6 +736,136 @@ public sealed class SyncReadingProgressIntegrationTests(
             request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
         }
         return client.SendAsync(request, cancellationToken);
+    }
+
+    private static Task<HttpResponseMessage> PostProgressAsync(
+        HttpClient client,
+        Guid attemptId,
+        object body,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/reading-attempts/{attemptId:D}/progress")
+        {
+            Content = JsonContent.Create(body),
+        };
+        request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static async Task AcquireProgressLockAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid attemptId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT pg_advisory_xact_lock(hashtextextended(@lock_key, 0));",
+            connection,
+            transaction);
+        command.Parameters.AddWithValue("lock_key", $"reading-progress:{attemptId:D}");
+        _ = await command.ExecuteScalarAsync(cancellationToken);
+    }
+
+    private static async Task WaitForProgressLockWaitersAsync(
+        string connectionString,
+        Guid attemptId,
+        int expectedWaiters,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT count(*)::integer
+            FROM pg_locks AS locks
+            CROSS JOIN (
+                SELECT hashtextextended(@lock_key, 0) AS value
+            ) AS key
+            WHERE locks.locktype = 'advisory'
+              AND locks.objsubid = 1
+              AND locks.classid::bigint = ((key.value >> 32) & 4294967295)
+              AND locks.objid::bigint = (key.value & 4294967295)
+              AND NOT locks.granted;
+            """,
+            connection);
+        command.Parameters.AddWithValue("lock_key", $"reading-progress:{attemptId:D}");
+
+        long deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 10;
+        while (Stopwatch.GetTimestamp() < deadline)
+        {
+            int waiters = (int)(await command.ExecuteScalarAsync(cancellationToken))!;
+            if (waiters >= expectedWaiters)
+            {
+                return;
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(25), cancellationToken);
+        }
+
+        int observedWaiters = (int)(await command.ExecuteScalarAsync(cancellationToken))!;
+        Assert.Fail(
+            $"Expected {expectedWaiters} writers to wait for the shared progress lock, " +
+            $"but observed {observedWaiters}.");
+    }
+
+    private static async Task WriteSequentialBaselineAsync(
+        TimeSpan elapsed,
+        CancellationToken cancellationToken)
+    {
+        const int operationCount = 1_000;
+        string repositoryRoot = FindRepositoryRoot();
+        string directory = Path.Combine(
+            repositoryRoot,
+            "artifacts",
+            "performance",
+            "M2-SYNC-001");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "sequential-baseline.json");
+        string temporaryPath = $"{path}.{Environment.ProcessId}.tmp";
+        string? sourceVersion = typeof(SyncReadingProgressIntegrationTests)
+            .Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion;
+        var report = new
+        {
+            schemaVersion = 1,
+            workItem = "M2-SYNC-001",
+            measurement = "sequential-reading-progress",
+            measuredAtUtc = DateTimeOffset.UtcNow,
+            operationCount,
+            elapsedMilliseconds = Math.Round(elapsed.TotalMilliseconds, 3),
+            operationsPerSecond = Math.Round(operationCount / elapsed.TotalSeconds, 3),
+            sourceVersion,
+            environment = new
+            {
+                framework = RuntimeInformation.FrameworkDescription,
+                operatingSystem = RuntimeInformation.OSDescription,
+                architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+                logicalProcessorCount = Environment.ProcessorCount,
+            },
+        };
+        string json = JsonSerializer.Serialize(report, BaselineJsonOptions);
+        await File.WriteAllTextAsync(temporaryPath, json, cancellationToken);
+        File.Move(temporaryPath, path, overwrite: true);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? current = new(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "Legivum.slnx")))
+            {
+                return current.FullName;
+            }
+            current = current.Parent;
+        }
+
+        throw new InvalidOperationException("The Legivum repository root could not be located.");
     }
 
     private static async Task AssertProblemAsync(
