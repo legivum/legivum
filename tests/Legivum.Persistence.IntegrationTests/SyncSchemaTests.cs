@@ -267,6 +267,59 @@ public sealed class SyncSchemaTests
             timeout.Token);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ReceiptLookup_WithTenThousandAccountRows_UsesCompositePrimaryKey()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using PostgreSqlContainer database = CreateDatabase();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using ServiceProvider services = BuildServices(connectionString);
+        await MigrationRunner.RunAsync(services, timeout.Token);
+
+        Guid accountId = Guid.CreateVersion7();
+        Guid operationId = Guid.CreateVersion7();
+        await InsertReceiptAsync(
+            connectionString,
+            accountId,
+            operationId,
+            "Applied",
+            2,
+            Fingerprint,
+            timeout.Token);
+        await ExecuteAsync(
+            connectionString,
+            """
+            INSERT INTO sync.operation_receipts
+                (account_id, operation_id, kind, request_fingerprint, outcome,
+                 resulting_revision, created_at)
+            SELECT @account_id, uuidv7(), 'ReadingProgressV1',
+                   @request_fingerprint, 'Applied', 2, NOW()
+            FROM generate_series(1, 9999);
+            ANALYZE sync.operation_receipts;
+            """,
+            timeout.Token,
+            ("account_id", accountId),
+            ("request_fingerprint", Fingerprint));
+
+        string plan = string.Join(
+            '\n',
+            await ReadTextColumnAsync(
+                connectionString,
+                """
+                EXPLAIN (ANALYZE, BUFFERS)
+                SELECT resulting_revision
+                FROM sync.operation_receipts
+                WHERE account_id = @account_id AND operation_id = @operation_id;
+                """,
+                timeout.Token,
+                ("account_id", accountId),
+                ("operation_id", operationId)));
+        Assert.Contains("Index Scan using pk_sync_operation_receipts", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("Seq Scan", plan, StringComparison.Ordinal);
+    }
+
     private static PostgreSqlContainer CreateDatabase() =>
         new PostgreSqlBuilder(PostgreSqlImage)
             .WithDatabase("legivum")
@@ -322,11 +375,16 @@ public sealed class SyncSchemaTests
     private static async Task<string[]> ReadTextColumnAsync(
         string connectionString,
         string sql,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        params (string Name, object? Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
+        foreach ((string name, object? value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        }
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         var values = new List<string>();
         while (await reader.ReadAsync(cancellationToken))

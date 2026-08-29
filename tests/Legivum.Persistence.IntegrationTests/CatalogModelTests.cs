@@ -19,6 +19,7 @@ public sealed class CatalogModelTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
 
         var options = new DbContextOptionsBuilder<LegivumDbContext>()
             .UseNpgsql("Host=localhost;Database=legivum")

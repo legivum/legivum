@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Legivum.Modules.Reading.Contracts;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
@@ -184,6 +187,228 @@ public sealed class SyncReadingProgressIntegrationTests(
             (Revision: 2L, Progress: 1, Receipts: 2),
             await ReadStateAsync(factory.ConnectionString, attemptId, accountId, timeout.Token));
 
+        Guid concurrentAttemptId = await InsertReadingAsync(
+            factory.ConnectionString,
+            accountId,
+            timeout.Token);
+        using WebApplicationFactory<Program> gatedFactory = CreateGatedFactory(factory, 32);
+        using HttpClient gatedClient = gatedFactory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"),
+                HandleCookies = false,
+            });
+        (string gatedCookie, string gatedCsrf) = await LoginAsync(
+            gatedClient,
+            timeout.Token);
+        Guid concurrentOperationId = Guid.CreateVersion7();
+        var concurrentBody = new
+        {
+            readingAttemptId = concurrentAttemptId,
+            expectedRevision = 1,
+            unit = "Percent",
+            value = 10,
+        };
+        HttpResponseMessage[] concurrentResponses = await Task.WhenAll(
+            Enumerable.Range(0, 32).Select(_ => PutAsync(
+                gatedClient,
+                concurrentOperationId,
+                concurrentBody,
+                gatedCookie,
+                gatedCsrf,
+                timeout.Token)));
+        foreach (HttpResponseMessage response in concurrentResponses)
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                using JsonDocument responseBody = await ReadJsonAsync(response, timeout.Token);
+                Assert.Equal(2, responseBody.RootElement
+                    .GetProperty("resultingRevision").GetInt64());
+            }
+        }
+        Assert.Equal(
+            (Revision: 2L, Progress: 1, Receipts: 3),
+            await ReadStateAsync(
+                factory.ConnectionString,
+                concurrentAttemptId,
+                accountId,
+                timeout.Token));
+
+        Guid mismatchedAttemptId = await InsertReadingAsync(
+            factory.ConnectionString,
+            accountId,
+            timeout.Token);
+        using WebApplicationFactory<Program> mismatchedFactory = CreateGatedFactory(factory, 2);
+        using HttpClient mismatchedClient = mismatchedFactory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"),
+                HandleCookies = false,
+            });
+        (string mismatchedCookie, string mismatchedCsrf) = await LoginAsync(
+            mismatchedClient,
+            timeout.Token);
+        Guid mismatchedOperationId = Guid.CreateVersion7();
+        HttpResponseMessage[] mismatchedResponses = await Task.WhenAll(
+            PutAsync(
+                mismatchedClient,
+                mismatchedOperationId,
+                new
+                {
+                    readingAttemptId = mismatchedAttemptId,
+                    expectedRevision = 1,
+                    unit = "Percent",
+                    value = 20,
+                },
+                mismatchedCookie,
+                mismatchedCsrf,
+                timeout.Token),
+            PutAsync(
+                mismatchedClient,
+                mismatchedOperationId,
+                new
+                {
+                    readingAttemptId = mismatchedAttemptId,
+                    expectedRevision = 1,
+                    unit = "Percent",
+                    value = 30,
+                },
+                mismatchedCookie,
+                mismatchedCsrf,
+                timeout.Token));
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.Conflict],
+            mismatchedResponses.Select(response => response.StatusCode)
+                .OrderBy(status => status == HttpStatusCode.OK ? 0 : 1));
+        HttpResponseMessage mismatchedConflict = Assert.Single(
+            mismatchedResponses,
+            response => response.StatusCode == HttpStatusCode.Conflict);
+        await AssertProblemAsync(
+            mismatchedConflict,
+            HttpStatusCode.Conflict,
+            "legivum.sync.operation_id_reused",
+            timeout.Token);
+        foreach (HttpResponseMessage response in mismatchedResponses)
+        {
+            response.Dispose();
+        }
+        Assert.Equal(
+            (Revision: 2L, Progress: 1, Receipts: 4),
+            await ReadStateAsync(
+                factory.ConnectionString,
+                mismatchedAttemptId,
+                accountId,
+                timeout.Token));
+
+        Guid competingAttemptId = await InsertReadingAsync(
+            factory.ConnectionString,
+            accountId,
+            timeout.Token);
+        using WebApplicationFactory<Program> competingFactory = CreateGatedFactory(factory, 2);
+        using HttpClient competingClient = competingFactory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"),
+                HandleCookies = false,
+            });
+        (string competingCookie, string competingCsrf) = await LoginAsync(
+            competingClient,
+            timeout.Token);
+        HttpResponseMessage[] competingResponses = await Task.WhenAll(
+            PutAsync(
+                competingClient,
+                Guid.CreateVersion7(),
+                new
+                {
+                    readingAttemptId = competingAttemptId,
+                    expectedRevision = 1,
+                    unit = "Page",
+                    value = 40,
+                },
+                competingCookie,
+                competingCsrf,
+                timeout.Token),
+            PutAsync(
+                competingClient,
+                Guid.CreateVersion7(),
+                new
+                {
+                    readingAttemptId = competingAttemptId,
+                    expectedRevision = 1,
+                    unit = "Page",
+                    value = 50,
+                },
+                competingCookie,
+                competingCsrf,
+                timeout.Token));
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.Conflict],
+            competingResponses.Select(response => response.StatusCode)
+                .OrderBy(status => status == HttpStatusCode.OK ? 0 : 1));
+        HttpResponseMessage revisionConflict = Assert.Single(
+            competingResponses,
+            response => response.StatusCode == HttpStatusCode.Conflict);
+        await AssertProblemAsync(
+            revisionConflict,
+            HttpStatusCode.Conflict,
+            "legivum.sync.revision_conflict",
+            timeout.Token);
+        foreach (HttpResponseMessage response in competingResponses)
+        {
+            response.Dispose();
+        }
+        Assert.Equal(
+            (Revision: 2L, Progress: 1, Receipts: 6),
+            await ReadStateAsync(
+                factory.ConnectionString,
+                competingAttemptId,
+                accountId,
+                timeout.Token));
+
+        Guid lostResponseAttemptId = await InsertReadingAsync(
+            factory.ConnectionString,
+            accountId,
+            timeout.Token);
+        Guid lostResponseOperationId = Guid.CreateVersion7();
+        var lostResponseBody = new
+        {
+            readingAttemptId = lostResponseAttemptId,
+            expectedRevision = 1,
+            unit = "Page",
+            value = 75,
+        };
+        using (HttpResponseMessage ignoredCommittedResponse = await PutAsync(
+            client,
+            lostResponseOperationId,
+            lostResponseBody,
+            cookie,
+            csrf,
+            timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, ignoredCommittedResponse.StatusCode);
+        }
+        using HttpResponseMessage retryAfterLostResponse = await PutAsync(
+            client,
+            lostResponseOperationId,
+            lostResponseBody,
+            cookie,
+            csrf,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, retryAfterLostResponse.StatusCode);
+        using JsonDocument retryAfterLostResponseBody = await ReadJsonAsync(
+            retryAfterLostResponse,
+            timeout.Token);
+        Assert.Equal(2, retryAfterLostResponseBody.RootElement
+            .GetProperty("resultingRevision").GetInt64());
+        Assert.Equal(
+            (Revision: 2L, Progress: 1, Receipts: 7),
+            await ReadStateAsync(
+                factory.ConnectionString,
+                lostResponseAttemptId,
+                accountId,
+                timeout.Token));
+
         using HttpResponseMessage unauthenticated = await PutAsync(
             client,
             Guid.CreateVersion7(),
@@ -224,6 +449,45 @@ public sealed class SyncReadingProgressIntegrationTests(
             body.RootElement.GetProperty("accountId").GetGuid(),
             cookie,
             body.RootElement.GetProperty("csrfToken").GetString()!);
+    }
+
+    private static async Task<(string Cookie, string Csrf)> LoginAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new
+            {
+                username = "Sync Reader",
+                password = "correct horse battery staple 2026",
+            },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        string cookie = string.Join("; ", response.Headers.GetValues("Set-Cookie")
+            .Select(value => value.Split(';', 2)[0]));
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return (cookie, body.RootElement.GetProperty("csrfToken").GetString()!);
+    }
+
+    private static WebApplicationFactory<Program> CreateGatedFactory(
+        IdentityAccessWebApplicationFactory source,
+        int participants)
+    {
+        var stageGate = new StageGate(participants);
+        return source.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                ServiceDescriptor registration = Assert.Single(
+                    services,
+                    descriptor => descriptor.ServiceType == typeof(IReadingProgressMutationPort));
+                Assert.NotNull(registration.ImplementationFactory);
+                services.Remove(registration);
+                services.AddScoped<IReadingProgressMutationPort>(provider =>
+                    new GatedReadingProgressMutationPort(
+                        (IReadingProgressMutationPort)registration.ImplementationFactory(provider),
+                        stageGate));
+            }));
     }
 
     private static async Task<Guid> InsertReadingAsync(
@@ -322,4 +586,41 @@ public sealed class SyncReadingProgressIntegrationTests(
         HttpResponseMessage response,
         CancellationToken cancellationToken) =>
         (await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken))!;
+
+    private sealed class StageGate(int participants)
+    {
+        private readonly TaskCompletionSource _released =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _remaining = participants;
+
+        internal async Task WaitAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Decrement(ref _remaining) == 0)
+            {
+                _released.TrySetResult();
+            }
+            await _released.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    private sealed class GatedReadingProgressMutationPort(
+        IReadingProgressMutationPort inner,
+        StageGate gate) : IReadingProgressMutationPort
+    {
+        public Task<bool> IsOwnedAsync(
+            Guid accountId,
+            Guid attemptId,
+            CancellationToken cancellationToken) =>
+            inner.IsOwnedAsync(accountId, attemptId, cancellationToken);
+
+        public async Task<ReadingProgressMutationResult> StageAsync(
+            Guid accountId,
+            Guid attemptId,
+            AppendReadingProgressRequest request,
+            CancellationToken cancellationToken)
+        {
+            await gate.WaitAsync(cancellationToken);
+            return await inner.StageAsync(accountId, attemptId, request, cancellationToken);
+        }
+    }
 }

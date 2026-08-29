@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M2-SYNC-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-integration",
+    "test-architecture",
+    "test-migration",
+    "test-contract",
+    "test-e2e",
+    "test-deployment",
+    "test-security",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

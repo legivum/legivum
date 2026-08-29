@@ -262,6 +262,7 @@ public sealed class ReadingSchemaTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
         return services.BuildServiceProvider();
     }
 

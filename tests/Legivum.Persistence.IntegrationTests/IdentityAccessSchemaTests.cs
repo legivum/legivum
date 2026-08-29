@@ -110,6 +110,7 @@ public sealed class IdentityAccessSchemaTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
         return services.BuildServiceProvider();
     }
 

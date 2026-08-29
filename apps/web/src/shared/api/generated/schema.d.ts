@@ -683,6 +683,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/sync/operations/{operationId}/reading-progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Apply an idempotent reading progress operation */
+    put: operations["applySyncReadingProgress"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -764,6 +781,22 @@ export interface components {
       value: number | string;
       /** Format: date-time */
       occurredAt?: null | string;
+    };
+    ApplyReadingProgressOperationRequest: {
+      /** Format: uuid */
+      readingAttemptId: string;
+      /** Format: int64 */
+      expectedRevision: number | string;
+      unit: string;
+      /** Format: double */
+      value: number | string;
+      /** Format: date-time */
+      observedAt?: null | string;
+    };
+    ApplyReadingProgressOperationResponse: {
+      outcome: string;
+      /** Format: int64 */
+      resultingRevision: number | string;
     };
     AuthenticatedAccountResponse: {
       /** Format: uuid */
@@ -1297,6 +1330,16 @@ export interface components {
       /** Format: int64 */
       expectedRevision: number | string;
       note?: null | string;
+    };
+    SyncProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
     };
     UpdateBookMetadataRequest: {
       /** Format: int64 */
@@ -3923,6 +3966,68 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  applySyncReadingProgress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        operationId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApplyReadingProgressOperationRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApplyReadingProgressOperationResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
         };
       };
     };

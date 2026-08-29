@@ -16,7 +16,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 14;
+    private const int ExpectedMigrationCount = 15;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -47,6 +47,7 @@ public sealed class MigrationRunnerTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
 
         await using var provider = services.BuildServiceProvider();
         await AssertDatabaseIsReachableAsync(provider, timeout.Token);
