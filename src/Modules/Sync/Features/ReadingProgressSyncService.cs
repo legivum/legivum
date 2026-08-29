@@ -2,14 +2,15 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Reading.Contracts;
 using Legivum.Modules.Sync.Contracts;
 using Legivum.Modules.Sync.Domain;
+using Legivum.Modules.Sync.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Legivum.Modules.Sync.Features;
 
 internal sealed class ReadingProgressSyncService(
     LegivumDbContext database,
     IReadingProgressMutationPort readingProgress,
+    SyncOperationReceiptPersistence receiptPersistence,
     TimeProvider timeProvider)
 {
     internal async Task<ReadingProgressSyncResult> ApplyAsync(
@@ -25,7 +26,7 @@ internal sealed class ReadingProgressSyncService(
         }
         if (request.ReadingAttemptId == Guid.Empty ||
             request.ExpectedRevision < 1 ||
-            string.IsNullOrWhiteSpace(request.Unit))
+            !TryParseUnit(request.Unit, out SyncReadingProgressUnit unit))
         {
             return ReadingProgressSyncResult.Invalid;
         }
@@ -33,7 +34,7 @@ internal sealed class ReadingProgressSyncService(
         string fingerprint = SyncOperationFingerprint.ForReadingProgress(
             request.ReadingAttemptId,
             request.ExpectedRevision,
-            request.Unit,
+            unit,
             request.Value,
             request.ObservedAt);
 
@@ -73,7 +74,7 @@ internal sealed class ReadingProgressSyncService(
                 request.ReadingAttemptId,
                 new AppendReadingProgressRequest(
                     request.ExpectedRevision,
-                    request.Unit,
+                    unit.ToString(),
                     request.Value,
                     request.ObservedAt),
                 cancellationToken);
@@ -124,7 +125,8 @@ internal sealed class ReadingProgressSyncService(
                 database.ChangeTracker.Clear();
                 retryAfterWriteConflict = true;
             }
-            catch (DbUpdateException exception) when (IsRetryableWriteConflict(exception))
+            catch (DbUpdateException exception) when (
+                SyncOperationReceiptPersistence.IsReceiptWriteConflict(exception))
             {
                 await transaction.RollbackAsync(cancellationToken);
                 database.ChangeTracker.Clear();
@@ -176,6 +178,39 @@ internal sealed class ReadingProgressSyncService(
         };
     }
 
+    private static bool TryParseUnit(
+        string? value,
+        out SyncReadingProgressUnit unit)
+    {
+        if (value is not { Length: >= 1 and <= 16 })
+        {
+            unit = default;
+            return false;
+        }
+        if (string.Equals(value, "Page", StringComparison.OrdinalIgnoreCase))
+        {
+            unit = SyncReadingProgressUnit.Page;
+            return true;
+        }
+        if (string.Equals(value, "Percent", StringComparison.OrdinalIgnoreCase))
+        {
+            unit = SyncReadingProgressUnit.Percent;
+            return true;
+        }
+        if (string.Equals(value, "Location", StringComparison.OrdinalIgnoreCase))
+        {
+            unit = SyncReadingProgressUnit.Location;
+            return true;
+        }
+        if (string.Equals(value, "Seconds", StringComparison.OrdinalIgnoreCase))
+        {
+            unit = SyncReadingProgressUnit.Seconds;
+            return true;
+        }
+        unit = default;
+        return false;
+    }
+
     private async Task<ReadingProgressSyncResult> ResolveWriteConflictAsync(
         Guid accountId,
         Guid operationId,
@@ -197,16 +232,11 @@ internal sealed class ReadingProgressSyncService(
             return Replay(winner, fingerprint);
         }
 
-        DateTimeOffset createdAt = timeProvider.GetUtcNow();
-        await database.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO sync.operation_receipts
-                (account_id, operation_id, kind, request_fingerprint, outcome,
-                 resulting_revision, created_at)
-            VALUES ({accountId}, {operationId}, 'ReadingProgressV1', {fingerprint},
-                    'RevisionConflict', NULL, {createdAt})
-            ON CONFLICT (account_id, operation_id) DO NOTHING;
-            """,
+        await receiptPersistence.EnsureRevisionConflictAsync(
+            accountId,
+            operationId,
+            fingerprint,
+            timeProvider.GetUtcNow(),
             cancellationToken);
         winner = await ReadReceiptAsync(accountId, operationId, cancellationToken)
             ?? throw new InvalidOperationException(
@@ -214,13 +244,6 @@ internal sealed class ReadingProgressSyncService(
         return Replay(winner, fingerprint);
     }
 
-    private static bool IsRetryableWriteConflict(DbUpdateException exception) =>
-        exception.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.UniqueViolation,
-        } postgres && postgres.ConstraintName is
-            "pk_sync_operation_receipts" or
-            "ux_progress_observations_attempt_ordinal";
 }
 
 internal sealed record ReadingProgressSyncResult(

@@ -787,7 +787,8 @@ export interface components {
       readingAttemptId: string;
       /** Format: int64 */
       expectedRevision: number | string;
-      unit: string;
+      /** @enum {string} */
+      unit: "Page" | "Percent" | "Location" | "Seconds";
       /** Format: double */
       value: number | string;
       /** Format: date-time */
@@ -3973,7 +3974,10 @@ export interface operations {
   applySyncReadingProgress: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
       path: {
         operationId: string;
       };

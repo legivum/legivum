@@ -16,6 +16,7 @@ public static class ModuleRegistration
                 ILegivumModelConfiguration,
                 SyncModelConfiguration>());
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<SyncOperationReceiptPersistence>();
         services.AddScoped<ReadingProgressSyncService>();
         return services;
     }

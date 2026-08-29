@@ -450,12 +450,24 @@ internal sealed class ReadingService(
                     reading.Attempts.Any(attempt => attempt.Id == attemptId),
                 cancellationToken);
 
-    Task<ReadingProgressMutationResult> IReadingProgressMutationPort.StageAsync(
+    async Task<ReadingProgressMutationResult> IReadingProgressMutationPort.StageAsync(
         Guid accountId,
         Guid attemptId,
         AppendReadingProgressRequest request,
-        CancellationToken cancellationToken) =>
-        StageProgressAsync(accountId, attemptId, request, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        if (database.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Cross-module reading progress must be staged in a transaction.");
+        }
+
+        string lockKey = $"reading-progress:{attemptId:D}";
+        _ = await database.Database.SqlQuery<int>(
+                $"SELECT 1 AS \"Value\" FROM pg_advisory_xact_lock(hashtextextended({lockKey}, 0))")
+            .SingleAsync(cancellationToken);
+        return await StageProgressAsync(accountId, attemptId, request, cancellationToken);
+    }
 
     private async Task<ReadingProgressMutationResult> StageProgressAsync(
         Guid accountId,

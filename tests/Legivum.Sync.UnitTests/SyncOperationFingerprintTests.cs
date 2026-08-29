@@ -42,18 +42,6 @@ public sealed class SyncOperationFingerprintTests
             Fingerprint(observedAt: ObservedAt.AddTicks(3)));
 
     [Fact]
-    public void ForReadingProgress_WithUnitCaseVariant_ReturnsSameFingerprint() =>
-        Assert.Equal(
-            Fingerprint(unit: "Percent"),
-            Fingerprint(unit: "pErCeNt"));
-
-    [Fact]
-    public void ForReadingProgress_WithSurroundingUnitWhitespace_ReturnsDifferentFingerprint() =>
-        Assert.NotEqual(
-            Fingerprint(unit: "Percent"),
-            Fingerprint(unit: " Percent "));
-
-    [Fact]
     public void ForReadingProgress_WithDifferentReadingAttempt_ReturnsDifferentFingerprint() =>
         Assert.NotEqual(
             Fingerprint(),
@@ -68,8 +56,8 @@ public sealed class SyncOperationFingerprintTests
     [Fact]
     public void ForReadingProgress_WithDifferentUnit_ReturnsDifferentFingerprint() =>
         Assert.NotEqual(
-            Fingerprint(unit: "Percent"),
-            Fingerprint(unit: "Page"));
+            Fingerprint(unit: SyncReadingProgressUnit.Percent),
+            Fingerprint(unit: SyncReadingProgressUnit.Page));
 
     [Fact]
     public void ForReadingProgress_WithDifferentValue_ReturnsDifferentFingerprint() =>
@@ -87,11 +75,12 @@ public sealed class SyncOperationFingerprintTests
     public void ForReadingProgress_WithoutObservedAt_ReturnsDifferentFingerprint() =>
         Assert.NotEqual(
             Fingerprint(observedAt: ObservedAt),
-            SyncOperationFingerprint.ForReadingProgress(AttemptId, 4, "Percent", 50m, null));
-
-    [Fact]
-    public void ForReadingProgress_WithMissingUnit_IsRejected() =>
-        Assert.Throws<ArgumentNullException>(() => Fingerprint(unit: null!));
+            SyncOperationFingerprint.ForReadingProgress(
+                AttemptId,
+                4,
+                SyncReadingProgressUnit.Percent,
+                50m,
+                null));
 
     [Theory]
     [InlineData(null)]
@@ -106,7 +95,7 @@ public sealed class SyncOperationFingerprintTests
     private static string Fingerprint(
         Guid? readingAttemptId = null,
         long expectedRevision = 4,
-        string unit = "Percent",
+        SyncReadingProgressUnit unit = SyncReadingProgressUnit.Percent,
         decimal value = 50m,
         DateTimeOffset? observedAt = null) =>
         SyncOperationFingerprint.ForReadingProgress(

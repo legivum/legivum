@@ -32,17 +32,15 @@ internal static class SyncOperationFingerprint
     internal static string ForReadingProgress(
         Guid readingAttemptId,
         long expectedRevision,
-        string unit,
+        SyncReadingProgressUnit unit,
         decimal value,
         DateTimeOffset? observedAt)
     {
-        ArgumentNullException.ThrowIfNull(unit);
-
         var canonical = new StringBuilder();
         Append(canonical, SyncOperationKind.ReadingProgressV1.ToString());
         Append(canonical, readingAttemptId.ToString("D", CultureInfo.InvariantCulture));
         Append(canonical, expectedRevision.ToString(CultureInfo.InvariantCulture));
-        Append(canonical, unit.ToLowerInvariant());
+        Append(canonical, unit.ToString().ToLowerInvariant());
         Append(canonical, value.ToString(ValueFormat, CultureInfo.InvariantCulture));
         Append(
             canonical,
@@ -66,4 +64,12 @@ internal static class SyncOperationFingerprint
         canonical.Append(':');
         canonical.Append(segment);
     }
+}
+
+internal enum SyncReadingProgressUnit
+{
+    Page,
+    Percent,
+    Location,
+    Seconds,
 }

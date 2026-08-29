@@ -3731,6 +3731,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3794,7 +3804,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     }
   },
@@ -4062,6 +4077,9 @@
             "format": "int64"
           },
           "unit": {
+            "maxLength": 16,
+            "minLength": 1,
+            "enum": ["Page", "Percent", "Location", "Seconds"],
             "type": "string"
           },
           "value": {

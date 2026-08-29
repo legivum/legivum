@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -180,6 +181,43 @@ public sealed class SyncReadingProgressIntegrationTests(
             timeout.Token);
         await AssertProblemAsync(
             invalid,
+            HttpStatusCode.BadRequest,
+            "legivum.sync.invalid_request",
+            timeout.Token);
+
+        using HttpResponseMessage oversizedUnit = await PutAsync(
+            client,
+            Guid.CreateVersion7(),
+            new
+            {
+                readingAttemptId = attemptId,
+                expectedRevision = 2,
+                unit = new string('P', 4_096),
+                value = 50,
+            },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            oversizedUnit,
+            HttpStatusCode.BadRequest,
+            "legivum.sync.invalid_request",
+            timeout.Token);
+        using HttpResponseMessage numericUnit = await PutAsync(
+            client,
+            Guid.CreateVersion7(),
+            new
+            {
+                readingAttemptId = attemptId,
+                expectedRevision = 2,
+                unit = "1",
+                value = 50,
+            },
+            cookie,
+            csrf,
+            timeout.Token);
+        await AssertProblemAsync(
+            numericUnit,
             HttpStatusCode.BadRequest,
             "legivum.sync.invalid_request",
             timeout.Token);
@@ -406,6 +444,44 @@ public sealed class SyncReadingProgressIntegrationTests(
             await ReadStateAsync(
                 factory.ConnectionString,
                 lostResponseAttemptId,
+                accountId,
+                timeout.Token));
+
+        Guid sequentialAttemptId = await InsertReadingAsync(
+            factory.ConnectionString,
+            accountId,
+            timeout.Token);
+        long sequentialStarted = Stopwatch.GetTimestamp();
+        for (var index = 0; index < 1_000; index++)
+        {
+            using HttpResponseMessage sequential = await PutAsync(
+                client,
+                Guid.CreateVersion7(),
+                new
+                {
+                    readingAttemptId = sequentialAttemptId,
+                    expectedRevision = index + 1,
+                    unit = "Page",
+                    value = index + 1,
+                },
+                cookie,
+                csrf,
+                timeout.Token);
+            Assert.Equal(HttpStatusCode.OK, sequential.StatusCode);
+        }
+        TimeSpan sequentialElapsed = Stopwatch.GetElapsedTime(sequentialStarted);
+        Console.WriteLine(
+            "M2-SYNC-001 sequential baseline: {0} operations in {1:F0} ms; " +
+            "{2} logical processors; {3}",
+            1_000,
+            sequentialElapsed.TotalMilliseconds,
+            Environment.ProcessorCount,
+            System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
+        Assert.Equal(
+            (Revision: 1_001L, Progress: 1_000, Receipts: 1_007),
+            await ReadStateAsync(
+                factory.ConnectionString,
+                sequentialAttemptId,
                 accountId,
                 timeout.Token));
 
