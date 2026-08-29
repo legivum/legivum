@@ -1,6 +1,8 @@
 export const LOCAL_PAGE_LIMIT = 100;
 export const LOCAL_LIBRARY_PAGE_LIMIT = 100;
 export const LOCAL_BOOK_PAGE_LIMIT = 500;
+export const LOCAL_READING_PROGRESS_OUTBOX_LIMIT = 10_000;
+export const LOCAL_READING_PROGRESS_DRAIN_LIMIT = 20;
 
 export type OfflineCopyState = "Active" | "Archived";
 
@@ -55,6 +57,58 @@ export interface BookPageWrite extends OfflinePage<OfflineBookProjection> {
   readonly cursor: string | null;
 }
 
+export type ReadingProgressUnit = "Page" | "Percent" | "Location" | "Seconds";
+
+export interface ReadingProgressOutboxIntent {
+  readonly operationId: string;
+  readonly readingAttemptId: string;
+  readonly expectedRevision: number | string;
+  readonly unit: ReadingProgressUnit;
+  readonly value: number;
+  readonly observedAt: string | null;
+  readonly createdAt: number;
+}
+
+export type ReadingProgressOutboxState =
+  "Pending" | "Retryable" | "Conflict" | "Rejected" | "InterventionRequired";
+
+export interface ReadingProgressOutboxOperation extends Omit<
+  ReadingProgressOutboxIntent,
+  "expectedRevision"
+> {
+  readonly expectedRevision: string;
+  readonly state: ReadingProgressOutboxState;
+  readonly attemptCount: number;
+  readonly nextAttemptAt: number;
+  readonly failureCode: string | null;
+  readonly leaseOwner: string | null;
+  readonly leaseExpiresAt: number;
+}
+
+export type EnqueueReadingProgressOutcome =
+  | {
+      readonly kind: "enqueued";
+      readonly operation: ReadingProgressOutboxOperation;
+    }
+  | {
+      readonly kind: "already-unresolved";
+      readonly operation: ReadingProgressOutboxOperation;
+    }
+  | { readonly kind: "full" };
+
+export interface ClaimReadingProgressOptions {
+  readonly workerId: string;
+  readonly now: number;
+  readonly leaseDurationMs: number;
+  readonly limit: number;
+}
+
+export interface ReadingProgressFailure {
+  readonly state: Exclude<ReadingProgressOutboxState, "Pending">;
+  readonly failureCode: string;
+  readonly nextAttemptAt: number;
+}
+
 export interface LocalDataStore {
   replaceLibraryPage(page: LibraryPageWrite): Promise<void>;
   readLibraryPage(
@@ -66,6 +120,24 @@ export interface LocalDataStore {
     state: OfflineCopyState,
     cursor: string | null,
   ): Promise<OfflinePage<OfflineBookProjection> | null>;
+  enqueueReadingProgress(
+    intent: ReadingProgressOutboxIntent,
+  ): Promise<EnqueueReadingProgressOutcome>;
+  claimDueReadingProgress(
+    options: ClaimReadingProgressOptions,
+  ): Promise<readonly ReadingProgressOutboxOperation[]>;
+  completeReadingProgress(
+    operationId: string,
+    leaseOwner: string,
+  ): Promise<boolean>;
+  recordReadingProgressFailure(
+    operationId: string,
+    leaseOwner: string,
+    failure: ReadingProgressFailure,
+  ): Promise<boolean>;
+  listReadingProgressOutbox(
+    readingAttemptId?: string,
+  ): Promise<readonly ReadingProgressOutboxOperation[]>;
   clear(): Promise<void>;
   close(): void;
   deletePartition(): Promise<void>;
