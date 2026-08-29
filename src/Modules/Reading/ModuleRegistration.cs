@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Reading.Contracts;
 using Legivum.Modules.Reading.Features;
 using Legivum.Modules.Reading.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,8 @@ public static class ModuleRegistration
                 ReadingModelConfiguration>());
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<ReadingService>();
+        services.AddScoped<IReadingProgressMutationPort>(provider =>
+            provider.GetRequiredService<ReadingService>());
         services.AddScoped<ReadingSessionService>();
         return services;
     }

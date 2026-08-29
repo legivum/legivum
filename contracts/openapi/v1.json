@@ -3716,6 +3716,101 @@
           }
         ]
       }
+    },
+    "/api/v1/sync/operations/{operationId}/reading-progress": {
+      "put": {
+        "tags": ["Sync"],
+        "summary": "Apply an idempotent reading progress operation",
+        "operationId": "applySyncReadingProgress",
+        "parameters": [
+          {
+            "name": "operationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyReadingProgressOperationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyReadingProgressOperationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3965,6 +4060,50 @@
           "occurredAt": {
             "type": ["null", "string"],
             "format": "date-time"
+          }
+        }
+      },
+      "ApplyReadingProgressOperationRequest": {
+        "required": ["readingAttemptId", "expectedRevision", "unit", "value"],
+        "type": "object",
+        "properties": {
+          "readingAttemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "unit": {
+            "maxLength": 16,
+            "minLength": 1,
+            "enum": ["Page", "Percent", "Location", "Seconds"],
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["number", "string"],
+            "format": "double"
+          },
+          "observedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
+      "ApplyReadingProgressOperationResponse": {
+        "required": ["outcome", "resultingRevision"],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "resultingRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
           }
         }
       },
@@ -5622,6 +5761,34 @@
           }
         }
       },
+      "SyncProblemDetails": {
+        "required": ["code", "traceId"],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
       "UpdateBookMetadataRequest": {
         "required": ["expectedRevision", "title"],
         "type": "object",
@@ -5774,6 +5941,9 @@
     },
     {
       "name": "Reading"
+    },
+    {
+      "name": "Sync"
     }
   ]
 }

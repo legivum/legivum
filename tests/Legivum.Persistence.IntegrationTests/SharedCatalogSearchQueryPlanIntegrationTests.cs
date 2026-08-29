@@ -98,6 +98,7 @@ public sealed class SharedCatalogSearchQueryPlanIntegrationTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
         return services.BuildServiceProvider();
     }
 

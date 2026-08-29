@@ -4,6 +4,7 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Reading;
+using Legivum.Modules.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -13,6 +14,7 @@ builder.Services.AddIdentityAccessModule();
 builder.Services.AddCatalogModule();
 builder.Services.AddLibrariesModule();
 builder.Services.AddReadingModule();
+builder.Services.AddSyncModule();
 
 using var host = builder.Build();
 await host.StartAsync();

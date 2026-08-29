@@ -21,6 +21,7 @@
     <ProjectReference Include="../Modules/Catalog/Legivum.Modules.Catalog.csproj" />
     <ProjectReference Include="../Modules/Libraries/Legivum.Modules.Libraries.csproj" />
     <ProjectReference Include="../Modules/Reading/Legivum.Modules.Reading.csproj" />
+    <ProjectReference Include="../Modules/Sync/Legivum.Modules.Sync.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Legivum.Foundation.Tests" />

@@ -188,6 +188,7 @@ public sealed class LibraryQueryPlanIntegrationTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
         return services.BuildServiceProvider();
     }
 

@@ -75,7 +75,8 @@ internal static class OpenApiContractPolicy
                 "restoreReadingAttempt" or
                 "startReadingSession" or
                 "listReadingSessions" or
-                "stopReadingSession")
+                "stopReadingSession" or
+                "applySyncReadingProgress")
             {
                 operation.Security =
                 [
@@ -111,7 +112,8 @@ internal static class OpenApiContractPolicy
                 "trashReadingAttempt" or
                 "restoreReadingAttempt" or
                 "startReadingSession" or
-                "stopReadingSession")
+                "stopReadingSession" or
+                "applySyncReadingProgress")
             {
                 AddRequiredHeader(
                     operation,
@@ -432,6 +434,14 @@ internal static class OpenApiContractPolicy
                  "Legivum.Modules.Reading.Contracts.AppendReadingProgressRequest" &&
                  propertyName == "Unit")
         {
+            SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
+        }
+        else if (declaringType ==
+                 "Legivum.Modules.Sync.Contracts.ApplyReadingProgressOperationRequest" &&
+                 propertyName == "Unit")
+        {
+            schema.MinLength = 1;
+            schema.MaxLength = 16;
             SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
         }
         else if (declaringType is

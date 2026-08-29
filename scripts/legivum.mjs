@@ -285,6 +285,10 @@ export function dotnetTestInvocations(testSuite) {
         project:
           "tests/Legivum.Reading.UnitTests/Legivum.Reading.UnitTests.csproj",
       },
+      {
+        name: "dotnet-test-sync-unit",
+        project: "tests/Legivum.Sync.UnitTests/Legivum.Sync.UnitTests.csproj",
+      },
     ],
     integration: [
       {

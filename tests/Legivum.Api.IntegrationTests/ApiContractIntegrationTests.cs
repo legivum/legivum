@@ -90,6 +90,17 @@ public sealed class ApiContractIntegrationTests(
         Assert.Equal("cookie", cookieScheme.GetProperty("in").GetString());
         Assert.Equal("legivum_session", cookieScheme.GetProperty("name").GetString());
 
+        JsonElement syncProgress = document.RootElement
+            .GetProperty("paths")
+            .GetProperty("/api/v1/sync/operations/{operationId}/reading-progress")
+            .GetProperty("put");
+        AssertCookieSecurity(syncProgress);
+        JsonElement syncCsrf = Assert.Single(
+            syncProgress.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token");
+        Assert.True(IsRequired(syncCsrf));
+        Assert.Equal("header", syncCsrf.GetProperty("in").GetString());
+
         JsonElement paths = document.RootElement.GetProperty("paths");
         AssertCookieSecurity(paths.GetProperty("/api/v1/auth/me").GetProperty("get"));
         JsonElement logout = paths.GetProperty("/api/v1/auth/logout").GetProperty("post");
@@ -122,6 +133,20 @@ public sealed class ApiContractIntegrationTests(
             idempotencyKey.GetProperty("schema").GetProperty("format").GetString());
 
         JsonElement schemas = components.GetProperty("schemas");
+        JsonElement syncProgressRequest = schemas.GetProperty(
+            "ApplyReadingProgressOperationRequest");
+        JsonElement syncUnit = syncProgressRequest
+            .GetProperty("properties")
+            .GetProperty("unit");
+        Assert.Equal(1, syncUnit.GetProperty("minLength").GetInt32());
+        Assert.Equal(16, syncUnit.GetProperty("maxLength").GetInt32());
+        AssertStringEnum(
+            syncProgressRequest,
+            "unit",
+            "Page",
+            "Percent",
+            "Location",
+            "Seconds");
         AssertStringBounds(schemas, "CompleteSetupRequest", "credential", 46, 46);
         AssertStringBounds(schemas, "CompleteSetupRequest", "username", 3, 64);
         AssertStringBounds(schemas, "CompleteSetupRequest", "password", 12, 128);

@@ -82,6 +82,7 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddSyncModule();
         return services.BuildServiceProvider();
     }
 
