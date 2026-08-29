@@ -12,6 +12,7 @@ using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Endpoints;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Reading.Endpoints;
+using Legivum.Modules.Sync;
 using Microsoft.OpenApi;
 using OpenTelemetry;
 
@@ -35,6 +36,7 @@ internal static class HostApplication
         builder.Services.AddCatalogModule();
         builder.Services.AddLibrariesModule();
         builder.Services.AddReadingModule();
+        builder.Services.AddSyncModule();
         builder.Services.AddLegivumObservability(
             builder.Configuration,
             configureTelemetryExportersForTests);

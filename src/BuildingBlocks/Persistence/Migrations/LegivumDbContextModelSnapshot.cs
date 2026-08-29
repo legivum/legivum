@@ -1890,6 +1890,59 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Sync.Domain.SyncOperationReceipt", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<long?>("ResultingRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("resulting_revision");
+
+                    b.HasKey("AccountId", "OperationId")
+                        .HasName("pk_sync_operation_receipts");
+
+                    b.ToTable("operation_receipts", "sync", t =>
+                        {
+                            t.HasCheckConstraint("ck_sync_operation_receipts_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND (get_byte(uuid_send(operation_id), 6) >> 4) = 7 AND (get_byte(uuid_send(operation_id), 8) & 192) = 128");
+
+                            t.HasCheckConstraint("ck_sync_operation_receipts_kind", "kind IN ('ReadingProgressV1')");
+
+                            t.HasCheckConstraint("ck_sync_operation_receipts_outcome", "outcome IN ('Applied', 'RevisionConflict')");
+
+                            t.HasCheckConstraint("ck_sync_operation_receipts_request_fingerprint", "request_fingerprint ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_sync_operation_receipts_result", "(outcome = 'Applied' AND resulting_revision IS NOT NULL AND resulting_revision >= 1) OR (outcome = 'RevisionConflict' AND resulting_revision IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.CatalogEditionPromotion", b =>
                 {
                     b.HasOne("Legivum.Modules.Catalog.Domain.CatalogWorkPromotion", null)
