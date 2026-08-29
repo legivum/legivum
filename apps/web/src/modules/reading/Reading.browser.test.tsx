@@ -14,13 +14,22 @@ import { HttpResponse, http } from "msw";
 import { appRoutes } from "../../app/router";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
-import { authenticatedMe } from "../../test/mocks/identityHandlers";
+import {
+  authenticatedMe as authenticatedMeHandler,
+  type mockAccount,
+} from "../../test/mocks/identityHandlers";
 
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
 const attemptId = "0198ba45-4b40-7d87-b299-5099e34e0a02";
 const catalogEntryId = "0198ba45-4b40-7d87-b299-5099e34e0a03";
 const copyId = "0198ba45-4b40-7d87-b299-5099e34e0a04";
 const libraryId = "0198ba45-4b40-7d87-b299-5099e34e0a05";
+const readingTestAccountId =
+  "00000000-0000-0000-0000-0000000000c3" as typeof mockAccount.accountId;
+
+function authenticatedMe() {
+  return authenticatedMeHandler({ accountId: readingTestAccountId });
+}
 
 const attempt = {
   id: attemptId,

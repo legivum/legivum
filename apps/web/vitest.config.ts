@@ -37,6 +37,10 @@ export default defineConfig({
         extends: true,
         test: {
           name: "browser",
+          // Browser files share one MSW service-worker scope and one IndexedDB
+          // origin. File-level parallelism lets one file reset handlers or
+          // delete a partition while another file is using it.
+          fileParallelism: false,
           include: ["src/**/*.browser.test.{ts,tsx}"],
           setupFiles: ["./src/test/browserSetup.ts"],
           browser: {
