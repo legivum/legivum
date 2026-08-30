@@ -142,6 +142,7 @@ function queuedOperation(): ReadingProgressOutboxOperation {
     nextAttemptAt: now,
     observedAt: "2026-08-30T11:59:00.000Z",
     operationId: "018f1e3a-7a00-7000-8000-000000000001",
+    readingId: "reading-1",
     readingAttemptId: "attempt-1",
     state: "Pending",
     unit: "Page",

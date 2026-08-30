@@ -19,6 +19,7 @@ import {
   type ReadingProgressFailure,
   type ReadingProgressOutboxIntent,
   type ReadingProgressOutboxOperation,
+  type ReplaceTerminalReadingProgressOutcome,
 } from "./localDataStore";
 
 const LOCAL_SCHEMA_VERSION = 2;
@@ -428,6 +429,94 @@ class DexieLocalDataStore implements LocalDataStore {
     );
   }
 
+  async retryReadingProgress(
+    operationId: string,
+    now: number,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    validateLocalTimestamp(now, "retry time");
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation === undefined) return false;
+        const retryable =
+          operation.state === "Retryable" ||
+          (operation.state === "InterventionRequired" &&
+            operation.failureCode === "retry_exhausted");
+        if (!retryable || operation.leaseOwner !== null) return false;
+        await this.database.readingProgressOutbox.put({
+          ...operation,
+          attemptCount: 0,
+          failureCode: null,
+          leaseExpiresAt: 0,
+          nextAttemptAt: now,
+          state: "Pending",
+        });
+        return true;
+      },
+    );
+  }
+
+  async removeTerminalReadingProgress(operationId: string): Promise<boolean> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation === undefined) return false;
+        if (
+          operation.leaseOwner !== null ||
+          operation.state === "Pending" ||
+          operation.state === "Retryable"
+        ) {
+          return false;
+        }
+        await this.database.readingProgressOutbox.delete(operationId);
+        return true;
+      },
+    );
+  }
+
+  async replaceTerminalReadingProgress(
+    operationId: string,
+    replacement: ReadingProgressOutboxIntent,
+  ): Promise<ReplaceTerminalReadingProgressOutcome> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    const sanitizedReplacement = sanitizeReadingProgressIntent(replacement);
+    if (operationId === sanitizedReplacement.operationId) {
+      throw new Error("A recovered reading progress operation needs a new ID.");
+    }
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation === undefined) return { kind: "unavailable" };
+        if (
+          operation.readingAttemptId !==
+            sanitizedReplacement.readingAttemptId ||
+          operation.leaseOwner !== null ||
+          operation.state === "Pending" ||
+          operation.state === "Retryable"
+        ) {
+          return { kind: "unavailable" };
+        }
+        await this.database.readingProgressOutbox.delete(operationId);
+        await this.database.readingProgressOutbox.add(sanitizedReplacement);
+        return { kind: "replaced", operation: sanitizedReplacement };
+      },
+    );
+  }
+
   async clear(): Promise<void> {
     this.ensureOpen();
     await this.database.transaction(
@@ -533,6 +622,7 @@ function sanitizeReadingProgressIntent(
   intent: ReadingProgressOutboxIntent,
 ): ReadingProgressOutboxOperation {
   validateOperationId(intent.operationId);
+  validateKey(intent.readingId, "reading ID");
   validateKey(intent.readingAttemptId, "reading attempt ID");
   const expectedRevision = normalizeRevision(intent.expectedRevision);
   if (!Number.isSafeInteger(intent.createdAt) || intent.createdAt < 0) {
@@ -555,6 +645,7 @@ function sanitizeReadingProgressIntent(
     nextAttemptAt: intent.createdAt,
     observedAt: intent.observedAt,
     operationId: intent.operationId,
+    readingId: intent.readingId,
     readingAttemptId: intent.readingAttemptId,
     state: "Pending",
     unit: intent.unit,
@@ -629,6 +720,12 @@ function validateClaimOptions(options: ClaimReadingProgressOptions): void {
     options.limit > LOCAL_READING_PROGRESS_DRAIN_LIMIT
   ) {
     throw new Error("Invalid reading progress claim limit.");
+  }
+}
+
+function validateLocalTimestamp(value: number, name: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`Invalid reading progress ${name}.`);
   }
 }
 

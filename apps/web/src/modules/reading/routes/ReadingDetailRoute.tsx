@@ -190,8 +190,8 @@ function AuthenticatedReadingDetail({
             )}
             <div className="mt-5 border-t border-line pt-5">
               <ReadingProgressForm
-                client={client}
                 attempt={currentAttempt}
+                readingId={reading.id}
                 valueLabel={t("reading.progress.value")}
                 submitLabel={t("reading.progress.save")}
                 onChanged={load}

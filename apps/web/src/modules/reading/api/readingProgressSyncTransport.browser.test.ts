@@ -16,6 +16,7 @@ const operation = {
   nextAttemptAt: Date.parse("2026-08-30T12:00:00.000Z"),
   observedAt: "2026-08-30T11:59:00.000Z",
   operationId: "018f1e3a-7a00-7000-8000-000000000001",
+  readingId: "0198ba45-4b40-7d87-b299-5099e34e0a01",
   readingAttemptId: "0198ba45-4b40-7d87-b299-5099e34e0a02",
   state: "Pending",
   unit: "Page",

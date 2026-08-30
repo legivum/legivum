@@ -235,8 +235,8 @@ export function ReadingSessionTimer({
               <div className="mt-4">
                 <ReadingProgressForm
                   key={progressSession.id}
-                  client={client}
                   attempt={currentAttempt}
+                  readingId={readingId}
                   initialValue={currentAttempt.latestProgress?.value}
                   occurredAt={progressSession.endedAt}
                   valueLabel={t("reading.session.endingPosition")}

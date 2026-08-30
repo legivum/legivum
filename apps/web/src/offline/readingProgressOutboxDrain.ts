@@ -46,6 +46,7 @@ export interface ReadingProgressDrainResult {
   readonly retryable: number;
   readonly terminal: number;
   readonly staleLease: number;
+  readonly appliedReadingAttemptIds: readonly string[];
 }
 
 export async function drainReadingProgressOutbox({
@@ -70,6 +71,7 @@ export async function drainReadingProgressOutbox({
   let retryable = 0;
   let terminal = 0;
   let staleLease = 0;
+  const appliedReadingAttemptIds: string[] = [];
 
   while (processed < limit && signal?.aborted !== true) {
     const claimTime = now();
@@ -99,6 +101,7 @@ export async function drainReadingProgressOutbox({
         await store.completeReadingProgress(operation.operationId, workerId)
       ) {
         applied += 1;
+        appliedReadingAttemptIds.push(operation.readingAttemptId);
       } else {
         staleLease += 1;
       }
@@ -122,7 +125,14 @@ export async function drainReadingProgressOutbox({
     }
   }
 
-  return { applied, processed, retryable, staleLease, terminal };
+  return {
+    applied,
+    appliedReadingAttemptIds,
+    processed,
+    retryable,
+    staleLease,
+    terminal,
+  };
 }
 
 export function computeReadingProgressRetryDelay(

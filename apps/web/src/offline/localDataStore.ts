@@ -61,6 +61,7 @@ export type ReadingProgressUnit = "Page" | "Percent" | "Location" | "Seconds";
 
 export interface ReadingProgressOutboxIntent {
   readonly operationId: string;
+  readonly readingId: string;
   readonly readingAttemptId: string;
   readonly expectedRevision: number | string;
   readonly unit: ReadingProgressUnit;
@@ -109,6 +110,13 @@ export interface ReadingProgressFailure {
   readonly nextAttemptAt: number;
 }
 
+export type ReplaceTerminalReadingProgressOutcome =
+  | {
+      readonly kind: "replaced";
+      readonly operation: ReadingProgressOutboxOperation;
+    }
+  | { readonly kind: "unavailable" };
+
 export interface LocalDataStore {
   replaceLibraryPage(page: LibraryPageWrite): Promise<void>;
   readLibraryPage(
@@ -138,6 +146,12 @@ export interface LocalDataStore {
   listReadingProgressOutbox(
     readingAttemptId?: string,
   ): Promise<readonly ReadingProgressOutboxOperation[]>;
+  retryReadingProgress(operationId: string, now: number): Promise<boolean>;
+  removeTerminalReadingProgress(operationId: string): Promise<boolean>;
+  replaceTerminalReadingProgress(
+    operationId: string,
+    replacement: ReadingProgressOutboxIntent,
+  ): Promise<ReplaceTerminalReadingProgressOutcome>;
   clear(): Promise<void>;
   close(): void;
   deletePartition(): Promise<void>;

@@ -139,6 +139,65 @@ describe("reading progress outbox", () => {
     ]);
   });
 
+  it("retries recoverable failures and atomically replaces terminal operations", async () => {
+    const store = await openStore(createDatabaseName());
+    const first = progressIntent(1, "attempt-1");
+    await store.enqueueReadingProgress(first);
+    await store.claimDueReadingProgress({
+      leaseDurationMs: 30_000,
+      limit: 1,
+      now,
+      workerId: "worker-a",
+    });
+    await store.recordReadingProgressFailure(first.operationId, "worker-a", {
+      failureCode: "network",
+      nextAttemptAt: now + 5_000,
+      state: "Retryable",
+    });
+
+    await expect(
+      store.retryReadingProgress(first.operationId, now + 1_000),
+    ).resolves.toBe(true);
+    await expect(store.listReadingProgressOutbox()).resolves.toMatchObject([
+      {
+        attemptCount: 0,
+        failureCode: null,
+        nextAttemptAt: now + 1_000,
+        state: "Pending",
+      },
+    ]);
+
+    await store.claimDueReadingProgress({
+      leaseDurationMs: 30_000,
+      limit: 1,
+      now: now + 1_000,
+      workerId: "worker-b",
+    });
+    await store.recordReadingProgressFailure(first.operationId, "worker-b", {
+      failureCode: "legivum.sync.revision_conflict",
+      nextAttemptAt: now + 1_000,
+      state: "Conflict",
+    });
+    const replacement = {
+      ...progressIntent(2, "attempt-1"),
+      expectedRevision: "9",
+    };
+
+    await expect(
+      store.replaceTerminalReadingProgress(first.operationId, replacement),
+    ).resolves.toMatchObject({ kind: "replaced" });
+    await expect(store.listReadingProgressOutbox()).resolves.toMatchObject([
+      {
+        expectedRevision: "9",
+        operationId: replacement.operationId,
+        state: "Pending",
+      },
+    ]);
+    await expect(
+      store.removeTerminalReadingProgress(replacement.operationId),
+    ).resolves.toBe(false);
+  });
+
   it("clears cached projections without silently deleting pending personal data", async () => {
     const store = await openStore(createDatabaseName());
     const intent = progressIntent(1, "attempt-1");
@@ -228,6 +287,7 @@ function progressIntent(
     expectedRevision: "3",
     observedAt: "2026-08-30T10:00:00.000Z",
     operationId: `018f1e3a-7a00-7000-8000-${sequence.toString(16).padStart(12, "0")}`,
+    readingId: "reading-1",
     readingAttemptId,
     unit: "Page",
     value: 42 + sequence,
