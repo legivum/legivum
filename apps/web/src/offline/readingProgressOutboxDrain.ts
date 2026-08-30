@@ -93,6 +93,7 @@ export async function drainReadingProgressOutbox({
           : AbortSignal.any([signal, timeoutSignal]);
       outcome = await transport(operation, requestSignal);
     } catch {
+      if (signalIsAborted(signal)) break;
       outcome = { kind: "retryable", failureCode: "network" };
     }
 
@@ -133,6 +134,10 @@ export async function drainReadingProgressOutbox({
     staleLease,
     terminal,
   };
+}
+
+function signalIsAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
 export function computeReadingProgressRetryDelay(

@@ -218,6 +218,7 @@ function OutboxStatus({
     operation.state === "Retryable" ||
     (operation.state === "InterventionRequired" &&
       operation.failureCode === "retry_exhausted");
+  const canRecover = operation.state === "Conflict";
   const descriptionKey =
     operation.state === "Pending"
       ? draining
@@ -254,7 +255,7 @@ function OutboxStatus({
             >
               {t("reading.progress.sync.retry")}
             </button>
-          ) : (
+          ) : canRecover ? (
             <button
               type="button"
               disabled={pending}
@@ -263,7 +264,7 @@ function OutboxStatus({
             >
               {t("reading.progress.sync.recover")}
             </button>
-          )}
+          ) : null}
           {terminal ? (
             <button
               type="button"

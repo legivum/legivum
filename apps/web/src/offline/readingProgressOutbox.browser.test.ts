@@ -217,12 +217,37 @@ describe("reading progress outbox", () => {
     ]);
   });
 
-  it("fails loudly at 10,000 records and claims a bounded due page", async () => {
+  it("does not claim or expose a locally tampered operation", async () => {
+    const databaseName = createDatabaseName();
+    const store = await openStore(databaseName);
+    const intent = progressIntent(1, "attempt-1");
+    await store.enqueueReadingProgress(intent);
+
+    const database = new VersionTwoDatabase(databaseName);
+    await database.open();
+    await database.table("readingProgressOutbox").update(intent.operationId, {
+      value: "credential-canary-not-a-number",
+    });
+    database.close();
+
+    await expect(
+      store.claimDueReadingProgress({
+        leaseDurationMs: 30_000,
+        limit: 20,
+        now,
+        workerId: "bounded-worker",
+      }),
+    ).resolves.toEqual([]);
+    await expect(store.listReadingProgressOutbox()).resolves.toEqual([]);
+  });
+
+  it("fails loudly at 10,000 records and repeatedly claims without scanning terminal debt", async () => {
     const databaseName = createDatabaseName();
     const store = await openStore(databaseName);
     await seedVersionTwoOutbox(
       databaseName,
       LOCAL_READING_PROGRESS_OUTBOX_LIMIT - 1,
+      19,
     );
 
     const enqueueStartedAt = performance.now();
@@ -246,19 +271,24 @@ describe("reading progress outbox", () => {
     ).resolves.toEqual({ kind: "full" });
 
     const claimStartedAt = performance.now();
-    const claimed = await store.claimDueReadingProgress({
-      leaseDurationMs: 30_000,
-      limit: 20,
-      now,
-      workerId: "bounded-worker",
-    });
-    const claimDurationMs = performance.now() - claimStartedAt;
+    const claimed: ReadingProgressOutboxOperation[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      claimed.push(
+        ...(await store.claimDueReadingProgress({
+          leaseDurationMs: 30_000,
+          limit: 1,
+          now,
+          workerId: `bounded-worker-${index.toString()}`,
+        })),
+      );
+    }
+    const repeatedClaimDurationMs = performance.now() - claimStartedAt;
 
     expect(claimed).toHaveLength(20);
     expect(enqueueDurationMs).toBeLessThan(1_000);
-    expect(claimDurationMs).toBeLessThan(2_000);
+    expect(repeatedClaimDurationMs).toBeLessThan(2_000);
     console.info(
-      `M2-OUT-001 baseline: 10,000 records enqueue=${enqueueDurationMs.toFixed(1)}ms claim20=${claimDurationMs.toFixed(1)}ms`,
+      `M2-OUT-001 baseline: 10,000 records (9,980 terminal) enqueue=${enqueueDurationMs.toFixed(1)}ms repeatedClaim20=${repeatedClaimDurationMs.toFixed(1)}ms`,
     );
   });
 });
@@ -352,7 +382,7 @@ class VersionTwoDatabase extends Dexie {
       books: "id",
       bookPages: "key",
       readingProgressOutbox:
-        "operationId,&readingAttemptId,nextAttemptAt,leaseExpiresAt,state",
+        "operationId,&readingAttemptId,[state+nextAttemptAt],leaseExpiresAt",
     });
   }
 }
@@ -387,6 +417,7 @@ async function seedVersionOne(databaseName: string): Promise<void> {
 async function seedVersionTwoOutbox(
   databaseName: string,
   count: number,
+  pendingCount = count,
 ): Promise<void> {
   const database = new VersionTwoDatabase(databaseName);
   await database.open();
@@ -395,15 +426,16 @@ async function seedVersionTwoOutbox(
       index + 1,
       `seed-attempt-${index.toString()}`,
     );
+    const pending = index >= count - pendingCount;
     return {
       ...intent,
       attemptCount: 0,
       expectedRevision: String(intent.expectedRevision),
-      failureCode: null,
+      failureCode: pending ? null : "legivum.sync.revision_conflict",
       leaseExpiresAt: 0,
       leaseOwner: null,
       nextAttemptAt: now,
-      state: "Pending" as const,
+      state: pending ? ("Pending" as const) : ("Conflict" as const),
     };
   });
   await database.readingProgressOutbox.bulkAdd(operations);

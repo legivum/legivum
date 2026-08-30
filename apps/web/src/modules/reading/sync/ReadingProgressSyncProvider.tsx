@@ -8,7 +8,10 @@ import {
 } from "react";
 
 import { useLocalDataStore } from "../../../offline";
-import type { ReadingProgressOutboxOperation } from "../../../offline/localDataStore";
+import {
+  LOCAL_READING_PROGRESS_DRAIN_LIMIT,
+  type ReadingProgressOutboxOperation,
+} from "../../../offline/localDataStore";
 import { drainReadingProgressOutbox } from "../../../offline/readingProgressOutboxDrain";
 import { createUuidV7 } from "../../../offline/uuidV7";
 import { useAuth } from "../../identity-access";
@@ -91,7 +94,8 @@ export function ReadingProgressSyncProvider({
         });
       }
       if (result.processed > 0) announceChange();
-      continueImmediately = result.processed === 20;
+      continueImmediately =
+        result.processed === LOCAL_READING_PROGRESS_DRAIN_LIMIT;
     } finally {
       if (activeRequest.current === controller) activeRequest.current = null;
       drainingRef.current = false;

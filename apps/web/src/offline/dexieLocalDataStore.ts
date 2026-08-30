@@ -27,6 +27,19 @@ const FIRST_PAGE_KEY = "first";
 const MAX_KEY_LENGTH = 2_048;
 const MAX_FAILURE_CODE_LENGTH = 128;
 const MAX_WORKER_ID_LENGTH = 128;
+const readingProgressUnits = new Set<string>([
+  "Page",
+  "Percent",
+  "Location",
+  "Seconds",
+]);
+const readingProgressStates = new Set<string>([
+  "Pending",
+  "Retryable",
+  "Conflict",
+  "Rejected",
+  "InterventionRequired",
+]);
 const canonicalAccountId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -84,7 +97,7 @@ class OfflineDatabase extends Dexie {
         books: "id",
         bookPages: "key",
         readingProgressOutbox:
-          "operationId,&readingAttemptId,nextAttemptAt,leaseExpiresAt,state",
+          "operationId,&readingAttemptId,[state+nextAttemptAt],leaseExpiresAt",
       })
       .upgrade(async (transaction) => {
         await transaction
@@ -334,20 +347,31 @@ class DexieLocalDataStore implements LocalDataStore {
       "rw",
       this.database.readingProgressOutbox,
       async () => {
-        const due = await this.database.readingProgressOutbox
-          .where("nextAttemptAt")
-          .belowOrEqual(options.now)
-          .sortBy("nextAttemptAt");
+        const dueByState = await Promise.all(
+          (["Pending", "Retryable"] as const).map((state) =>
+            this.database.readingProgressOutbox
+              .where("[state+nextAttemptAt]")
+              .between([state, 0], [state, options.now], true, true)
+              .filter(
+                (operation) =>
+                  isValidStoredReadingProgressOperation(operation) &&
+                  operation.leaseExpiresAt <= options.now,
+              )
+              .limit(options.limit)
+              .toArray(),
+          ),
+        );
+        const due = dueByState
+          .flat()
+          .sort(
+            (left, right) =>
+              left.nextAttemptAt - right.nextAttemptAt ||
+              left.createdAt - right.createdAt ||
+              left.operationId.localeCompare(right.operationId),
+          )
+          .slice(0, options.limit);
         const claimed: ReadingProgressOutboxOperation[] = [];
         for (const operation of due) {
-          if (claimed.length >= options.limit) break;
-          if (
-            (operation.state !== "Pending" &&
-              operation.state !== "Retryable") ||
-            operation.leaseExpiresAt > options.now
-          ) {
-            continue;
-          }
           const claimedOperation: ReadingProgressOutboxOperation = {
             ...operation,
             leaseOwner: options.workerId,
@@ -415,6 +439,9 @@ class DexieLocalDataStore implements LocalDataStore {
     readingAttemptId?: string,
   ): Promise<readonly ReadingProgressOutboxOperation[]> {
     this.ensureOpen();
+    if (readingAttemptId !== undefined) {
+      validateKey(readingAttemptId, "reading attempt ID");
+    }
     const operations =
       readingAttemptId === undefined
         ? await this.database.readingProgressOutbox.toArray()
@@ -422,11 +449,13 @@ class DexieLocalDataStore implements LocalDataStore {
             .where("readingAttemptId")
             .equals(readingAttemptId)
             .toArray();
-    return operations.sort(
-      (left, right) =>
-        left.createdAt - right.createdAt ||
-        left.operationId.localeCompare(right.operationId),
-    );
+    return operations
+      .filter(isValidStoredReadingProgressOperation)
+      .sort(
+        (left, right) =>
+          left.createdAt - right.createdAt ||
+          left.operationId.localeCompare(right.operationId),
+      );
   }
 
   async retryReadingProgress(
@@ -610,6 +639,7 @@ function validateCursor(cursor: string | null): void {
 
 function validateKey(value: string, name: string): void {
   if (
+    typeof value !== "string" ||
     value.length === 0 ||
     value.length > MAX_KEY_LENGTH ||
     /[\0\r\n]/u.test(value)
@@ -630,7 +660,8 @@ function sanitizeReadingProgressIntent(
   }
   if (
     intent.observedAt !== null &&
-    !Number.isFinite(Date.parse(intent.observedAt))
+    (typeof intent.observedAt !== "string" ||
+      !Number.isFinite(Date.parse(intent.observedAt)))
   ) {
     throw new Error("Invalid reading progress observation time.");
   }
@@ -654,6 +685,9 @@ function sanitizeReadingProgressIntent(
 }
 
 function normalizeRevision(value: number | string): string {
+  if (typeof value !== "number" && typeof value !== "string") {
+    throw new Error("Invalid reading progress revision.");
+  }
   const canonical = typeof value === "number" ? value.toString() : value;
   if (!/^(0|[1-9][0-9]*)$/u.test(canonical)) {
     throw new Error("Invalid reading progress revision.");
@@ -668,6 +702,9 @@ function validateProgressValue(
   unit: ReadingProgressOutboxIntent["unit"],
   value: number,
 ): void {
+  if (!readingProgressUnits.has(unit)) {
+    throw new Error("Invalid reading progress unit.");
+  }
   if (!Number.isFinite(value) || value < 0) {
     throw new Error("Invalid reading progress value.");
   }
@@ -684,6 +721,7 @@ function validateProgressValue(
 
 function validateOperationId(value: string): void {
   if (
+    typeof value !== "string" ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
       value,
     )
@@ -694,11 +732,51 @@ function validateOperationId(value: string): void {
 
 function validateWorkerId(value: string): void {
   if (
+    typeof value !== "string" ||
     value.length === 0 ||
     value.length > MAX_WORKER_ID_LENGTH ||
     /[\0\r\n]/u.test(value)
   ) {
     throw new Error("Invalid reading progress worker ID.");
+  }
+}
+
+function isValidStoredReadingProgressOperation(
+  operation: ReadingProgressOutboxOperation,
+): boolean {
+  try {
+    const sanitized = sanitizeReadingProgressIntent(operation);
+    if (
+      operation.expectedRevision !== sanitized.expectedRevision ||
+      !Number.isSafeInteger(operation.attemptCount) ||
+      operation.attemptCount < 0 ||
+      !Number.isSafeInteger(operation.nextAttemptAt) ||
+      operation.nextAttemptAt < 0 ||
+      !Number.isSafeInteger(operation.leaseExpiresAt) ||
+      operation.leaseExpiresAt < 0 ||
+      (operation.leaseOwner !== null &&
+        !workerIdIsValid(operation.leaseOwner)) ||
+      (operation.failureCode !== null &&
+        (typeof operation.failureCode !== "string" ||
+          operation.failureCode.length === 0 ||
+          operation.failureCode.length > MAX_FAILURE_CODE_LENGTH ||
+          /[\0\r\n]/u.test(operation.failureCode))) ||
+      !readingProgressStates.has(operation.state)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function workerIdIsValid(value: string): boolean {
+  try {
+    validateWorkerId(value);
+    return true;
+  } catch {
+    return false;
   }
 }
 

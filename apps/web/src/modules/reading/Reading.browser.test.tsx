@@ -443,6 +443,7 @@ describe("reading", () => {
     const endedAt = new Date().toISOString();
     let progressBody: unknown;
     let listCalls = 0;
+    let readingDetailCalls = 0;
     const sessionDetail = {
       ...detail,
       attempts: [
@@ -461,9 +462,10 @@ describe("reading", () => {
     };
     apiWorker.use(
       authenticatedMe(),
-      http.get("/api/v1/readings/:readingId", () =>
-        HttpResponse.json(sessionDetail),
-      ),
+      http.get("/api/v1/readings/:readingId", () => {
+        readingDetailCalls += 1;
+        return HttpResponse.json(sessionDetail);
+      }),
       http.get("/api/v1/reading-sessions", () => {
         listCalls += 1;
         return HttpResponse.json(
@@ -572,6 +574,9 @@ describe("reading", () => {
         unit: "Page",
         value: 42,
       });
+    });
+    await waitFor(() => {
+      expect(readingDetailCalls).toBeGreaterThan(1);
     });
   });
 

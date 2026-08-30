@@ -103,6 +103,27 @@ describe("reading progress outbox drain", () => {
     );
   });
 
+  it("leaves the lease untouched when the caller aborts an in-flight send", async () => {
+    const operation = queuedOperation();
+    const store = outboxStore([operation]);
+    const controller = new AbortController();
+
+    const result = await drainReadingProgressOutbox({
+      now: () => now,
+      signal: controller.signal,
+      store,
+      transport: () => {
+        controller.abort();
+        return Promise.reject(new DOMException("Aborted", "AbortError"));
+      },
+      workerId: "worker-a",
+    });
+
+    expect(result).toMatchObject({ processed: 1, retryable: 0, terminal: 0 });
+    expect(store.completeReadingProgress).not.toHaveBeenCalled();
+    expect(store.recordReadingProgressFailure).not.toHaveBeenCalled();
+  });
+
   it.each([
     [400, "legivum.sync.csrf_invalid", "rejected"],
     [400, "legivum.sync.invalid_request", "intervention"],
