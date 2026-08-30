@@ -242,11 +242,11 @@ test("start a reading, record progress, and keep the attempt in personal history
   ).toBeVisible();
 
   await context.setOffline(false);
-  await page.reload();
   await expect
     .poll(() => mutationCsrf, { timeout: 15_000 })
     .toBe("csrf-token-value");
   await expect.poll(() => latestProgress?.value).toBe(42);
+  await page.reload();
   await expect(
     currentProgressCard.getByText(
       "Saved on this device. Waiting for a connection.",
