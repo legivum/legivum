@@ -243,8 +243,18 @@ test("start a reading, record progress, and keep the attempt in personal history
 
   await context.setOffline(false);
   await page.reload();
-  await expect(page.getByText("Page 42").first()).toBeVisible();
-  expect(mutationCsrf).toBe("csrf-token-value");
+  await expect
+    .poll(() => mutationCsrf, { timeout: 15_000 })
+    .toBe("csrf-token-value");
+  await expect.poll(() => latestProgress?.value).toBe(42);
+  await expect(
+    currentProgressCard.getByText(
+      "Saved on this device. Waiting for a connection.",
+    ),
+  ).not.toBeVisible();
+  await expect(
+    currentProgressCard.getByText("Page 42", { exact: true }).first(),
+  ).toBeVisible();
 
   await page.getByText("Finish or abandon reading").click();
   await page.getByRole("button", { name: "Complete" }).click();
