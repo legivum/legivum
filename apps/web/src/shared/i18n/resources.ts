@@ -540,6 +540,29 @@ export const resources = {
           invalid: "Enter a valid progress value.",
           eyebrow: "Current position",
           current: "Current progress",
+          sync: {
+            queued: "Saved on this device and queued for sync.",
+            alreadyPending:
+              "This reading already has an update waiting for sync.",
+            full: "The offline queue is full. Resolve an existing item first.",
+            unavailable:
+              "Offline-safe saving is unavailable in this browser right now.",
+            pending: "Saved on this device. Waiting for a connection.",
+            syncing: "Syncing this progress…",
+            retryable: "Sync failed temporarily. It will retry automatically.",
+            conflict:
+              "This reading changed elsewhere. Your progress is still safe here.",
+            rejected:
+              "The server could not accept this progress. Your value is still safe here.",
+            intervention:
+              "This progress needs your attention before it can sync.",
+            retry: "Retry now",
+            recover: "Refresh and try as a new update",
+            remove: "Remove saved update",
+            requeued: "The progress was queued again.",
+            removed: "The saved update was removed and restored to the form.",
+            actionError: "The saved update could not be changed. Try again.",
+          },
         },
         actions: {
           pause: "Pause",
@@ -1170,6 +1193,30 @@ export const resources = {
           invalid: "Geçerli bir ilerleme değeri gir.",
           eyebrow: "Güncel konum",
           current: "Güncel ilerleme",
+          sync: {
+            queued: "Bu cihaza kaydedildi ve eşitleme sırasına alındı.",
+            alreadyPending:
+              "Bu okuma için zaten eşitlenmeyi bekleyen bir güncelleme var.",
+            full: "Çevrimdışı kuyruk dolu. Önce mevcut bir kaydı çöz.",
+            unavailable:
+              "Güvenli çevrimdışı kayıt şu anda bu tarayıcıda kullanılamıyor.",
+            pending: "Bu cihaza kaydedildi. Bağlantı bekleniyor.",
+            syncing: "Bu ilerleme eşitleniyor…",
+            retryable:
+              "Eşitleme geçici olarak başarısız oldu. Otomatik olarak yeniden denenecek.",
+            conflict:
+              "Bu okuma başka bir yerde değişti. İlerleme değerin burada güvende.",
+            rejected:
+              "Sunucu bu ilerlemeyi kabul edemedi. Değerin burada güvende.",
+            intervention:
+              "Bu ilerlemenin eşitlenmesi için ilgilenmen gerekiyor.",
+            retry: "Şimdi yeniden dene",
+            recover: "Yenile ve yeni güncelleme olarak dene",
+            remove: "Kayıtlı güncellemeyi kaldır",
+            requeued: "İlerleme yeniden sıraya alındı.",
+            removed: "Kayıt kaldırıldı ve değer forma geri getirildi.",
+            actionError: "Kayıtlı güncelleme değiştirilemedi. Tekrar dene.",
+          },
         },
         actions: {
           pause: "Duraklat",

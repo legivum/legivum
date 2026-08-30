@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { HttpResponse, http } from "msw";
 
 import { appRoutes } from "../../app/router";
+import { deriveLocalPartitionName } from "../../offline/dexieLocalDataStore";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import {
@@ -52,31 +53,34 @@ async function renderApplication(
 }
 
 async function deleteLocalPartitions(): Promise<void> {
-  const databases = await indexedDB.databases();
+  const databaseNames = await Promise.all(
+    [mockAccount.accountId, "00000000-0000-0000-0000-0000000000b2"].map(
+      (accountId) =>
+        deriveLocalPartitionName({
+          accountId,
+          instanceOrigin: window.location.origin,
+        }),
+    ),
+  );
   await Promise.all(
-    databases
-      .map((database) => database.name)
-      .filter(
-        (name): name is string => name?.startsWith("legivum-offline-") === true,
-      )
-      .map(
-        (name) =>
-          new Promise<void>((resolve, reject) => {
-            const request = indexedDB.deleteDatabase(name);
-            request.onsuccess = () => {
-              resolve();
-            };
-            request.onerror = () => {
-              reject(
-                request.error ??
-                  new Error(`Could not delete local database: ${name}`),
-              );
-            };
-            request.onblocked = () => {
-              reject(new Error(`Local database deletion was blocked: ${name}`));
-            };
-          }),
-      ),
+    databaseNames.map(
+      (name) =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.deleteDatabase(name);
+          request.onsuccess = () => {
+            resolve();
+          };
+          request.onerror = () => {
+            reject(
+              request.error ??
+                new Error(`Could not delete local database: ${name}`),
+            );
+          };
+          request.onblocked = () => {
+            reject(new Error(`Local database deletion was blocked: ${name}`));
+          };
+        }),
+    ),
   );
 }
 

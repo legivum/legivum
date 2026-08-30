@@ -9,6 +9,7 @@ const copyId = "0198ba45-4b40-7d87-b299-5099e34e0a04";
 test("start a reading, record progress, and keep the attempt in personal history", async ({
   page,
   books,
+  context,
 }) => {
   books.itemsByLibrary[libraryId] = [
     {
@@ -119,18 +120,7 @@ test("start a reading, record progress, and keep the attempt in personal history
   await page.route("**/api/v1/reading-attempts/**", async (route) => {
     const request = route.request();
     mutationCsrf = request.headers()["x-csrf-token"];
-    if (request.url().endsWith("/progress")) {
-      const body = request.postDataJSON() as { unit: "Page"; value: number };
-      revision += 1;
-      latestProgress = {
-        id: "0198ba45-4b40-7d87-b299-5099e34e0a07",
-        ordinal: 1,
-        unit: body.unit,
-        value: body.value,
-        occurredAt: "2026-08-17T12:30:00Z",
-        recordedAt: "2026-08-17T12:30:00Z",
-      };
-    } else if (request.url().endsWith("/reopen")) {
+    if (request.url().endsWith("/reopen")) {
       status = "Paused";
       revision += 1;
     } else {
@@ -144,6 +134,34 @@ test("start a reading, record progress, and keep the attempt in personal history
       body: JSON.stringify(attempt()),
     });
   });
+  await page.route(
+    "**/api/v1/sync/operations/*/reading-progress",
+    async (route) => {
+      const request = route.request();
+      mutationCsrf = request.headers()["x-csrf-token"];
+      const body = request.postDataJSON() as {
+        unit: "Page";
+        value: number;
+      };
+      revision += 1;
+      latestProgress = {
+        id: "0198ba45-4b40-7d87-b299-5099e34e0a07",
+        ordinal: 1,
+        unit: body.unit,
+        value: body.value,
+        occurredAt: "2026-08-17T12:30:00Z",
+        recordedAt: "2026-08-17T12:30:00Z",
+      };
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          outcome: "Applied",
+          resultingRevision: revision,
+        }),
+      });
+    },
+  );
   await page.route("**/api/v1/reading-sessions**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -211,10 +229,32 @@ test("start a reading, record progress, and keep the attempt in personal history
   await expect(page.getByText("Session E2E note")).toBeVisible();
   expect(sessionCsrf).toBe("csrf-token-value");
 
+  await context.setOffline(true);
   await page.getByLabel("Progress").fill("42");
   await page.getByRole("button", { name: "Save progress" }).click();
-  await expect(page.getByText("Page 42").first()).toBeVisible();
-  expect(mutationCsrf).toBe("csrf-token-value");
+  const currentProgressCard = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "Current progress" }),
+  });
+  await expect(
+    currentProgressCard.getByText(
+      "Saved on this device. Waiting for a connection.",
+    ),
+  ).toBeVisible();
+
+  await context.setOffline(false);
+  await expect
+    .poll(() => mutationCsrf, { timeout: 15_000 })
+    .toBe("csrf-token-value");
+  await expect.poll(() => latestProgress?.value).toBe(42);
+  await page.reload();
+  await expect(
+    currentProgressCard.getByText(
+      "Saved on this device. Waiting for a connection.",
+    ),
+  ).not.toBeVisible();
+  await expect(
+    currentProgressCard.getByText("Page 42", { exact: true }).first(),
+  ).toBeVisible();
 
   await page.getByText("Finish or abandon reading").click();
   await page.getByRole("button", { name: "Complete" }).click();

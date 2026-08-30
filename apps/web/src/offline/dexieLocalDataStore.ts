@@ -4,7 +4,11 @@ import {
   LOCAL_BOOK_PAGE_LIMIT,
   LOCAL_LIBRARY_PAGE_LIMIT,
   LOCAL_PAGE_LIMIT,
+  LOCAL_READING_PROGRESS_DRAIN_LIMIT,
+  LOCAL_READING_PROGRESS_OUTBOX_LIMIT,
   type BookPageWrite,
+  type ClaimReadingProgressOptions,
+  type EnqueueReadingProgressOutcome,
   type LibraryPageWrite,
   type LocalDataScope,
   type LocalDataStore,
@@ -12,11 +16,30 @@ import {
   type OfflineCopyState,
   type OfflineLibraryProjection,
   type OfflinePage,
+  type ReadingProgressFailure,
+  type ReadingProgressOutboxIntent,
+  type ReadingProgressOutboxOperation,
+  type ReplaceTerminalReadingProgressOutcome,
 } from "./localDataStore";
 
-const LOCAL_SCHEMA_VERSION = 1;
+const LOCAL_SCHEMA_VERSION = 2;
 const FIRST_PAGE_KEY = "first";
 const MAX_KEY_LENGTH = 2_048;
+const MAX_FAILURE_CODE_LENGTH = 128;
+const MAX_WORKER_ID_LENGTH = 128;
+const readingProgressUnits = new Set<string>([
+  "Page",
+  "Percent",
+  "Location",
+  "Seconds",
+]);
+const readingProgressStates = new Set<string>([
+  "Pending",
+  "Retryable",
+  "Conflict",
+  "Rejected",
+  "InterventionRequired",
+]);
 const canonicalAccountId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -52,16 +75,35 @@ class OfflineDatabase extends Dexie {
   readonly libraryPages!: Table<StoredLibraryPage, string>;
   readonly books!: Table<StoredBook, string>;
   readonly bookPages!: Table<StoredBookPage, string>;
+  readonly readingProgressOutbox!: Table<
+    ReadingProgressOutboxOperation,
+    string
+  >;
 
   constructor(name: string) {
     super(name);
-    this.version(LOCAL_SCHEMA_VERSION).stores({
+    this.version(1).stores({
       metadata: "key",
       libraries: "id",
       libraryPages: "key",
       books: "id",
       bookPages: "key",
     });
+    this.version(LOCAL_SCHEMA_VERSION)
+      .stores({
+        metadata: "key",
+        libraries: "id",
+        libraryPages: "key",
+        books: "id",
+        bookPages: "key",
+        readingProgressOutbox:
+          "operationId,&readingAttemptId,[state+nextAttemptAt],leaseExpiresAt",
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table<ScopeMetadata, string>("metadata")
+          .update("scope", { schemaVersion: LOCAL_SCHEMA_VERSION });
+      });
   }
 }
 
@@ -268,6 +310,251 @@ class DexieLocalDataStore implements LocalDataStore {
     );
   }
 
+  async enqueueReadingProgress(
+    intent: ReadingProgressOutboxIntent,
+  ): Promise<EnqueueReadingProgressOutcome> {
+    this.ensureOpen();
+    const operation = sanitizeReadingProgressIntent(intent);
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const existing = await this.database.readingProgressOutbox
+          .where("readingAttemptId")
+          .equals(operation.readingAttemptId)
+          .first();
+        if (
+          existing !== undefined &&
+          isValidStoredReadingProgressOperation(existing)
+        ) {
+          return { kind: "already-unresolved", operation: existing };
+        }
+        if (existing !== undefined) {
+          await this.database.readingProgressOutbox
+            .where("readingAttemptId")
+            .equals(operation.readingAttemptId)
+            .delete();
+        }
+        if (
+          (await this.database.readingProgressOutbox.count()) >=
+          LOCAL_READING_PROGRESS_OUTBOX_LIMIT
+        ) {
+          return { kind: "full" };
+        }
+        await this.database.readingProgressOutbox.add(operation);
+        return { kind: "enqueued", operation };
+      },
+    );
+  }
+
+  async claimDueReadingProgress(
+    options: ClaimReadingProgressOptions,
+  ): Promise<readonly ReadingProgressOutboxOperation[]> {
+    this.ensureOpen();
+    validateClaimOptions(options);
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const dueByState = await Promise.all(
+          (["Pending", "Retryable"] as const).map((state) =>
+            this.database.readingProgressOutbox
+              .where("[state+nextAttemptAt]")
+              .between([state, 0], [state, options.now], true, true)
+              .filter(
+                (operation) =>
+                  isValidStoredReadingProgressOperation(operation) &&
+                  operation.leaseExpiresAt <= options.now,
+              )
+              .limit(options.limit)
+              .toArray(),
+          ),
+        );
+        const due = dueByState
+          .flat()
+          .sort(
+            (left, right) =>
+              left.nextAttemptAt - right.nextAttemptAt ||
+              left.createdAt - right.createdAt ||
+              left.operationId.localeCompare(right.operationId),
+          )
+          .slice(0, options.limit);
+        const claimed: ReadingProgressOutboxOperation[] = [];
+        for (const operation of due) {
+          const claimedOperation: ReadingProgressOutboxOperation = {
+            ...operation,
+            leaseOwner: options.workerId,
+            leaseExpiresAt: options.now + options.leaseDurationMs,
+          };
+          await this.database.readingProgressOutbox.put(claimedOperation);
+          claimed.push(claimedOperation);
+        }
+        return claimed;
+      },
+    );
+  }
+
+  async completeReadingProgress(
+    operationId: string,
+    leaseOwner: string,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    validateWorkerId(leaseOwner);
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation?.leaseOwner !== leaseOwner) return false;
+        await this.database.readingProgressOutbox.delete(operationId);
+        return true;
+      },
+    );
+  }
+
+  async recordReadingProgressFailure(
+    operationId: string,
+    leaseOwner: string,
+    failure: ReadingProgressFailure,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    validateWorkerId(leaseOwner);
+    validateFailure(failure);
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation?.leaseOwner !== leaseOwner) return false;
+        await this.database.readingProgressOutbox.put({
+          ...operation,
+          attemptCount: operation.attemptCount + 1,
+          failureCode: failure.failureCode,
+          leaseExpiresAt: 0,
+          leaseOwner: null,
+          nextAttemptAt: failure.nextAttemptAt,
+          state: failure.state,
+        });
+        return true;
+      },
+    );
+  }
+
+  async listReadingProgressOutbox(
+    readingAttemptId?: string,
+  ): Promise<readonly ReadingProgressOutboxOperation[]> {
+    this.ensureOpen();
+    if (readingAttemptId !== undefined) {
+      validateKey(readingAttemptId, "reading attempt ID");
+    }
+    const operations =
+      readingAttemptId === undefined
+        ? await this.database.readingProgressOutbox.toArray()
+        : await this.database.readingProgressOutbox
+            .where("readingAttemptId")
+            .equals(readingAttemptId)
+            .toArray();
+    return operations
+      .filter(isValidStoredReadingProgressOperation)
+      .sort(
+        (left, right) =>
+          left.createdAt - right.createdAt ||
+          left.operationId.localeCompare(right.operationId),
+      );
+  }
+
+  async retryReadingProgress(
+    operationId: string,
+    now: number,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    validateLocalTimestamp(now, "retry time");
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation === undefined) return false;
+        const retryable =
+          operation.state === "Retryable" ||
+          (operation.state === "InterventionRequired" &&
+            operation.failureCode === "retry_exhausted");
+        if (!retryable || operation.leaseOwner !== null) return false;
+        await this.database.readingProgressOutbox.put({
+          ...operation,
+          attemptCount: 0,
+          failureCode: null,
+          leaseExpiresAt: 0,
+          nextAttemptAt: now,
+          state: "Pending",
+        });
+        return true;
+      },
+    );
+  }
+
+  async removeTerminalReadingProgress(operationId: string): Promise<boolean> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation === undefined) return false;
+        if (
+          operation.leaseOwner !== null ||
+          operation.state === "Pending" ||
+          operation.state === "Retryable"
+        ) {
+          return false;
+        }
+        await this.database.readingProgressOutbox.delete(operationId);
+        return true;
+      },
+    );
+  }
+
+  async replaceTerminalReadingProgress(
+    operationId: string,
+    replacement: ReadingProgressOutboxIntent,
+  ): Promise<ReplaceTerminalReadingProgressOutcome> {
+    this.ensureOpen();
+    validateOperationId(operationId);
+    const sanitizedReplacement = sanitizeReadingProgressIntent(replacement);
+    if (operationId === sanitizedReplacement.operationId) {
+      throw new Error("A recovered reading progress operation needs a new ID.");
+    }
+    return this.database.transaction(
+      "rw",
+      this.database.readingProgressOutbox,
+      async () => {
+        const operation =
+          await this.database.readingProgressOutbox.get(operationId);
+        if (operation === undefined) return { kind: "unavailable" };
+        if (
+          operation.readingAttemptId !==
+            sanitizedReplacement.readingAttemptId ||
+          operation.leaseOwner !== null ||
+          operation.state === "Pending" ||
+          operation.state === "Retryable"
+        ) {
+          return { kind: "unavailable" };
+        }
+        await this.database.readingProgressOutbox.delete(operationId);
+        await this.database.readingProgressOutbox.add(sanitizedReplacement);
+        return { kind: "replaced", operation: sanitizedReplacement };
+      },
+    );
+  }
+
   async clear(): Promise<void> {
     this.ensureOpen();
     await this.database.transaction(
@@ -361,11 +648,187 @@ function validateCursor(cursor: string | null): void {
 
 function validateKey(value: string, name: string): void {
   if (
+    typeof value !== "string" ||
     value.length === 0 ||
     value.length > MAX_KEY_LENGTH ||
     /[\0\r\n]/u.test(value)
   ) {
     throw new Error(`Invalid local ${name}.`);
+  }
+}
+
+function sanitizeReadingProgressIntent(
+  intent: ReadingProgressOutboxIntent,
+): ReadingProgressOutboxOperation {
+  validateOperationId(intent.operationId);
+  validateKey(intent.readingId, "reading ID");
+  validateKey(intent.readingAttemptId, "reading attempt ID");
+  const expectedRevision = normalizeRevision(intent.expectedRevision);
+  if (!Number.isSafeInteger(intent.createdAt) || intent.createdAt < 0) {
+    throw new Error("Invalid reading progress creation time.");
+  }
+  if (
+    intent.observedAt !== null &&
+    (typeof intent.observedAt !== "string" ||
+      !Number.isFinite(Date.parse(intent.observedAt)))
+  ) {
+    throw new Error("Invalid reading progress observation time.");
+  }
+  validateProgressValue(intent.unit, intent.value);
+  return {
+    attemptCount: 0,
+    createdAt: intent.createdAt,
+    expectedRevision,
+    failureCode: null,
+    leaseExpiresAt: 0,
+    leaseOwner: null,
+    nextAttemptAt: intent.createdAt,
+    observedAt: intent.observedAt,
+    operationId: intent.operationId,
+    readingId: intent.readingId,
+    readingAttemptId: intent.readingAttemptId,
+    state: "Pending",
+    unit: intent.unit,
+    value: intent.value,
+  };
+}
+
+function normalizeRevision(value: number | string): string {
+  if (typeof value !== "number" && typeof value !== "string") {
+    throw new Error("Invalid reading progress revision.");
+  }
+  const canonical = typeof value === "number" ? value.toString() : value;
+  if (!/^(0|[1-9][0-9]*)$/u.test(canonical)) {
+    throw new Error("Invalid reading progress revision.");
+  }
+  if (typeof value === "number" && !Number.isSafeInteger(value)) {
+    throw new Error("Invalid reading progress revision.");
+  }
+  return canonical;
+}
+
+function validateProgressValue(
+  unit: ReadingProgressOutboxIntent["unit"],
+  value: number,
+): void {
+  if (!readingProgressUnits.has(unit)) {
+    throw new Error("Invalid reading progress unit.");
+  }
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error("Invalid reading progress value.");
+  }
+  if (unit === "Percent") {
+    if (value > 100 || !Number.isInteger(value * 1_000)) {
+      throw new Error("Invalid reading progress value.");
+    }
+    return;
+  }
+  if (!Number.isInteger(value) || value > 100_000_000) {
+    throw new Error("Invalid reading progress value.");
+  }
+}
+
+function validateOperationId(value: string): void {
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
+      value,
+    )
+  ) {
+    throw new Error("Invalid reading progress operation ID.");
+  }
+}
+
+function validateWorkerId(value: string): void {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > MAX_WORKER_ID_LENGTH ||
+    /[\0\r\n]/u.test(value)
+  ) {
+    throw new Error("Invalid reading progress worker ID.");
+  }
+}
+
+function isValidStoredReadingProgressOperation(
+  operation: ReadingProgressOutboxOperation,
+): boolean {
+  try {
+    const sanitized = sanitizeReadingProgressIntent(operation);
+    if (
+      operation.expectedRevision !== sanitized.expectedRevision ||
+      !Number.isSafeInteger(operation.attemptCount) ||
+      operation.attemptCount < 0 ||
+      !Number.isSafeInteger(operation.nextAttemptAt) ||
+      operation.nextAttemptAt < 0 ||
+      !Number.isSafeInteger(operation.leaseExpiresAt) ||
+      operation.leaseExpiresAt < 0 ||
+      (operation.leaseOwner !== null &&
+        !workerIdIsValid(operation.leaseOwner)) ||
+      (operation.failureCode !== null &&
+        (typeof operation.failureCode !== "string" ||
+          operation.failureCode.length === 0 ||
+          operation.failureCode.length > MAX_FAILURE_CODE_LENGTH ||
+          /[\0\r\n]/u.test(operation.failureCode))) ||
+      !readingProgressStates.has(operation.state)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function workerIdIsValid(value: string): boolean {
+  try {
+    validateWorkerId(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validateClaimOptions(options: ClaimReadingProgressOptions): void {
+  validateWorkerId(options.workerId);
+  if (!Number.isSafeInteger(options.now) || options.now < 0) {
+    throw new Error("Invalid reading progress claim time.");
+  }
+  if (
+    !Number.isSafeInteger(options.leaseDurationMs) ||
+    options.leaseDurationMs < 1_000 ||
+    options.leaseDurationMs > 60_000
+  ) {
+    throw new Error("Invalid reading progress lease duration.");
+  }
+  if (
+    !Number.isInteger(options.limit) ||
+    options.limit < 1 ||
+    options.limit > LOCAL_READING_PROGRESS_DRAIN_LIMIT
+  ) {
+    throw new Error("Invalid reading progress claim limit.");
+  }
+}
+
+function validateLocalTimestamp(value: number, name: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`Invalid reading progress ${name}.`);
+  }
+}
+
+function validateFailure(failure: ReadingProgressFailure): void {
+  if (
+    failure.failureCode.length === 0 ||
+    failure.failureCode.length > MAX_FAILURE_CODE_LENGTH ||
+    /[\0\r\n]/u.test(failure.failureCode)
+  ) {
+    throw new Error("Invalid reading progress failure code.");
+  }
+  if (
+    !Number.isSafeInteger(failure.nextAttemptAt) ||
+    failure.nextAttemptAt < 0
+  ) {
+    throw new Error("Invalid reading progress retry time.");
   }
 }
 

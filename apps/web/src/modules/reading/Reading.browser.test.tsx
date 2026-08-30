@@ -5,22 +5,32 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { HttpResponse, http } from "msw";
 
 import { appRoutes } from "../../app/router";
+import { deriveLocalPartitionName } from "../../offline/dexieLocalDataStore";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
-import { authenticatedMe } from "../../test/mocks/identityHandlers";
+import {
+  authenticatedMe as authenticatedMeHandler,
+  type mockAccount,
+} from "../../test/mocks/identityHandlers";
 
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
 const attemptId = "0198ba45-4b40-7d87-b299-5099e34e0a02";
 const catalogEntryId = "0198ba45-4b40-7d87-b299-5099e34e0a03";
 const copyId = "0198ba45-4b40-7d87-b299-5099e34e0a04";
 const libraryId = "0198ba45-4b40-7d87-b299-5099e34e0a05";
+const readingTestAccountId =
+  "00000000-0000-0000-0000-0000000000c3" as typeof mockAccount.accountId;
+
+function authenticatedMe() {
+  return authenticatedMeHandler({ accountId: readingTestAccountId });
+}
 
 const attempt = {
   id: attemptId,
@@ -48,10 +58,30 @@ const detail = {
   isHistoryTruncated: false,
 };
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await deleteReadingPartition();
   window.localStorage.clear();
 });
+
+async function deleteReadingPartition(): Promise<void> {
+  const name = await deriveLocalPartitionName({
+    accountId: readingTestAccountId,
+    instanceOrigin: window.location.origin,
+  });
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => {
+      resolve();
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error("Could not delete reading test data."));
+    };
+    request.onblocked = () => {
+      reject(new Error("Reading test data deletion was blocked."));
+    };
+  });
+}
 
 async function renderApplication(initialEntry: string) {
   const i18n = await createAppI18n({ storage: window.localStorage });
@@ -124,6 +154,176 @@ describe("reading", () => {
     expect(
       screen.getByRole("link", { name: "Open reading history" }),
     ).toHaveAttribute("href", `/reading/${readingId}`);
+  });
+
+  it("keeps offline progress across reload and syncs it on reconnect", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    let synced = false;
+    const operationIds: string[] = [];
+    const syncedProgress = {
+      id: "0198ba45-4b40-7d87-b299-5099e34e0aff",
+      ordinal: 1,
+      unit: "Page" as const,
+      value: 55,
+      occurredAt: "2026-08-30T12:00:00Z",
+      recordedAt: "2026-08-30T12:00:01Z",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json(
+          synced
+            ? {
+                ...detail,
+                attempts: [
+                  {
+                    ...attempt,
+                    latestProgress: syncedProgress,
+                    progress: [syncedProgress],
+                    revision: 2,
+                  },
+                ],
+              }
+            : detail,
+        ),
+      ),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+      http.put(
+        "/api/v1/sync/operations/:operationId/reading-progress",
+        ({ params }) => {
+          operationIds.push(String(params.operationId));
+          synced = true;
+          return HttpResponse.json({
+            outcome: "Applied",
+            resultingRevision: 2,
+          });
+        },
+      ),
+    );
+
+    await renderApplication(`/reading/${readingId}`);
+    const progress = await screen.findByLabelText("Progress");
+    await userEvent.type(progress, "55");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save progress" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Saved on this device. Waiting for a connection.",
+      ),
+    ).toBeVisible();
+    cleanup();
+
+    await renderApplication(`/reading/${readingId}`);
+    expect(
+      await screen.findByText(
+        "Saved on this device. Waiting for a connection.",
+      ),
+    ).toBeVisible();
+
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() => {
+      expect(operationIds).toHaveLength(1);
+    });
+    expect(await screen.findAllByText("Page 55")).not.toHaveLength(0);
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Syncing this progress…"),
+      ).not.toBeInTheDocument();
+    });
+    expect(operationIds[0]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+    );
+  });
+
+  it("recovers a conflict with a fresh revision and operation ID", async () => {
+    let revision = 1;
+    let synced = false;
+    const operationIds: string[] = [];
+    const requestBodies: unknown[] = [];
+    const recoveredProgress = {
+      id: "0198ba45-4b40-7d87-b299-5099e34e0afe",
+      ordinal: 1,
+      unit: "Page" as const,
+      value: 60,
+      occurredAt: "2026-08-30T12:00:00Z",
+      recordedAt: "2026-08-30T12:00:01Z",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json({
+          ...detail,
+          attempts: [
+            {
+              ...attempt,
+              latestProgress: synced ? recoveredProgress : null,
+              progress: synced ? [recoveredProgress] : [],
+              revision,
+            },
+          ],
+        }),
+      ),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+      http.put(
+        "/api/v1/sync/operations/:operationId/reading-progress",
+        async ({ params, request }) => {
+          operationIds.push(String(params.operationId));
+          requestBodies.push(await request.json());
+          if (operationIds.length === 1) {
+            revision = 2;
+            return HttpResponse.json(
+              {
+                code: "legivum.sync.revision_conflict",
+                status: 409,
+                traceId: "trace-test",
+              },
+              { status: 409 },
+            );
+          }
+          revision = 3;
+          synced = true;
+          return HttpResponse.json({
+            outcome: "Applied",
+            resultingRevision: 3,
+          });
+        },
+      ),
+    );
+
+    await renderApplication(`/reading/${readingId}`);
+    await userEvent.type(await screen.findByLabelText("Progress"), "60");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save progress" }),
+    );
+    expect(
+      await screen.findByText(
+        "This reading changed elsewhere. Your progress is still safe here.",
+      ),
+    ).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Refresh and try as a new update",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(operationIds).toHaveLength(2);
+    });
+    expect(operationIds[1]).not.toBe(operationIds[0]);
+    expect(requestBodies).toMatchObject([
+      { expectedRevision: "1", value: 60 },
+      { expectedRevision: "2", value: 60 },
+    ]);
+    expect(await screen.findAllByText("Page 60")).not.toHaveLength(0);
   });
 
   it("starts from a library book and opens its personal reading history", async () => {
@@ -243,6 +443,7 @@ describe("reading", () => {
     const endedAt = new Date().toISOString();
     let progressBody: unknown;
     let listCalls = 0;
+    let readingDetailCalls = 0;
     const sessionDetail = {
       ...detail,
       attempts: [
@@ -261,9 +462,10 @@ describe("reading", () => {
     };
     apiWorker.use(
       authenticatedMe(),
-      http.get("/api/v1/readings/:readingId", () =>
-        HttpResponse.json(sessionDetail),
-      ),
+      http.get("/api/v1/readings/:readingId", () => {
+        readingDetailCalls += 1;
+        return HttpResponse.json(sessionDetail);
+      }),
       http.get("/api/v1/reading-sessions", () => {
         listCalls += 1;
         return HttpResponse.json(
@@ -322,11 +524,14 @@ describe("reading", () => {
           revision: 2,
         }),
       ),
-      http.post(
-        "/api/v1/reading-attempts/:attemptId/progress",
+      http.put(
+        "/api/v1/sync/operations/:operationId/reading-progress",
         async ({ request }) => {
           progressBody = await request.clone().json();
-          return HttpResponse.json({ ...attempt, revision: 2 });
+          return HttpResponse.json({
+            outcome: "Applied",
+            resultingRevision: 2,
+          });
         },
       ),
     );
@@ -361,11 +566,17 @@ describe("reading", () => {
     ).toBeVisible();
     expect(screen.getByText("00:00:10")).toBeVisible();
     expect(screen.getByText("Compared the opening argument")).toBeVisible();
-    expect(progressBody).toEqual({
-      expectedRevision: 1,
-      unit: "Page",
-      value: 42,
-      occurredAt: endedAt,
+    await waitFor(() => {
+      expect(progressBody).toEqual({
+        expectedRevision: "1",
+        observedAt: endedAt,
+        readingAttemptId: attemptId,
+        unit: "Page",
+        value: 42,
+      });
+    });
+    await waitFor(() => {
+      expect(readingDetailCalls).toBeGreaterThan(1);
     });
   });
 

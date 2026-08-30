@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M2-OUT-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-architecture",
+    "test-contract",
+    "test-e2e",
+    "test-deployment",
+    "test-security",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}
