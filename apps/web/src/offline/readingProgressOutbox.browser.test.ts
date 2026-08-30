@@ -33,6 +33,22 @@ describe("reading progress outbox", () => {
     await expect(store.listReadingProgressOutbox()).resolves.toEqual([]);
   });
 
+  it("patches the unreleased version-two preview index before claiming", async () => {
+    const databaseName = createDatabaseName();
+    await seedLegacyVersionTwo(databaseName);
+
+    const store = await openStore(databaseName);
+
+    await expect(
+      store.claimDueReadingProgress({
+        leaseDurationMs: 30_000,
+        limit: 1,
+        now,
+        workerId: "preview-upgrade-worker",
+      }),
+    ).resolves.toMatchObject([{ readingAttemptId: "preview-attempt" }]);
+  });
+
   it("enqueues an immutable sanitized intent and rejects a second unresolved intent for the same attempt", async () => {
     const store = await openStore(createDatabaseName());
     const intent = progressIntent(1, "attempt-1");
@@ -239,6 +255,17 @@ describe("reading progress outbox", () => {
       }),
     ).resolves.toEqual([]);
     await expect(store.listReadingProgressOutbox()).resolves.toEqual([]);
+
+    const replacement = progressIntent(2, "attempt-1");
+    await expect(
+      store.enqueueReadingProgress(replacement),
+    ).resolves.toMatchObject({
+      kind: "enqueued",
+      operation: { operationId: replacement.operationId },
+    });
+    await expect(store.listReadingProgressOutbox()).resolves.toMatchObject([
+      { operationId: replacement.operationId, value: replacement.value },
+    ]);
   });
 
   it("fails loudly at 10,000 records and repeatedly claims without scanning terminal debt", async () => {
@@ -387,6 +414,27 @@ class VersionTwoDatabase extends Dexie {
   }
 }
 
+class LegacyVersionTwoDatabase extends Dexie {
+  readonly metadata!: Table<VersionOneMetadata, string>;
+  readonly readingProgressOutbox!: Table<
+    ReadingProgressOutboxOperation,
+    string
+  >;
+
+  constructor(name: string) {
+    super(name);
+    this.version(2).stores({
+      metadata: "key",
+      libraries: "id",
+      libraryPages: "key",
+      books: "id",
+      bookPages: "key",
+      readingProgressOutbox:
+        "operationId,&readingAttemptId,nextAttemptAt,leaseExpiresAt,state",
+    });
+  }
+}
+
 async function seedVersionOne(databaseName: string): Promise<void> {
   const database = new VersionOneDatabase(databaseName);
   await database.open();
@@ -408,6 +456,36 @@ async function seedVersionOne(databaseName: string): Promise<void> {
         itemIds: ["library-1"],
         key: "first",
         nextCursor: null,
+      });
+    },
+  );
+  database.close();
+}
+
+async function seedLegacyVersionTwo(databaseName: string): Promise<void> {
+  const database = new LegacyVersionTwoDatabase(databaseName);
+  await database.open();
+  const intent = progressIntent(1, "preview-attempt");
+  await database.transaction(
+    "rw",
+    database.metadata,
+    database.readingProgressOutbox,
+    async () => {
+      await database.metadata.add({
+        accountId,
+        instanceOrigin,
+        key: "scope",
+        schemaVersion: 2,
+      });
+      await database.readingProgressOutbox.add({
+        ...intent,
+        attemptCount: 0,
+        expectedRevision: String(intent.expectedRevision),
+        failureCode: null,
+        leaseExpiresAt: 0,
+        leaseOwner: null,
+        nextAttemptAt: now,
+        state: "Pending",
       });
     },
   );

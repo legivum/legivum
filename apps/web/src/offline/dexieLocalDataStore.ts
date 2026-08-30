@@ -323,8 +323,17 @@ class DexieLocalDataStore implements LocalDataStore {
           .where("readingAttemptId")
           .equals(operation.readingAttemptId)
           .first();
-        if (existing !== undefined) {
+        if (
+          existing !== undefined &&
+          isValidStoredReadingProgressOperation(existing)
+        ) {
           return { kind: "already-unresolved", operation: existing };
+        }
+        if (existing !== undefined) {
+          await this.database.readingProgressOutbox
+            .where("readingAttemptId")
+            .equals(operation.readingAttemptId)
+            .delete();
         }
         if (
           (await this.database.readingProgressOutbox.count()) >=
