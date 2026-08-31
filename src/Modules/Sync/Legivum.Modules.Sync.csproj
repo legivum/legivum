@@ -8,6 +8,7 @@
     <PackageReference Include="Npgsql" />
     <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
+    <ProjectReference Include="../Libraries/Legivum.Modules.Libraries.csproj" />
     <ProjectReference Include="../Reading/Legivum.Modules.Reading.csproj" />
   </ItemGroup>
 </Project>

@@ -26,6 +26,7 @@ public static class ModuleRegistration
                 ILegivumModelConfiguration,
                 LibrariesModelConfiguration>());
         services.AddScoped<LibrarySyncMutationWriter>();
+        services.AddScoped<ILibraryPullProjectionReader, LibraryPullProjectionReader>();
         services.AddScoped<CreateLibraryService>();
         services.AddScoped<AddLibraryBookService>();
         services.AddScoped<PromoteLibraryCatalogEntryService>();

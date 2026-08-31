@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Sync.Features;
+using Legivum.Modules.Sync.Features.LibraryPull;
 using Legivum.Modules.Sync.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,6 +19,8 @@ public static class ModuleRegistration
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<SyncOperationReceiptPersistence>();
         services.AddScoped<ReadingProgressSyncService>();
+        services.AddScoped<LibraryPullCursorCodec>();
+        services.AddScoped<LibraryPullService>();
         return services;
     }
 
