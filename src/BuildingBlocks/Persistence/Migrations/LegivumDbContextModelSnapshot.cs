@@ -1105,6 +1105,25 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.AccountLibrarySyncState", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<long>("CurrentVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("current_version");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_account_library_sync_states");
+
+                    b.ToTable("account_library_sync_states", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_account_library_sync_states_current_version", "current_version >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1372,6 +1391,54 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryChangeJournalEntry", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTimeOffset?>("RemovedExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_expires_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("AccountId", "LibraryId")
+                        .HasName("pk_library_change_journal");
+
+                    b.HasIndex("RemovedExpiresAt")
+                        .HasDatabaseName("ix_library_change_journal_removed_expiry")
+                        .HasFilter("state = 'Removed'");
+
+                    b.HasIndex("AccountId", "Version", "LibraryId")
+                        .HasDatabaseName("ix_library_change_journal_account_version");
+
+                    b.ToTable("library_change_journal", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_library_change_journal_removed_expiry", "(state = 'Removed' AND removed_expires_at IS NOT NULL AND removed_expires_at > occurred_at) OR (state = 'Upserted' AND removed_expires_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_library_change_journal_state", "state IN ('Upserted', 'Removed')");
+
+                            t.HasCheckConstraint("ck_library_change_journal_version", "version > 0");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1490,6 +1557,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("role");
 
+                    b.Property<long>("SyncVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("sync_version");
+
                     b.HasKey("LibraryId", "AccountId")
                         .HasName("pk_library_memberships");
 
@@ -1498,6 +1571,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasDatabaseName("ux_library_memberships_owner")
                         .HasFilter("role = 'Owner'");
 
+                    b.HasIndex("AccountId", "LibraryId")
+                        .HasDatabaseName("ix_library_memberships_account_baseline_keyset");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("AccountId", "LibraryId"), new[] { "SyncVersion" });
+
                     b.HasIndex("AccountId", "JoinedAt", "LibraryId")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_library_memberships_account_cursor");
@@ -1505,6 +1583,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.ToTable("library_memberships", "libraries", t =>
                         {
                             t.HasCheckConstraint("ck_library_memberships_role", "role IN ('Owner', 'Admin', 'Editor', 'Viewer')");
+
+                            t.HasCheckConstraint("ck_library_memberships_sync_version", "sync_version >= 0");
                         });
                 });
 

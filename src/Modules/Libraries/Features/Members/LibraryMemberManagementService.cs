@@ -3,15 +3,18 @@ using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Domain;
 using Legivum.Modules.Libraries.Features.Invitations;
+using Legivum.Modules.Libraries.Features.Sync;
 using Microsoft.EntityFrameworkCore;
 
 namespace Legivum.Modules.Libraries.Features.Members;
 
 internal sealed class LibraryMemberManagementService(
     LegivumDbContext database,
+    LibrarySyncMutationWriter syncWriter,
     IAccountDirectoryReader accountDirectory,
     ILibraryMembershipAuditRecorder auditRecorder,
-    InvitationAcceptanceAbuseGuard abuseGuard)
+    InvitationAcceptanceAbuseGuard abuseGuard,
+    TimeProvider timeProvider)
 {
     internal async Task<ListMembersResult> ListAsync(
         AuthenticatedRequestActor actor,
@@ -168,16 +171,18 @@ internal sealed class LibraryMemberManagementService(
             return MemberMutationResult.OwnerProtected;
         }
 
+        DateTimeOffset now = timeProvider.GetUtcNow();
         if (remove)
         {
-            database.Remove(target);
+            string removedRole = target.Role.ToString();
+            await syncWriter.RemoveAsync(target, now, cancellationToken);
             auditRecorder.RecordMemberRemoved(
                 actor,
                 libraryId,
                 target.AccountId,
-                target.Role.ToString());
+                removedRole);
         }
-        else if (target.ChangeRole(role))
+        else if (await syncWriter.ChangeRoleAsync(target, role, now, cancellationToken))
         {
             auditRecorder.RecordMemberRoleChanged(
                 actor,

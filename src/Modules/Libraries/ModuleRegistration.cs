@@ -8,6 +8,7 @@ using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
 using Legivum.Modules.Libraries.Features.Members;
 using Legivum.Modules.Libraries.Features.Search;
+using Legivum.Modules.Libraries.Features.Sync;
 using Legivum.Modules.Libraries.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -24,6 +25,7 @@ public static class ModuleRegistration
             ServiceDescriptor.Singleton<
                 ILegivumModelConfiguration,
                 LibrariesModelConfiguration>());
+        services.AddScoped<LibrarySyncMutationWriter>();
         services.AddScoped<CreateLibraryService>();
         services.AddScoped<AddLibraryBookService>();
         services.AddScoped<PromoteLibraryCatalogEntryService>();

@@ -38,9 +38,11 @@ public sealed class LibrariesSchemaTests
         string[] tables = await ReadLibraryTablesAsync(connectionString, timeout.Token);
         Assert.Equal(
             [
+                "account_library_sync_states",
                 "copies",
                 "copy_location_history",
                 "libraries",
+                "library_change_journal",
                 "library_invitations",
                 "library_memberships",
                 "locations",
@@ -142,6 +144,59 @@ public sealed class LibrariesSchemaTests
             timeout.Token,
             ("library_id", libraryId),
             ("account_id", otherAccountId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_library_memberships_sync_version",
+            """
+            UPDATE libraries.library_memberships
+            SET sync_version = -1
+            WHERE library_id = @library_id AND account_id = @account_id;
+            """,
+            timeout.Token,
+            ("library_id", libraryId),
+            ("account_id", ownerAccountId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_account_library_sync_states_current_version",
+            """
+            INSERT INTO libraries.account_library_sync_states (account_id, current_version)
+            VALUES (@account_id, -1);
+            """,
+            timeout.Token,
+            ("account_id", ownerAccountId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_library_change_journal_state",
+            """
+            INSERT INTO libraries.library_change_journal
+                (account_id, library_id, state, version, occurred_at, removed_expires_at)
+            VALUES (@account_id, @library_id, 'Archived', 1, NOW(), NULL);
+            """,
+            timeout.Token,
+            ("account_id", ownerAccountId),
+            ("library_id", libraryId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_library_change_journal_version",
+            """
+            INSERT INTO libraries.library_change_journal
+                (account_id, library_id, state, version, occurred_at, removed_expires_at)
+            VALUES (@account_id, @library_id, 'Upserted', 0, NOW(), NULL);
+            """,
+            timeout.Token,
+            ("account_id", ownerAccountId),
+            ("library_id", libraryId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_library_change_journal_removed_expiry",
+            """
+            INSERT INTO libraries.library_change_journal
+                (account_id, library_id, state, version, occurred_at, removed_expires_at)
+            VALUES (@account_id, @library_id, 'Removed', 1, NOW(), NULL);
+            """,
+            timeout.Token,
+            ("account_id", ownerAccountId),
+            ("library_id", libraryId));
         await AssertConstraintAsync(
             connectionString,
             "ck_library_invitations_role",
@@ -286,6 +341,9 @@ public sealed class LibrariesSchemaTests
         Assert.Contains("ux_library_invitations_credential_hash", indexes);
         Assert.Contains("ux_library_invitations_issuer_request", indexes);
         Assert.Contains("ux_library_memberships_owner", indexes);
+        Assert.Contains("ix_library_memberships_account_baseline_keyset", indexes);
+        Assert.Contains("ix_library_change_journal_account_version", indexes);
+        Assert.Contains("ix_library_change_journal_removed_expiry", indexes);
         Assert.Equal(
             2,
             await CountAsync(
@@ -336,7 +394,7 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("id", preservedAccountId)));
         Assert.Equal(
-            6,
+            8,
             (await ReadLibraryTablesAsync(connectionString, timeout.Token)).Length);
         Assert.Equal(
             4,
@@ -403,6 +461,24 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("library_id", libraryId),
                 ("account_id", accountId)));
+        Assert.Equal(
+            1,
+            await CountAsync(
+                connectionString,
+                """
+                SELECT count(*)
+                FROM libraries.library_memberships
+                WHERE library_id = @library_id AND account_id = @account_id AND sync_version = 0;
+                """,
+                timeout.Token,
+                ("library_id", libraryId),
+                ("account_id", accountId)));
+        Assert.Equal(
+            0,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM libraries.account_library_sync_states;",
+                timeout.Token));
         Assert.Contains(
             "library_invitations",
             await ReadLibraryTablesAsync(connectionString, timeout.Token));

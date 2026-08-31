@@ -13,6 +13,8 @@ internal sealed class LibrariesModelConfiguration : ILegivumModelConfiguration
         modelBuilder.ApplyConfiguration(new LibraryConfiguration());
         modelBuilder.ApplyConfiguration(new LibraryInvitationConfiguration());
         modelBuilder.ApplyConfiguration(new LibraryMembershipConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountLibrarySyncStateConfiguration());
+        modelBuilder.ApplyConfiguration(new LibraryChangeJournalEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CopyConfiguration());
         modelBuilder.ApplyConfiguration(new LocationConfiguration());
         modelBuilder.ApplyConfiguration(new CopyLocationHistoryConfiguration());

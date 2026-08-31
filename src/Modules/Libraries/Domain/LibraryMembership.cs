@@ -14,6 +14,21 @@ internal sealed class LibraryMembership
 
     internal DateTimeOffset JoinedAt { get; private set; }
 
+    internal long SyncVersion { get; private set; }
+
+    internal void AssignSyncVersion(long version)
+    {
+        if (version <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(version),
+                version,
+                "An allocated sync version must be positive.");
+        }
+
+        SyncVersion = version;
+    }
+
     internal static LibraryMembership CreateOwner(
         Guid libraryId,
         Guid accountId,

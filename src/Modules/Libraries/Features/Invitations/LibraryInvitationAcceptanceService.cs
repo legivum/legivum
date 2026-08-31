@@ -3,6 +3,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Domain;
+using Legivum.Modules.Libraries.Features.Sync;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -10,6 +11,7 @@ namespace Legivum.Modules.Libraries.Features.Invitations;
 
 internal sealed class LibraryInvitationAcceptanceService(
     LegivumDbContext database,
+    LibrarySyncMutationWriter syncWriter,
     ILibraryMembershipAuditRecorder auditRecorder,
     IInvitedAccountProvisioner invitedAccountProvisioner,
     IInstanceAdministrationReader administrationReader,
@@ -102,11 +104,6 @@ internal sealed class LibraryInvitationAcceptanceService(
             return AcceptInvitationResult.AlreadyMember;
         }
 
-        LibraryMembership membership = LibraryMembership.CreateInvited(
-            invitation.LibraryId,
-            actor.AccountId,
-            invitation.Role,
-            now);
         InvitationTransitionResult transition = invitation.Consume(
             invitation.Revision,
             now);
@@ -116,7 +113,13 @@ internal sealed class LibraryInvitationAcceptanceService(
             return AcceptInvitationResult.Invalid;
         }
 
-        database.Add(membership);
+        LibraryMembership membership = await syncWriter.CreateInvitedAsync(
+            invitation.LibraryId,
+            actor.AccountId,
+            invitation.Role,
+            now,
+            now,
+            cancellationToken);
         auditRecorder.RecordInvitationAccepted(
             actor,
             invitation.LibraryId,
@@ -241,11 +244,6 @@ internal sealed class LibraryInvitationAcceptanceService(
                 return AcceptNewInvitationResult.Invalid;
             }
 
-            LibraryMembership membership = LibraryMembership.CreateInvited(
-                invitation.LibraryId,
-                provisioned.AccountId,
-                invitation.Role,
-                now);
             if (invitation.Consume(invitation.Revision, now) !=
                 InvitationTransitionResult.Applied)
             {
@@ -253,7 +251,13 @@ internal sealed class LibraryInvitationAcceptanceService(
                 return AcceptNewInvitationResult.Invalid;
             }
 
-            database.Add(membership);
+            await syncWriter.CreateInvitedAsync(
+                invitation.LibraryId,
+                provisioned.AccountId,
+                invitation.Role,
+                now,
+                now,
+                cancellationToken);
             auditRecorder.RecordInvitationAccepted(
                 new AuthenticatedRequestActor(
                     provisioned.AccountId,

@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Domain;
+using Legivum.Modules.Libraries.Features.Sync;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -9,6 +10,7 @@ namespace Legivum.Modules.Libraries.Features.Creation;
 
 internal sealed class CreateLibraryService(
     LegivumDbContext database,
+    LibrarySyncMutationWriter syncWriter,
     ILibraryMembershipAuditRecorder auditRecorder,
     TimeProvider timeProvider)
 {
@@ -41,17 +43,23 @@ internal sealed class CreateLibraryService(
             return CreateLibraryResult.Invalid;
         }
 
-        LibraryMembership owner = LibraryMembership.CreateOwner(
-            library.Id,
-            actor.AccountId,
-            library.CreatedAt);
         await using var transaction = await database.Database
             .BeginTransactionAsync(cancellationToken);
-        database.AddRange(library, owner);
-        auditRecorder.RecordCreatorOwnerAssigned(actor, library.Id);
-
+        database.Add(library);
         try
         {
+            // The journal upsert issues raw SQL referencing this library
+            // row, so the pending insert must be flushed before the writer
+            // runs; a duplicate creation request conflicts here.
+            await database.SaveChangesAsync(cancellationToken);
+            await syncWriter.CreateOwnerAsync(
+                library.Id,
+                actor.AccountId,
+                library.CreatedAt,
+                library.CreatedAt,
+                cancellationToken);
+            auditRecorder.RecordCreatorOwnerAssigned(actor, library.Id);
+
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CreateLibraryResult.Created(ToResponse(library));

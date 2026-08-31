@@ -100,6 +100,36 @@ public sealed class LibraryMembershipTests
         Assert.Throws<InvalidOperationException>(() => member.ChangeRole(LibraryRole.Owner));
     }
 
+    [Fact]
+    public void AssignSyncVersion_WithAllocatedVersion_UpdatesMembershipVersion()
+    {
+        LibraryMembership membership = LibraryMembership.CreateOwner(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            JoinedAt);
+
+        membership.AssignSyncVersion(42);
+
+        Assert.Equal(42, membership.SyncVersion);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AssignSyncVersion_WithNonPositiveVersion_RejectsValue(long version)
+    {
+        LibraryMembership membership = LibraryMembership.CreateOwner(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            JoinedAt);
+
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => membership.AssignSyncVersion(version));
+
+        Assert.Equal("version", exception.ParamName);
+        Assert.Equal(0, membership.SyncVersion);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
