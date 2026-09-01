@@ -42,6 +42,18 @@ internal static partial class LibraryMembershipMutationPolicy
         "ExecuteSqlInterpolatedAsync",
     ];
 
+    private static readonly HashSet<string> RawSqlQueryMethods =
+    [
+        "FromSql",
+        "FromSqlRaw",
+        "FromSqlInterpolated",
+    ];
+
+    private static readonly HashSet<string> TrackingMutationMethods =
+    [
+        "SetValues",
+    ];
+
     public static void Evaluate(
         SourceFile source,
         CompilationUnitSyntax root,
@@ -66,7 +78,9 @@ internal static partial class LibraryMembershipMutationPolicy
                         ? IsLibraryMembershipFactory(invocation, semanticModel)
                         : method is "ChangeRole" or "AssignSyncVersion"
                             ? InvocationReceiverTargetsMembership(invocation, semanticModel)
-                            : false;
+                            : TrackingMutationMethods.Contains(method)
+                                ? InvocationTargetsMembershipTrackingEntry(invocation, semanticModel)
+                                : InvokesMembershipMutatorDelegate(invocation, semanticModel);
 
             if (violates)
             {
@@ -82,11 +96,33 @@ internal static partial class LibraryMembershipMutationPolicy
                     allowsParameterizedValues: method.Contains("Interpolated", StringComparison.Ordinal),
                     violations);
             }
+
+
+            if (RawSqlQueryMethods.Contains(method) &&
+                InvocationReceiverTargetsMembership(invocation, semanticModel))
+            {
+                EvaluateRawSqlArguments(
+                    source,
+                    invocation.ArgumentList.Arguments,
+                    semanticModel,
+                    allowsParameterizedValues: method.Contains("Interpolated", StringComparison.Ordinal),
+                    violations);
+            }
         }
 
         foreach (AssignmentExpressionSyntax assignment in root.DescendantNodes()
             .OfType<AssignmentExpressionSyntax>())
         {
+            if (IsCommandTextAssignment(assignment.Left))
+            {
+                EvaluateRawSqlExpression(
+                    source,
+                    assignment.Right,
+                    semanticModel,
+                    allowsParameterizedValues: false,
+                    violations);
+            }
+
             if (AssignmentTargetsMembership(assignment.Left, semanticModel))
             {
                 AddViolation(source, "tracked membership assignment", violations);
@@ -128,6 +164,71 @@ internal static partial class LibraryMembershipMutationPolicy
         invocation.Expression is MemberAccessExpressionSyntax member &&
         TargetsMembership(member.Expression, semanticModel);
 
+    private static bool InvocationTargetsMembershipTrackingEntry(
+        InvocationExpressionSyntax invocation,
+        SemanticModel semanticModel) =>
+        invocation.Expression is MemberAccessExpressionSyntax member &&
+        TargetsMembershipTrackingEntry(member.Expression, semanticModel, []);
+
+    private static bool InvokesMembershipMutatorDelegate(
+        InvocationExpressionSyntax invocation,
+        SemanticModel semanticModel) =>
+        IsMembershipMutatorDelegate(invocation.Expression, semanticModel, []);
+
+    private static bool IsMembershipMutatorDelegate(
+        ExpressionSyntax expression,
+        SemanticModel semanticModel,
+        HashSet<ISymbol> visitedSymbols)
+    {
+        expression = Unwrap(expression);
+        if (expression is MemberAccessExpressionSyntax member)
+        {
+            if (member.Name.Identifier.ValueText is "ChangeRole" or "AssignSyncVersion" &&
+                TargetsMembership(member.Expression, semanticModel))
+            {
+                return true;
+            }
+
+            if (string.Equals(member.Name.Identifier.ValueText, "Invoke", StringComparison.Ordinal))
+            {
+                return IsMembershipMutatorDelegate(
+                    member.Expression,
+                    semanticModel,
+                    visitedSymbols);
+            }
+        }
+
+        ISymbol? symbol = semanticModel.GetSymbolInfo(expression).Symbol;
+        if (symbol is not null && visitedSymbols.Add(symbol) &&
+            TryGetInitializer(symbol, out ExpressionSyntax? initializer))
+        {
+            return IsMembershipMutatorDelegate(
+                initializer!,
+                SemanticModelFor(initializer!, semanticModel),
+                visitedSymbols);
+        }
+
+        return expression switch
+        {
+            ObjectCreationExpressionSyntax creation when creation.ArgumentList is not null =>
+                creation.ArgumentList.Arguments.Any(argument =>
+                    IsMembershipMutatorDelegate(
+                        argument.Expression,
+                        semanticModel,
+                        visitedSymbols)),
+            ConditionalExpressionSyntax conditional =>
+                IsMembershipMutatorDelegate(
+                    conditional.WhenTrue,
+                    semanticModel,
+                    visitedSymbols) ||
+                IsMembershipMutatorDelegate(
+                    conditional.WhenFalse,
+                    semanticModel,
+                    visitedSymbols),
+            _ => false,
+        };
+    }
+
     private static bool IsLibraryMembershipFactory(
         InvocationExpressionSyntax invocation,
         SemanticModel semanticModel)
@@ -159,6 +260,11 @@ internal static partial class LibraryMembershipMutationPolicy
 
         return TargetsMembershipTrackingEntry(member.Expression, semanticModel, []);
     }
+
+    private static bool IsCommandTextAssignment(ExpressionSyntax left) =>
+        left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CommandText" } ||
+        left is IdentifierNameSyntax { Identifier.ValueText: "CommandText" } &&
+        left.Ancestors().OfType<ObjectCreationExpressionSyntax>().Any();
 
     private static bool TargetsMembershipTrackingEntry(
         ExpressionSyntax expression,
@@ -195,7 +301,10 @@ internal static partial class LibraryMembershipMutationPolicy
         if (symbol is not null && visitedSymbols.Add(symbol) &&
             TryGetInitializer(symbol, out ExpressionSyntax? initializer))
         {
-            return TargetsMembershipTrackingEntry(initializer!, semanticModel, visitedSymbols);
+            return TargetsMembershipTrackingEntry(
+                initializer!,
+                SemanticModelFor(initializer!, semanticModel),
+                visitedSymbols);
         }
 
         return false;
@@ -226,18 +335,46 @@ internal static partial class LibraryMembershipMutationPolicy
             return true;
         }
 
+        if (symbol is not null && visitedSymbols.Add(symbol) &&
+            TryGetInitializer(symbol, out ExpressionSyntax? initializer) &&
+            TargetsMembership(
+                initializer!,
+                SemanticModelFor(initializer!, semanticModel),
+                visitedSymbols))
+        {
+            return true;
+        }
+
+        if (expression is CastExpressionSyntax transparentCast &&
+            TargetsMembership(transparentCast.Expression, semanticModel, visitedSymbols))
+        {
+            return true;
+        }
+
+        if (expression is ConditionalExpressionSyntax transparentConditional &&
+            (TargetsMembership(transparentConditional.WhenTrue, semanticModel, visitedSymbols) ||
+                TargetsMembership(transparentConditional.WhenFalse, semanticModel, visitedSymbols)))
+        {
+            return true;
+        }
+
+        if (expression is ElementAccessExpressionSyntax transparentElement &&
+            TargetsMembership(transparentElement.Expression, semanticModel, visitedSymbols))
+        {
+            return true;
+        }
+
+        if (expression is InvocationExpressionSyntax transparentInvocation &&
+            InvocationReturnsMembership(transparentInvocation, semanticModel, visitedSymbols))
+        {
+            return true;
+        }
+
         bool reliableNonMembershipType = IsReliableType(typeInfo.Type) ||
             IsReliableType(typeInfo.ConvertedType);
         if (reliableNonMembershipType)
         {
             return false;
-        }
-
-        if (symbol is not null && visitedSymbols.Add(symbol) &&
-            TryGetInitializer(symbol, out ExpressionSyntax? initializer) &&
-            TargetsMembership(initializer!, semanticModel, visitedSymbols))
-        {
-            return true;
         }
 
         return expression switch
@@ -266,6 +403,153 @@ internal static partial class LibraryMembershipMutationPolicy
                 string.Equals(identifier.Identifier.ValueText, "membership", StringComparison.Ordinal) ||
                 NamesMembershipType(identifier),
             _ => NamesMembershipType(expression),
+        };
+    }
+
+    private static bool InvocationReturnsMembership(
+        InvocationExpressionSyntax invocation,
+        SemanticModel semanticModel,
+        HashSet<ISymbol> visitedSymbols)
+    {
+        IMethodSymbol? method = semanticModel.GetSymbolInfo(invocation).Symbol as IMethodSymbol;
+        var taintedParameters = new HashSet<string>(StringComparer.Ordinal);
+        ParameterListSyntax? syntaxParameters = FindInvokedDeclaration(
+            invocation,
+            semanticModel)?.ParameterList;
+        int parameterCount = method?.Parameters.Length ?? syntaxParameters?.Parameters.Count ?? 0;
+        for (int index = 0; index < parameterCount &&
+            index < invocation.ArgumentList.Arguments.Count; index++)
+        {
+            if (TargetsMembership(
+                invocation.ArgumentList.Arguments[index].Expression,
+                semanticModel,
+                visitedSymbols))
+            {
+                taintedParameters.Add(
+                    method?.OriginalDefinition.Parameters[index].Name ??
+                    syntaxParameters!.Parameters[index].Identifier.ValueText);
+            }
+        }
+
+        if (taintedParameters.Count == 0)
+        {
+            return false;
+        }
+
+        IEnumerable<SyntaxNode> declarations = method is null
+            ? [FindInvokedDeclaration(invocation, semanticModel)!]
+            : method.OriginalDefinition.DeclaringSyntaxReferences
+                .Select(reference => reference.GetSyntax())
+                .Concat(FindInvokedDeclaration(invocation, semanticModel) is { } matchingLocal
+                    ? [matchingLocal]
+                    : [])
+                .Distinct();
+        foreach (SyntaxNode syntax in declarations.Where(declaration => declaration is not null))
+        {
+            SemanticModel declarationModel = semanticModel.Compilation.GetSemanticModel(
+                syntax.SyntaxTree,
+                ignoreAccessibility: true);
+            IEnumerable<ExpressionSyntax> returnedExpressions = syntax switch
+            {
+                LocalFunctionStatementSyntax local => ReturnExpressions(
+                    local.ExpressionBody?.Expression,
+                    local.Body),
+                MethodDeclarationSyntax declaredMethod => ReturnExpressions(
+                    declaredMethod.ExpressionBody?.Expression,
+                    declaredMethod.Body),
+                _ => [],
+            };
+
+            if (returnedExpressions.Any(returned =>
+                FlowsFromParameters(returned, declarationModel, taintedParameters, [])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static LocalFunctionStatementSyntax? FindInvokedDeclaration(
+        InvocationExpressionSyntax invocation,
+        SemanticModel semanticModel)
+    {
+        string name = GetInvokedMethodName(invocation);
+        if (string.IsNullOrEmpty(name))
+        {
+            return null;
+        }
+
+        return semanticModel.SyntaxTree.GetRoot()
+            .DescendantNodes()
+            .OfType<LocalFunctionStatementSyntax>()
+            .FirstOrDefault(candidate =>
+                string.Equals(candidate.Identifier.ValueText, name, StringComparison.Ordinal) &&
+                candidate.ParameterList.Parameters.Count == invocation.ArgumentList.Arguments.Count);
+    }
+
+    private static IEnumerable<ExpressionSyntax> ReturnExpressions(
+        ExpressionSyntax? expressionBody,
+        BlockSyntax? body)
+    {
+        if (expressionBody is not null)
+        {
+            yield return expressionBody;
+        }
+
+        if (body is not null)
+        {
+            foreach (ReturnStatementSyntax statement in body.DescendantNodes()
+                .OfType<ReturnStatementSyntax>())
+            {
+                if (statement.Expression is not null)
+                {
+                    yield return statement.Expression;
+                }
+            }
+        }
+    }
+
+    private static bool FlowsFromParameters(
+        ExpressionSyntax expression,
+        SemanticModel semanticModel,
+        HashSet<string> parameters,
+        HashSet<ISymbol> visitedSymbols)
+    {
+        expression = Unwrap(expression);
+        ISymbol? symbol = semanticModel.GetSymbolInfo(expression).Symbol;
+        if (symbol is IParameterSymbol parameter && parameters.Contains(parameter.Name))
+        {
+            return true;
+        }
+
+        if (symbol is not null && visitedSymbols.Add(symbol) &&
+            TryGetInitializer(symbol, out ExpressionSyntax? initializer) &&
+            FlowsFromParameters(
+                initializer!,
+                SemanticModelFor(initializer!, semanticModel),
+                parameters,
+                visitedSymbols))
+        {
+            return true;
+        }
+
+        return expression switch
+        {
+            CastExpressionSyntax cast =>
+                FlowsFromParameters(cast.Expression, semanticModel, parameters, visitedSymbols),
+            ConditionalExpressionSyntax conditional =>
+                FlowsFromParameters(
+                    conditional.WhenTrue,
+                    semanticModel,
+                    parameters,
+                    visitedSymbols) ||
+                FlowsFromParameters(
+                    conditional.WhenFalse,
+                    semanticModel,
+                    parameters,
+                    visitedSymbols),
+            _ => false,
         };
     }
 
@@ -376,7 +660,22 @@ internal static partial class LibraryMembershipMutationPolicy
             return;
         }
 
-        string? sql = ResolveString(sqlArgument.Expression, semanticModel, []);
+        EvaluateRawSqlExpression(
+            source,
+            sqlArgument.Expression,
+            semanticModel,
+            allowsParameterizedValues,
+            violations);
+    }
+
+    private static void EvaluateRawSqlExpression(
+        SourceFile source,
+        ExpressionSyntax expression,
+        SemanticModel semanticModel,
+        bool allowsParameterizedValues,
+        ICollection<ArchitectureViolation> violations)
+    {
+        string? sql = ResolveString(expression, semanticModel, []);
         if (sql is null)
         {
             AddViolation(source, "unverifiable raw SQL", violations);
@@ -451,7 +750,10 @@ internal static partial class LibraryMembershipMutationPolicy
         if (symbol is not null && visitedSymbols.Add(symbol) &&
             TryGetInitializer(symbol, out ExpressionSyntax? initializer))
         {
-            return ResolveString(initializer!, semanticModel, visitedSymbols);
+            return ResolveString(
+                initializer!,
+                SemanticModelFor(initializer!, semanticModel),
+                visitedSymbols);
         }
 
         return null;
@@ -475,6 +777,15 @@ internal static partial class LibraryMembershipMutationPolicy
 
         return expression;
     }
+
+    private static SemanticModel SemanticModelFor(
+        SyntaxNode node,
+        SemanticModel currentModel) =>
+        ReferenceEquals(node.SyntaxTree, currentModel.SyntaxTree)
+            ? currentModel
+            : currentModel.Compilation.GetSemanticModel(
+                node.SyntaxTree,
+                ignoreAccessibility: true);
 
     private static bool NamesMembershipType(SyntaxNode syntax) =>
         syntax.DescendantNodesAndSelf()

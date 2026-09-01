@@ -95,6 +95,39 @@ public sealed class LibraryMembershipWriterPolicyTests
     }
 
     [Theory]
+    [InlineData("database.Remove((object)membership);")]
+    [InlineData("object boxed = membership; database.Update(boxed);")]
+    [InlineData("object Box(object value) => value; database.Remove(Box(membership));")]
+    [InlineData("object boxed = true ? membership : new object(); database.Remove(boxed);")]
+    public void Policy_WhenMembershipIsBoxed_ReportsViolation(string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("Func<LibraryRole, bool> mutate = membership.ChangeRole; mutate(LibraryRole.Admin);")]
+    [InlineData("Func<LibraryRole, bool> mutate = membership.ChangeRole; var alias = mutate; alias(LibraryRole.Admin);")]
+    public void Policy_WhenMembershipMutatorMethodGroupIsInvoked_ReportsViolation(
+        string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
     [InlineData("IQueryable<LibraryMembership> GetMembershipQuery(dynamic context) => context.Set<LibraryMembership>(); GetMembershipQuery(database).ExecuteDeleteAsync();")]
     [InlineData("IQueryable<LibraryMembership> GetMembershipQuery(dynamic context) => context.Set<LibraryMembership>(); var query = GetMembershipQuery(database).Where(value => value.AccountId != Guid.Empty); query.ExecuteUpdateAsync(setters => setters.SetProperty(value => value.Role, LibraryRole.Viewer));")]
     public void Policy_WhenMembershipQueryComesFromHelper_ReportsViolation(string statement)
@@ -113,7 +146,40 @@ public sealed class LibraryMembershipWriterPolicyTests
     [InlineData("database.Attach(membership).State = EntityState.Deleted;")]
     [InlineData("database.Entry(membership).Property(\"Role\").CurrentValue = LibraryRole.Viewer;")]
     [InlineData("var entry = database.Entry(membership); entry.State = EntityState.Modified;")]
+    [InlineData("database.Entry(membership).CurrentValues.SetValues(new { Role = LibraryRole.Admin });")]
+    [InlineData("var values = database.Entry(membership).CurrentValues; values.SetValues(new { Role = LibraryRole.Admin });")]
     public void Policy_WhenChangeTrackerMutationBypassesWriter_ReportsViolation(string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("var command = database.Database.GetDbConnection().CreateCommand(); command.CommandText = \"DELETE FROM libraries.library_memberships\"; command.ExecuteNonQuery();")]
+    [InlineData("var command = database.Database.GetDbConnection().CreateCommand(); const string Table = \"library_memberships\"; command.CommandText = \"TRUNCATE libraries.\" + Table; command.ExecuteNonQueryAsync();")]
+    public void Policy_WhenProviderAgnosticCommandMutatesMembership_ReportsViolation(
+        string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("database.Set<LibraryMembership>().FromSqlRaw(\"DELETE FROM libraries.library_memberships RETURNING *\").ToList();")]
+    [InlineData("var query = database.Set<LibraryMembership>(); query.FromSqlInterpolated($\"UPDATE libraries.library_memberships SET role = {LibraryRole.Admin} RETURNING *\").ToList();")]
+    public void Policy_WhenRawMembershipQueryContainsDml_ReportsViolation(string statement)
     {
         SourceFile source = MembershipFeature(statement);
 
@@ -193,8 +259,46 @@ public sealed class LibraryMembershipWriterPolicyTests
                 {
                     database.Add(copy);
                     database.Entry(copy).State = 1;
+                    database.Entry(copy).CurrentValues.SetValues(new { Value = 1 });
+                    object boxed = copy;
+                    database.Update(boxed);
                 }
             }
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.DoesNotContain(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenMembershipIsOnlyInputToNonIdentityHelper_AllowsResultMutation()
+    {
+        SourceFile source = MembershipFeature(
+            """
+            object Describe(LibraryMembership value) => new object();
+            database.Add(Describe(membership));
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.DoesNotContain(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenCommandMutatesAnotherTable_AllowsCommand()
+    {
+        SourceFile source = MembershipFeature(
+            """
+            var command = database.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "DELETE FROM libraries.library_change_journal";
+            command.ExecuteNonQuery();
             """);
 
         IReadOnlyList<ArchitectureViolation> violations =
