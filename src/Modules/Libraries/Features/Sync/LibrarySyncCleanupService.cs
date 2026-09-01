@@ -16,6 +16,25 @@ internal sealed class LibrarySyncCleanupService(
     TimeProvider timeProvider)
 {
     internal const int BatchSize = 500;
+    internal const string CleanupCommandText =
+        """
+        WITH expired AS (
+            SELECT ctid
+            FROM libraries.library_change_journal
+            WHERE state = 'Removed'
+              AND removed_expires_at <= @now
+            ORDER BY removed_expires_at, account_id, library_id
+            FOR UPDATE SKIP LOCKED
+            LIMIT @batch_size
+        ), deleted AS (
+            DELETE FROM libraries.library_change_journal AS journal
+            WHERE journal.ctid = ANY(ARRAY(SELECT expired.ctid FROM expired))
+              AND journal.state = 'Removed'
+              AND journal.removed_expires_at <= @now
+            RETURNING 1
+        )
+        SELECT count(*)::integer FROM deleted;
+        """;
 
     internal async Task<LibrarySyncCleanupResult> RunBatchAsync(
         CancellationToken cancellationToken)
@@ -26,25 +45,7 @@ internal sealed class LibrarySyncCleanupService(
         await database.Database.OpenConnectionAsync(cancellationToken);
         await using var command = database.Database.GetDbConnection().CreateCommand();
         command.Transaction = transaction.GetDbTransaction();
-        command.CommandText =
-            """
-            WITH expired AS (
-                SELECT ctid
-                FROM libraries.library_change_journal
-                WHERE state = 'Removed'
-                  AND removed_expires_at <= @now
-                ORDER BY removed_expires_at, account_id, library_id
-                FOR UPDATE SKIP LOCKED
-                LIMIT @batch_size
-            ), deleted AS (
-                DELETE FROM libraries.library_change_journal AS journal
-                WHERE journal.ctid = ANY(ARRAY(SELECT expired.ctid FROM expired))
-                  AND journal.state = 'Removed'
-                  AND journal.removed_expires_at <= @now
-                RETURNING 1
-            )
-            SELECT count(*)::integer FROM deleted;
-            """;
+        command.CommandText = CleanupCommandText;
 
         var nowParameter = command.CreateParameter();
         nowParameter.ParameterName = "now";

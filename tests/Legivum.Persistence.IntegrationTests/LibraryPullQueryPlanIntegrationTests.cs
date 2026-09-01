@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Text.Json;
 using Legivum.BuildingBlocks.Persistence;
@@ -5,7 +6,11 @@ using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Features.Sync;
 using Legivum.Modules.Reading;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -53,16 +58,39 @@ public sealed class LibraryPullQueryPlanIntegrationTests(ITestOutputHelper outpu
         Guid deepCursor = await ReadDeepBaselineCursorAsync(
             connectionString,
             timeout.Token);
-        PlanEvidence firstBaseline = await ExplainBaselineAsync(
+        CapturedCommand[] firstBaselineCommands = await CaptureBaselineCommandsAsync(
+            services,
             connectionString,
             Guid.Empty,
             timeout.Token);
+        CapturedCommand[] deepBaselineCommands = await CaptureBaselineCommandsAsync(
+            services,
+            connectionString,
+            deepCursor,
+            timeout.Token);
+        CapturedCommand[] feedCommands = await CaptureFeedCommandsAsync(
+            services,
+            connectionString,
+            timeout.Token);
+        CapturedCommand[] cleanupCommands =
+        [
+            new(
+                LibrarySyncCleanupService.CleanupCommandText,
+                [
+                    new CapturedParameter("now", NpgsqlDbType.TimestampTz, CleanupNow),
+                    new CapturedParameter("batch_size", NpgsqlDbType.Integer, CleanupBatchSize),
+                ]),
+        ];
+        PlanEvidence firstBaseline = await ExplainBatchAsync(
+            connectionString,
+            firstBaselineCommands,
+            timeout.Token);
         BenchmarkEvidence baseline = await MeasureAsync(
-            () => ExplainBaselineAsync(connectionString, deepCursor, timeout.Token));
+            () => ExplainBatchAsync(connectionString, deepBaselineCommands, timeout.Token));
         BenchmarkEvidence feed = await MeasureAsync(
-            () => ExplainFeedAsync(connectionString, timeout.Token));
+            () => ExplainBatchAsync(connectionString, feedCommands, timeout.Token));
         BenchmarkEvidence cleanup = await MeasureAsync(
-            () => ExplainCleanupAsync(connectionString, timeout.Token));
+            () => ExplainBatchAsync(connectionString, cleanupCommands, timeout.Token));
 
         WriteEvidence("baseline-first", postgreSqlVersion, firstBaseline, benchmark: null);
         WriteEvidence("baseline-deep", postgreSqlVersion, baseline.Plan, baseline);
@@ -165,6 +193,19 @@ public sealed class LibraryPullQueryPlanIntegrationTests(ITestOutputHelper outpu
         return services.BuildServiceProvider();
     }
 
+    private static LegivumDbContext CreateQueryContext(
+        ServiceProvider services,
+        string connectionString,
+        DbCommandInterceptor recorder)
+    {
+        var options = new DbContextOptionsBuilder<LegivumDbContext>();
+        PersistenceOptions.Configure(options, connectionString);
+        options.AddInterceptors(recorder);
+        return new LegivumDbContext(
+            options.Options,
+            services.GetServices<ILegivumModelConfiguration>());
+    }
+
     private static async Task SeedAsync(
         string connectionString,
         CancellationToken cancellationToken)
@@ -256,121 +297,71 @@ public sealed class LibraryPullQueryPlanIntegrationTests(ITestOutputHelper outpu
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private static Task<PlanEvidence> ExplainBaselineAsync(
+    private static async Task<CapturedCommand[]> CaptureBaselineCommandsAsync(
+        ServiceProvider services,
         string connectionString,
         Guid afterLibraryId,
-        CancellationToken cancellationToken) =>
-        ExplainAsync(
+        CancellationToken cancellationToken)
+    {
+        var recorder = new QueryCommandRecorder();
+        await using LegivumDbContext context = CreateQueryContext(
+            services,
             connectionString,
-            """
-            SELECT
-                library.id,
-                library.name,
-                library.description,
-                library.is_visible_on_profile,
-                membership_page.role,
-                library.created_at,
-                membership_page.joined_at,
-                membership_page.sync_version
-            FROM (
-                SELECT library_id, role, joined_at, sync_version
-                FROM libraries.library_memberships
-                WHERE account_id = @account_id
-                  AND sync_version <= @anchor_version
-                  AND library_id > @after_library_id
-                ORDER BY library_id
-                LIMIT @take
-            ) AS membership_page
-            CROSS JOIN LATERAL (
-                SELECT candidate.*
-                FROM libraries.libraries AS candidate
-                WHERE candidate.id = membership_page.library_id
-                LIMIT 1
-            ) AS library
-            ORDER BY membership_page.library_id;
-            """,
-            [
-                Parameter("account_id", NpgsqlDbType.Uuid, AccountId),
-                Parameter("anchor_version", NpgsqlDbType.Bigint, DatasetSize),
-                Parameter("after_library_id", NpgsqlDbType.Uuid, afterLibraryId),
-                Parameter("take", NpgsqlDbType.Integer, BaselinePageSize + 1),
-            ],
+            recorder);
+        var reader = new LibraryPullProjectionReader(context);
+        LibraryPullBaselinePage page = await reader.ReadBaselineAsync(
+            AccountId,
+            DatasetSize,
+            afterLibraryId == Guid.Empty ? null : afterLibraryId,
+            BaselinePageSize,
             cancellationToken);
+        Assert.Equal(BaselinePageSize, page.Items.Count);
+        Assert.True(page.HasMore);
+        Assert.Equal(2, recorder.Commands.Count);
+        return [.. recorder.Commands];
+    }
 
-    private static Task<PlanEvidence> ExplainFeedAsync(
+    private static async Task<CapturedCommand[]> CaptureFeedCommandsAsync(
+        ServiceProvider services,
         string connectionString,
-        CancellationToken cancellationToken) =>
-        ExplainAsync(
+        CancellationToken cancellationToken)
+    {
+        var recorder = new QueryCommandRecorder();
+        await using LegivumDbContext context = CreateQueryContext(
+            services,
             connectionString,
-            """
-            SELECT
-                journal.library_id,
-                journal.version,
-                journal.state,
-                journal.occurred_at,
-                journal.removed_expires_at,
-                library.id,
-                library.name,
-                library.description,
-                library.is_visible_on_profile,
-                membership.role,
-                library.created_at,
-                membership.joined_at,
-                membership.sync_version
-            FROM libraries.library_change_journal AS journal
-            LEFT JOIN libraries.library_memberships AS membership
-                ON membership.account_id = @account_id
-               AND membership.account_id = journal.account_id
-               AND membership.library_id = journal.library_id
-            LEFT JOIN libraries.libraries AS library
-                ON library.id = journal.library_id
-            WHERE journal.account_id = @account_id
-              AND journal.version > @after_version
-              AND journal.version <= @target_version
-            ORDER BY journal.version, journal.library_id
-            LIMIT @take;
-            """,
-            [
-                Parameter("account_id", NpgsqlDbType.Uuid, AccountId),
-                Parameter("after_version", NpgsqlDbType.Bigint, DatasetSize / 2),
-                Parameter("target_version", NpgsqlDbType.Bigint, DatasetSize),
-                Parameter("take", NpgsqlDbType.Integer, FeedPageSize + 1),
-            ],
+            recorder);
+        var reader = new LibraryPullProjectionReader(context);
+        LibraryPullChangePage page = await reader.ReadChangesAsync(
+            AccountId,
+            DatasetSize / 2,
+            DatasetSize,
+            FeedPageSize,
             cancellationToken);
+        Assert.Equal(FeedPageSize, page.Items.Count);
+        Assert.True(page.HasMore);
+        Assert.Single(recorder.Commands);
+        return [.. recorder.Commands];
+    }
 
-    private static Task<PlanEvidence> ExplainCleanupAsync(
+    private static async Task<PlanEvidence> ExplainBatchAsync(
         string connectionString,
-        CancellationToken cancellationToken) =>
-        ExplainAsync(
-            connectionString,
-            """
-            WITH expired AS (
-                SELECT ctid
-                FROM libraries.library_change_journal
-                WHERE state = 'Removed'
-                  AND removed_expires_at <= @now
-                ORDER BY removed_expires_at, account_id, library_id
-                FOR UPDATE SKIP LOCKED
-                LIMIT @batch_size
-            ), deleted AS (
-                DELETE FROM libraries.library_change_journal AS journal
-                WHERE journal.ctid = ANY(ARRAY(SELECT expired.ctid FROM expired))
-                  AND journal.state = 'Removed'
-                  AND journal.removed_expires_at <= @now
-                RETURNING 1
-            )
-            SELECT count(*)::integer FROM deleted;
-            """,
-            [
-                Parameter("now", NpgsqlDbType.TimestampTz, CleanupNow),
-                Parameter("batch_size", NpgsqlDbType.Integer, CleanupBatchSize),
-            ],
-            cancellationToken);
+        IReadOnlyList<CapturedCommand> commands,
+        CancellationToken cancellationToken)
+    {
+        Assert.NotEmpty(commands);
+        PlanEvidence[] plans = await Task.WhenAll(commands.Select(command =>
+            ExplainAsync(connectionString, command, cancellationToken)));
+        return new PlanEvidence(
+            plans.Sum(plan => plan.ExecutionMilliseconds),
+            plans[0].ActualRows,
+            [.. plans.SelectMany(plan => plan.Nodes)],
+            string.Join(Environment.NewLine, plans.Select(plan => plan.PlanJson)));
+    }
 
     private static async Task<PlanEvidence> ExplainAsync(
         string connectionString,
-        string sql,
-        IReadOnlyList<NpgsqlParameter> parameters,
+        CapturedCommand captured,
         CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
@@ -378,13 +369,19 @@ public sealed class LibraryPullQueryPlanIntegrationTests(ITestOutputHelper outpu
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(
             cancellationToken);
         await using var command = new NpgsqlCommand(
-            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n{sql}",
+            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n{captured.CommandText}",
             connection,
             transaction)
         {
             CommandTimeout = 30,
         };
-        command.Parameters.AddRange(parameters.ToArray());
+        command.Parameters.AddRange(
+            captured.Parameters
+                .Select(parameter => new NpgsqlParameter(parameter.Name, parameter.Type)
+                {
+                    Value = parameter.Value,
+                })
+                .ToArray());
         string planJson = Assert.IsType<string>(
             await command.ExecuteScalarAsync(cancellationToken));
         using JsonDocument document = JsonDocument.Parse(planJson);
@@ -489,12 +486,6 @@ public sealed class LibraryPullQueryPlanIntegrationTests(ITestOutputHelper outpu
         node.GetProperty("Actual Rows").GetDouble() *
         node.GetProperty("Actual Loops").GetDouble();
 
-    private static NpgsqlParameter Parameter(
-        string name,
-        NpgsqlDbType type,
-        object value) =>
-        new(name, type) { Value = value };
-
     private static IEnumerable<JsonElement> Traverse(JsonElement node)
     {
         yield return node;
@@ -517,6 +508,38 @@ public sealed class LibraryPullQueryPlanIntegrationTests(ITestOutputHelper outpu
         int ActualRows,
         JsonElement[] Nodes,
         string PlanJson);
+
+    private sealed class QueryCommandRecorder : DbCommandInterceptor
+    {
+        internal List<CapturedCommand> Commands { get; } = [];
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Commands.Add(new CapturedCommand(
+                command.CommandText,
+                [
+                    .. command.Parameters.Cast<NpgsqlParameter>().Select(parameter =>
+                        new CapturedParameter(
+                            parameter.ParameterName,
+                            parameter.NpgsqlDbType,
+                            parameter.Value ?? DBNull.Value)),
+                ]));
+            return new ValueTask<InterceptionResult<DbDataReader>>(result);
+        }
+    }
+
+    private sealed record CapturedCommand(
+        string CommandText,
+        IReadOnlyList<CapturedParameter> Parameters);
+
+    private sealed record CapturedParameter(
+        string Name,
+        NpgsqlDbType Type,
+        object Value);
 
     private sealed record BenchmarkEvidence(
         PlanEvidence Plan,

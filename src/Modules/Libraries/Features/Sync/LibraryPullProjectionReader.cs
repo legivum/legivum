@@ -63,7 +63,7 @@ internal sealed class LibraryPullProjectionReader(LegivumDbContext database)
             query = query.Where(membership => membership.LibraryId.CompareTo(after) > 0);
         }
 
-        var membershipPage = query
+        var membershipRows = await query
             .OrderBy(membership => membership.LibraryId)
             .Select(membership => new
             {
@@ -72,30 +72,45 @@ internal sealed class LibraryPullProjectionReader(LegivumDbContext database)
                 membership.JoinedAt,
                 membership.SyncVersion,
             })
-            .Take(limit + 1);
-        List<LibraryPullProjection> rows = await membershipPage
-            .SelectMany(
-                membership => database.Set<Library>()
-                    .AsNoTracking()
-                    .Where(library => library.Id == membership.LibraryId)
-                    .Take(1),
-                (membership, library) => new { membership, library })
-            .OrderBy(item => item.membership.LibraryId)
-            .Select(item => new LibraryPullProjection(
-                    item.library.Id,
-                    item.library.Name,
-                    item.library.Description,
-                    item.library.IsVisibleOnProfile,
-                    item.membership.Role.ToString(),
-                    item.library.CreatedAt,
-                    item.membership.JoinedAt,
-                    item.membership.SyncVersion))
+            .Take(limit + 1)
             .ToListAsync(cancellationToken);
-        bool hasMore = rows.Count > limit;
+        bool hasMore = membershipRows.Count > limit;
         if (hasMore)
         {
-            rows.RemoveAt(limit);
+            membershipRows.RemoveAt(limit);
         }
+
+        Guid[] libraryIds = [.. membershipRows.Select(row => row.LibraryId)];
+        Dictionary<Guid, BaselineLibraryRow> libraries = libraryIds.Length == 0
+            ? []
+            : await database.Set<Library>()
+                .AsNoTracking()
+                .Where(library => libraryIds.Contains(library.Id))
+                .Select(library => new BaselineLibraryRow(
+                    library.Id,
+                    library.Name,
+                    library.Description,
+                    library.IsVisibleOnProfile,
+                    library.CreatedAt))
+                .ToDictionaryAsync(library => library.Id, cancellationToken);
+        List<LibraryPullProjection> rows =
+        [
+            .. membershipRows.Select(membership =>
+            {
+                BaselineLibraryRow library = libraries.GetValueOrDefault(membership.LibraryId)
+                    ?? throw new InvalidOperationException(
+                        "A library membership references an unavailable library.");
+                return new LibraryPullProjection(
+                    library.Id,
+                    library.Name,
+                    library.Description,
+                    library.IsVisibleOnProfile,
+                    membership.Role.ToString(),
+                    library.CreatedAt,
+                    membership.JoinedAt,
+                    membership.SyncVersion);
+            }),
+        ];
 
         return new LibraryPullBaselinePage(
             rows,
@@ -204,4 +219,11 @@ internal sealed class LibraryPullProjectionReader(LegivumDbContext database)
         DateTimeOffset OccurredAt,
         DateTimeOffset? RemovedExpiresAt,
         LibraryPullProjection? Projection);
+
+    private sealed record BaselineLibraryRow(
+        Guid Id,
+        string Name,
+        string? Description,
+        bool IsVisibleOnProfile,
+        DateTimeOffset CreatedAt);
 }

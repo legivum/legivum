@@ -78,6 +78,54 @@ public sealed class LibraryMembershipWriterPolicyTests
     }
 
     [Theory]
+    [InlineData("var holder = new[] { membership }; database.Remove(holder[0]);")]
+    [InlineData("T Identity<T>(T value) => value; database.Remove(Identity(membership));")]
+    [InlineData("var holder = new List<LibraryMembership> { membership }; database.Update(holder.Single());")]
+    public void Policy_WhenMembershipFlowsThroughTypedExpressions_ReportsViolation(
+        string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("IQueryable<LibraryMembership> GetMembershipQuery(dynamic context) => context.Set<LibraryMembership>(); GetMembershipQuery(database).ExecuteDeleteAsync();")]
+    [InlineData("IQueryable<LibraryMembership> GetMembershipQuery(dynamic context) => context.Set<LibraryMembership>(); var query = GetMembershipQuery(database).Where(value => value.AccountId != Guid.Empty); query.ExecuteUpdateAsync(setters => setters.SetProperty(value => value.Role, LibraryRole.Viewer));")]
+    public void Policy_WhenMembershipQueryComesFromHelper_ReportsViolation(string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("database.Attach(membership).State = EntityState.Deleted;")]
+    [InlineData("database.Entry(membership).Property(\"Role\").CurrentValue = LibraryRole.Viewer;")]
+    [InlineData("var entry = database.Entry(membership); entry.State = EntityState.Modified;")]
+    public void Policy_WhenChangeTrackerMutationBypassesWriter_ReportsViolation(string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
     [InlineData("database.Database.ExecuteSqlRaw(\"DELETE FROM libraries.library_memberships\");")]
     [InlineData("var command = new NpgsqlCommand(\"UPDATE libraries.library_memberships SET role = 'Viewer'\"); command.ExecuteNonQuery();")]
     [InlineData("var sql = \"INSERT INTO \" + \"libraries.library_memberships\"; database.Database.ExecuteSqlRaw(sql);")]
@@ -101,6 +149,118 @@ public sealed class LibraryMembershipWriterPolicyTests
             const string MembershipTable = "libraries.library_memberships";
             string sql = $"DELETE FROM {MembershipTable}";
             database.Database.ExecuteSqlRawAsync(sql);
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("const string Schema = \"libraries.\"; const string Table = \"library_memberships\"; var sql = \"DELETE FROM \" + Schema + Table; database.Database.ExecuteSqlRaw(sql);")]
+    [InlineData("database.Database.ExecuteSqlRaw(\"TRUNCATE TABLE libraries.library_memberships\");")]
+    [InlineData("var schema = \"libraries\"; var table = \"library_memberships\"; var sql = $\"UPDATE \\\"{schema}\\\".\\\"{table}\\\" SET role = 'Viewer'\"; database.Database.ExecuteSqlRaw(sql);")]
+    [InlineData("var sql = \"WITH removed AS (DELETE FROM libraries.library_memberships RETURNING *) SELECT 1\"; database.Database.ExecuteSqlRaw(sql);")]
+    [InlineData("var sql = \"DELETE FROM library_memberships\"; database.Database.ExecuteSqlRaw(sql);")]
+    [InlineData("var schema = GetSchema(); var sql = $\"DELETE FROM {schema}.library_memberships\"; database.Database.ExecuteSqlRaw(sql);")]
+    public void Policy_WhenComposedRawMembershipDmlBypassesWriter_ReportsViolation(
+        string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenOtherEntityIsMutated_AllowsMutation()
+    {
+        SourceFile source = SourceFile.CSharp(
+            FeaturePath,
+            """
+            namespace Legivum.Modules.Libraries.Features.Members;
+            internal sealed class Copy { }
+            internal sealed class BypassService
+            {
+                internal void Execute(dynamic database, Copy copy)
+                {
+                    database.Add(copy);
+                    database.Entry(copy).State = 1;
+                }
+            }
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.DoesNotContain(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenRawSqlCannotBeProvenSafe_FailsClosed()
+    {
+        SourceFile source = SourceFile.CSharp(
+            FeaturePath,
+            """
+            namespace Legivum.Modules.Libraries.Features.Members;
+            internal sealed class BypassService
+            {
+                internal void Execute(dynamic database, string sql) =>
+                    database.Database.ExecuteSqlRaw(sql);
+            }
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenApprovedWriterMutatesMembership_AllowsMutation()
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Modules/Libraries/Features/Sync/LibrarySyncMutationWriter.cs",
+            """
+            namespace Legivum.Modules.Libraries.Features.Sync;
+            internal sealed class LibrarySyncMutationWriter
+            {
+                internal void Execute(dynamic database, LibraryMembership membership) =>
+                    database.Remove(membership);
+            }
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.DoesNotContain(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenLookalikeWriterPathMutatesMembership_ReportsViolation()
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Modules/Libraries/Features/Sync/Nested/LibrarySyncMutationWriter.cs",
+            """
+            namespace Legivum.Modules.Libraries.Features.Sync.Nested;
+            internal sealed class LibrarySyncMutationWriter
+            {
+                internal void Execute(dynamic database, LibraryMembership membership) =>
+                    database.Remove(membership);
+            }
             """);
 
         IReadOnlyList<ArchitectureViolation> violations =

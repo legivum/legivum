@@ -8,8 +8,6 @@ public static class CSharpArchitecturePolicy
 {
     private const string CatalogCopyBridgePath =
         "src/Modules/Libraries/Infrastructure/RelationalModelBridgeConfiguration.cs";
-    private const string LibrarySyncMutationWriterPath =
-        "src/Modules/Libraries/Features/Sync/LibrarySyncMutationWriter.cs";
     private static readonly BridgeRelationship[] ApprovedRelationalBridges =
     [
         new("Legivum.Modules.Catalog.Domain.Work", "Legivum.Modules.Libraries.Domain.Library", ["OwnerLibraryId"], [], "fk_works_libraries_owner_library_id"),
@@ -37,18 +35,33 @@ public static class CSharpArchitecturePolicy
         var violations = new List<ArchitectureViolation>();
         var entityConfigurations = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (SourceFile source in sources.OrderBy(source => source.Path, StringComparer.Ordinal))
+        (SourceFile Source, SyntaxTree Tree)[] parsedSources = sources
+            .OrderBy(source => source.Path, StringComparer.Ordinal)
+            .Select(source => (
+                source,
+                CSharpSyntaxTree.ParseText(
+                    source.Content,
+                    new CSharpParseOptions(LanguageVersion.CSharp14),
+                    source.Path)))
+            .ToArray();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "Legivum.Architecture.Policy.Analysis",
+            parsedSources.Select(parsed => parsed.Tree),
+            TrustedPlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        foreach ((SourceFile source, SyntaxTree tree) in parsedSources)
         {
-            SyntaxTree tree = CSharpSyntaxTree.ParseText(
-                source.Content,
-                new CSharpParseOptions(LanguageVersion.CSharp14),
-                source.Path);
             CompilationUnitSyntax root = tree.GetCompilationUnitRoot();
             ModuleLocation? module = ModuleLocation.FromPath(source.Path);
             string[] referencedNames = ReferencedNames(root).Distinct(StringComparer.Ordinal).ToArray();
 
             EvaluateGenericCrudDeclarations(source, root, violations);
-            EvaluateLibraryMembershipMutationBoundary(source, root, violations);
+            LibraryMembershipMutationPolicy.Evaluate(
+                source,
+                root,
+                compilation.GetSemanticModel(tree, ignoreAccessibility: true),
+                violations);
             if (module is null)
             {
                 EvaluateCompositionRootDependencies(source, referencedNames, violations);
@@ -66,226 +79,19 @@ public static class CSharpArchitecturePolicy
         return violations;
     }
 
-    private static void EvaluateLibraryMembershipMutationBoundary(
-        SourceFile source,
-        CompilationUnitSyntax root,
-        ICollection<ArchitectureViolation> violations)
+    private static IEnumerable<MetadataReference> TrustedPlatformReferences()
     {
-        if (string.Equals(source.Path, LibrarySyncMutationWriterPath, StringComparison.Ordinal))
+        string? paths = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
+        if (string.IsNullOrWhiteSpace(paths))
         {
-            return;
+            return [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)];
         }
 
-        var identifiersByScope = new Dictionary<SyntaxNode, HashSet<string>>();
-        foreach (InvocationExpressionSyntax invocation in
-            root.DescendantNodes().OfType<InvocationExpressionSyntax>())
-        {
-            HashSet<string> membershipIdentifiers = MembershipIdentifiersInScope(
-                invocation,
-                root,
-                identifiersByScope);
-            string method = GetInvokedMethodName(invocation);
-            bool violates = method switch
-            {
-                "CreateOwner" or "CreateInvited" =>
-                    IsLibraryMembershipReceiver(invocation.Expression),
-                "ChangeRole" or "AssignSyncVersion" =>
-                    IsMembershipInstanceReceiver(invocation.Expression, membershipIdentifiers),
-                "Add" or "AddAsync" or "AddRange" or "AddRangeAsync" or
-                "Update" or "UpdateRange" or "Remove" or "RemoveRange" =>
-                    invocation.ArgumentList.Arguments.Any(argument =>
-                        TargetsMembership(argument.Expression, membershipIdentifiers)),
-                "ExecuteUpdate" or "ExecuteUpdateAsync" or
-                "ExecuteDelete" or "ExecuteDeleteAsync" =>
-                    InvocationChainTargetsMembership(invocation, membershipIdentifiers) ||
-                    invocation.ArgumentList.Arguments.Any(argument =>
-                        TargetsMembership(argument.Expression, membershipIdentifiers)),
-                _ => false,
-            };
-
-            if (violates)
-            {
-                AddLibraryMembershipMutationViolation(source, method, violations);
-            }
-        }
-
-        foreach (AssignmentExpressionSyntax assignment in root.DescendantNodes()
-            .OfType<AssignmentExpressionSyntax>())
-        {
-            HashSet<string> membershipIdentifiers = MembershipIdentifiersInScope(
-                assignment,
-                root,
-                identifiersByScope);
-            if (assignment.Left is MemberAccessExpressionSyntax
-                {
-                    Name.Identifier.ValueText: "State",
-                    Expression: InvocationExpressionSyntax entryInvocation,
-                } &&
-                string.Equals(GetInvokedMethodName(entryInvocation), "Entry", StringComparison.Ordinal) &&
-                entryInvocation.ArgumentList.Arguments.Any(argument =>
-                    TargetsMembership(argument.Expression, membershipIdentifiers)))
-            {
-                AddLibraryMembershipMutationViolation(source, "Entry.State", violations);
-            }
-        }
-
-        if (ContainsLibraryMembershipDml(root))
-        {
-            AddLibraryMembershipMutationViolation(source, "raw membership DML", violations);
-        }
+        return paths
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.Ordinal)
+            .Select(path => MetadataReference.CreateFromFile(path));
     }
-
-    private static HashSet<string> MembershipIdentifiersInScope(
-        SyntaxNode target,
-        CompilationUnitSyntax root,
-        Dictionary<SyntaxNode, HashSet<string>> identifiersByScope)
-    {
-        SyntaxNode scope = target.AncestorsAndSelf().FirstOrDefault(node =>
-            node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or
-                AccessorDeclarationSyntax) ?? root;
-        if (identifiersByScope.TryGetValue(scope, out HashSet<string>? cached))
-        {
-            return cached;
-        }
-
-        var identifiers = scope.DescendantNodes()
-            .OfType<VariableDeclarationSyntax>()
-            .Where(declaration => IsLibraryMembershipType(declaration.Type))
-            .SelectMany(declaration => declaration.Variables)
-            .Select(variable => variable.Identifier.ValueText)
-            .Concat(scope.DescendantNodes()
-                .OfType<ParameterSyntax>()
-                .Where(parameter => parameter.Type is not null &&
-                    IsLibraryMembershipType(parameter.Type))
-                .Select(parameter => parameter.Identifier.ValueText))
-            .Concat(root.DescendantNodes()
-                .OfType<FieldDeclarationSyntax>()
-                .Where(field => IsLibraryMembershipType(field.Declaration.Type))
-                .SelectMany(field => field.Declaration.Variables)
-                .Select(variable => variable.Identifier.ValueText))
-            .Concat(root.DescendantNodes()
-                .OfType<PropertyDeclarationSyntax>()
-                .Where(property => IsLibraryMembershipType(property.Type))
-                .Select(property => property.Identifier.ValueText))
-            .ToHashSet(StringComparer.Ordinal);
-
-        bool changed;
-        do
-        {
-            changed = false;
-            foreach (VariableDeclaratorSyntax variable in scope.DescendantNodes()
-                .OfType<VariableDeclaratorSyntax>())
-            {
-                if (variable.Initializer is not null &&
-                    TargetsMembership(variable.Initializer.Value, identifiers))
-                {
-                    changed |= identifiers.Add(variable.Identifier.ValueText);
-                }
-            }
-
-            foreach (AssignmentExpressionSyntax assignment in scope.DescendantNodes()
-                .OfType<AssignmentExpressionSyntax>())
-            {
-                if (assignment.Left is IdentifierNameSyntax left &&
-                    TargetsMembership(assignment.Right, identifiers))
-                {
-                    changed |= identifiers.Add(left.Identifier.ValueText);
-                }
-            }
-        }
-        while (changed);
-
-        identifiersByScope.Add(scope, identifiers);
-        return identifiers;
-    }
-
-    private static bool IsLibraryMembershipType(TypeSyntax type) =>
-        type.DescendantNodesAndSelf()
-            .OfType<SimpleNameSyntax>()
-            .Any(name => string.Equals(
-                name.Identifier.ValueText,
-                "LibraryMembership",
-                StringComparison.Ordinal));
-
-    private static bool ExplicitlyTargetsMembership(ExpressionSyntax? expression) =>
-        expression is not null &&
-        expression.DescendantNodesAndSelf()
-            .OfType<SimpleNameSyntax>()
-            .Any(name => string.Equals(
-                name.Identifier.ValueText,
-                "LibraryMembership",
-                StringComparison.Ordinal));
-
-    private static bool IsLibraryMembershipReceiver(ExpressionSyntax expression) =>
-        expression is MemberAccessExpressionSyntax member &&
-        member.Expression.ToString().EndsWith("LibraryMembership", StringComparison.Ordinal);
-
-    private static bool IsMembershipInstanceReceiver(
-        ExpressionSyntax expression,
-        HashSet<string> membershipIdentifiers) =>
-        expression is MemberAccessExpressionSyntax member &&
-        member.Expression is IdentifierNameSyntax identifier &&
-        membershipIdentifiers.Contains(identifier.Identifier.ValueText);
-
-    private static bool TargetsMembership(
-        ExpressionSyntax expression,
-        HashSet<string> membershipIdentifiers) =>
-        expression switch
-        {
-            IdentifierNameSyntax identifier =>
-                membershipIdentifiers.Contains(identifier.Identifier.ValueText),
-            ObjectCreationExpressionSyntax creation when creation.Type is not null =>
-                IsLibraryMembershipType(creation.Type),
-            InvocationExpressionSyntax invocation =>
-                IsLibraryMembershipReceiver(invocation.Expression) ||
-                InvocationChainTargetsMembership(invocation, membershipIdentifiers),
-            _ => ExplicitlyTargetsMembership(expression),
-        };
-
-    private static bool InvocationChainTargetsMembership(
-        InvocationExpressionSyntax invocation,
-        HashSet<string> membershipIdentifiers)
-    {
-        string expression = invocation.Expression.ToString();
-        if (ExplicitlyTargetsMembership(invocation.Expression))
-        {
-            return true;
-        }
-
-        return membershipIdentifiers.Any(identifier =>
-            expression.StartsWith(identifier + ".", StringComparison.Ordinal));
-    }
-
-    private static bool ContainsLibraryMembershipDml(CompilationUnitSyntax root)
-    {
-        string literalText = string.Join(
-            ' ',
-            root.DescendantTokens()
-                .Where(token =>
-                    token.IsKind(SyntaxKind.StringLiteralToken) ||
-                    token.IsKind(SyntaxKind.InterpolatedStringTextToken))
-                .Select(token => token.ValueText));
-        bool referencesMembershipTable = literalText.Contains(
-            "libraries.library_memberships",
-            StringComparison.OrdinalIgnoreCase);
-        bool containsDml = System.Text.RegularExpressions.Regex.IsMatch(
-            literalText,
-            @"\b(?:INSERT\s+INTO|DELETE\s+FROM)\b|(?<!\bFOR\s)\bUPDATE\b",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase |
-            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-        return referencesMembershipTable && containsDml;
-    }
-
-    private static void AddLibraryMembershipMutationViolation(
-        SourceFile source,
-        string mutation,
-        ICollection<ArchitectureViolation> violations) =>
-        AddOnce(
-            violations,
-            new ArchitectureViolation(
-                RuleIds.LibraryMembershipMutationBoundary,
-                source.Path,
-                $"Library membership mutation must use LibrarySyncMutationWriter: {mutation}."));
 
     private static void EvaluateCompositionRootDependencies(
         SourceFile source,
