@@ -15,3 +15,28 @@ public sealed record ApplyReadingProgressOperationRequest(
 public sealed record ApplyReadingProgressOperationResponse(
     string Outcome,
     long ResultingRevision);
+
+public sealed record PullLibrariesResponse(
+    string Phase,
+    IReadOnlyList<PulledLibraryResponse> Libraries,
+    IReadOnlyList<PulledLibraryChangeResponse> Changes,
+    string NextCursor,
+    DateTimeOffset? OfflineAccessExpiresAtUtc);
+
+public sealed record PulledLibraryResponse(
+    Guid LibraryId,
+    string Name,
+    string? Description,
+    bool IsVisibleOnProfile,
+    string Role,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset JoinedAt,
+    long Version);
+
+public sealed record PulledLibraryChangeResponse(
+    Guid LibraryId,
+    long Version,
+    string Kind,
+    DateTimeOffset OccurredAt,
+    DateTimeOffset? RemovedExpiresAt,
+    PulledLibraryResponse? Library);

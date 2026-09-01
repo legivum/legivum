@@ -101,6 +101,34 @@ public sealed class ApiContractIntegrationTests(
         Assert.True(IsRequired(syncCsrf));
         Assert.Equal("header", syncCsrf.GetProperty("in").GetString());
 
+        JsonElement libraryPull = document.RootElement
+            .GetProperty("paths")
+            .GetProperty("/api/v1/sync/libraries")
+            .GetProperty("get");
+        AssertCookieSecurity(libraryPull);
+        JsonElement[] pullParameters = libraryPull
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .ToArray();
+        Assert.DoesNotContain(
+            pullParameters,
+            parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token");
+        Assert.Contains(
+            pullParameters,
+            parameter => parameter.GetProperty("name").GetString() == "limit" &&
+                parameter.GetProperty("schema").GetProperty("minimum").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maximum").GetInt32() == 500);
+        Assert.Contains(
+            pullParameters,
+            parameter => parameter.GetProperty("name").GetString() == "cursor" &&
+                parameter.GetProperty("schema").GetProperty("minLength").GetInt32() == 1 &&
+                parameter.GetProperty("schema").GetProperty("maxLength").GetInt32() == 2048);
+        JsonElement pullResponses = libraryPull.GetProperty("responses");
+        Assert.True(pullResponses.TryGetProperty("200", out _));
+        Assert.True(pullResponses.TryGetProperty("400", out _));
+        Assert.True(pullResponses.TryGetProperty("401", out _));
+        Assert.True(pullResponses.TryGetProperty("410", out _));
+
         JsonElement paths = document.RootElement.GetProperty("paths");
         AssertCookieSecurity(paths.GetProperty("/api/v1/auth/me").GetProperty("get"));
         JsonElement logout = paths.GetProperty("/api/v1/auth/logout").GetProperty("post");
@@ -147,6 +175,19 @@ public sealed class ApiContractIntegrationTests(
             "Percent",
             "Location",
             "Seconds");
+        AssertStringEnum(schemas.GetProperty("PullLibrariesResponse"), "phase", "Baseline", "Changes");
+        AssertStringEnum(
+            schemas.GetProperty("PulledLibraryChangeResponse"),
+            "kind",
+            "Upserted",
+            "Removed");
+        AssertStringEnum(
+            schemas.GetProperty("PulledLibraryResponse"),
+            "role",
+            "Owner",
+            "Admin",
+            "Editor",
+            "Viewer");
         AssertStringBounds(schemas, "CompleteSetupRequest", "credential", 46, 46);
         AssertStringBounds(schemas, "CompleteSetupRequest", "username", 3, 64);
         AssertStringBounds(schemas, "CompleteSetupRequest", "password", 12, 128);

@@ -700,6 +700,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/sync/libraries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Pull accessible library changes
+     * @description Returns a bounded library baseline followed by mandatory incremental catch-up pages using an opaque account-bound cursor.
+     */
+    get: operations["pullSyncLibraries"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1159,6 +1179,43 @@ export interface components {
     LoginRequest: {
       username: string;
       password: string;
+    };
+    PulledLibraryChangeResponse: {
+      /** Format: uuid */
+      libraryId: string;
+      /** Format: int64 */
+      version: number | string;
+      /** @enum {string} */
+      kind: "Upserted" | "Removed";
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      removedExpiresAt: null | string;
+      library: null | components["schemas"]["PulledLibraryResponse"];
+    };
+    PulledLibraryResponse: {
+      /** Format: uuid */
+      libraryId: string;
+      name: string;
+      description: null | string;
+      isVisibleOnProfile: boolean;
+      /** @enum {string} */
+      role: "Owner" | "Admin" | "Editor" | "Viewer";
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      joinedAt: string;
+      /** Format: int64 */
+      version: number | string;
+    };
+    PullLibrariesResponse: {
+      /** @enum {string} */
+      phase: "Baseline" | "Changes";
+      libraries: components["schemas"]["PulledLibraryResponse"][];
+      changes: components["schemas"]["PulledLibraryChangeResponse"][];
+      nextCursor: string;
+      /** Format: date-time */
+      offlineAccessExpiresAtUtc: null | string;
     };
     ReadingAttemptResponse: {
       /** Format: uuid */
@@ -4027,6 +4084,58 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+    };
+  };
+  pullSyncLibraries: {
+    parameters: {
+      query?: {
+        /** @description Page size between 1 and 500. Defaults to 100. */
+        limit?: number | string;
+        /** @description Opaque account-bound cursor returned by the previous pull page. */
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PullLibrariesResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Gone */
+      410: {
         headers: {
           [name: string]: unknown;
         };

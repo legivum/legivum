@@ -76,6 +76,7 @@ internal static class OpenApiContractPolicy
                 "startReadingSession" or
                 "listReadingSessions" or
                 "stopReadingSession" or
+                "pullSyncLibraries" or
                 "applySyncReadingProgress")
             {
                 operation.Security =
@@ -189,6 +190,21 @@ internal static class OpenApiContractPolicy
                 limitSchema.Minimum = "1";
                 limitSchema.Maximum = "50";
             }
+
+            if (operation.OperationId is "pullSyncLibraries")
+            {
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Page size between 1 and 500. Defaults to 100.";
+                OpenApiSchema limitSchema = GetMutableSchema(limit);
+                limitSchema.Minimum = "1";
+                limitSchema.Maximum = "500";
+
+                OpenApiParameter cursor = GetParameter(operation, "cursor");
+                cursor.Description = "Opaque account-bound cursor returned by the previous pull page.";
+                OpenApiSchema cursorSchema = GetMutableSchema(cursor);
+                cursorSchema.MinLength = 1;
+                cursorSchema.MaxLength = 2048;
+            }
         }
 
         return Task.CompletedTask;
@@ -256,6 +272,7 @@ internal static class OpenApiContractPolicy
             })
         {
             ConfigureReadingProperty(schema, readingType.FullName, readingProperty);
+            ConfigureLibraryPullProperty(schema, readingType.FullName, readingProperty);
         }
 
         if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
@@ -271,6 +288,31 @@ internal static class OpenApiContractPolicy
         }
 
         return Task.CompletedTask;
+    }
+
+    private static void ConfigureLibraryPullProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        if (declaringType ==
+            "Legivum.Modules.Sync.Contracts.PullLibrariesResponse" &&
+            propertyName == "Phase")
+        {
+            SetStringEnum(schema, "Baseline", "Changes");
+        }
+        else if (declaringType ==
+            "Legivum.Modules.Sync.Contracts.PulledLibraryChangeResponse" &&
+            propertyName == "Kind")
+        {
+            SetStringEnum(schema, "Upserted", "Removed");
+        }
+        else if (declaringType ==
+            "Legivum.Modules.Sync.Contracts.PulledLibraryResponse" &&
+            propertyName == "Role")
+        {
+            SetStringEnum(schema, "Owner", "Admin", "Editor", "Viewer");
+        }
     }
 
     private static void ConfigureInvitationProperty(

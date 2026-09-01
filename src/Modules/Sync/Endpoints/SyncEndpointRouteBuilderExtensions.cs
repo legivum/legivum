@@ -1,6 +1,8 @@
 using Legivum.Modules.IdentityAccess.Contracts;
+using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Sync.Contracts;
 using Legivum.Modules.Sync.Features;
+using Legivum.Modules.Sync.Features.LibraryPull;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -26,8 +28,103 @@ public static class SyncEndpointRouteBuilderExtensions
             .Produces<SyncProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<SyncProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<SyncProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapGet("/api/v1/sync/libraries", PullLibrariesAsync)
+            .WithName("pullSyncLibraries")
+            .WithSummary("Pull accessible library changes")
+            .WithDescription(
+                "Returns a bounded library baseline followed by mandatory incremental catch-up pages using an opaque account-bound cursor.")
+            .WithTags("Sync")
+            .Produces<PullLibrariesResponse>()
+            .Produces<SyncProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<SyncProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<SyncProblemDetails>(StatusCodes.Status410Gone, "application/problem+json");
         return endpoints;
     }
+
+    private static async Task<IResult> PullLibrariesAsync(
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        LibraryPullService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+
+        int pageSize = limit ?? 100;
+        if (pageSize is < 1 or > 500)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The library sync page size is invalid.",
+                "legivum.sync.limit_invalid");
+        }
+
+        LibraryPullResult result = await service.PullAsync(
+            actor.AccountId,
+            pageSize,
+            cursor,
+            cancellationToken);
+        return result.Status switch
+        {
+            LibraryPullStatus.Succeeded => TypedResults.Ok(ToResponse(result)),
+            LibraryPullStatus.Invalid => Problem(
+                StatusCodes.Status400BadRequest,
+                "The library sync cursor is invalid.",
+                "legivum.sync.cursor_invalid"),
+            LibraryPullStatus.Stale => Problem(
+                StatusCodes.Status410Gone,
+                "The library sync cursor is stale; a full resynchronization is required.",
+                "legivum.sync.cursor_stale"),
+            _ => throw new InvalidOperationException("The library pull result is invalid."),
+        };
+    }
+
+    private static PullLibrariesResponse ToResponse(LibraryPullResult result)
+    {
+        if (result.Phase is not LibraryPullCursorPhase phase ||
+            result.NextCursor is not { } nextCursor)
+        {
+            throw new InvalidOperationException("A successful library pull result is incomplete.");
+        }
+
+        PulledLibraryResponse[] libraries = [.. result.BaselineItems.Select(ToResponse)];
+        PulledLibraryChangeResponse[] changes =
+        [
+            .. result.Changes.Select(change => new PulledLibraryChangeResponse(
+                change.LibraryId,
+                change.Version,
+                change.Kind.ToString(),
+                change.OccurredAt,
+                change.RemovedExpiresAt,
+                change.Projection is null ? null : ToResponse(change.Projection))),
+        ];
+        return new PullLibrariesResponse(
+            phase.ToString(),
+            libraries,
+            changes,
+            nextCursor,
+            result.OfflineAccessExpiresAtUtc);
+    }
+
+    private static PulledLibraryResponse ToResponse(LibraryPullProjection projection) =>
+        new(
+            projection.LibraryId,
+            projection.Name,
+            projection.Description,
+            projection.IsVisibleOnProfile,
+            projection.Role,
+            projection.CreatedAt,
+            projection.JoinedAt,
+            projection.SyncVersion);
 
     private static async Task<IResult> ApplyReadingProgressAsync(
         Guid operationId,

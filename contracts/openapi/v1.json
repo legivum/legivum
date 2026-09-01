@@ -3811,6 +3811,85 @@
           }
         ]
       }
+    },
+    "/api/v1/sync/libraries": {
+      "get": {
+        "tags": ["Sync"],
+        "summary": "Pull accessible library changes",
+        "description": "Returns a bounded library baseline followed by mandatory incremental catch-up pages using an opaque account-bound cursor.",
+        "operationId": "pullSyncLibraries",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size between 1 and 500. Defaults to 100.",
+            "schema": {
+              "maximum": 500,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque account-bound cursor returned by the previous pull page.",
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullLibrariesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5227,6 +5306,130 @@
             "maxLength": 128,
             "minLength": 1,
             "type": "string"
+          }
+        }
+      },
+      "PulledLibraryChangeResponse": {
+        "required": [
+          "libraryId",
+          "version",
+          "kind",
+          "occurredAt",
+          "removedExpiresAt",
+          "library"
+        ],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "kind": {
+            "enum": ["Upserted", "Removed"],
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "removedExpiresAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          },
+          "library": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PulledLibraryResponse"
+              }
+            ]
+          }
+        }
+      },
+      "PulledLibraryResponse": {
+        "required": [
+          "libraryId",
+          "name",
+          "description",
+          "isVisibleOnProfile",
+          "role",
+          "createdAt",
+          "joinedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["null", "string"]
+          },
+          "isVisibleOnProfile": {
+            "type": "boolean"
+          },
+          "role": {
+            "enum": ["Owner", "Admin", "Editor", "Viewer"],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          }
+        }
+      },
+      "PullLibrariesResponse": {
+        "required": [
+          "phase",
+          "libraries",
+          "changes",
+          "nextCursor",
+          "offlineAccessExpiresAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "enum": ["Baseline", "Changes"],
+            "type": "string"
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PulledLibraryResponse"
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PulledLibraryChangeResponse"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "offlineAccessExpiresAtUtc": {
+            "type": ["null", "string"],
+            "format": "date-time"
           }
         }
       },
