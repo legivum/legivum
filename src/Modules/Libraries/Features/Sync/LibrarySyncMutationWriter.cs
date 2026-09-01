@@ -66,6 +66,7 @@ internal sealed class LibrarySyncMutationWriter(LegivumDbContext database)
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
+        EnsureAmbientTransaction();
         if (!membership.ChangeRole(role))
         {
             return false;
@@ -92,6 +93,7 @@ internal sealed class LibrarySyncMutationWriter(LegivumDbContext database)
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
+        EnsureAmbientTransaction();
         long version = await AllocateVersionAsync(membership.AccountId, cancellationToken);
         database.Remove(membership);
         await UpsertJournalRemovedAsync(
@@ -108,6 +110,7 @@ internal sealed class LibrarySyncMutationWriter(LegivumDbContext database)
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        EnsureAmbientTransaction();
         long version = await AllocateVersionAsync(membership.AccountId, cancellationToken);
         membership.AssignSyncVersion(version);
         database.Add(membership);
@@ -117,6 +120,15 @@ internal sealed class LibrarySyncMutationWriter(LegivumDbContext database)
             version,
             now,
             cancellationToken);
+    }
+
+    private void EnsureAmbientTransaction()
+    {
+        if (database.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Library membership sync mutations require an ambient database transaction.");
+        }
     }
 
     private async Task<long> AllocateVersionAsync(

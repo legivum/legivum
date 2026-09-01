@@ -164,9 +164,12 @@ public sealed class LibrariesSchemaTests
             """,
             timeout.Token,
             ("account_id", ownerAccountId));
-        await AssertConstraintAsync(
+        await AssertAnyConstraintAsync(
             connectionString,
-            "ck_library_change_journal_state",
+            [
+                "ck_library_change_journal_state",
+                "ck_library_change_journal_removed_expiry",
+            ],
             """
             INSERT INTO libraries.library_change_journal
                 (account_id, library_id, state, version, occurred_at, removed_expires_at)
@@ -660,6 +663,18 @@ public sealed class LibrariesSchemaTests
         PostgresException exception = await Assert.ThrowsAsync<PostgresException>(() =>
             ExecuteAsync(connectionString, sql, cancellationToken, parameters));
         Assert.Equal(constraintName, exception.ConstraintName);
+    }
+
+    private static async Task AssertAnyConstraintAsync(
+        string connectionString,
+        string[] constraintNames,
+        string sql,
+        CancellationToken cancellationToken,
+        params (string Name, object Value)[] parameters)
+    {
+        PostgresException exception = await Assert.ThrowsAsync<PostgresException>(() =>
+            ExecuteAsync(connectionString, sql, cancellationToken, parameters));
+        Assert.Contains(exception.ConstraintName, constraintNames);
     }
 
     private static async Task<string[]> ReadLibraryTablesAsync(

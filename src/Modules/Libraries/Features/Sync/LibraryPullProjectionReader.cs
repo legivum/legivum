@@ -63,11 +63,22 @@ internal sealed class LibraryPullProjectionReader(LegivumDbContext database)
             query = query.Where(membership => membership.LibraryId.CompareTo(after) > 0);
         }
 
-        List<LibraryPullProjection> rows = await query
-            .Join(
-                database.Set<Library>().AsNoTracking(),
-                membership => membership.LibraryId,
-                library => library.Id,
+        var membershipPage = query
+            .OrderBy(membership => membership.LibraryId)
+            .Select(membership => new
+            {
+                membership.LibraryId,
+                membership.Role,
+                membership.JoinedAt,
+                membership.SyncVersion,
+            })
+            .Take(limit + 1);
+        List<LibraryPullProjection> rows = await membershipPage
+            .SelectMany(
+                membership => database.Set<Library>()
+                    .AsNoTracking()
+                    .Where(library => library.Id == membership.LibraryId)
+                    .Take(1),
                 (membership, library) => new { membership, library })
             .OrderBy(item => item.membership.LibraryId)
             .Select(item => new LibraryPullProjection(
@@ -79,7 +90,6 @@ internal sealed class LibraryPullProjectionReader(LegivumDbContext database)
                     item.library.CreatedAt,
                     item.membership.JoinedAt,
                     item.membership.SyncVersion))
-            .Take(limit + 1)
             .ToListAsync(cancellationToken);
         bool hasMore = rows.Count > limit;
         if (hasMore)

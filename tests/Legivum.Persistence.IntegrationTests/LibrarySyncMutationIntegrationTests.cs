@@ -27,6 +27,59 @@ public sealed class LibrarySyncMutationIntegrationTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task WriterWithoutAmbientTransaction_FailsBeforeMutatingState()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using PostgreSqlContainer database = await StartDatabaseAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using ServiceProvider services = BuildServices(connectionString);
+        await MigrationRunner.RunAsync(services, timeout.Token);
+
+        Guid accountId = Guid.CreateVersion7();
+        Guid libraryId = Guid.CreateVersion7();
+        await InsertAccountAsync(
+            connectionString,
+            accountId,
+            "NoTransactionAccount",
+            isInstanceAdmin: false,
+            timeout.Token);
+        await InsertLibraryAsync(connectionString, libraryId, accountId, timeout.Token);
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
+        var writer = new LibrarySyncMutationWriter(context);
+
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => writer.CreateOwnerAsync(
+                libraryId,
+                accountId,
+                DateTimeOffset.UtcNow,
+                DateTimeOffset.UtcNow,
+                timeout.Token));
+
+        Assert.Equal(
+            "Library membership sync mutations require an ambient database transaction.",
+            exception.Message);
+        Assert.False(context.ChangeTracker.HasChanges());
+        Assert.Equal(0, await CountAsync(
+            connectionString,
+            "SELECT count(*) FROM libraries.account_library_sync_states WHERE account_id = @account_id;",
+            timeout.Token,
+            ("account_id", accountId)));
+        Assert.Equal(0, await CountAsync(
+            connectionString,
+            "SELECT count(*) FROM libraries.library_change_journal WHERE account_id = @account_id;",
+            timeout.Token,
+            ("account_id", accountId)));
+        Assert.Equal(0, await CountAsync(
+            connectionString,
+            "SELECT count(*) FROM libraries.library_memberships WHERE account_id = @account_id;",
+            timeout.Token,
+            ("account_id", accountId)));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task CreateOwner_AllocatesFirstVersionAndUpsertsJournal()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));

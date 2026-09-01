@@ -43,12 +43,87 @@ public sealed class LibraryMembershipWriterPolicyTests
     }
 
     [Theory]
+    [InlineData("DbSet<LibraryMembership> memberships = database.Set<LibraryMembership>(); memberships.ExecuteDeleteAsync();")]
+    [InlineData("var memberships = database.Set<LibraryMembership>(); memberships.ExecuteDeleteAsync();")]
+    [InlineData("IQueryable<LibraryMembership> memberships = database.Set<LibraryMembership>(); memberships.ExecuteUpdateAsync(setters => setters.SetProperty(value => value.Role, LibraryRole.Viewer));")]
+    [InlineData("var memberships = database.Set<LibraryMembership>(); var filtered = memberships.Where(value => value.Role == LibraryRole.Viewer); filtered.ExecuteDeleteAsync();")]
+    [InlineData("var memberships = database.Set<LibraryMembership>(); EntityFrameworkQueryableExtensions.ExecuteDeleteAsync(memberships);")]
+    public void Policy_WhenAliasedBulkMembershipMutationBypassesWriter_ReportsViolation(
+        string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
+    [InlineData("var alias = membership; database.Remove(alias);")]
+    [InlineData("LibraryMembership alias = membership; var secondAlias = alias; database.Update(secondAlias);")]
+    public void Policy_WhenAliasedDirectMembershipMutationBypassesWriter_ReportsViolation(
+        string statement)
+    {
+        SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Theory]
     [InlineData("database.Database.ExecuteSqlRaw(\"DELETE FROM libraries.library_memberships\");")]
     [InlineData("var command = new NpgsqlCommand(\"UPDATE libraries.library_memberships SET role = 'Viewer'\"); command.ExecuteNonQuery();")]
     [InlineData("var sql = \"INSERT INTO \" + \"libraries.library_memberships\"; database.Database.ExecuteSqlRaw(sql);")]
     public void Policy_WhenRawMembershipDmlBypassesWriter_ReportsViolation(string statement)
     {
         SourceFile source = MembershipFeature(statement);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenInterpolatedRawMembershipDmlBypassesWriter_ReportsViolation()
+    {
+        SourceFile source = MembershipFeature(
+            """
+            const string MembershipTable = "libraries.library_memberships";
+            string sql = $"DELETE FROM {MembershipTable}";
+            database.Database.ExecuteSqlRawAsync(sql);
+            """);
+
+        IReadOnlyList<ArchitectureViolation> violations =
+            CSharpArchitecturePolicy.Evaluate([source]);
+
+        Assert.Contains(
+            violations,
+            violation => violation.RuleId == RuleIds.LibraryMembershipMutationBoundary);
+    }
+
+    [Fact]
+    public void Policy_WhenAnotherModuleMutatesMembershipTable_ReportsViolation()
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Modules/Sync/Features/BypassService.cs",
+            """
+            namespace Legivum.Modules.Sync.Features;
+            internal sealed class BypassService
+            {
+                internal Task Execute(dynamic database) => database.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM libraries.library_memberships");
+            }
+            """);
 
         IReadOnlyList<ArchitectureViolation> violations =
             CSharpArchitecturePolicy.Evaluate([source]);

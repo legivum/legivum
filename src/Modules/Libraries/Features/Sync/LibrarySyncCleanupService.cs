@@ -29,7 +29,7 @@ internal sealed class LibrarySyncCleanupService(
         command.CommandText =
             """
             WITH expired AS (
-                SELECT account_id, library_id
+                SELECT ctid
                 FROM libraries.library_change_journal
                 WHERE state = 'Removed'
                   AND removed_expires_at <= @now
@@ -38,9 +38,7 @@ internal sealed class LibrarySyncCleanupService(
                 LIMIT @batch_size
             ), deleted AS (
                 DELETE FROM libraries.library_change_journal AS journal
-                USING expired
-                WHERE journal.account_id = expired.account_id
-                  AND journal.library_id = expired.library_id
+                WHERE journal.ctid = ANY(ARRAY(SELECT expired.ctid FROM expired))
                   AND journal.state = 'Removed'
                   AND journal.removed_expires_at <= @now
                 RETURNING 1
