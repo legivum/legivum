@@ -64,8 +64,15 @@ export type IntakeDraftSource = "Manual" | "SharedCatalog";
 export interface IntakeManualBookV1 {
   readonly title: string;
   readonly authors: readonly string[];
+  readonly translators?: readonly string[];
   readonly isbn: string | null;
   readonly format: "Print" | "EBook" | "Audiobook";
+  readonly subtitle?: string | null;
+  readonly titleLanguage?: string | null;
+  readonly editionLanguage?: string | null;
+  readonly publisher?: string | null;
+  readonly publicationYear?: number | null;
+  readonly pageCount?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
 }
@@ -74,8 +81,15 @@ export interface IntakeSharedBookV1 {
   readonly sharedEditionId: string;
   readonly title: string;
   readonly authors: readonly string[];
+  readonly translators?: readonly string[];
   readonly isbn: string | null;
   readonly format: string;
+  readonly subtitle?: string | null;
+  readonly titleLanguage?: string | null;
+  readonly editionLanguage?: string | null;
+  readonly publisher?: string | null;
+  readonly publicationYear?: number | null;
+  readonly pageCount?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
 }

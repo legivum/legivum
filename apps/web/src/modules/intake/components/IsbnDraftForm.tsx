@@ -1,0 +1,275 @@
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { IntakeDraftV1 } from "../../../offline";
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import {
+  canonicalizeIsbn,
+  lookupIsbn,
+  type IsbnIntakeCandidate,
+} from "../isbnLookupApi";
+import { canonicalFormat, defaultMedium } from "../intakeDrafts";
+
+const inputClass =
+  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+type LookupState =
+  | {
+      readonly kind:
+        | "idle"
+        | "loading"
+        | "invalid"
+        | "not-found"
+        | "unavailable"
+        | "network";
+    }
+  | { readonly kind: "found"; readonly candidate: IsbnIntakeCandidate };
+
+export function IsbnDraftForm({
+  client,
+  disabled,
+  libraryId,
+  onSave,
+}: Readonly<{
+  client: LegivumApiClient;
+  disabled: boolean;
+  libraryId: string;
+  onSave: (draft: IntakeDraftV1) => Promise<boolean>;
+}>) {
+  const { t } = useTranslation();
+  const [isbn, setIsbn] = useState("");
+  const [state, setState] = useState<LookupState>({ kind: "idle" });
+  const [queuePending, setQueuePending] = useState(false);
+  const requestVersion = useRef(0);
+
+  const search = async () => {
+    const canonical = canonicalizeIsbn(isbn);
+    if (canonical === null) {
+      setState({ kind: "invalid" });
+      return;
+    }
+    const version = ++requestVersion.current;
+    setState({ kind: "loading" });
+    const outcome = await lookupIsbn(client, canonical);
+    if (version !== requestVersion.current) return;
+    setState(outcome);
+  };
+
+  const queue = async (candidate: IsbnIntakeCandidate) => {
+    setQueuePending(true);
+    const saved = await onSave(candidateToDraft(candidate, libraryId));
+    if (saved) {
+      setIsbn("");
+      setState({ kind: "idle" });
+    }
+    setQueuePending(false);
+  };
+
+  return (
+    <section className="rounded-2xl border border-brand/30 bg-brand-soft/30 p-5 shadow-sm">
+      <h2 className="font-display text-2xl font-semibold text-ink">
+        {t("intake.isbn.title")}
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-muted">
+        {t("intake.isbn.description")}
+      </p>
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void search();
+        }}
+        className="mt-4"
+      >
+        <label
+          className="block text-sm font-semibold"
+          htmlFor="intake-isbn-lookup"
+        >
+          {t("intake.isbn.label")}
+        </label>
+        <input
+          id="intake-isbn-lookup"
+          value={isbn}
+          onChange={(event) => {
+            requestVersion.current += 1;
+            setIsbn(event.target.value);
+            setState({ kind: "idle" });
+          }}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={t("intake.isbn.placeholder")}
+          aria-describedby="intake-isbn-hint"
+          className={inputClass}
+        />
+        <p id="intake-isbn-hint" className="mt-2 text-xs leading-5 text-muted">
+          {t("intake.isbn.hint")}
+        </p>
+        <button
+          type="submit"
+          disabled={disabled || state.kind === "loading"}
+          className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+        >
+          {state.kind === "loading"
+            ? t("intake.isbn.searching")
+            : t("intake.isbn.search")}
+        </button>
+      </form>
+      <div aria-live="polite" aria-atomic="true" className="mt-4">
+        {state.kind === "found" ? (
+          <CandidatePreview
+            candidate={state.candidate}
+            disabled={disabled || queuePending}
+            onQueue={() => queue(state.candidate)}
+          />
+        ) : state.kind !== "idle" && state.kind !== "loading" ? (
+          <p
+            role={state.kind === "invalid" ? "alert" : "status"}
+            className="text-sm font-semibold text-ink"
+          >
+            {t(messageKey(state.kind))}
+          </p>
+        ) : state.kind === "loading" ? (
+          <p role="status" className="text-sm text-muted">
+            {t("intake.isbn.loading")}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function CandidatePreview({
+  candidate,
+  disabled,
+  onQueue,
+}: Readonly<{
+  candidate: IsbnIntakeCandidate;
+  disabled: boolean;
+  onQueue: () => Promise<void>;
+}>) {
+  const { t } = useTranslation();
+  const sourceUrl =
+    candidate.sources.find((source) => source.sourceUrl !== null)?.sourceUrl ??
+    undefined;
+  const details = [
+    candidate.authors.join(", "),
+    candidate.publisher,
+    numberText(candidate.publicationYear),
+    candidate.pageCount === null
+      ? null
+      : t("intake.isbn.pages", { count: candidate.pageCount }),
+  ].filter(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
+  return (
+    <article
+      className="rounded-xl border border-line bg-paper p-4"
+      aria-label={candidate.title}
+    >
+      <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
+        {candidate.sharedEditionId === null
+          ? t("intake.isbn.openLibrary")
+          : t("intake.isbn.localCatalog")}
+      </p>
+      <h3 className="mt-2 font-display text-xl font-semibold text-ink">
+        {candidate.title}
+      </h3>
+      {candidate.subtitle === null ? null : (
+        <p className="mt-1 text-sm text-muted">{candidate.subtitle}</p>
+      )}
+      <p className="mt-2 text-sm leading-6 text-muted">
+        {[...details, `ISBN ${candidate.isbn}`].join(" · ")}
+      </p>
+      {sourceUrl === undefined ? null : (
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline"
+        >
+          {t("intake.isbn.source")}
+        </a>
+      )}
+      <p className="mt-2 text-xs leading-5 text-muted">
+        {t("intake.isbn.reviewNotice")}
+      </p>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => void onQueue()}
+        className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+      >
+        {t("intake.isbn.queue")}
+      </button>
+    </article>
+  );
+}
+
+function candidateToDraft(
+  candidate: IsbnIntakeCandidate,
+  libraryId: string,
+): IntakeDraftV1 {
+  const now = Date.now();
+  const format = canonicalFormat(candidate.format);
+  const metadata = {
+    title: candidate.title,
+    subtitle: candidate.subtitle,
+    titleLanguage: candidate.titleLanguage,
+    editionLanguage: candidate.editionLanguage,
+    publisher: candidate.publisher,
+    publicationYear: numberValue(candidate.publicationYear),
+    pageCount: numberValue(candidate.pageCount),
+    authors: candidate.authors,
+    translators: candidate.translators,
+    isbn: candidate.isbn,
+    format,
+    copyMedium: defaultMedium(format),
+    hideFromPublic: false,
+  } as const;
+  const common = {
+    id: crypto.randomUUID(),
+    version: 1 as const,
+    libraryId,
+    idempotencyKey: crypto.randomUUID(),
+    status: "Ready" as const,
+    failureKind: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  return candidate.sharedEditionId === null
+    ? { ...common, source: "Manual", book: metadata }
+    : {
+        ...common,
+        source: "SharedCatalog",
+        book: { ...metadata, sharedEditionId: candidate.sharedEditionId },
+      };
+}
+
+function numberValue(value: number | string | null): number | null {
+  if (value === null) return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function numberText(value: number | string | null): string | null {
+  return value === null ? null : String(value);
+}
+
+function messageKey(
+  kind: "invalid" | "not-found" | "unavailable" | "network",
+):
+  | "intake.isbn.invalid"
+  | "intake.isbn.not-found"
+  | "intake.isbn.unavailable"
+  | "intake.isbn.network" {
+  switch (kind) {
+    case "invalid":
+      return "intake.isbn.invalid";
+    case "not-found":
+      return "intake.isbn.not-found";
+    case "unavailable":
+      return "intake.isbn.unavailable";
+    case "network":
+      return "intake.isbn.network";
+  }
+}

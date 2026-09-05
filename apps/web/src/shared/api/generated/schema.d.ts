@@ -135,6 +135,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/intake/isbn/{isbn}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Look up an ISBN for book intake
+     * @description Returns an editable candidate from the local shared catalog or Open Library without writing catalog data.
+     */
+    get: operations["lookupIntakeIsbn"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries": {
     parameters: {
       query?: never;
@@ -1071,6 +1091,44 @@ export interface components {
       expiresAt: string;
       allowsAccountCreation: boolean;
     };
+    IntakeFieldSource: {
+      field: string;
+      provider: string;
+      sourceUrl: null | string;
+    };
+    IntakeProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
+    };
+    IsbnIntakeCandidate: {
+      isbn: string;
+      title: string;
+      subtitle: null | string;
+      titleLanguage: null | string;
+      editionLanguage: null | string;
+      publisher: null | string;
+      /** Format: int32 */
+      publicationYear: null | number | string;
+      /** Format: int32 */
+      pageCount: null | number | string;
+      authors: string[];
+      translators: string[];
+      format: string;
+      /** Format: uuid */
+      sharedEditionId: null | string;
+      provider: string;
+      sources: components["schemas"]["IntakeFieldSource"][];
+    };
+    IsbnIntakeLookupResponse: {
+      status: string;
+      candidate: null | components["schemas"]["IsbnIntakeCandidate"];
+    };
     LibrariesProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -1633,6 +1691,46 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["CatalogProblemDetails"];
+        };
+      };
+    };
+  };
+  lookupIntakeIsbn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        isbn: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IsbnIntakeLookupResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
         };
       };
     };

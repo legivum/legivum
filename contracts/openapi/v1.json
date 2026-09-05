@@ -311,6 +311,56 @@
         }
       }
     },
+    "/api/v1/intake/isbn/{isbn}": {
+      "get": {
+        "tags": ["Intake"],
+        "summary": "Look up an ISBN for book intake",
+        "description": "Returns an editable candidate from the local shared catalog or Open Library without writing catalog data.",
+        "operationId": "lookupIntakeIsbn",
+        "parameters": [
+          {
+            "name": "isbn",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsbnIntakeLookupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries": {
       "post": {
         "tags": ["Libraries"],
@@ -4948,6 +4998,145 @@
           }
         }
       },
+      "IntakeFieldSource": {
+        "required": ["field", "provider", "sourceUrl"],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "IntakeProblemDetails": {
+        "required": ["code", "traceId"],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "IsbnIntakeCandidate": {
+        "required": [
+          "isbn",
+          "title",
+          "subtitle",
+          "titleLanguage",
+          "editionLanguage",
+          "publisher",
+          "publicationYear",
+          "pageCount",
+          "authors",
+          "translators",
+          "format",
+          "sharedEditionId",
+          "provider",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "isbn": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "titleLanguage": {
+            "type": ["null", "string"]
+          },
+          "editionLanguage": {
+            "type": ["null", "string"]
+          },
+          "publisher": {
+            "type": ["null", "string"]
+          },
+          "publicationYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string"
+          },
+          "sharedEditionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeFieldSource"
+            }
+          }
+        }
+      },
+      "IsbnIntakeLookupResponse": {
+        "required": ["status", "candidate"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "candidate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IsbnIntakeCandidate"
+              }
+            ]
+          }
+        }
+      },
       "LibrariesProblemDetails": {
         "required": ["code", "traceId"],
         "type": "object",
@@ -5932,6 +6121,9 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Intake"
     },
     {
       "name": "Libraries"

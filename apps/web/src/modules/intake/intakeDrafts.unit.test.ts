@@ -46,7 +46,14 @@ function review(
 ) {
   return createReviewedDraft(draft, {
     title: draft.book.title,
+    subtitle: draft.book.subtitle ?? "",
+    titleLanguage: draft.book.titleLanguage ?? "",
+    editionLanguage: draft.book.editionLanguage ?? "",
+    publisher: draft.book.publisher ?? "",
+    publicationYear: draft.book.publicationYear?.toString() ?? "",
+    pageCount: draft.book.pageCount?.toString() ?? "",
     authors: draft.book.authors.join(", "),
+    translators: (draft.book.translators ?? []).join(", "),
     isbn: draft.book.isbn ?? "",
     format: canonicalFormat(draft.book.format),
     copyMedium: "Physical",

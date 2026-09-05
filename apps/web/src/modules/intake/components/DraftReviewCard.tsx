@@ -9,6 +9,7 @@ import {
   createReviewedDraft,
   isDraftMetadataEdited,
   mediumOptions,
+  toAddRequest,
   type IntakeReviewFields,
 } from "../intakeDrafts";
 
@@ -58,15 +59,12 @@ export function DraftReviewCard({
     setPending(true);
     const outcome =
       next.source === "Manual"
-        ? await addLibraryBook(client, next.libraryId, next.idempotencyKey, {
-            title: next.book.title,
-            authors:
-              next.book.authors.length === 0 ? null : [...next.book.authors],
-            isbn: next.book.isbn,
-            format: next.book.format,
-            copyMedium: next.book.copyMedium,
-            hideFromPublic: next.book.hideFromPublic,
-          })
+        ? await addLibraryBook(
+            client,
+            next.libraryId,
+            next.idempotencyKey,
+            toAddRequest(next.book),
+          )
         : await reuseSharedBook(client, next.libraryId, next.idempotencyKey, {
             sharedEditionId: next.book.sharedEditionId,
             copyMedium: next.book.copyMedium,
@@ -122,6 +120,21 @@ export function DraftReviewCard({
       />
       <label
         className="mt-3 block text-sm font-semibold"
+        htmlFor={`draft-subtitle-${draft.id}`}
+      >
+        {t("books.add.subtitleLabel")}
+      </label>
+      <input
+        id={`draft-subtitle-${draft.id}`}
+        value={fields.subtitle}
+        disabled={draft.status === "Added"}
+        onChange={(event) => {
+          update("subtitle", event.target.value);
+        }}
+        className={inputClass}
+      />
+      <label
+        className="mt-3 block text-sm font-semibold"
         htmlFor={`draft-authors-${draft.id}`}
       >
         {t("books.add.authorsLabel")}
@@ -132,6 +145,21 @@ export function DraftReviewCard({
         disabled={draft.status === "Added"}
         onChange={(event) => {
           update("authors", event.target.value);
+        }}
+        className={inputClass}
+      />
+      <label
+        className="mt-3 block text-sm font-semibold"
+        htmlFor={`draft-translators-${draft.id}`}
+      >
+        {t("books.add.translatorsLabel")}
+      </label>
+      <input
+        id={`draft-translators-${draft.id}`}
+        value={fields.translators}
+        disabled={draft.status === "Added"}
+        onChange={(event) => {
+          update("translators", event.target.value);
         }}
         className={inputClass}
       />
@@ -192,6 +220,65 @@ export function DraftReviewCard({
               </option>
             ))}
           </select>
+        </label>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-sm font-semibold">
+          {t("books.add.publisherLabel")}
+          <input
+            value={fields.publisher}
+            disabled={draft.status === "Added"}
+            onChange={(event) => {
+              update("publisher", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-semibold">
+          {t("books.add.yearLabel")}
+          <input
+            value={fields.publicationYear}
+            disabled={draft.status === "Added"}
+            inputMode="numeric"
+            onChange={(event) => {
+              update("publicationYear", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-semibold">
+          {t("books.add.pagesLabel")}
+          <input
+            value={fields.pageCount}
+            disabled={draft.status === "Added"}
+            inputMode="numeric"
+            onChange={(event) => {
+              update("pageCount", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-semibold">
+          {t("books.add.titleLanguageLabel")}
+          <input
+            value={fields.titleLanguage}
+            disabled={draft.status === "Added"}
+            onChange={(event) => {
+              update("titleLanguage", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-semibold">
+          {t("books.add.editionLanguageLabel")}
+          <input
+            value={fields.editionLanguage}
+            disabled={draft.status === "Added"}
+            onChange={(event) => {
+              update("editionLanguage", event.target.value);
+            }}
+            className={inputClass}
+          />
         </label>
       </div>
       <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-semibold">
@@ -265,7 +352,14 @@ export function DraftReviewCard({
 function fieldsFrom(draft: IntakeDraftV1): IntakeReviewFields {
   return {
     title: draft.book.title,
+    subtitle: draft.book.subtitle ?? "",
+    titleLanguage: draft.book.titleLanguage ?? "",
+    editionLanguage: draft.book.editionLanguage ?? "",
+    publisher: draft.book.publisher ?? "",
+    publicationYear: draft.book.publicationYear?.toString() ?? "",
+    pageCount: draft.book.pageCount?.toString() ?? "",
     authors: draft.book.authors.join(", "),
+    translators: (draft.book.translators ?? []).join(", "),
     isbn: draft.book.isbn ?? "",
     format: canonicalFormat(draft.book.format),
     copyMedium: draft.book.copyMedium,

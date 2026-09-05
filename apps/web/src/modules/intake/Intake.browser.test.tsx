@@ -139,6 +139,90 @@ describe("book intake", () => {
       hideFromPublic: false,
     });
   });
+
+  it("reviews an ISBN suggestion, preserves edition metadata, and handles invalid or unavailable lookup", async () => {
+    let addBody: Record<string, unknown> | undefined;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/intake/isbn/:isbn", ({ params }) =>
+        params.isbn === "9780140449143"
+          ? HttpResponse.json({
+              status: "Found",
+              candidate: {
+                isbn: "9780140449143",
+                title: "The Republic",
+                subtitle: "A dialogue",
+                titleLanguage: "eng",
+                editionLanguage: "eng",
+                publisher: "Penguin",
+                publicationYear: 2003,
+                pageCount: 416,
+                authors: ["Plato"],
+                translators: [],
+                format: "Print",
+                sharedEditionId: null,
+                provider: "OpenLibrary",
+                sources: [
+                  {
+                    field: "title",
+                    provider: "OpenLibrary",
+                    sourceUrl: "https://openlibrary.org/isbn/9780140449143",
+                  },
+                ],
+              },
+            })
+          : HttpResponse.json({ status: "Unavailable", candidate: null }),
+      ),
+      http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
+        addBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
+      }),
+    );
+
+    await renderApplication();
+    const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
+    await userEvent.type(lookup, "invalid");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("valid ISBN");
+
+    await userEvent.clear(lookup);
+    await userEvent.type(lookup, "9780140449143");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+    const suggestion = await screen.findByRole("article", {
+      name: "The Republic",
+    });
+    expect(
+      within(suggestion).getByText("Penguin", { exact: false }),
+    ).toBeVisible();
+    await userEvent.click(
+      within(suggestion).getByRole("button", { name: "Add to review" }),
+    );
+
+    const draft = await screen.findByRole("article", { name: "The Republic" });
+    const title = within(draft).getByDisplayValue("The Republic");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Republic — reviewed");
+    await userEvent.click(
+      within(draft).getByRole("button", { name: "Add book" }),
+    );
+    expect(await within(draft).findByText("Added")).toBeVisible();
+    expect(addBody).toMatchObject({
+      title: "Republic — reviewed",
+      subtitle: "A dialogue",
+      publisher: "Penguin",
+      publicationYear: 2003,
+      pageCount: 416,
+      isbn: "9780140449143",
+    });
+
+    await userEvent.clear(lookup);
+    await userEvent.type(lookup, "9780140446364");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+    expect(await screen.findByText(/provider is unavailable/i)).toBeVisible();
+    expect(
+      screen.getByRole("article", { name: "Republic — reviewed" }),
+    ).toBeVisible();
+  });
 });
 
 async function renderApplication(language?: "en" | "tr") {

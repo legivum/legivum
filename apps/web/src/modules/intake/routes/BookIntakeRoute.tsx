@@ -7,6 +7,7 @@ import { useLocalDataStore, type IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { DraftReviewCard } from "../components/DraftReviewCard";
 import { ManualDraftForm } from "../components/ManualDraftForm";
+import { IsbnDraftForm } from "../components/IsbnDraftForm";
 import { SharedDraftForm } from "../components/SharedDraftForm";
 
 export function BookIntakeRoute() {
@@ -141,6 +142,12 @@ function AuthenticatedBookIntake({
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:items-start">
         <div className="grid gap-5">
+          <IsbnDraftForm
+            client={client}
+            disabled={store === null}
+            libraryId={libraryId}
+            onSave={save}
+          />
           <ManualDraftForm
             disabled={store === null}
             libraryId={libraryId}

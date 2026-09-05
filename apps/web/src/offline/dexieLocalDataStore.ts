@@ -721,9 +721,34 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
     validateBoundedText(author, "intake author", 300, false);
     return author;
   });
+  const translators = (book.translators ?? []).map((translator) => {
+    validateBoundedText(translator, "intake translator", 300, false);
+    return translator;
+  });
+  if (translators.length > 16) {
+    throw new Error("Invalid local intake translators.");
+  }
   if (book.isbn !== null) {
     validateBoundedText(book.isbn, "intake ISBN", 32, false);
   }
+  validateOptionalBoundedText(book.subtitle, "intake subtitle", 500);
+  validateOptionalBoundedText(book.titleLanguage, "intake title language", 35);
+  validateOptionalBoundedText(
+    book.editionLanguage,
+    "intake edition language",
+    35,
+  );
+  validateOptionalBoundedText(book.publisher, "intake publisher", 300);
+  validateOptionalPositiveInteger(
+    book.publicationYear,
+    "intake publication year",
+    9_999,
+  );
+  validateOptionalPositiveInteger(
+    book.pageCount,
+    "intake page count",
+    10_000_000,
+  );
   if (!intakeMedia.has(book.copyMedium)) {
     throw new Error("Invalid local intake medium.");
   }
@@ -731,11 +756,11 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
     if (!intakeFormats.has(book.format)) {
       throw new Error("Invalid local intake format.");
     }
-    return { ...book, authors };
+    return { ...book, authors, translators };
   }
   validateUuid(draft.book.sharedEditionId, "shared edition ID");
   validateBoundedText(draft.book.format, "intake format", 32, false);
-  return { ...draft.book, authors };
+  return { ...draft.book, authors, translators };
 }
 
 function isValidStoredIntakeDraft(draft: IntakeDraftV1): boolean {
@@ -769,6 +794,30 @@ function validateBoundedText(
     (!allowEmpty && value.length === 0) ||
     Array.from(value).length > maximum ||
     /[\0\r\n]/u.test(value)
+  ) {
+    throw new Error(`Invalid local ${name}.`);
+  }
+}
+
+function validateOptionalBoundedText(
+  value: string | null | undefined,
+  name: string,
+  maximum: number,
+): void {
+  if (value !== undefined && value !== null) {
+    validateBoundedText(value, name, maximum, false);
+  }
+}
+
+function validateOptionalPositiveInteger(
+  value: number | null | undefined,
+  name: string,
+  maximum: number,
+): void {
+  if (
+    value !== undefined &&
+    value !== null &&
+    (!Number.isSafeInteger(value) || value <= 0 || value > maximum)
   ) {
     throw new Error(`Invalid local ${name}.`);
   }

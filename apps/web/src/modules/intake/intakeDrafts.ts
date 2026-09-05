@@ -3,7 +3,14 @@ import type { AddBookRequest } from "../libraries";
 
 export interface IntakeReviewFields {
   readonly title: string;
+  readonly subtitle: string;
+  readonly titleLanguage: string;
+  readonly editionLanguage: string;
+  readonly publisher: string;
+  readonly publicationYear: string;
+  readonly pageCount: string;
   readonly authors: string;
+  readonly translators: string;
   readonly isbn: string;
   readonly format: "Print" | "EBook" | "Audiobook";
   readonly copyMedium: "Physical" | "Digital";
@@ -16,8 +23,26 @@ export function createReviewedDraft(
 ): IntakeDraftV1 | null {
   const title = fields.title.trim();
   const authors = parseAuthors(fields.authors);
+  const translators = parseAuthors(fields.translators);
   const isbn = fields.isbn.trim();
-  if (!validTitle(title) || !validAuthors(authors) || !validIsbn(isbn)) {
+  const subtitle = optionalText(fields.subtitle, 500);
+  const titleLanguage = optionalText(fields.titleLanguage, 35);
+  const editionLanguage = optionalText(fields.editionLanguage, 35);
+  const publisher = optionalText(fields.publisher, 300);
+  const publicationYear = optionalInteger(fields.publicationYear, 9_999);
+  const pageCount = optionalInteger(fields.pageCount, 10_000_000);
+  if (
+    !validTitle(title) ||
+    !validAuthors(authors) ||
+    !validAuthors(translators) ||
+    !validIsbn(isbn) ||
+    subtitle === undefined ||
+    titleLanguage === undefined ||
+    editionLanguage === undefined ||
+    publisher === undefined ||
+    publicationYear === undefined ||
+    pageCount === undefined
+  ) {
     return null;
   }
   const metadataChanged = isDraftMetadataEdited(draft, fields);
@@ -49,8 +74,15 @@ export function createReviewedDraft(
           book: {
             title,
             authors,
+            translators,
             isbn: isbn || null,
             format: fields.format,
+            subtitle,
+            titleLanguage,
+            editionLanguage,
+            publisher,
+            publicationYear,
+            pageCount,
             copyMedium: compatibleMedium(fields.format, fields.copyMedium),
             hideFromPublic: fields.hideFromPublic,
           },
@@ -66,7 +98,15 @@ export function isDraftMetadataEdited(
 ): boolean {
   return (
     fields.title.trim() !== draft.book.title ||
+    fields.subtitle.trim() !== (draft.book.subtitle ?? "") ||
+    fields.titleLanguage.trim() !== (draft.book.titleLanguage ?? "") ||
+    fields.editionLanguage.trim() !== (draft.book.editionLanguage ?? "") ||
+    fields.publisher.trim() !== (draft.book.publisher ?? "") ||
+    fields.publicationYear.trim() !==
+      (draft.book.publicationYear?.toString() ?? "") ||
+    fields.pageCount.trim() !== (draft.book.pageCount?.toString() ?? "") ||
     fields.authors.trim() !== draft.book.authors.join(", ") ||
+    fields.translators.trim() !== (draft.book.translators ?? []).join(", ") ||
     fields.isbn.trim() !== (draft.book.isbn ?? "") ||
     fields.format !== canonicalFormat(draft.book.format)
   );
@@ -75,7 +115,17 @@ export function isDraftMetadataEdited(
 export function toAddRequest(book: IntakeManualBookV1): AddBookRequest {
   return {
     title: book.title,
+    subtitle: book.subtitle ?? null,
+    titleLanguage: book.titleLanguage ?? null,
+    editionLanguage: book.editionLanguage ?? null,
+    publisher: book.publisher ?? null,
+    publicationYear: book.publicationYear ?? null,
+    pageCount: book.pageCount ?? null,
     authors: book.authors.length === 0 ? null : [...book.authors],
+    translators:
+      book.translators === undefined || book.translators.length === 0
+        ? null
+        : [...book.translators],
     isbn: book.isbn,
     format: book.format,
     copyMedium: book.copyMedium,
@@ -96,6 +146,30 @@ export function validManualFields(
   isbn: string,
 ): boolean {
   return validTitle(title) && validAuthors(authors) && validIsbn(isbn);
+}
+
+function optionalText(
+  value: string,
+  maximum: number,
+): string | null | undefined {
+  const canonical = value.trim();
+  if (canonical.length === 0) return null;
+  return Array.from(canonical).length <= maximum && !/[\0\r\n]/u.test(canonical)
+    ? canonical
+    : undefined;
+}
+
+function optionalInteger(
+  value: string,
+  maximum: number,
+): number | null | undefined {
+  const canonical = value.trim();
+  if (canonical.length === 0) return null;
+  if (!/^\d+$/u.test(canonical)) return undefined;
+  const parsed = Number(canonical);
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= maximum
+    ? parsed
+    : undefined;
 }
 
 export function canonicalFormat(
