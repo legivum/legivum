@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using Legivum.Modules.Intake.Contracts;
@@ -139,7 +140,98 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
             provider.LookupAsync("9780140449143", cancellation.Token));
     }
 
-    private static OpenLibraryIsbnMetadataProvider CreateProvider(HttpMessageHandler handler)
+    [Fact]
+    public async Task Lookup_WhenAdmissionCapacityIsExhausted_ReturnsUnavailablePromptly()
+    {
+        var handler = new BlockingHandler();
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.Zero,
+            totalLookupTimeout: TimeSpan.FromSeconds(2),
+            maximumConcurrentLookups: 1);
+        var provider = CreateProvider(handler, gate);
+        Task<IsbnMetadataProviderResult> admitted = provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+        await handler.RequestStarted.WaitAsync(TestContext.Current.CancellationToken);
+
+        var stopwatch = Stopwatch.StartNew();
+        Task<IsbnMetadataProviderResult>[] overflow = Enumerable.Range(0, 50)
+            .Select(_ => provider.LookupAsync(
+                "9780140449143",
+                TestContext.Current.CancellationToken))
+            .ToArray();
+        IsbnMetadataProviderResult[] overflowResults = await Task.WhenAll(overflow);
+        stopwatch.Stop();
+
+        Assert.All(
+            overflowResults,
+            result => Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status));
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.Equal(1, handler.RequestCount);
+
+        handler.Release();
+        Assert.Equal(
+            IsbnMetadataProviderStatus.NotFound,
+            (await admitted).Status);
+    }
+
+    [Fact]
+    public async Task Lookup_TotalDeadlineIncludesRequestGateWait()
+    {
+        var handler = new StubHandler(_ => Response("{}"));
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.FromSeconds(5),
+            totalLookupTimeout: TimeSpan.FromMilliseconds(150),
+            maximumConcurrentLookups: 2);
+        var provider = CreateProvider(handler, gate);
+        Assert.Equal(
+            IsbnMetadataProviderStatus.NotFound,
+            (await provider.LookupAsync(
+                "9780140449143",
+                TestContext.Current.CancellationToken)).Status);
+
+        var stopwatch = Stopwatch.StartNew();
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status);
+        Assert.InRange(
+            stopwatch.Elapsed,
+            TimeSpan.FromMilliseconds(75),
+            TimeSpan.FromSeconds(2));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RequestGate_WhenQueuedAdmissionIsCanceled_ReleasesCapacity()
+    {
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.FromMilliseconds(200),
+            totalLookupTimeout: TimeSpan.FromSeconds(1),
+            maximumConcurrentLookups: 1);
+        OpenLibraryRequestGate.RequestLease? first =
+            await gate.TryAcquireAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(first);
+        first.Dispose();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(25));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await gate.TryAcquireAsync(cancellation.Token));
+
+        await Task.Delay(
+            TimeSpan.FromMilliseconds(250),
+            TestContext.Current.CancellationToken);
+        OpenLibraryRequestGate.RequestLease? recovered =
+            await gate.TryAcquireAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(recovered);
+        recovered.Dispose();
+    }
+
+    private static OpenLibraryIsbnMetadataProvider CreateProvider(
+        HttpMessageHandler handler,
+        OpenLibraryRequestGate? requestGate = null)
     {
         var client = new HttpClient(handler)
         {
@@ -149,7 +241,7 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
         return new OpenLibraryIsbnMetadataProvider(
             client,
             Options.Create(new OpenLibraryOptions { Enabled = true }),
-            OpenLibraryRequestGate.UnthrottledForTests());
+            requestGate ?? OpenLibraryRequestGate.UnthrottledForTests());
     }
 
     private static HttpResponseMessage Response(string json) => new(HttpStatusCode.OK)
@@ -182,6 +274,30 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
             CancellationToken cancellationToken)
         {
             await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            return Response("{}");
+        }
+    }
+
+    private sealed class BlockingHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource requestStarted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int requestCount;
+
+        internal Task RequestStarted => requestStarted.Task;
+        internal int RequestCount => Volatile.Read(ref requestCount);
+
+        internal void Release() => release.TrySetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref requestCount);
+            requestStarted.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
             return Response("{}");
         }
     }

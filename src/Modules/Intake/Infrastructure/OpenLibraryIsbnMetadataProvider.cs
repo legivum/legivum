@@ -22,9 +22,17 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             return IsbnMetadataProviderResult.Unavailable();
         }
 
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(requestGate.TotalLookupTimeout);
         try
         {
-            await requestGate.WaitAsync(cancellationToken);
+            using OpenLibraryRequestGate.RequestLease? requestLease =
+                await requestGate.TryAcquireAsync(deadline.Token);
+            if (requestLease is null)
+            {
+                return IsbnMetadataProviderResult.Unavailable();
+            }
+
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
                 $"api/books?bibkeys={Uri.EscapeDataString($"ISBN:{canonicalIsbn}")}&jscmd=data&format=json");
@@ -32,7 +40,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             using HttpResponseMessage response = await httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
+                deadline.Token);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 return IsbnMetadataProviderResult.NotFound();
@@ -43,9 +51,11 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 return IsbnMetadataProviderResult.Unavailable();
             }
 
-            byte[] payload = await ReadBoundedAsync(response.Content, cancellationToken);
+            byte[] payload = await ReadBoundedAsync(response.Content, deadline.Token);
+            deadline.Token.ThrowIfCancellationRequested();
             Dictionary<string, OpenLibraryBook>? books =
                 JsonSerializer.Deserialize<Dictionary<string, OpenLibraryBook>>(payload);
+            deadline.Token.ThrowIfCancellationRequested();
             if (books is null ||
                 !books.TryGetValue($"ISBN:{canonicalIsbn}", out OpenLibraryBook? book))
             {
@@ -53,6 +63,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             }
 
             IsbnMetadataProviderCandidate? candidate = Map(book, canonicalIsbn);
+            deadline.Token.ThrowIfCancellationRequested();
             return candidate is null
                 ? IsbnMetadataProviderResult.Unavailable()
                 : IsbnMetadataProviderResult.Found(candidate);
