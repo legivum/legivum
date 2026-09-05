@@ -70,15 +70,15 @@ function ScopedIsbnDraftForm({
   );
   const requestVersion = useRef(0);
   const optimisticQueuedIsbns = useRef(new Set<string>());
-  const [scopeAbort] = useState(() => new AbortController());
-  const isScopeAborted = () => scopeAbort.signal.aborted;
+  const scopeGeneration = useRef(0);
 
   useEffect(() => {
+    scopeGeneration.current += 1;
     return () => {
-      scopeAbort.abort();
+      scopeGeneration.current += 1;
       requestVersion.current += 1;
     };
-  }, [scopeAbort]);
+  }, []);
 
   useEffect(() => {
     for (const draft of drafts) {
@@ -97,19 +97,26 @@ function ScopedIsbnDraftForm({
       setState({ kind: "invalid" });
       return;
     }
+    const generation = scopeGeneration.current;
     const version = ++requestVersion.current;
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, canonical);
-    if (isScopeAborted() || version !== requestVersion.current) return;
+    if (
+      generation !== scopeGeneration.current ||
+      version !== requestVersion.current
+    ) {
+      return;
+    }
     setState(outcome);
   };
 
   const queue = async (candidate: IsbnIntakeCandidate) => {
+    const generation = scopeGeneration.current;
     setQueuePending(true);
     const saved = await onSave(
       candidateToDraft(candidate, libraryId, defaults),
     );
-    if (isScopeAborted()) return;
+    if (generation !== scopeGeneration.current) return;
     if (saved) {
       const canonical = canonicalizeIsbn(candidate.isbn);
       if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
@@ -120,11 +127,11 @@ function ScopedIsbnDraftForm({
   };
 
   const processCameraDetection = async (detectedIsbn: string) => {
-    if (isScopeAborted()) return;
+    const generation = scopeGeneration.current;
     setIsbn(detectedIsbn);
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, detectedIsbn);
-    if (isScopeAborted()) return;
+    if (generation !== scopeGeneration.current) return;
     if (outcome.kind !== "found") {
       setState(outcome);
     } else if (isDuplicate(outcome.candidate.isbn)) {
@@ -133,7 +140,7 @@ function ScopedIsbnDraftForm({
       const saved = await onSave(
         candidateToDraft(outcome.candidate, libraryId, defaults),
       );
-      if (isScopeAborted()) return;
+      if (generation !== scopeGeneration.current) return;
       if (saved) {
         const canonical = canonicalizeIsbn(outcome.candidate.isbn);
         if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);

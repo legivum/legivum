@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
-import type { ComponentProps } from "react";
+import { StrictMode, type ComponentProps } from "react";
 import { HttpResponse, http } from "msw";
 
 import { appRoutes } from "../../app/router";
@@ -567,9 +567,11 @@ async function renderApplication(language?: "en" | "tr") {
   const i18n = await createAppI18n({ storage: window.localStorage });
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   render(
-    <I18nextProvider i18n={i18n}>
-      <RouterProvider router={router} />
-    </I18nextProvider>,
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <RouterProvider router={router} />
+      </I18nextProvider>
+    </StrictMode>,
   );
 }
 
@@ -580,13 +582,15 @@ async function renderScopedIntake(
   const i18n = await createAppI18n({ storage: window.localStorage });
   const client = createLegivumApiClient({ baseUrl: window.location.origin });
   const content = (scope: string) => (
-    <I18nextProvider i18n={i18n}>
-      <MemoryRouter>
-        <OfflineDataContext value={{ status: "ready", store }}>
-          <ScopedAuthenticatedBookIntake client={client} libraryId={scope} />
-        </OfflineDataContext>
-      </MemoryRouter>
-    </I18nextProvider>
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <OfflineDataContext value={{ status: "ready", store }}>
+            <ScopedAuthenticatedBookIntake client={client} libraryId={scope} />
+          </OfflineDataContext>
+        </MemoryRouter>
+      </I18nextProvider>
+    </StrictMode>
   );
   const view = render(content(initialLibrary));
   return {
@@ -606,16 +610,18 @@ async function renderScopedIsbnForm(
   const i18n = await createAppI18n({ storage: window.localStorage });
   const client = createLegivumApiClient({ baseUrl: window.location.origin });
   const content = (scope: string) => (
-    <I18nextProvider i18n={i18n}>
-      <IsbnDraftForm
-        client={client}
-        createCameraScanner={createCameraScanner}
-        disabled={false}
-        drafts={[]}
-        libraryId={scope}
-        onSave={onSave}
-      />
-    </I18nextProvider>
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <IsbnDraftForm
+          client={client}
+          createCameraScanner={createCameraScanner}
+          disabled={false}
+          drafts={[]}
+          libraryId={scope}
+          onSave={onSave}
+        />
+      </I18nextProvider>
+    </StrictMode>
   );
   const view = render(content(initialLibrary));
   return {
