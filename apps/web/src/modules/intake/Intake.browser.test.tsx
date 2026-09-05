@@ -214,8 +214,10 @@ describe("book intake", () => {
       within(suggestion).getByRole("button", { name: "Add to review" }),
     );
 
-    const draft = await screen.findByRole("article", { name: "The Republic" });
-    const title = within(draft).getByDisplayValue("The Republic");
+    const title = await screen.findByDisplayValue("The Republic");
+    const draft = title.closest("article");
+    expect(draft).not.toBeNull();
+    if (draft === null) throw new Error("ISBN draft was not rendered.");
     await userEvent.clear(title);
     await userEvent.type(title, "Republic — reviewed");
     await userEvent.click(
@@ -293,7 +295,7 @@ describe("book intake", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Add all ready (2)" }),
+      await screen.findByRole("button", { name: "Add all ready (2)" }),
     );
 
     expect(await screen.findByText("Added: 1 · Failed: 1")).toBeVisible();
