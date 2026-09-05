@@ -6,9 +6,13 @@ const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const distributionDirectory = path.join(repositoryRoot, "apps", "web", "dist");
 const budgetsInKibibytes = Object.freeze({
   ".css": 30,
-  // M2 distributes the Workbox service worker and a lazy Dexie adapter. The
-  // measured total is 182.7 KiB versus the 149.1 KiB PWA-shell baseline.
-  ".js": 190,
+  // M3 adds an on-demand ZXing camera decoder to the M2 PWA/IndexedDB bundle.
+  // Keep the complete offline-capable JS payload bounded while the per-asset
+  // ceiling below prevents the decoder from being folded into one monolith.
+  ".js": 330,
+});
+const largestAssetBudgetsInKibibytes = Object.freeze({
+  ".js": 170,
 });
 
 async function findFiles(directory) {
@@ -36,11 +40,13 @@ for (const [extension, budget] of Object.entries(budgetsInKibibytes)) {
     continue;
   }
 
-  const compressedBytes = (
-    await Promise.all(
-      matchingFiles.map(async (file) => gzipSync(await readFile(file)).length),
-    )
-  ).reduce((total, bytes) => total + bytes, 0);
+  const compressedAssetBytes = await Promise.all(
+    matchingFiles.map(async (file) => gzipSync(await readFile(file)).length),
+  );
+  const compressedBytes = compressedAssetBytes.reduce(
+    (total, bytes) => total + bytes,
+    0,
+  );
   const compressedKibibytes = compressedBytes / 1024;
 
   process.stdout.write(
@@ -50,6 +56,19 @@ for (const [extension, budget] of Object.entries(budgetsInKibibytes)) {
   if (compressedKibibytes > budget) {
     failures.push(
       `${extension} assets exceed the gzip budget by ${(compressedKibibytes - budget).toFixed(1)} KiB.`,
+    );
+  }
+
+  const largestAssetBudget = largestAssetBudgetsInKibibytes[extension];
+  if (largestAssetBudget === undefined) continue;
+  const largestCompressedBytes = Math.max(...compressedAssetBytes);
+  const largestCompressedKibibytes = largestCompressedBytes / 1024;
+  process.stdout.write(
+    `${extension.slice(1).toUpperCase()} gzip largest asset: ${largestCompressedKibibytes.toFixed(1)} KiB / ${largestAssetBudget} KiB\n`,
+  );
+  if (largestCompressedKibibytes > largestAssetBudget) {
+    failures.push(
+      `${extension} largest asset exceeds the gzip budget by ${(largestCompressedKibibytes - largestAssetBudget).toFixed(1)} KiB.`,
     );
   }
 }

@@ -290,6 +290,7 @@ export const resources = {
         title: "Books",
         description:
           "Browse this library or add a book from the edition in your hands.",
+        openIntake: "Fast book intake",
         backToLibraries: "Back to libraries",
         loading: "Loading books…",
         loadingMore: "Loading…",
@@ -422,6 +423,106 @@ export const resources = {
           error: "The book could not be added. Try again.",
           success: "Book added.",
           refreshError: "Book added, but the list could not be refreshed.",
+        },
+      },
+      intake: {
+        eyebrow: "Fast intake",
+        title: "Add books without losing your place",
+        description:
+          "Build a durable review queue for {{library}}, then add each ready copy.",
+        backToBooks: "Back to books",
+        loading: "Opening intake queue…",
+        storageError:
+          "The local intake queue is unavailable. Reload before entering more books.",
+        defaults: {
+          title: "Defaults for new drafts",
+          description:
+            "Choose once for this intake session. You can still edit each draft.",
+          medium: "Default medium",
+          visibility: "Default visibility",
+          public: "Public",
+          private: "Private",
+        },
+        isbn: {
+          title: "Look up an ISBN",
+          description:
+            "Type or paste the ISBN. We will check your shared catalog first, then Open Library.",
+          label: "ISBN",
+          placeholder: "978-0-14-044914-3",
+          hint: "Spaces and hyphens are accepted. You review every result before it is saved.",
+          search: "Find book",
+          searching: "Looking up…",
+          loading: "Looking for this edition…",
+          invalid: "Enter a valid ISBN-10 or ISBN-13.",
+          "not-found":
+            "No edition was found for this ISBN. You can still enter it manually.",
+          unavailable:
+            "The book provider is unavailable. Try again or use manual entry.",
+          network:
+            "The lookup could not connect. Check your connection or use manual entry.",
+          localCatalog: "Your shared catalog",
+          openLibrary: "Open Library suggestion",
+          pages: "{{count}} pages",
+          source: "View metadata source",
+          reviewNotice:
+            "This is a suggestion. Add it to review, then correct any field before adding the book.",
+          queue: "Add to review",
+          duplicate:
+            "Duplicate — this ISBN is already in the review queue. Add another copy only if you own more than one.",
+          addAnotherCopy: "Add another copy",
+          camera: {
+            open: "Scan barcode",
+            close: "Close camera",
+            preview: "Barcode camera preview",
+            starting: "Starting camera…",
+            active: "Align the ISBN barcode inside the camera view.",
+            queued: "{{title}} was added to review. Keep scanning.",
+            queueFull:
+              "The scan queue is full. Wait for the current lookups to finish, then scan again.",
+            unsupported:
+              "Camera scanning is unavailable here. Type the ISBN instead.",
+            permissionDenied:
+              "Camera permission was denied. Allow access or type the ISBN instead.",
+            unavailable:
+              "The camera could not start. Type the ISBN or try again.",
+          },
+        },
+        manual: {
+          title: "Quick manual entry",
+          description:
+            "Capture the essentials now. Review and adjust them before adding.",
+          queue: "Add to review",
+          validation:
+            "Enter a valid title and optional comma-separated authors or ISBN.",
+        },
+        shared: {
+          title: "Choose from shared catalog",
+          queue: "Add to review",
+        },
+        queue: {
+          title: "Review queue",
+          count: "{{count}} drafts",
+          addAll: "Add all ready ({{count}})",
+          addingAll: "Adding ready books…",
+          batchResult: "Added: {{added}} · Failed: {{failed}}",
+          unsavedReviews:
+            "Save edited drafts before adding the whole queue, so no changes are skipped.",
+          emptyTitle: "Your review queue is empty",
+          emptyDescription:
+            "Enter a book or choose a shared edition. Drafts remain here after reload.",
+          manual: "Manual",
+          shared: "Shared catalog",
+          ready: "Ready",
+          added: "Added",
+          private: "Hide this copy from public views",
+          editedShared:
+            "Editing catalog metadata will add this as your own manual edition.",
+          save: "Save draft",
+          add: "Add book",
+          adding: "Adding…",
+          remove: "Remove",
+          submitError:
+            "The book was not added. Your draft is safe; check the connection and try again.",
         },
       },
       reading: {
@@ -945,6 +1046,7 @@ export const resources = {
         eyebrow: "Seçili kütüphane",
         title: "Kitaplar",
         description: "Bu kütüphaneye göz at veya elindeki baskıyı ekle.",
+        openIntake: "Hızlı kitap girişi",
         backToLibraries: "Kütüphanelere dön",
         loading: "Kitaplar yükleniyor…",
         loadingMore: "Yükleniyor…",
@@ -1075,6 +1177,106 @@ export const resources = {
           error: "Kitap eklenemedi. Tekrar dene.",
           success: "Kitap eklendi.",
           refreshError: "Kitap eklendi ancak liste yenilenemedi.",
+        },
+      },
+      intake: {
+        eyebrow: "Hızlı giriş",
+        title: "Yerini kaybetmeden kitap ekle",
+        description:
+          "{{library}} için kalıcı bir inceleme kuyruğu oluştur, sonra hazır kopyaları ekle.",
+        backToBooks: "Kitaplara dön",
+        loading: "Giriş kuyruğu açılıyor…",
+        storageError:
+          "Yerel giriş kuyruğu kullanılamıyor. Daha fazla kitap girmeden önce sayfayı yenile.",
+        defaults: {
+          title: "Yeni taslak varsayımları",
+          description:
+            "Bu giriş oturumu için bir kez seç. Her taslağı yine ayrı düzenleyebilirsin.",
+          medium: "Varsayılan ortam",
+          visibility: "Varsayılan görünürlük",
+          public: "Herkese açık",
+          private: "Gizli",
+        },
+        isbn: {
+          title: "ISBN ile bul",
+          description:
+            "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra Open Library'de arayacağız.",
+          label: "ISBN",
+          placeholder: "978-0-14-044914-3",
+          hint: "Boşluk ve tire kullanabilirsin. Her sonucu kaydetmeden önce sen incelersin.",
+          search: "Kitabı bul",
+          searching: "Aranıyor…",
+          loading: "Bu baskı aranıyor…",
+          invalid: "Geçerli bir ISBN-10 veya ISBN-13 gir.",
+          "not-found":
+            "Bu ISBN için baskı bulunamadı. Yine de elle giriş yapabilirsin.",
+          unavailable:
+            "Kitap sağlayıcısı şu anda kullanılamıyor. Tekrar dene veya elle giriş yap.",
+          network:
+            "Arama bağlantı kuramadı. Bağlantını kontrol et veya elle giriş yap.",
+          localCatalog: "Ortak kataloğun",
+          openLibrary: "Open Library önerisi",
+          pages: "{{count}} sayfa",
+          source: "Bilgi kaynağını aç",
+          reviewNotice:
+            "Bu bir öneridir. İncelemeye ekledikten sonra kitabı kaydetmeden önce her alanı düzeltebilirsin.",
+          queue: "İncelemeye ekle",
+          duplicate:
+            "Tekrar — bu ISBN inceleme kuyruğunda zaten var. Yalnız birden fazla kopyan varsa yeniden ekle.",
+          addAnotherCopy: "Bir kopya daha ekle",
+          camera: {
+            open: "Barkodu tara",
+            close: "Kamerayı kapat",
+            preview: "Barkod kamera önizlemesi",
+            starting: "Kamera başlatılıyor…",
+            active: "ISBN barkodunu kamera görüntüsünün içine hizala.",
+            queued: "{{title}} incelemeye eklendi. Taramaya devam edebilirsin.",
+            queueFull:
+              "Tarama kuyruğu dolu. Mevcut aramalar bitince yeniden tara.",
+            unsupported:
+              "Burada kamerayla tarama kullanılamıyor. ISBN'i elle yazabilirsin.",
+            permissionDenied:
+              "Kamera izni verilmedi. İzin verebilir veya ISBN'i elle yazabilirsin.",
+            unavailable:
+              "Kamera başlatılamadı. ISBN'i elle yaz veya yeniden dene.",
+          },
+        },
+        manual: {
+          title: "Hızlı elle giriş",
+          description:
+            "Şimdi temel bilgileri kaydet. Eklemeden önce inceleyip düzenle.",
+          queue: "İncelemeye ekle",
+          validation:
+            "Geçerli bir başlık ve isteğe bağlı virgülle ayrılmış yazarlar veya ISBN gir.",
+        },
+        shared: {
+          title: "Ortak katalogdan seç",
+          queue: "İncelemeye ekle",
+        },
+        queue: {
+          title: "İnceleme kuyruğu",
+          count: "{{count}} taslak",
+          addAll: "Tüm hazırları ekle ({{count}})",
+          addingAll: "Hazır kitaplar ekleniyor…",
+          batchResult: "Eklenen: {{added}} · Başarısız: {{failed}}",
+          unsavedReviews:
+            "Değişikliklerin atlanmaması için tüm kuyruğu eklemeden önce düzenlenen taslakları kaydet.",
+          emptyTitle: "İnceleme kuyruğun boş",
+          emptyDescription:
+            "Bir kitap gir veya ortak baskı seç. Taslaklar sayfa yenilendiğinde burada kalır.",
+          manual: "Elle giriş",
+          shared: "Ortak katalog",
+          ready: "Hazır",
+          added: "Eklendi",
+          private: "Bu kopyayı herkese açık görünümlerden gizle",
+          editedShared:
+            "Katalog bilgisini düzenlersen bu, sana ait elle girilmiş bir baskı olarak eklenir.",
+          save: "Taslağı kaydet",
+          add: "Kitabı ekle",
+          adding: "Ekleniyor…",
+          remove: "Kaldır",
+          submitError:
+            "Kitap eklenmedi. Taslağın güvende; bağlantıyı kontrol edip tekrar dene.",
         },
       },
       reading: {

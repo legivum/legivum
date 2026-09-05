@@ -3,6 +3,7 @@ export const LOCAL_LIBRARY_PAGE_LIMIT = 100;
 export const LOCAL_BOOK_PAGE_LIMIT = 500;
 export const LOCAL_READING_PROGRESS_OUTBOX_LIMIT = 10_000;
 export const LOCAL_READING_PROGRESS_DRAIN_LIMIT = 20;
+export const LOCAL_INTAKE_DRAFT_LIMIT = 500;
 
 export type OfflineCopyState = "Active" | "Archived";
 
@@ -56,6 +57,58 @@ export interface BookPageWrite extends OfflinePage<OfflineBookProjection> {
   readonly state: OfflineCopyState;
   readonly cursor: string | null;
 }
+
+export type IntakeDraftStatus = "Ready" | "Added";
+export type IntakeDraftSource = "Manual" | "SharedCatalog";
+
+export interface IntakeManualBookV1 {
+  readonly title: string;
+  readonly authors: readonly string[];
+  readonly translators?: readonly string[];
+  readonly isbn: string | null;
+  readonly format: "Print" | "EBook" | "Audiobook";
+  readonly subtitle?: string | null;
+  readonly titleLanguage?: string | null;
+  readonly editionLanguage?: string | null;
+  readonly publisher?: string | null;
+  readonly publicationYear?: number | null;
+  readonly pageCount?: number | null;
+  readonly copyMedium: "Physical" | "Digital";
+  readonly hideFromPublic: boolean;
+}
+
+export interface IntakeSharedBookV1 {
+  readonly sharedEditionId: string;
+  readonly title: string;
+  readonly authors: readonly string[];
+  readonly translators?: readonly string[];
+  readonly isbn: string | null;
+  readonly format: string;
+  readonly subtitle?: string | null;
+  readonly titleLanguage?: string | null;
+  readonly editionLanguage?: string | null;
+  readonly publisher?: string | null;
+  readonly publicationYear?: number | null;
+  readonly pageCount?: number | null;
+  readonly copyMedium: "Physical" | "Digital";
+  readonly hideFromPublic: boolean;
+}
+
+export type IntakeDraftV1 = Readonly<{
+  id: string;
+  version: 1;
+  libraryId: string;
+  idempotencyKey: string;
+  source: IntakeDraftSource;
+  status: IntakeDraftStatus;
+  failureKind: string | null;
+  createdAt: number;
+  updatedAt: number;
+}> &
+  (
+    | Readonly<{ source: "Manual"; book: IntakeManualBookV1 }>
+    | Readonly<{ source: "SharedCatalog"; book: IntakeSharedBookV1 }>
+  );
 
 export type ReadingProgressUnit = "Page" | "Percent" | "Location" | "Seconds";
 
@@ -128,6 +181,9 @@ export interface LocalDataStore {
     state: OfflineCopyState,
     cursor: string | null,
   ): Promise<OfflinePage<OfflineBookProjection> | null>;
+  listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]>;
+  putIntakeDraft(draft: IntakeDraftV1): Promise<void>;
+  removeIntakeDraft(libraryId: string, draftId: string): Promise<boolean>;
   enqueueReadingProgress(
     intent: ReadingProgressOutboxIntent,
   ): Promise<EnqueueReadingProgressOutcome>;

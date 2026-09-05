@@ -104,6 +104,24 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "MIT",
     "https://github.com/babel/babel",
   ),
+  dependency(
+    "@zxing/browser",
+    "0.2.1",
+    "MIT",
+    "https://github.com/zxing-js/browser",
+  ),
+  dependency(
+    "@zxing/library",
+    "0.23.0",
+    "Apache-2.0",
+    "https://github.com/zxing-js/library",
+  ),
+  dependency(
+    "@zxing/text-encoding",
+    "0.9.0",
+    "MIT",
+    "https://github.com/zxing-js/text-encoding",
+  ),
   dependency("cookie-es", "3.1.1", "MIT", "https://github.com/unjs/cookie-es"),
   dependency(
     "dexie",
@@ -145,6 +163,12 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "https://github.com/remix-run/react-router",
   ),
   dependency("scheduler", "0.27.0", "MIT", "https://github.com/facebook/react"),
+  dependency(
+    "ts-custom-error",
+    "3.3.1",
+    "MIT",
+    "https://github.com/adriengibrat/ts-custom-error",
+  ),
   dependency(
     "typescript",
     "6.0.3",

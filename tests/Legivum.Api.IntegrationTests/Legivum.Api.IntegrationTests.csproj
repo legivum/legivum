@@ -18,6 +18,7 @@
     <ProjectReference Include="../../src/BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Legivum.Host/Legivum.Host.csproj" />
     <ProjectReference Include="../../src/Modules/IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
+    <ProjectReference Include="../../src/Modules/Intake/Legivum.Modules.Intake.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None

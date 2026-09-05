@@ -1,12 +1,14 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
+using Legivum.Modules.Intake.Contracts;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -23,8 +25,14 @@ public sealed class IdentityAccessWebApplicationFactory
             .WithUsername("legivum_test")
             .WithPassword($"api-secret-{Guid.NewGuid():N}")
             .Build();
+    private readonly OverridableIsbnMetadataProvider intakeProvider = new();
 
     public string ConnectionString => _database.GetConnectionString();
+
+    public IIsbnMetadataProvider IntakeProviderOverride
+    {
+        set => intakeProvider.Inner = value;
+    }
 
     public async ValueTask InitializeAsync()
     {
@@ -76,12 +84,39 @@ public sealed class IdentityAccessWebApplicationFactory
         // through the test-services composition seam, which re-runs
         // PersistKeysToFileSystem after the production default and therefore wins.
         builder.ConfigureTestServices(services =>
+        {
             services
                 .AddDataProtection()
                 .PersistKeysToFileSystem(
                     new DirectoryInfo(
                         Path.Combine(
                             Path.GetTempPath(),
-                            $"legivum-dp-tests-{Guid.NewGuid():N}"))));
+                            $"legivum-dp-tests-{Guid.NewGuid():N}")));
+            services.RemoveAll<IIsbnMetadataProvider>();
+            services.AddSingleton<IIsbnMetadataProvider>(intakeProvider);
+        });
+    }
+
+    private sealed class OverridableIsbnMetadataProvider : IIsbnMetadataProvider
+    {
+        private IIsbnMetadataProvider inner = new UnavailableIsbnMetadataProvider();
+
+        internal IIsbnMetadataProvider Inner
+        {
+            set => Volatile.Write(ref inner, value);
+        }
+
+        public Task<IsbnMetadataProviderResult> LookupAsync(
+            string canonicalIsbn,
+            CancellationToken cancellationToken) =>
+            Volatile.Read(ref inner).LookupAsync(canonicalIsbn, cancellationToken);
+    }
+
+    private sealed class UnavailableIsbnMetadataProvider : IIsbnMetadataProvider
+    {
+        public Task<IsbnMetadataProviderResult> LookupAsync(
+            string canonicalIsbn,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(IsbnMetadataProviderResult.Unavailable());
     }
 }

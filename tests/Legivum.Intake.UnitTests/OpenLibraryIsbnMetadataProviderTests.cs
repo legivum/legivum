@@ -1,0 +1,304 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text;
+using Legivum.Modules.Intake.Contracts;
+using Legivum.Modules.Intake.Infrastructure;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace Legivum.Intake.UnitTests;
+
+public sealed class OpenLibraryIsbnMetadataProviderTests
+{
+    [Fact]
+    public void Options_DefaultToEnabledAndAcceptOnlySafeOptionalContact()
+    {
+        var defaults = new OpenLibraryOptions();
+
+        Assert.True(defaults.Enabled);
+        Assert.True(OpenLibraryOptions.HasValidContact(defaults));
+        Assert.True(OpenLibraryOptions.IsValidContact("mailto:operator@example.com"));
+        Assert.True(OpenLibraryOptions.IsValidContact("https://example.com/contact"));
+        Assert.False(OpenLibraryOptions.IsValidContact("http://example.com/contact"));
+        Assert.False(OpenLibraryOptions.IsValidContact("https://example.com\r\nInjected: value"));
+    }
+
+    [Fact]
+    public async Task Lookup_WhenResponseIsValid_MapsOnlyAllowedFields()
+    {
+        const string json = """
+            {"ISBN:9780140449143":{"url":"http://openlibrary.org/books/OL1M/The_Republic","title":"The Republic","subtitle":"A dialogue","authors":[{"name":"Plato","url":"/authors/OL1A"}],"publishers":[{"name":"Penguin"}],"publish_date":"2003","number_of_pages":416,"ignored":"canary"}}
+            """;
+        var handler = new StubHandler(_ => Response(json));
+        var provider = CreateProvider(handler);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Found, result.Status);
+        Assert.Equal("The Republic", result.Candidate?.Title);
+        Assert.Equal(["Plato"], result.Candidate?.Authors);
+        Assert.Equal("Penguin", result.Candidate?.Publisher);
+        Assert.Equal(2003, result.Candidate?.PublicationYear);
+        Assert.Equal(416, result.Candidate?.PageCount);
+        Assert.Null(result.Candidate?.Language);
+        Assert.Equal("https://openlibrary.org/isbn/9780140449143", result.Candidate?.SourceUrl);
+        Assert.Contains("bibkeys=ISBN%3A9780140449143", handler.LastRequestUri?.Query, StringComparison.Ordinal);
+        Assert.Contains("jscmd=data", handler.LastRequestUri?.Query, StringComparison.Ordinal);
+        Assert.Contains("format=json", handler.LastRequestUri?.Query, StringComparison.Ordinal);
+        Assert.Equal("openlibrary.org", handler.LastRequestUri?.Host);
+        Assert.Contains(
+            "Legivum/1.0",
+            handler.LastUserAgent,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "https://github.com/legivum/legivum",
+            handler.LastUserAgent,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenMissing_ReturnsStableNotFound()
+    {
+        var provider = CreateProvider(new StubHandler(_ => Response("{}")));
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.NotFound, result.Status);
+        Assert.Null(result.Candidate);
+    }
+
+    [Theory]
+    [InlineData("{not-json")]
+    [InlineData("{\"ISBN:9780140449143\":{\"title\":42}}")]
+    public async Task Lookup_WhenPayloadIsMalformed_ReturnsStableUnavailable(string json)
+    {
+        var provider = CreateProvider(new StubHandler(_ => Response(json)));
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status);
+        Assert.Null(result.Candidate);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenPayloadExceedsBound_ReturnsStableUnavailable()
+    {
+        string json = "{\"padding\":\"" +
+            new string('x', OpenLibraryIsbnMetadataProvider.MaximumResponseBytes) + "\"}";
+        var provider = CreateProvider(new StubHandler(_ => Response(json)));
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenProviderRedirects_DoesNotFollowRedirect()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Redirect)
+        {
+            Headers = { Location = new Uri("https://attacker.example/payload") },
+        });
+        var provider = CreateProvider(handler);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenProviderExceedsTimeout_ReturnsStableUnavailable()
+    {
+        var provider = CreateProvider(new DelayedHandler());
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenCallerCancels_PropagatesCancellation()
+    {
+        var provider = CreateProvider(new DelayedHandler());
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            provider.LookupAsync("9780140449143", cancellation.Token));
+    }
+
+    [Fact]
+    public async Task Lookup_WhenAdmissionCapacityIsExhausted_ReturnsUnavailablePromptly()
+    {
+        var handler = new BlockingHandler();
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.Zero,
+            totalLookupTimeout: TimeSpan.FromSeconds(2),
+            maximumConcurrentLookups: 1);
+        var provider = CreateProvider(handler, gate);
+        Task<IsbnMetadataProviderResult> admitted = provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+        await handler.RequestStarted.WaitAsync(TestContext.Current.CancellationToken);
+
+        var stopwatch = Stopwatch.StartNew();
+        Task<IsbnMetadataProviderResult>[] overflow = Enumerable.Range(0, 50)
+            .Select(_ => provider.LookupAsync(
+                "9780140449143",
+                TestContext.Current.CancellationToken))
+            .ToArray();
+        IsbnMetadataProviderResult[] overflowResults = await Task.WhenAll(overflow);
+        stopwatch.Stop();
+
+        Assert.All(
+            overflowResults,
+            result => Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status));
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.Equal(1, handler.RequestCount);
+
+        handler.Release();
+        Assert.Equal(
+            IsbnMetadataProviderStatus.NotFound,
+            (await admitted).Status);
+    }
+
+    [Fact]
+    public async Task Lookup_TotalDeadlineIncludesRequestGateWait()
+    {
+        var handler = new StubHandler(_ => Response("{}"));
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.FromSeconds(5),
+            totalLookupTimeout: TimeSpan.FromMilliseconds(150),
+            maximumConcurrentLookups: 2);
+        var provider = CreateProvider(handler, gate);
+        Assert.Equal(
+            IsbnMetadataProviderStatus.NotFound,
+            (await provider.LookupAsync(
+                "9780140449143",
+                TestContext.Current.CancellationToken)).Status);
+
+        var stopwatch = Stopwatch.StartNew();
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9780140449143",
+            TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.Equal(IsbnMetadataProviderStatus.Unavailable, result.Status);
+        Assert.InRange(
+            stopwatch.Elapsed,
+            TimeSpan.FromMilliseconds(75),
+            TimeSpan.FromSeconds(2));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RequestGate_WhenQueuedAdmissionIsCanceled_ReleasesCapacity()
+    {
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.FromMilliseconds(200),
+            totalLookupTimeout: TimeSpan.FromSeconds(1),
+            maximumConcurrentLookups: 1);
+        OpenLibraryRequestGate.RequestLease? first =
+            await gate.TryAcquireAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(first);
+        first.Dispose();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(25));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await gate.TryAcquireAsync(cancellation.Token));
+
+        await Task.Delay(
+            TimeSpan.FromMilliseconds(250),
+            TestContext.Current.CancellationToken);
+        OpenLibraryRequestGate.RequestLease? recovered =
+            await gate.TryAcquireAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(recovered);
+        recovered.Dispose();
+    }
+
+    private static OpenLibraryIsbnMetadataProvider CreateProvider(
+        HttpMessageHandler handler,
+        OpenLibraryRequestGate? requestGate = null)
+    {
+        var client = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://openlibrary.org/"),
+            Timeout = TimeSpan.FromMilliseconds(250),
+        };
+        return new OpenLibraryIsbnMetadataProvider(
+            client,
+            Options.Create(new OpenLibraryOptions { Enabled = true }),
+            requestGate ?? OpenLibraryRequestGate.UnthrottledForTests());
+    }
+
+    private static HttpResponseMessage Response(string json) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(json, Encoding.UTF8, "application/json"),
+    };
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        : HttpMessageHandler
+    {
+        internal Uri? LastRequestUri { get; private set; }
+        internal string LastUserAgent { get; private set; } = string.Empty;
+        internal int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            LastRequestUri = request.RequestUri;
+            LastUserAgent = request.Headers.UserAgent.ToString();
+            RequestCount++;
+            return Task.FromResult(responder(request));
+        }
+    }
+
+    private sealed class DelayedHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            return Response("{}");
+        }
+    }
+
+    private sealed class BlockingHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource requestStarted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int requestCount;
+
+        internal Task RequestStarted => requestStarted.Task;
+        internal int RequestCount => Volatile.Read(ref requestCount);
+
+        internal void Release() => release.TrySetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref requestCount);
+            requestStarted.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            return Response("{}");
+        }
+    }
+}

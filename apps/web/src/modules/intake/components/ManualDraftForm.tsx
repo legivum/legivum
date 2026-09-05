@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { IntakeDraftV1 } from "../../../offline";
+import type { IntakeSessionDefaults } from "../candidateToDraft";
+import {
+  compatibleMedium,
+  parseAuthors,
+  validManualFields,
+} from "../intakeDrafts";
+
+const inputClass =
+  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+export function ManualDraftForm({
+  disabled,
+  defaults,
+  libraryId,
+  onSave,
+}: Readonly<{
+  disabled: boolean;
+  defaults: IntakeSessionDefaults;
+  libraryId: string;
+  onSave: (draft: IntakeDraftV1) => Promise<boolean>;
+}>) {
+  const { t } = useTranslation();
+  const [title, setTitle] = useState("");
+  const [authors, setAuthors] = useState("");
+  const [isbn, setIsbn] = useState("");
+  const [format, setFormat] = useState<"Print" | "EBook" | "Audiobook">(
+    "Print",
+  );
+  const [validationError, setValidationError] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  const submit = async () => {
+    const canonicalTitle = title.trim();
+    const canonicalAuthors = parseAuthors(authors);
+    const canonicalIsbn = isbn.trim();
+    if (!validManualFields(canonicalTitle, canonicalAuthors, canonicalIsbn)) {
+      setValidationError(true);
+      return;
+    }
+    setPending(true);
+    const now = Date.now();
+    const saved = await onSave({
+      id: crypto.randomUUID(),
+      version: 1,
+      libraryId,
+      idempotencyKey: crypto.randomUUID(),
+      source: "Manual",
+      status: "Ready",
+      failureKind: null,
+      createdAt: now,
+      updatedAt: now,
+      book: {
+        title: canonicalTitle,
+        authors: canonicalAuthors,
+        isbn: canonicalIsbn || null,
+        format,
+        copyMedium: compatibleMedium(format, defaults.copyMedium),
+        hideFromPublic: defaults.hideFromPublic,
+      },
+    });
+    if (saved) {
+      setTitle("");
+      setAuthors("");
+      setIsbn("");
+      setFormat("Print");
+    }
+    setPending(false);
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+      className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm"
+    >
+      <h2 className="font-display text-2xl font-semibold text-ink">
+        {t("intake.manual.title")}
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-muted">
+        {t("intake.manual.description")}
+      </p>
+      <label
+        className="mt-5 block text-sm font-semibold"
+        htmlFor="intake-title"
+      >
+        {t("books.add.titleLabel")}
+      </label>
+      <input
+        id="intake-title"
+        value={title}
+        onChange={(event) => {
+          setTitle(event.target.value);
+          setValidationError(false);
+        }}
+        autoComplete="off"
+        required
+        className={inputClass}
+      />
+      <label
+        className="mt-4 block text-sm font-semibold"
+        htmlFor="intake-authors"
+      >
+        {t("books.add.authorsLabel")}
+      </label>
+      <input
+        id="intake-authors"
+        value={authors}
+        onChange={(event) => {
+          setAuthors(event.target.value);
+          setValidationError(false);
+        }}
+        autoComplete="off"
+        className={inputClass}
+      />
+      <label className="mt-4 block text-sm font-semibold" htmlFor="intake-isbn">
+        {t("books.add.isbnLabel")}
+      </label>
+      <input
+        id="intake-isbn"
+        value={isbn}
+        onChange={(event) => {
+          setIsbn(event.target.value);
+          setValidationError(false);
+        }}
+        inputMode="numeric"
+        autoComplete="off"
+        className={inputClass}
+      />
+      <label
+        className="mt-4 block text-sm font-semibold"
+        htmlFor="intake-format"
+      >
+        {t("books.add.formatLabel")}
+      </label>
+      <select
+        id="intake-format"
+        value={format}
+        onChange={(event) => {
+          setFormat(event.target.value as typeof format);
+        }}
+        className={inputClass}
+      >
+        <option value="Print">{t("books.formats.print")}</option>
+        <option value="EBook">{t("books.formats.ebook")}</option>
+        <option value="Audiobook">{t("books.formats.audiobook")}</option>
+      </select>
+      {validationError ? (
+        <p role="alert" className="mt-3 text-sm font-semibold text-ink">
+          {t("intake.manual.validation")}
+        </p>
+      ) : null}
+      <button
+        type="submit"
+        disabled={disabled || pending}
+        className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+      >
+        {t("intake.manual.queue")}
+      </button>
+    </form>
+  );
+}
