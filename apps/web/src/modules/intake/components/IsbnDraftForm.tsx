@@ -35,21 +35,29 @@ type LookupState =
     }
   | { readonly kind: "found"; readonly candidate: IsbnIntakeCandidate };
 
-export function IsbnDraftForm({
-  client,
-  disabled,
-  drafts,
-  defaults = defaultIntakeSessionDefaults,
-  libraryId,
-  onSave,
-}: Readonly<{
+type IsbnDraftFormProps = Readonly<{
   client: LegivumApiClient;
   disabled: boolean;
   drafts: readonly IntakeDraftV1[];
   defaults?: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
-}>) {
+  createCameraScanner?: typeof createIsbnCameraScanner;
+}>;
+
+export function IsbnDraftForm(props: IsbnDraftFormProps) {
+  return <ScopedIsbnDraftForm key={props.libraryId} {...props} />;
+}
+
+function ScopedIsbnDraftForm({
+  client,
+  createCameraScanner = createIsbnCameraScanner,
+  disabled,
+  drafts,
+  defaults = defaultIntakeSessionDefaults,
+  libraryId,
+  onSave,
+}: IsbnDraftFormProps) {
   const { t } = useTranslation();
   const [isbn, setIsbn] = useState("");
   const [state, setState] = useState<LookupState>({ kind: "idle" });
@@ -62,6 +70,15 @@ export function IsbnDraftForm({
   );
   const requestVersion = useRef(0);
   const optimisticQueuedIsbns = useRef(new Set<string>());
+  const scopeActive = useRef(true);
+
+  useEffect(() => {
+    scopeActive.current = true;
+    return () => {
+      scopeActive.current = false;
+      requestVersion.current += 1;
+    };
+  }, [libraryId]);
 
   useEffect(() => {
     for (const draft of drafts) {
@@ -83,7 +100,7 @@ export function IsbnDraftForm({
     const version = ++requestVersion.current;
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, canonical);
-    if (version !== requestVersion.current) return;
+    if (!scopeActive.current || version !== requestVersion.current) return;
     setState(outcome);
   };
 
@@ -92,6 +109,7 @@ export function IsbnDraftForm({
     const saved = await onSave(
       candidateToDraft(candidate, libraryId, defaults),
     );
+    if (!scopeActive.current) return;
     if (saved) {
       const canonical = canonicalizeIsbn(candidate.isbn);
       if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
@@ -102,9 +120,11 @@ export function IsbnDraftForm({
   };
 
   const processCameraDetection = async (detectedIsbn: string) => {
+    if (!scopeActive.current) return;
     setIsbn(detectedIsbn);
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, detectedIsbn);
+    if (!scopeActive.current) return;
     if (outcome.kind !== "found") {
       setState(outcome);
     } else if (isDuplicate(outcome.candidate.isbn)) {
@@ -113,6 +133,7 @@ export function IsbnDraftForm({
       const saved = await onSave(
         candidateToDraft(outcome.candidate, libraryId, defaults),
       );
+      if (!scopeActive.current) return;
       if (saved) {
         const canonical = canonicalizeIsbn(outcome.candidate.isbn);
         if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
@@ -183,6 +204,7 @@ export function IsbnDraftForm({
         </button>
         {cameraOpen ? (
           <IsbnCameraPanel
+            createScanner={createCameraScanner}
             onDetected={(detectedIsbn) => {
               queueCameraDetection(detectedIsbn);
             }}
@@ -228,8 +250,12 @@ export function IsbnDraftForm({
 }
 
 function IsbnCameraPanel({
+  createScanner,
   onDetected,
-}: Readonly<{ onDetected: (isbn: string) => void }>) {
+}: Readonly<{
+  createScanner: typeof createIsbnCameraScanner;
+  onDetected: (isbn: string) => void;
+}>) {
   const { t } = useTranslation();
   const preview = useRef<HTMLVideoElement>(null);
   const onDetectedRef = useRef(onDetected);
@@ -250,7 +276,7 @@ function IsbnCameraPanel({
     let mounted = true;
     let stopSession: (() => void) | null = null;
     const abort = new AbortController();
-    void createIsbnCameraScanner()
+    void createScanner()
       .start({
         preview: video,
         signal: abort.signal,
@@ -275,7 +301,7 @@ function IsbnCameraPanel({
       abort.abort();
       stopSession?.();
     };
-  }, []);
+  }, [createScanner]);
 
   const message =
     state === "starting"

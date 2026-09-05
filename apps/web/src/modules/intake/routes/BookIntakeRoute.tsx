@@ -34,12 +34,22 @@ export function BookIntakeRoute() {
   }
   const libraryName = readLibraryName(location.state);
   return (
-    <AuthenticatedBookIntake
+    <ScopedAuthenticatedBookIntake
       client={apiClient}
       libraryId={libraryId}
       {...(libraryName === undefined ? {} : { libraryName })}
     />
   );
+}
+
+export function ScopedAuthenticatedBookIntake(
+  props: Readonly<{
+    client: LegivumApiClient;
+    libraryId: string;
+    libraryName?: string;
+  }>,
+) {
+  return <AuthenticatedBookIntake key={props.libraryId} {...props} />;
 }
 
 function AuthenticatedBookIntake({
@@ -234,6 +244,7 @@ function AuthenticatedBookIntake({
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:items-start">
         <div className="grid gap-5">
           <IsbnDraftForm
+            key={libraryId}
             client={client}
             defaults={defaults}
             disabled={store === null}

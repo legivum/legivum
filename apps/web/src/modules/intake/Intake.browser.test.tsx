@@ -1,26 +1,34 @@
 import {
+  act,
   cleanup,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
+import type { ComponentProps } from "react";
 import { HttpResponse, http } from "msw";
 
 import { appRoutes } from "../../app/router";
+import type { IntakeDraftV1, LocalDataStore } from "../../offline";
 import { deriveLocalPartitionName } from "../../offline/dexieLocalDataStore";
+import { OfflineDataContext } from "../../offline/offlineDataContext";
+import { createLegivumApiClient } from "../../shared/api/apiClient";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import {
   authenticatedMe,
   mockAccount,
 } from "../../test/mocks/identityHandlers";
+import { IsbnDraftForm } from "./components/IsbnDraftForm";
+import { ScopedAuthenticatedBookIntake } from "./routes/BookIntakeRoute";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+const secondLibraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de8";
 const path = `/libraries/${libraryId}/intake`;
 
 afterEach(async () => {
@@ -429,6 +437,129 @@ describe("book intake", () => {
       }),
     ).toBeVisible();
   });
+
+  it("clears draft, dirty, and session-default state before a new library finishes loading", async () => {
+    const secondLibraryLoad = deferred<readonly IntakeDraftV1[]>();
+    const batchStarted = deferred<void>();
+    const batchRelease = deferred<void>();
+    const firstDraft = intakeDraft(libraryId, "Library A book");
+    const secondDraft = intakeDraft(secondLibraryId, "Library B book");
+    let firstLibraryDrafts: readonly IntakeDraftV1[] = [firstDraft];
+    apiWorker.use(
+      http.post("/api/v1/libraries/:libraryId/books", async () => {
+        batchStarted.resolve();
+        await batchRelease.promise;
+        return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
+      }),
+    );
+    const store = intakeStore({
+      listIntakeDrafts: (scope) =>
+        scope === libraryId
+          ? Promise.resolve(firstLibraryDrafts)
+          : secondLibraryLoad.promise,
+      putIntakeDraft: (draft) => {
+        firstLibraryDrafts = [draft];
+        return Promise.resolve();
+      },
+    });
+    const view = await renderScopedIntake(store, libraryId);
+
+    const firstCard = await screen.findByRole("article", {
+      name: "Library A book",
+    });
+    await userEvent.type(
+      within(firstCard).getByDisplayValue("Library A book"),
+      " edited",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Default medium"),
+      "Digital",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Default visibility"),
+      "Private",
+    );
+    expect(screen.getByText(/save edited drafts/i)).toBeVisible();
+    await userEvent.click(
+      within(firstCard).getByRole("button", { name: "Save draft" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText(/save edited drafts/i)).not.toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add all ready (1)" }),
+    );
+    await batchStarted.promise;
+    expect(screen.getByText("Adding ready books…")).toBeVisible();
+
+    view.rerender(secondLibraryId);
+
+    expect(
+      screen.queryByRole("article", { name: "Library A book" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/save edited drafts/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Default medium")).toHaveValue("Physical");
+    expect(screen.getByLabelText("Default visibility")).toHaveValue("Public");
+    expect(screen.getByText("Opening intake queue…")).toBeVisible();
+
+    batchRelease.resolve();
+    secondLibraryLoad.resolve([secondDraft]);
+    expect(
+      await screen.findByRole("article", { name: "Library B book" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("article", { name: "Library A book" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Added:/u)).not.toBeInTheDocument();
+  });
+
+  it("drops a late camera lookup when library scope changes", async () => {
+    const isbn = "9780140449143";
+    const lookupStarted = deferred<void>();
+    const lookupRelease = deferred<void>();
+    let detect: ((value: string) => void) | undefined;
+    apiWorker.use(
+      http.get("/api/v1/intake/isbn/:isbn", async () => {
+        lookupStarted.resolve();
+        await lookupRelease.promise;
+        return HttpResponse.json({
+          status: "Found",
+          candidate: isbnCandidate(isbn, "Late camera book"),
+        });
+      }),
+    );
+    const onSave = vi.fn(() => Promise.resolve(true));
+    const createCameraScanner = () => ({
+      start: async ({
+        onDetected,
+      }: {
+        onDetected: (value: string) => void;
+      }) => {
+        detect = onDetected;
+        return { kind: "started" as const, stop: vi.fn() };
+      },
+    });
+    const view = await renderScopedIsbnForm(
+      libraryId,
+      onSave,
+      createCameraScanner,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Scan barcode" }));
+    await waitFor(() => {
+      expect(detect).toBeDefined();
+    });
+    act(() => {
+      detect?.(isbn);
+    });
+    await lookupStarted.promise;
+
+    view.rerender(secondLibraryId);
+    lookupRelease.resolve();
+    await waitFor(() => {
+      expect(onSave).not.toHaveBeenCalled();
+    });
+    expect(screen.queryByText("Late camera book")).not.toBeInTheDocument();
+  });
 });
 
 async function renderApplication(language?: "en" | "tr") {
@@ -442,4 +573,119 @@ async function renderApplication(language?: "en" | "tr") {
       <RouterProvider router={router} />
     </I18nextProvider>,
   );
+}
+
+async function renderScopedIntake(
+  store: LocalDataStore,
+  initialLibrary: string,
+) {
+  const i18n = await createAppI18n({ storage: window.localStorage });
+  const client = createLegivumApiClient({ baseUrl: window.location.origin });
+  const content = (scope: string) => (
+    <I18nextProvider i18n={i18n}>
+      <MemoryRouter>
+        <OfflineDataContext value={{ status: "ready", store }}>
+          <ScopedAuthenticatedBookIntake client={client} libraryId={scope} />
+        </OfflineDataContext>
+      </MemoryRouter>
+    </I18nextProvider>
+  );
+  const view = render(content(initialLibrary));
+  return {
+    rerender(scope: string) {
+      view.rerender(content(scope));
+    },
+  };
+}
+
+async function renderScopedIsbnForm(
+  initialLibrary: string,
+  onSave: (draft: IntakeDraftV1) => Promise<boolean>,
+  createCameraScanner: NonNullable<
+    ComponentProps<typeof IsbnDraftForm>["createCameraScanner"]
+  >,
+) {
+  const i18n = await createAppI18n({ storage: window.localStorage });
+  const client = createLegivumApiClient({ baseUrl: window.location.origin });
+  const content = (scope: string) => (
+    <I18nextProvider i18n={i18n}>
+      <IsbnDraftForm
+        client={client}
+        createCameraScanner={createCameraScanner}
+        disabled={false}
+        drafts={[]}
+        libraryId={scope}
+        onSave={onSave}
+      />
+    </I18nextProvider>
+  );
+  const view = render(content(initialLibrary));
+  return {
+    rerender(scope: string) {
+      view.rerender(content(scope));
+    },
+  };
+}
+
+function intakeStore(
+  overrides: Partial<
+    Pick<LocalDataStore, "listIntakeDrafts" | "putIntakeDraft">
+  > = {},
+): LocalDataStore {
+  return {
+    listIntakeDrafts: () => Promise.resolve([]),
+    putIntakeDraft: () => Promise.resolve(),
+    removeIntakeDraft: () => Promise.resolve(true),
+    ...overrides,
+  } as unknown as LocalDataStore;
+}
+
+function intakeDraft(scope: string, title: string): IntakeDraftV1 {
+  const now = Date.now();
+  return {
+    id: crypto.randomUUID(),
+    version: 1,
+    libraryId: scope,
+    idempotencyKey: crypto.randomUUID(),
+    source: "Manual",
+    status: "Ready",
+    failureKind: null,
+    createdAt: now,
+    updatedAt: now,
+    book: {
+      title,
+      authors: [],
+      isbn: null,
+      format: "Print",
+      copyMedium: "Physical",
+      hideFromPublic: false,
+    },
+  };
+}
+
+function isbnCandidate(isbn: string, title: string) {
+  return {
+    isbn,
+    title,
+    subtitle: null,
+    titleLanguage: "eng",
+    editionLanguage: "eng",
+    publisher: "Penguin",
+    publicationYear: 2003,
+    pageCount: 416,
+    authors: ["Plato"],
+    translators: [],
+    format: "Print",
+    sharedEditionId: null,
+    provider: "OpenLibrary",
+    sources: [],
+  } as const;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
 }
