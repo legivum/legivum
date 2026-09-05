@@ -211,6 +211,15 @@ export function AuthenticatedLibraryBooks({
         <p className="mt-3 max-w-2xl leading-7 text-muted">
           {t("books.description")}
         </p>
+        {!offline ? (
+          <Link
+            to={`/libraries/${libraryId}/intake`}
+            state={{ libraryName }}
+            className="mt-5 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+          >
+            {t("books.openIntake")}
+          </Link>
+        ) : null}
       </div>
 
       <div

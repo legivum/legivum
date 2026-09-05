@@ -6,6 +6,7 @@ import {
 } from "./dexieLocalDataStore";
 import {
   LOCAL_BOOK_PAGE_LIMIT,
+  type IntakeDraftV1,
   LOCAL_LIBRARY_PAGE_LIMIT,
   type OfflineBookProjection,
   type OfflineLibraryProjection,
@@ -23,6 +24,33 @@ afterEach(async () => {
 });
 
 describe("Dexie LocalDataStore contract", () => {
+  it("persists intake drafts across reopen and isolates them by library", async () => {
+    const libraryA = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+    const libraryB = "01989d56-e1db-7d8f-8f38-4f4b5ec04de8";
+    const store = await openStore(accountA);
+    const draft = intakeDraft(libraryA);
+
+    await store.putIntakeDraft(draft);
+    await expect(store.listIntakeDrafts(libraryB)).resolves.toEqual([]);
+    store.close();
+    openedStores.splice(openedStores.indexOf(store), 1);
+
+    const reopened = await openStore(accountA);
+    await expect(reopened.listIntakeDrafts(libraryA)).resolves.toEqual([draft]);
+
+    const added = {
+      ...draft,
+      status: "Added" as const,
+      updatedAt: draft.updatedAt + 1,
+    };
+    await reopened.putIntakeDraft(added);
+    await expect(reopened.listIntakeDrafts(libraryA)).resolves.toEqual([added]);
+    await expect(reopened.removeIntakeDraft(libraryA, draft.id)).resolves.toBe(
+      true,
+    );
+    await expect(reopened.listIntakeDrafts(libraryA)).resolves.toEqual([]);
+  });
+
   it("derives opaque, stable, account and instance isolated partition names", async () => {
     const canonical = await deriveLocalPartitionName({
       accountId: accountA,
@@ -326,5 +354,27 @@ function book(id: string, libraryId: string): OfflineBookProjection {
     title: `Book ${id}`,
     translators: [],
     workId: `${libraryId}-work-${id}`,
+  };
+}
+
+function intakeDraft(libraryId: string): IntakeDraftV1 {
+  return {
+    id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df9",
+    version: 1,
+    libraryId,
+    idempotencyKey: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa",
+    source: "Manual",
+    status: "Ready",
+    failureKind: null,
+    createdAt: 1_787_918_400_000,
+    updatedAt: 1_787_918_400_000,
+    book: {
+      title: "Poetics",
+      authors: ["Aristotle"],
+      isbn: "9780140446364",
+      format: "Print",
+      copyMedium: "Physical",
+      hideFromPublic: false,
+    },
   };
 }

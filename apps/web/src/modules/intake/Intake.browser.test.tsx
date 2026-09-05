@@ -1,0 +1,155 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { I18nextProvider } from "react-i18next";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { HttpResponse, http } from "msw";
+
+import { appRoutes } from "../../app/router";
+import { deriveLocalPartitionName } from "../../offline/dexieLocalDataStore";
+import { createAppI18n } from "../../shared/i18n/i18n";
+import { apiWorker } from "../../test/mocks/apiWorker";
+import {
+  authenticatedMe,
+  mockAccount,
+} from "../../test/mocks/identityHandlers";
+
+const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+const path = `/libraries/${libraryId}/intake`;
+
+afterEach(async () => {
+  cleanup();
+  const databaseName = await deriveLocalPartitionName({
+    accountId: mockAccount.accountId,
+    instanceOrigin: window.location.origin,
+  });
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(databaseName);
+    request.onsuccess = () => {
+      resolve();
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error("Could not delete intake test data."));
+    };
+  });
+  window.localStorage.clear();
+});
+
+describe("book intake", () => {
+  it("restores a manual draft after reload and keeps it after an API error", async () => {
+    let attempts = 0;
+    const idempotencyKeys: string[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      http.post("/api/v1/libraries/:libraryId/books", ({ request }) => {
+        attempts += 1;
+        idempotencyKeys.push(request.headers.get("idempotency-key") ?? "");
+        return attempts === 1
+          ? HttpResponse.json({}, { status: 503 })
+          : HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
+      }),
+    );
+
+    await renderApplication();
+    await userEvent.type(await screen.findByLabelText("Title"), "Poetics");
+    await userEvent.type(
+      await screen.findByLabelText("Authors (optional)"),
+      "Aristotle",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+    expect(
+      await screen.findByRole("article", { name: "Poetics" }),
+    ).toBeVisible();
+
+    cleanup();
+    await renderApplication();
+    const restored = await screen.findByRole("article", { name: "Poetics" });
+    await userEvent.click(
+      within(restored).getByRole("button", { name: "Add book" }),
+    );
+    expect(await within(restored).findByText(/draft is safe/i)).toBeVisible();
+    expect(within(restored).getByDisplayValue("Poetics")).toBeVisible();
+
+    await userEvent.click(
+      within(restored).getByRole("button", { name: "Add book" }),
+    );
+    expect(await within(restored).findByText("Added")).toBeVisible();
+    expect(
+      within(restored).queryByRole("button", { name: "Add book" }),
+    ).not.toBeInTheDocument();
+    expect(idempotencyKeys).toHaveLength(2);
+    expect(idempotencyKeys[0]).toBe(idempotencyKeys[1]);
+  });
+
+  it("queues a shared catalog result for review before reusing it", async () => {
+    let reuseBody: unknown;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/catalog/editions", () =>
+        HttpResponse.json({
+          items: [
+            {
+              sharedEditionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa",
+              workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfb",
+              title: "The Republic",
+              subtitle: null,
+              isbn: "9780140455113",
+              format: "Print",
+              authors: ["Plato"],
+              translators: [],
+            },
+          ],
+        }),
+      ),
+      http.post(
+        "/api/v1/libraries/:libraryId/books/from-shared",
+        async ({ request }) => {
+          reuseBody = await request.json();
+          return HttpResponse.json(
+            { id: crypto.randomUUID() },
+            { status: 201 },
+          );
+        },
+      ),
+    );
+
+    await renderApplication("tr");
+    await userEvent.type(
+      await screen.findByLabelText("Ortak katalogda ara"),
+      "Republic",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ara" }));
+    const sharedResult = (await screen.findByText("The Republic")).closest(
+      "li",
+    );
+    expect(sharedResult).not.toBeNull();
+    await userEvent.click(
+      within(sharedResult!).getByRole("button", { name: "İncelemeye ekle" }),
+    );
+    const draft = await screen.findByRole("article", { name: "The Republic" });
+    await userEvent.click(
+      within(draft).getByRole("button", { name: "Kitabı ekle" }),
+    );
+    expect(await within(draft).findByText("Eklendi")).toBeVisible();
+    expect(reuseBody).toEqual({
+      sharedEditionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa",
+      copyMedium: "Physical",
+      hideFromPublic: false,
+    });
+  });
+});
+
+async function renderApplication(language?: "en" | "tr") {
+  if (language !== undefined) {
+    window.localStorage.setItem("legivum.language", language);
+  }
+  const i18n = await createAppI18n({ storage: window.localStorage });
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <RouterProvider router={router} />
+    </I18nextProvider>,
+  );
+}

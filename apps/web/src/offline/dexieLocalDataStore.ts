@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 
 import {
   LOCAL_BOOK_PAGE_LIMIT,
+  LOCAL_INTAKE_DRAFT_LIMIT,
   LOCAL_LIBRARY_PAGE_LIMIT,
   LOCAL_PAGE_LIMIT,
   LOCAL_READING_PROGRESS_DRAIN_LIMIT,
@@ -12,6 +13,7 @@ import {
   type LibraryPageWrite,
   type LocalDataScope,
   type LocalDataStore,
+  type IntakeDraftV1,
   type OfflineBookProjection,
   type OfflineCopyState,
   type OfflineLibraryProjection,
@@ -22,7 +24,7 @@ import {
   type ReplaceTerminalReadingProgressOutcome,
 } from "./localDataStore";
 
-const LOCAL_SCHEMA_VERSION = 2;
+const LOCAL_SCHEMA_VERSION = 3;
 const FIRST_PAGE_KEY = "first";
 const MAX_KEY_LENGTH = 2_048;
 const MAX_FAILURE_CODE_LENGTH = 128;
@@ -40,6 +42,11 @@ const readingProgressStates = new Set<string>([
   "Rejected",
   "InterventionRequired",
 ]);
+const intakeVersions = new Set<unknown>([1]);
+const intakeStatuses = new Set<unknown>(["Ready", "Added"]);
+const intakeSources = new Set<unknown>(["Manual", "SharedCatalog"]);
+const intakeMedia = new Set<unknown>(["Physical", "Digital"]);
+const intakeFormats = new Set<unknown>(["Print", "EBook", "Audiobook"]);
 const canonicalAccountId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -79,6 +86,7 @@ class OfflineDatabase extends Dexie {
     ReadingProgressOutboxOperation,
     string
   >;
+  readonly intakeDrafts!: Table<IntakeDraftV1, [string, string]>;
 
   constructor(name: string) {
     super(name);
@@ -98,6 +106,7 @@ class OfflineDatabase extends Dexie {
         bookPages: "key",
         readingProgressOutbox:
           "operationId,&readingAttemptId,[state+nextAttemptAt],leaseExpiresAt",
+        intakeDrafts: "[libraryId+id],libraryId,[libraryId+status],updatedAt",
       })
       .upgrade(async (transaction) => {
         await transaction
@@ -306,6 +315,87 @@ class DexieLocalDataStore implements LocalDataStore {
           nextCursor: page.nextCursor,
           fetchedAt: page.fetchedAt,
         };
+      },
+    );
+  }
+
+  async listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]> {
+    this.ensureOpen();
+    validateUuid(libraryId, "library ID");
+    return this.database.transaction(
+      "rw",
+      this.database.intakeDrafts,
+      async () => {
+        const drafts = await this.database.intakeDrafts
+          .where("libraryId")
+          .equals(libraryId)
+          .toArray();
+        const valid: IntakeDraftV1[] = [];
+        const malformedKeys: [string, string][] = [];
+        for (const draft of drafts) {
+          if (isValidStoredIntakeDraft(draft)) valid.push(draft);
+          else malformedKeys.push([draft.libraryId, draft.id]);
+        }
+        if (malformedKeys.length > 0) {
+          await this.database.intakeDrafts.bulkDelete(malformedKeys);
+        }
+        return valid.sort(
+          (left, right) =>
+            left.createdAt - right.createdAt || left.id.localeCompare(right.id),
+        );
+      },
+    );
+  }
+
+  async putIntakeDraft(draft: IntakeDraftV1): Promise<void> {
+    this.ensureOpen();
+    const sanitized = sanitizeIntakeDraft(draft);
+    await this.database.transaction(
+      "rw",
+      this.database.intakeDrafts,
+      async () => {
+        const key: [string, string] = [sanitized.libraryId, sanitized.id];
+        const exists =
+          (await this.database.intakeDrafts.get(key)) !== undefined;
+        const libraryDrafts = await this.database.intakeDrafts
+          .where("libraryId")
+          .equals(sanitized.libraryId)
+          .toArray();
+        const malformedKeys = libraryDrafts
+          .filter((stored) => !isValidStoredIntakeDraft(stored))
+          .map((stored): [string, string] => [stored.libraryId, stored.id]);
+        if (malformedKeys.length > 0) {
+          await this.database.intakeDrafts.bulkDelete(malformedKeys);
+        }
+        if (
+          !exists &&
+          libraryDrafts.length - malformedKeys.length >=
+            LOCAL_INTAKE_DRAFT_LIMIT
+        ) {
+          throw new Error("Local intake draft limit reached.");
+        }
+        await this.database.intakeDrafts.put(sanitized);
+      },
+    );
+  }
+
+  async removeIntakeDraft(
+    libraryId: string,
+    draftId: string,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    validateUuid(libraryId, "library ID");
+    validateUuid(draftId, "intake draft ID");
+    const key: [string, string] = [libraryId, draftId];
+    return this.database.transaction(
+      "rw",
+      this.database.intakeDrafts,
+      async () => {
+        if ((await this.database.intakeDrafts.get(key)) === undefined) {
+          return false;
+        }
+        await this.database.intakeDrafts.delete(key);
+        return true;
       },
     );
   }
@@ -564,6 +654,7 @@ class DexieLocalDataStore implements LocalDataStore {
         this.database.libraryPages,
         this.database.books,
         this.database.bookPages,
+        this.database.intakeDrafts,
       ],
       async () => {
         await Promise.all([
@@ -571,6 +662,7 @@ class DexieLocalDataStore implements LocalDataStore {
           this.database.libraryPages.clear(),
           this.database.books.clear(),
           this.database.bookPages.clear(),
+          this.database.intakeDrafts.clear(),
         ]);
       },
     );
@@ -593,6 +685,92 @@ class DexieLocalDataStore implements LocalDataStore {
     if (this.#closed) {
       throw new Error("Local data store is closed.");
     }
+  }
+}
+
+function sanitizeIntakeDraft(draft: IntakeDraftV1): IntakeDraftV1 {
+  validateUuid(draft.libraryId, "library ID");
+  validateUuid(draft.id, "intake draft ID");
+  validateUuid(draft.idempotencyKey, "intake idempotency key");
+  if (
+    !intakeVersions.has(draft.version) ||
+    !intakeStatuses.has(draft.status) ||
+    !intakeSources.has(draft.source) ||
+    !Number.isSafeInteger(draft.createdAt) ||
+    draft.createdAt < 0 ||
+    !Number.isSafeInteger(draft.updatedAt) ||
+    draft.updatedAt < draft.createdAt ||
+    (draft.failureKind !== null &&
+      (draft.failureKind.length === 0 ||
+        draft.failureKind.length > 128 ||
+        /[\0\r\n]/u.test(draft.failureKind)))
+  ) {
+    throw new Error("Invalid local intake draft.");
+  }
+  const book = sanitizeIntakeBook(draft);
+  return { ...draft, book } as IntakeDraftV1;
+}
+
+function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
+  const { book } = draft;
+  validateBoundedText(book.title, "intake title", 500, false);
+  if (book.authors.length > 16) {
+    throw new Error("Invalid local intake authors.");
+  }
+  const authors = book.authors.map((author) => {
+    validateBoundedText(author, "intake author", 300, false);
+    return author;
+  });
+  if (book.isbn !== null) {
+    validateBoundedText(book.isbn, "intake ISBN", 32, false);
+  }
+  if (!intakeMedia.has(book.copyMedium)) {
+    throw new Error("Invalid local intake medium.");
+  }
+  if (draft.source === "Manual") {
+    if (!intakeFormats.has(book.format)) {
+      throw new Error("Invalid local intake format.");
+    }
+    return { ...book, authors };
+  }
+  validateUuid(draft.book.sharedEditionId, "shared edition ID");
+  validateBoundedText(draft.book.format, "intake format", 32, false);
+  return { ...draft.book, authors };
+}
+
+function isValidStoredIntakeDraft(draft: IntakeDraftV1): boolean {
+  try {
+    sanitizeIntakeDraft(draft);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validateUuid(value: string, name: string): void {
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
+      value,
+    )
+  ) {
+    throw new Error(`Invalid local ${name}.`);
+  }
+}
+
+function validateBoundedText(
+  value: string,
+  name: string,
+  maximum: number,
+  allowEmpty: boolean,
+): void {
+  if (
+    typeof value !== "string" ||
+    (!allowEmpty && value.length === 0) ||
+    Array.from(value).length > maximum ||
+    /[\0\r\n]/u.test(value)
+  ) {
+    throw new Error(`Invalid local ${name}.`);
   }
 }
 

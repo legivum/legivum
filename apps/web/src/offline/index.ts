@@ -4,6 +4,9 @@ export { OfflineEmptyState, OfflineSavedNotice } from "./OfflineReadStates";
 export type {
   LocalDataScope,
   LocalDataStore,
+  IntakeDraftV1,
+  IntakeManualBookV1,
+  IntakeSharedBookV1,
   OfflineBookProjection,
   OfflineCopyState,
   OfflineLibraryProjection,
