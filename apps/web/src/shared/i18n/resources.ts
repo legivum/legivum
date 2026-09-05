@@ -458,6 +458,19 @@ export const resources = {
           reviewNotice:
             "This is a suggestion. Add it to review, then correct any field before adding the book.",
           queue: "Add to review",
+          camera: {
+            open: "Scan barcode",
+            close: "Close camera",
+            preview: "Barcode camera preview",
+            starting: "Starting camera…",
+            active: "Align the ISBN barcode inside the camera view.",
+            unsupported:
+              "Camera scanning is unavailable here. Type the ISBN instead.",
+            permissionDenied:
+              "Camera permission was denied. Allow access or type the ISBN instead.",
+            unavailable:
+              "The camera could not start. Type the ISBN or try again.",
+          },
         },
         manual: {
           title: "Quick manual entry",
@@ -1179,6 +1192,19 @@ export const resources = {
           reviewNotice:
             "Bu bir öneridir. İncelemeye ekledikten sonra kitabı kaydetmeden önce her alanı düzeltebilirsin.",
           queue: "İncelemeye ekle",
+          camera: {
+            open: "Barkodu tara",
+            close: "Kamerayı kapat",
+            preview: "Barkod kamera önizlemesi",
+            starting: "Kamera başlatılıyor…",
+            active: "ISBN barkodunu kamera görüntüsünün içine hizala.",
+            unsupported:
+              "Burada kamerayla tarama kullanılamıyor. ISBN'i elle yazabilirsin.",
+            permissionDenied:
+              "Kamera izni verilmedi. İzin verebilir veya ISBN'i elle yazabilirsin.",
+            unavailable:
+              "Kamera başlatılamadı. ISBN'i elle yaz veya yeniden dene.",
+          },
         },
         manual: {
           title: "Hızlı elle giriş",

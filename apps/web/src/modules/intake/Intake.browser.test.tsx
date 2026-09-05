@@ -223,6 +223,36 @@ describe("book intake", () => {
       screen.getByRole("article", { name: "Republic — reviewed" }),
     ).toBeVisible();
   });
+
+  it("keeps typed ISBN entry available when camera scanning is unsupported", async () => {
+    apiWorker.use(authenticatedMe());
+    const descriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      "mediaDevices",
+    );
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      await renderApplication();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Scan barcode" }),
+      );
+      expect(
+        await screen.findByText(/camera scanning is unavailable here/i),
+      ).toBeVisible();
+      expect(
+        screen.getByLabelText("ISBN", { selector: "input" }),
+      ).toBeVisible();
+    } finally {
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(navigator, "mediaDevices");
+      } else {
+        Object.defineProperty(navigator, "mediaDevices", descriptor);
+      }
+    }
+  });
 });
 
 async function renderApplication(language?: "en" | "tr") {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
@@ -9,6 +9,7 @@ import {
   type IsbnIntakeCandidate,
 } from "../isbnLookupApi";
 import { canonicalFormat, defaultMedium } from "../intakeDrafts";
+import { createIsbnCameraScanner } from "../camera/isbnCameraScanner";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -40,10 +41,11 @@ export function IsbnDraftForm({
   const [isbn, setIsbn] = useState("");
   const [state, setState] = useState<LookupState>({ kind: "idle" });
   const [queuePending, setQueuePending] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const requestVersion = useRef(0);
 
-  const search = async () => {
-    const canonical = canonicalizeIsbn(isbn);
+  const search = async (value: string) => {
+    const canonical = canonicalizeIsbn(value);
     if (canonical === null) {
       setState({ kind: "invalid" });
       return;
@@ -77,7 +79,7 @@ export function IsbnDraftForm({
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          void search();
+          void search(isbn);
         }}
         className="mt-4"
       >
@@ -104,6 +106,26 @@ export function IsbnDraftForm({
         <p id="intake-isbn-hint" className="mt-2 text-xs leading-5 text-muted">
           {t("intake.isbn.hint")}
         </p>
+        <button
+          type="button"
+          onClick={() => {
+            setCameraOpen((open) => !open);
+          }}
+          className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
+        >
+          {cameraOpen
+            ? t("intake.isbn.camera.close")
+            : t("intake.isbn.camera.open")}
+        </button>
+        {cameraOpen ? (
+          <IsbnCameraPanel
+            onDetected={(detectedIsbn) => {
+              setIsbn(detectedIsbn);
+              setCameraOpen(false);
+              void search(detectedIsbn);
+            }}
+          />
+        ) : null}
         <button
           type="submit"
           disabled={disabled || state.kind === "loading"}
@@ -135,6 +157,86 @@ export function IsbnDraftForm({
         ) : null}
       </div>
     </section>
+  );
+}
+
+function IsbnCameraPanel({
+  onDetected,
+}: Readonly<{ onDetected: (isbn: string) => void }>) {
+  const { t } = useTranslation();
+  const preview = useRef<HTMLVideoElement>(null);
+  const onDetectedRef = useRef(onDetected);
+  const [state, setState] = useState<
+    "starting" | "active" | "unsupported" | "permission-denied" | "unavailable"
+  >("starting");
+  onDetectedRef.current = onDetected;
+
+  useEffect(() => {
+    const video = preview.current;
+    if (video === null) {
+      setState("unavailable");
+      return;
+    }
+    let mounted = true;
+    let stopSession: (() => void) | null = null;
+    const abort = new AbortController();
+    void createIsbnCameraScanner()
+      .start({
+        preview: video,
+        signal: abort.signal,
+        onDetected: (isbn) => {
+          if (mounted) onDetectedRef.current(isbn);
+        },
+      })
+      .then((result) => {
+        if (!mounted) {
+          if (result.kind === "started") result.stop();
+          return;
+        }
+        if (result.kind === "started") {
+          stopSession = result.stop;
+          setState("active");
+        } else {
+          setState(result.kind);
+        }
+      });
+    return () => {
+      mounted = false;
+      abort.abort();
+      stopSession?.();
+    };
+  }, []);
+
+  const message =
+    state === "starting"
+      ? t("intake.isbn.camera.starting")
+      : state === "active"
+        ? t("intake.isbn.camera.active")
+        : state === "unsupported"
+          ? t("intake.isbn.camera.unsupported")
+          : state === "permission-denied"
+            ? t("intake.isbn.camera.permissionDenied")
+            : t("intake.isbn.camera.unavailable");
+
+  return (
+    <div className="mt-3 overflow-hidden rounded-xl border border-line bg-ink p-3 text-paper">
+      <video
+        ref={preview}
+        muted
+        playsInline
+        aria-label={t("intake.isbn.camera.preview")}
+        className={
+          state === "unsupported" ||
+          state === "permission-denied" ||
+          state === "unavailable"
+            ? "hidden"
+            : "aspect-[4/3] w-full rounded-lg bg-black object-cover"
+        }
+      />
+      <p role="status" className="mt-2 text-sm font-semibold">
+        {message}
+      </p>
+    </div>
   );
 }
 
