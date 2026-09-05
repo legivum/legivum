@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
@@ -252,6 +258,97 @@ describe("book intake", () => {
         Object.defineProperty(navigator, "mediaDevices", descriptor);
       }
     }
+  });
+
+  it("adds every ready draft sequentially and keeps a failed draft for retry", async () => {
+    let attempt = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.post("/api/v1/libraries/:libraryId/books", () => {
+        attempt += 1;
+        return attempt === 1
+          ? HttpResponse.json({}, { status: 503 })
+          : HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
+      }),
+    );
+    await renderApplication();
+    const title = await screen.findByLabelText("Title");
+    await userEvent.type(title, "First batch book");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+    await userEvent.type(title, "Second batch book");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add all ready (2)" }),
+    );
+
+    expect(await screen.findByText("Added: 1 · Failed: 1")).toBeVisible();
+    const first = screen.getByRole("article", { name: "First batch book" });
+    const second = screen.getByRole("article", { name: "Second batch book" });
+    expect(within(first).getByText("Ready")).toBeVisible();
+    expect(within(second).getByText("Added")).toBeVisible();
+  });
+
+  it("requires an explicit extra copy and clears duplicate state after removal", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/intake/isbn/:isbn", () =>
+        HttpResponse.json({
+          status: "Found",
+          candidate: {
+            isbn: "9780140449143",
+            title: "The Republic",
+            subtitle: null,
+            titleLanguage: "eng",
+            editionLanguage: "eng",
+            publisher: "Penguin",
+            publicationYear: 2003,
+            pageCount: 416,
+            authors: ["Plato"],
+            translators: [],
+            format: "Print",
+            sharedEditionId: null,
+            provider: "OpenLibrary",
+            sources: [],
+          },
+        }),
+      ),
+    );
+    await renderApplication();
+    const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
+    await userEvent.type(lookup, "9780140449143");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+    await userEvent.click(
+      within(
+        await screen.findByRole("article", { name: "The Republic" }),
+      ).getByRole("button", { name: "Add to review" }),
+    );
+
+    await userEvent.type(lookup, "9780140449143");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+    expect(await screen.findByText(/^Duplicate —/u)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Add another copy" }),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole("article", { name: "The Republic" }),
+      ).toHaveLength(1);
+    });
+    const remainingSuggestion = screen.getByRole("article", {
+      name: "The Republic",
+    });
+    expect(
+      within(remainingSuggestion).getByRole("button", {
+        name: "Add to review",
+      }),
+    ).toBeVisible();
   });
 });
 

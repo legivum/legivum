@@ -3,13 +3,12 @@ import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import { addLibraryBook, reuseSharedBook } from "../../libraries";
+import { submitIntakeDraft } from "../batchIntake";
 import {
   canonicalFormat,
   createReviewedDraft,
   isDraftMetadataEdited,
   mediumOptions,
-  toAddRequest,
   type IntakeReviewFields,
 } from "../intakeDrafts";
 
@@ -18,11 +17,13 @@ const inputClass =
 
 export function DraftReviewCard({
   client,
+  disabled = false,
   draft,
   onRemove,
   onSave,
 }: Readonly<{
   client: LegivumApiClient;
+  disabled?: boolean;
   draft: IntakeDraftV1;
   onRemove: (draft: IntakeDraftV1) => Promise<void>;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
@@ -57,27 +58,9 @@ export function DraftReviewCard({
     const next = await save();
     if (next === null) return;
     setPending(true);
-    const outcome =
-      next.source === "Manual"
-        ? await addLibraryBook(
-            client,
-            next.libraryId,
-            next.idempotencyKey,
-            toAddRequest(next.book),
-          )
-        : await reuseSharedBook(client, next.libraryId, next.idempotencyKey, {
-            sharedEditionId: next.book.sharedEditionId,
-            copyMedium: next.book.copyMedium,
-            hideFromPublic: next.book.hideFromPublic,
-          });
-    const succeeded = outcome.kind === "created";
-    await onSave({
-      ...next,
-      status: succeeded ? "Added" : "Ready",
-      failureKind: succeeded ? null : outcome.kind,
-      updatedAt: Date.now(),
-    });
-    setSubmitError(!succeeded);
+    const submitted = await submitIntakeDraft(client, next);
+    await onSave(submitted);
+    setSubmitError(submitted.status !== "Added");
     setPending(false);
   };
 
@@ -112,7 +95,7 @@ export function DraftReviewCard({
       <input
         id={`draft-title-${draft.id}`}
         value={fields.title}
-        disabled={draft.status === "Added"}
+        disabled={disabled || draft.status === "Added"}
         onChange={(event) => {
           update("title", event.target.value);
         }}
@@ -127,7 +110,7 @@ export function DraftReviewCard({
       <input
         id={`draft-subtitle-${draft.id}`}
         value={fields.subtitle}
-        disabled={draft.status === "Added"}
+        disabled={disabled || draft.status === "Added"}
         onChange={(event) => {
           update("subtitle", event.target.value);
         }}
@@ -142,7 +125,7 @@ export function DraftReviewCard({
       <input
         id={`draft-authors-${draft.id}`}
         value={fields.authors}
-        disabled={draft.status === "Added"}
+        disabled={disabled || draft.status === "Added"}
         onChange={(event) => {
           update("authors", event.target.value);
         }}
@@ -157,7 +140,7 @@ export function DraftReviewCard({
       <input
         id={`draft-translators-${draft.id}`}
         value={fields.translators}
-        disabled={draft.status === "Added"}
+        disabled={disabled || draft.status === "Added"}
         onChange={(event) => {
           update("translators", event.target.value);
         }}
@@ -172,7 +155,7 @@ export function DraftReviewCard({
       <input
         id={`draft-isbn-${draft.id}`}
         value={fields.isbn}
-        disabled={draft.status === "Added"}
+        disabled={disabled || draft.status === "Added"}
         onChange={(event) => {
           update("isbn", event.target.value);
         }}
@@ -184,7 +167,7 @@ export function DraftReviewCard({
           {t("books.add.formatLabel")}
           <select
             value={fields.format}
-            disabled={draft.status === "Added"}
+            disabled={disabled || draft.status === "Added"}
             onChange={(event) => {
               const format = event.target.value as IntakeReviewFields["format"];
               update("format", format);
@@ -201,7 +184,9 @@ export function DraftReviewCard({
           {t("books.add.mediumLabel")}
           <select
             value={fields.copyMedium}
-            disabled={draft.status === "Added" || options.length === 1}
+            disabled={
+              disabled || draft.status === "Added" || options.length === 1
+            }
             onChange={(event) => {
               update(
                 "copyMedium",
@@ -227,7 +212,7 @@ export function DraftReviewCard({
           {t("books.add.publisherLabel")}
           <input
             value={fields.publisher}
-            disabled={draft.status === "Added"}
+            disabled={disabled || draft.status === "Added"}
             onChange={(event) => {
               update("publisher", event.target.value);
             }}
@@ -238,7 +223,7 @@ export function DraftReviewCard({
           {t("books.add.yearLabel")}
           <input
             value={fields.publicationYear}
-            disabled={draft.status === "Added"}
+            disabled={disabled || draft.status === "Added"}
             inputMode="numeric"
             onChange={(event) => {
               update("publicationYear", event.target.value);
@@ -250,7 +235,7 @@ export function DraftReviewCard({
           {t("books.add.pagesLabel")}
           <input
             value={fields.pageCount}
-            disabled={draft.status === "Added"}
+            disabled={disabled || draft.status === "Added"}
             inputMode="numeric"
             onChange={(event) => {
               update("pageCount", event.target.value);
@@ -262,7 +247,7 @@ export function DraftReviewCard({
           {t("books.add.titleLanguageLabel")}
           <input
             value={fields.titleLanguage}
-            disabled={draft.status === "Added"}
+            disabled={disabled || draft.status === "Added"}
             onChange={(event) => {
               update("titleLanguage", event.target.value);
             }}
@@ -273,7 +258,7 @@ export function DraftReviewCard({
           {t("books.add.editionLanguageLabel")}
           <input
             value={fields.editionLanguage}
-            disabled={draft.status === "Added"}
+            disabled={disabled || draft.status === "Added"}
             onChange={(event) => {
               update("editionLanguage", event.target.value);
             }}
@@ -285,7 +270,7 @@ export function DraftReviewCard({
         <input
           type="checkbox"
           checked={fields.hideFromPublic}
-          disabled={draft.status === "Added"}
+          disabled={disabled || draft.status === "Added"}
           onChange={(event) => {
             update("hideFromPublic", event.target.checked);
           }}
@@ -314,7 +299,7 @@ export function DraftReviewCard({
           <>
             <button
               type="button"
-              disabled={pending}
+              disabled={disabled || pending}
               onClick={() => {
                 void save();
               }}
@@ -324,7 +309,7 @@ export function DraftReviewCard({
             </button>
             <button
               type="button"
-              disabled={pending}
+              disabled={disabled || pending}
               onClick={() => {
                 void submit();
               }}
@@ -336,7 +321,7 @@ export function DraftReviewCard({
         ) : null}
         <button
           type="button"
-          disabled={pending}
+          disabled={disabled || pending}
           onClick={() => {
             void onRemove(draft);
           }}

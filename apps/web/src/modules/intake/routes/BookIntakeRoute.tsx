@@ -9,6 +9,7 @@ import { DraftReviewCard } from "../components/DraftReviewCard";
 import { ManualDraftForm } from "../components/ManualDraftForm";
 import { IsbnDraftForm } from "../components/IsbnDraftForm";
 import { SharedDraftForm } from "../components/SharedDraftForm";
+import { addAllReadyDrafts, type BatchIntakeResult } from "../batchIntake";
 
 export function BookIntakeRoute() {
   const { status, apiClient } = useAuth();
@@ -51,6 +52,10 @@ function AuthenticatedBookIntake({
   const [drafts, setDrafts] = useState<readonly IntakeDraftV1[]>([]);
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
+  const [batchPending, setBatchPending] = useState(false);
+  const [batchResult, setBatchResult] = useState<BatchIntakeResult | null>(
+    null,
+  );
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -108,6 +113,15 @@ function AuthenticatedBookIntake({
     }
   };
 
+  const readyCount = drafts.filter((draft) => draft.status === "Ready").length;
+  const addAll = async () => {
+    setBatchPending(true);
+    setBatchResult(null);
+    const result = await addAllReadyDrafts(client, drafts, save);
+    setBatchResult(result);
+    setBatchPending(false);
+  };
+
   return (
     <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
       <div className="border-b border-line pb-7">
@@ -145,6 +159,7 @@ function AuthenticatedBookIntake({
           <IsbnDraftForm
             client={client}
             disabled={store === null}
+            drafts={drafts}
             libraryId={libraryId}
             onSave={save}
           />
@@ -161,12 +176,36 @@ function AuthenticatedBookIntake({
           />
         </div>
         <div>
-          <h2 className="font-display text-3xl font-semibold text-ink">
-            {t("intake.queue.title")}
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            {t("intake.queue.count", { count: drafts.length })}
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-display text-3xl font-semibold text-ink">
+                {t("intake.queue.title")}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {t("intake.queue.count", { count: drafts.length })}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={batchPending || readyCount === 0}
+              onClick={() => void addAll()}
+              className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-60"
+            >
+              {batchPending
+                ? t("intake.queue.addingAll")
+                : t("intake.queue.addAll", { count: readyCount })}
+            </button>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            {batchResult === null ? null : (
+              <p role="status" className="mt-3 text-sm font-semibold text-ink">
+                {t("intake.queue.batchResult", {
+                  added: batchResult.added,
+                  failed: batchResult.failed,
+                })}
+              </p>
+            )}
+          </div>
           {(loading && storeStatus !== "error") || storeStatus === "opening" ? (
             <IntakePending />
           ) : drafts.length === 0 ? (
@@ -185,6 +224,7 @@ function AuthenticatedBookIntake({
                   <DraftReviewCard
                     client={client}
                     draft={draft}
+                    disabled={batchPending}
                     onRemove={remove}
                     onSave={save}
                   />
