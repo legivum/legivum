@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
@@ -8,6 +8,7 @@ import {
   canonicalFormat,
   createReviewedDraft,
   isDraftMetadataEdited,
+  isDraftReviewEdited,
   mediumOptions,
   type IntakeReviewFields,
 } from "../intakeDrafts";
@@ -21,12 +22,14 @@ export function DraftReviewCard({
   draft,
   onRemove,
   onSave,
+  onDirtyChange,
 }: Readonly<{
   client: LegivumApiClient;
   disabled?: boolean;
   draft: IntakeDraftV1;
   onRemove: (draft: IntakeDraftV1) => Promise<void>;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
+  onDirtyChange: (draftId: string, dirty: boolean) => void;
 }>) {
   const { t } = useTranslation();
   const [fields, setFields] = useState<IntakeReviewFields>(() =>
@@ -35,6 +38,14 @@ export function DraftReviewCard({
   const [pending, setPending] = useState(false);
   const [validationError, setValidationError] = useState(false);
   const [submitError, setSubmitError] = useState(false);
+  const dirty = isDraftReviewEdited(draft, fields);
+
+  useEffect(() => {
+    onDirtyChange(draft.id, dirty);
+    return () => {
+      onDirtyChange(draft.id, false);
+    };
+  }, [dirty, draft.id, onDirtyChange]);
 
   const update = <K extends keyof IntakeReviewFields>(
     key: K,

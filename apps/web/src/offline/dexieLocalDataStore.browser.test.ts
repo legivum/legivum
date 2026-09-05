@@ -51,6 +51,32 @@ describe("Dexie LocalDataStore contract", () => {
     await expect(reopened.listIntakeDrafts(libraryA)).resolves.toEqual([]);
   });
 
+  it("removes intake records with malformed failure or visibility fields", async () => {
+    const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+    const store = await openStore(accountA);
+    const databaseName = await deriveLocalPartitionName({
+      accountId: accountA,
+      instanceOrigin: originA,
+    });
+    const first = intakeDraft(libraryId);
+    const second = {
+      ...intakeDraft(libraryId),
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df8",
+      idempotencyKey: "01989d56-e1db-7d8f-8f38-4f4b5ec04df7",
+    };
+    await putRawRecord(databaseName, "intakeDrafts", {
+      ...first,
+      failureKind: 7,
+    });
+    await putRawRecord(databaseName, "intakeDrafts", {
+      ...second,
+      book: { ...second.book, hideFromPublic: "false" },
+    });
+
+    await expect(store.listIntakeDrafts(libraryId)).resolves.toEqual([]);
+    await expect(countRecords(databaseName, "intakeDrafts")).resolves.toBe(0);
+  });
+
   it("derives opaque, stable, account and instance isolated partition names", async () => {
     const canonical = await deriveLocalPartitionName({
       accountId: accountA,
@@ -314,6 +340,34 @@ async function countRecords(
   });
 }
 
+async function putRawRecord(
+  databaseName: string,
+  objectStoreName: string,
+  value: unknown,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(databaseName);
+    request.onerror = () => {
+      reject(request.error ?? new Error("Could not open the local database."));
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction(objectStoreName, "readwrite");
+      transaction.objectStore(objectStoreName).put(value);
+      transaction.onerror = () => {
+        database.close();
+        reject(
+          transaction.error ?? new Error("Could not seed a malformed record."),
+        );
+      };
+      transaction.oncomplete = () => {
+        database.close();
+        resolve();
+      };
+    };
+  });
+}
+
 async function openStore(accountId: string) {
   const store = await openDexieLocalDataStore({
     accountId,
@@ -371,6 +425,7 @@ function intakeDraft(libraryId: string): IntakeDraftV1 {
     book: {
       title: "Poetics",
       authors: ["Aristotle"],
+      translators: [],
       isbn: "9780140446364",
       format: "Print",
       copyMedium: "Physical",

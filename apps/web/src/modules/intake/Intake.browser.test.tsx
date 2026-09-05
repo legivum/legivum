@@ -293,6 +293,41 @@ describe("book intake", () => {
     expect(within(second).getByText("Added")).toBeVisible();
   });
 
+  it("blocks batch submission until edited review fields are saved", async () => {
+    let requestBody: Record<string, unknown> | undefined;
+    apiWorker.use(
+      authenticatedMe(),
+      http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
+        requestBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
+      }),
+    );
+    await renderApplication();
+    await userEvent.type(await screen.findByLabelText("Title"), "Old title");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+
+    const draft = await screen.findByRole("article", { name: "Old title" });
+    const title = within(draft).getByDisplayValue("Old title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Saved title");
+    const addAll = screen.getByRole("button", { name: "Add all ready (1)" });
+    expect(addAll).toBeDisabled();
+    expect(screen.getByText(/save edited drafts/i)).toBeVisible();
+
+    await userEvent.click(
+      within(draft).getByRole("button", { name: "Save draft" }),
+    );
+    await waitFor(() => {
+      expect(addAll).toBeEnabled();
+    });
+    await userEvent.click(addAll);
+
+    expect(await screen.findByText("Added: 1 · Failed: 0")).toBeVisible();
+    expect(requestBody).toMatchObject({ title: "Saved title" });
+  });
+
   it("requires an explicit extra copy and clears duplicate state after removal", async () => {
     apiWorker.use(
       authenticatedMe(),

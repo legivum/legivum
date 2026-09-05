@@ -701,7 +701,8 @@ function sanitizeIntakeDraft(draft: IntakeDraftV1): IntakeDraftV1 {
     !Number.isSafeInteger(draft.updatedAt) ||
     draft.updatedAt < draft.createdAt ||
     (draft.failureKind !== null &&
-      (draft.failureKind.length === 0 ||
+      (typeof draft.failureKind !== "string" ||
+        draft.failureKind.length === 0 ||
         draft.failureKind.length > 128 ||
         /[\0\r\n]/u.test(draft.failureKind)))
   ) {
@@ -713,6 +714,9 @@ function sanitizeIntakeDraft(draft: IntakeDraftV1): IntakeDraftV1 {
 
 function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
   const { book } = draft;
+  if (typeof book.hideFromPublic !== "boolean") {
+    throw new Error("Invalid local intake visibility.");
+  }
   validateBoundedText(book.title, "intake title", 500, false);
   if (book.authors.length > 16) {
     throw new Error("Invalid local intake authors.");

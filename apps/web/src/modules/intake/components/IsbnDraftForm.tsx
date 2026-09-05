@@ -9,8 +9,13 @@ import {
   type IsbnIntakeCandidate,
 } from "../isbnLookupApi";
 import { hasQueuedIsbn } from "../batchIntake";
-import { canonicalFormat, defaultMedium } from "../intakeDrafts";
 import { createIsbnCameraScanner } from "../camera/isbnCameraScanner";
+import {
+  candidateToDraft,
+  defaultIntakeSessionDefaults,
+  type IntakeSessionDefaults,
+} from "../candidateToDraft";
+import { createIsbnDetectionQueue } from "../isbnDetectionQueue";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -24,6 +29,7 @@ type LookupState =
         | "not-found"
         | "unavailable"
         | "network"
+        | "queue-full"
         | "queued";
       readonly title?: string;
     }
@@ -33,12 +39,14 @@ export function IsbnDraftForm({
   client,
   disabled,
   drafts,
+  defaults = defaultIntakeSessionDefaults,
   libraryId,
   onSave,
 }: Readonly<{
   client: LegivumApiClient;
   disabled: boolean;
   drafts: readonly IntakeDraftV1[];
+  defaults?: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
 }>) {
@@ -47,8 +55,12 @@ export function IsbnDraftForm({
   const [state, setState] = useState<LookupState>({ kind: "idle" });
   const [queuePending, setQueuePending] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraDetectionQueue] = useState(() =>
+    createIsbnDetectionQueue(undefined, () => {
+      setState({ kind: "network" });
+    }),
+  );
   const requestVersion = useRef(0);
-  const cameraLookupPending = useRef(false);
   const optimisticQueuedIsbns = useRef(new Set<string>());
 
   useEffect(() => {
@@ -77,7 +89,9 @@ export function IsbnDraftForm({
 
   const queue = async (candidate: IsbnIntakeCandidate) => {
     setQueuePending(true);
-    const saved = await onSave(candidateToDraft(candidate, libraryId));
+    const saved = await onSave(
+      candidateToDraft(candidate, libraryId, defaults),
+    );
     if (saved) {
       const canonical = canonicalizeIsbn(candidate.isbn);
       if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
@@ -87,32 +101,34 @@ export function IsbnDraftForm({
     setQueuePending(false);
   };
 
-  const queueCameraDetection = async (detectedIsbn: string) => {
-    if (cameraLookupPending.current) return;
-    cameraLookupPending.current = true;
-    const version = ++requestVersion.current;
+  const processCameraDetection = async (detectedIsbn: string) => {
     setIsbn(detectedIsbn);
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, detectedIsbn);
-    if (version === requestVersion.current) {
-      if (outcome.kind !== "found") {
-        setState(outcome);
-      } else if (isDuplicate(outcome.candidate.isbn)) {
-        setState(outcome);
+    if (outcome.kind !== "found") {
+      setState(outcome);
+    } else if (isDuplicate(outcome.candidate.isbn)) {
+      setState(outcome);
+    } else {
+      const saved = await onSave(
+        candidateToDraft(outcome.candidate, libraryId, defaults),
+      );
+      if (saved) {
+        const canonical = canonicalizeIsbn(outcome.candidate.isbn);
+        if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
+        setState({ kind: "queued", title: outcome.candidate.title });
       } else {
-        const saved = await onSave(
-          candidateToDraft(outcome.candidate, libraryId),
-        );
-        if (saved) {
-          const canonical = canonicalizeIsbn(outcome.candidate.isbn);
-          if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
-          setState({ kind: "queued", title: outcome.candidate.title });
-        } else {
-          setState({ kind: "network" });
-        }
+        setState({ kind: "network" });
       }
     }
-    cameraLookupPending.current = false;
+  };
+
+  const queueCameraDetection = (detectedIsbn: string) => {
+    const result = cameraDetectionQueue.enqueue(
+      detectedIsbn,
+      processCameraDetection,
+    );
+    if (result === "full") setState({ kind: "queue-full" });
   };
 
   return (
@@ -168,7 +184,7 @@ export function IsbnDraftForm({
         {cameraOpen ? (
           <IsbnCameraPanel
             onDetected={(detectedIsbn) => {
-              void queueCameraDetection(detectedIsbn);
+              queueCameraDetection(detectedIsbn);
             }}
           />
         ) : null}
@@ -187,7 +203,7 @@ export function IsbnDraftForm({
           <CandidatePreview
             candidate={state.candidate}
             disabled={disabled || queuePending}
-            duplicate={isDuplicate(state.candidate.isbn)}
+            duplicate={hasQueuedIsbn(drafts, state.candidate.isbn)}
             onQueue={() => queue(state.candidate)}
           />
         ) : state.kind === "queued" ? (
@@ -220,7 +236,10 @@ function IsbnCameraPanel({
   const [state, setState] = useState<
     "starting" | "active" | "unsupported" | "permission-denied" | "unavailable"
   >("starting");
-  onDetectedRef.current = onDetected;
+
+  useEffect(() => {
+    onDetectedRef.current = onDetected;
+  }, [onDetected]);
 
   useEffect(() => {
     const video = preview.current;
@@ -360,63 +379,18 @@ function CandidatePreview({
   );
 }
 
-export function candidateToDraft(
-  candidate: IsbnIntakeCandidate,
-  libraryId: string,
-): IntakeDraftV1 {
-  const now = Date.now();
-  const format = canonicalFormat(candidate.format);
-  const metadata = {
-    title: candidate.title,
-    subtitle: candidate.subtitle,
-    titleLanguage: candidate.titleLanguage,
-    editionLanguage: candidate.editionLanguage,
-    publisher: candidate.publisher,
-    publicationYear: numberValue(candidate.publicationYear),
-    pageCount: numberValue(candidate.pageCount),
-    authors: candidate.authors,
-    translators: candidate.translators,
-    isbn: candidate.isbn,
-    format,
-    copyMedium: defaultMedium(format),
-    hideFromPublic: false,
-  } as const;
-  const common = {
-    id: crypto.randomUUID(),
-    version: 1 as const,
-    libraryId,
-    idempotencyKey: crypto.randomUUID(),
-    status: "Ready" as const,
-    failureKind: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  return candidate.sharedEditionId === null
-    ? { ...common, source: "Manual", book: metadata }
-    : {
-        ...common,
-        source: "SharedCatalog",
-        book: { ...metadata, sharedEditionId: candidate.sharedEditionId },
-      };
-}
-
-function numberValue(value: number | string | null): number | null {
-  if (value === null) return null;
-  const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
 function numberText(value: number | string | null): string | null {
   return value === null ? null : String(value);
 }
 
 function messageKey(
-  kind: "invalid" | "not-found" | "unavailable" | "network",
+  kind: "invalid" | "not-found" | "unavailable" | "network" | "queue-full",
 ):
   | "intake.isbn.invalid"
   | "intake.isbn.not-found"
   | "intake.isbn.unavailable"
-  | "intake.isbn.network" {
+  | "intake.isbn.network"
+  | "intake.isbn.camera.queueFull" {
   switch (kind) {
     case "invalid":
       return "intake.isbn.invalid";
@@ -426,5 +400,7 @@ function messageKey(
       return "intake.isbn.unavailable";
     case "network":
       return "intake.isbn.network";
+    case "queue-full":
+      return "intake.isbn.camera.queueFull";
   }
 }

@@ -53,6 +53,9 @@ function AuthenticatedBookIntake({
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
   const [batchPending, setBatchPending] = useState(false);
+  const [dirtyDraftIds, setDirtyDraftIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [batchResult, setBatchResult] = useState<BatchIntakeResult | null>(
     null,
   );
@@ -107,6 +110,12 @@ function AuthenticatedBookIntake({
     if (store === null) return;
     try {
       await store.removeIntakeDraft(libraryId, draft.id);
+      setDirtyDraftIds((current) => {
+        if (!current.has(draft.id)) return current;
+        const next = new Set(current);
+        next.delete(draft.id);
+        return next;
+      });
       await refresh();
     } catch {
       setStorageError(true);
@@ -114,6 +123,16 @@ function AuthenticatedBookIntake({
   };
 
   const readyCount = drafts.filter((draft) => draft.status === "Ready").length;
+  const hasUnsavedReviews = dirtyDraftIds.size > 0;
+  const setDraftDirty = useCallback((draftId: string, dirty: boolean) => {
+    setDirtyDraftIds((current) => {
+      if (current.has(draftId) === dirty) return current;
+      const next = new Set(current);
+      if (dirty) next.add(draftId);
+      else next.delete(draftId);
+      return next;
+    });
+  }, []);
   const addAll = async () => {
     setBatchPending(true);
     setBatchResult(null);
@@ -187,7 +206,10 @@ function AuthenticatedBookIntake({
             </div>
             <button
               type="button"
-              disabled={batchPending || readyCount === 0}
+              disabled={batchPending || readyCount === 0 || hasUnsavedReviews}
+              aria-describedby={
+                hasUnsavedReviews ? "intake-unsaved-reviews" : undefined
+              }
               onClick={() => void addAll()}
               className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-60"
             >
@@ -196,6 +218,15 @@ function AuthenticatedBookIntake({
                 : t("intake.queue.addAll", { count: readyCount })}
             </button>
           </div>
+          {hasUnsavedReviews ? (
+            <p
+              id="intake-unsaved-reviews"
+              role="status"
+              className="mt-3 text-sm font-semibold text-ink"
+            >
+              {t("intake.queue.unsavedReviews")}
+            </p>
+          ) : null}
           <div aria-live="polite" aria-atomic="true">
             {batchResult === null ? null : (
               <p role="status" className="mt-3 text-sm font-semibold text-ink">
@@ -227,6 +258,7 @@ function AuthenticatedBookIntake({
                     disabled={batchPending}
                     onRemove={remove}
                     onSave={save}
+                    onDirtyChange={setDraftDirty}
                   />
                 </li>
               ))}

@@ -190,13 +190,24 @@ export function mediumOptions(
     : [defaultMedium(format)];
 }
 
-function compatibleMedium(
+export function compatibleMedium(
   format: string,
   medium: "Physical" | "Digital",
 ): "Physical" | "Digital" {
   return mediumOptions(format).includes(medium)
     ? medium
     : defaultMedium(format);
+}
+
+export function isDraftReviewEdited(
+  draft: IntakeDraftV1,
+  fields: IntakeReviewFields,
+): boolean {
+  return (
+    isDraftMetadataEdited(draft, fields) ||
+    fields.copyMedium !== draft.book.copyMedium ||
+    fields.hideFromPublic !== draft.book.hideFromPublic
+  );
 }
 
 function submissionFingerprint(draft: IntakeDraftV1): string {

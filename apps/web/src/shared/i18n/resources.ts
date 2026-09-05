@@ -468,6 +468,8 @@ export const resources = {
             starting: "Starting camera…",
             active: "Align the ISBN barcode inside the camera view.",
             queued: "{{title}} was added to review. Keep scanning.",
+            queueFull:
+              "The scan queue is full. Wait for the current lookups to finish, then scan again.",
             unsupported:
               "Camera scanning is unavailable here. Type the ISBN instead.",
             permissionDenied:
@@ -494,6 +496,8 @@ export const resources = {
           addAll: "Add all ready ({{count}})",
           addingAll: "Adding ready books…",
           batchResult: "Added: {{added}} · Failed: {{failed}}",
+          unsavedReviews:
+            "Save edited drafts before adding the whole queue, so no changes are skipped.",
           emptyTitle: "Your review queue is empty",
           emptyDescription:
             "Enter a book or choose a shared edition. Drafts remain here after reload.",
@@ -1209,6 +1213,8 @@ export const resources = {
             starting: "Kamera başlatılıyor…",
             active: "ISBN barkodunu kamera görüntüsünün içine hizala.",
             queued: "{{title}} incelemeye eklendi. Taramaya devam edebilirsin.",
+            queueFull:
+              "Tarama kuyruğu dolu. Mevcut aramalar bitince yeniden tara.",
             unsupported:
               "Burada kamerayla tarama kullanılamıyor. ISBN'i elle yazabilirsin.",
             permissionDenied:
@@ -1235,6 +1241,8 @@ export const resources = {
           addAll: "Tüm hazırları ekle ({{count}})",
           addingAll: "Hazır kitaplar ekleniyor…",
           batchResult: "Eklenen: {{added}} · Başarısız: {{failed}}",
+          unsavedReviews:
+            "Değişikliklerin atlanmaması için tüm kuyruğu eklemeden önce düzenlenen taslakları kaydet.",
           emptyTitle: "İnceleme kuyruğun boş",
           emptyDescription:
             "Bir kitap gir veya ortak baskı seç. Taslaklar sayfa yenilendiğinde burada kalır.",
