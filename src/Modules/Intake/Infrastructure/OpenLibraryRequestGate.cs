@@ -1,35 +1,99 @@
 namespace Legivum.Modules.Intake.Infrastructure;
 
-internal sealed class OpenLibraryRequestGate(TimeSpan minimumInterval) : IDisposable
+internal sealed class OpenLibraryRequestGate : IDisposable
 {
-    private readonly SemaphoreSlim mutex = new(1, 1);
+    private readonly SemaphoreSlim admission;
+    private readonly SemaphoreSlim scheduleMutex = new(1, 1);
+    private readonly TimeSpan minimumInterval;
     private DateTimeOffset nextRequestAt = DateTimeOffset.MinValue;
 
     internal static OpenLibraryRequestGate OneRequestPerSecond() =>
-        new(TimeSpan.FromSeconds(1));
+        new(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(3),
+            maximumConcurrentLookups: 4);
 
     internal static OpenLibraryRequestGate UnthrottledForTests() =>
-        new(TimeSpan.Zero);
+        ForTests(
+            TimeSpan.Zero,
+            TimeSpan.FromMilliseconds(250),
+            maximumConcurrentLookups: 16);
 
-    internal async Task WaitAsync(CancellationToken cancellationToken)
+    internal static OpenLibraryRequestGate ForTests(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups) =>
+        new(minimumInterval, totalLookupTimeout, maximumConcurrentLookups);
+
+    private OpenLibraryRequestGate(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups)
     {
-        await mutex.WaitAsync(cancellationToken);
+        ArgumentOutOfRangeException.ThrowIfLessThan(minimumInterval, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(totalLookupTimeout, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumConcurrentLookups, 1);
+        this.minimumInterval = minimumInterval;
+        TotalLookupTimeout = totalLookupTimeout;
+        admission = new SemaphoreSlim(maximumConcurrentLookups, maximumConcurrentLookups);
+    }
+
+    internal TimeSpan TotalLookupTimeout { get; }
+
+    internal async ValueTask<RequestLease?> TryAcquireAsync(
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!admission.Wait(0, cancellationToken))
+        {
+            return null;
+        }
+
+        bool leaseCreated = false;
         try
         {
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            TimeSpan delay = nextRequestAt - now;
-            if (delay > TimeSpan.Zero)
+            await scheduleMutex.WaitAsync(cancellationToken);
+            try
             {
-                await Task.Delay(delay, cancellationToken);
-                now = DateTimeOffset.UtcNow;
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                TimeSpan delay = nextRequestAt - now;
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, cancellationToken);
+                    now = DateTimeOffset.UtcNow;
+                }
+                nextRequestAt = now + minimumInterval;
             }
-            nextRequestAt = now + minimumInterval;
+            finally
+            {
+                scheduleMutex.Release();
+            }
+
+            var lease = new RequestLease(this);
+            leaseCreated = true;
+            return lease;
         }
         finally
         {
-            mutex.Release();
+            if (!leaseCreated)
+            {
+                admission.Release();
+            }
         }
     }
 
-    public void Dispose() => mutex.Dispose();
+    private void Release() => admission.Release();
+
+    public void Dispose()
+    {
+        admission.Dispose();
+        scheduleMutex.Dispose();
+    }
+
+    internal sealed class RequestLease(OpenLibraryRequestGate owner) : IDisposable
+    {
+        private OpenLibraryRequestGate? owner = owner;
+
+        public void Dispose() => Interlocked.Exchange(ref owner, null)?.Release();
+    }
 }

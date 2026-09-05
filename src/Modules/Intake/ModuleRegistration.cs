@@ -25,7 +25,7 @@ public static class ModuleRegistration
         services.AddHttpClient<IIsbnMetadataProvider, OpenLibraryIsbnMetadataProvider>(client =>
             {
                 client.BaseAddress = new Uri("https://openlibrary.org/");
-                client.Timeout = TimeSpan.FromSeconds(3);
+                client.Timeout = Timeout.InfiniteTimeSpan;
                 client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
