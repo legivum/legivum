@@ -458,12 +458,16 @@ export const resources = {
           reviewNotice:
             "This is a suggestion. Add it to review, then correct any field before adding the book.",
           queue: "Add to review",
+          duplicate:
+            "Duplicate — this ISBN is already in the review queue. Add another copy only if you own more than one.",
+          addAnotherCopy: "Add another copy",
           camera: {
             open: "Scan barcode",
             close: "Close camera",
             preview: "Barcode camera preview",
             starting: "Starting camera…",
             active: "Align the ISBN barcode inside the camera view.",
+            queued: "{{title}} was added to review. Keep scanning.",
             unsupported:
               "Camera scanning is unavailable here. Type the ISBN instead.",
             permissionDenied:
@@ -487,6 +491,9 @@ export const resources = {
         queue: {
           title: "Review queue",
           count: "{{count}} drafts",
+          addAll: "Add all ready ({{count}})",
+          addingAll: "Adding ready books…",
+          batchResult: "Added: {{added}} · Failed: {{failed}}",
           emptyTitle: "Your review queue is empty",
           emptyDescription:
             "Enter a book or choose a shared edition. Drafts remain here after reload.",
@@ -1192,12 +1199,16 @@ export const resources = {
           reviewNotice:
             "Bu bir öneridir. İncelemeye ekledikten sonra kitabı kaydetmeden önce her alanı düzeltebilirsin.",
           queue: "İncelemeye ekle",
+          duplicate:
+            "Tekrar — bu ISBN inceleme kuyruğunda zaten var. Yalnız birden fazla kopyan varsa yeniden ekle.",
+          addAnotherCopy: "Bir kopya daha ekle",
           camera: {
             open: "Barkodu tara",
             close: "Kamerayı kapat",
             preview: "Barkod kamera önizlemesi",
             starting: "Kamera başlatılıyor…",
             active: "ISBN barkodunu kamera görüntüsünün içine hizala.",
+            queued: "{{title}} incelemeye eklendi. Taramaya devam edebilirsin.",
             unsupported:
               "Burada kamerayla tarama kullanılamıyor. ISBN'i elle yazabilirsin.",
             permissionDenied:
@@ -1221,6 +1232,9 @@ export const resources = {
         queue: {
           title: "İnceleme kuyruğu",
           count: "{{count}} taslak",
+          addAll: "Tüm hazırları ekle ({{count}})",
+          addingAll: "Hazır kitaplar ekleniyor…",
+          batchResult: "Eklenen: {{added}} · Başarısız: {{failed}}",
           emptyTitle: "İnceleme kuyruğun boş",
           emptyDescription:
             "Bir kitap gir veya ortak baskı seç. Taslaklar sayfa yenilendiğinde burada kalır.",

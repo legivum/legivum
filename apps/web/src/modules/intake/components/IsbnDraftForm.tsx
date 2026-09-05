@@ -8,6 +8,7 @@ import {
   lookupIsbn,
   type IsbnIntakeCandidate,
 } from "../isbnLookupApi";
+import { hasQueuedIsbn } from "../batchIntake";
 import { canonicalFormat, defaultMedium } from "../intakeDrafts";
 import { createIsbnCameraScanner } from "../camera/isbnCameraScanner";
 
@@ -22,18 +23,22 @@ type LookupState =
         | "invalid"
         | "not-found"
         | "unavailable"
-        | "network";
+        | "network"
+        | "queued";
+      readonly title?: string;
     }
   | { readonly kind: "found"; readonly candidate: IsbnIntakeCandidate };
 
 export function IsbnDraftForm({
   client,
   disabled,
+  drafts,
   libraryId,
   onSave,
 }: Readonly<{
   client: LegivumApiClient;
   disabled: boolean;
+  drafts: readonly IntakeDraftV1[];
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
 }>) {
@@ -43,6 +48,19 @@ export function IsbnDraftForm({
   const [queuePending, setQueuePending] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const requestVersion = useRef(0);
+  const cameraLookupPending = useRef(false);
+  const optimisticQueuedIsbns = useRef(new Set<string>());
+
+  useEffect(() => {
+    for (const draft of drafts) {
+      if (draft.book.isbn === null) continue;
+      const canonical = canonicalizeIsbn(draft.book.isbn);
+      if (canonical !== null) optimisticQueuedIsbns.current.delete(canonical);
+    }
+  }, [drafts]);
+
+  const isDuplicate = (value: string) =>
+    optimisticQueuedIsbns.current.has(value) || hasQueuedIsbn(drafts, value);
 
   const search = async (value: string) => {
     const canonical = canonicalizeIsbn(value);
@@ -61,10 +79,40 @@ export function IsbnDraftForm({
     setQueuePending(true);
     const saved = await onSave(candidateToDraft(candidate, libraryId));
     if (saved) {
+      const canonical = canonicalizeIsbn(candidate.isbn);
+      if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
       setIsbn("");
       setState({ kind: "idle" });
     }
     setQueuePending(false);
+  };
+
+  const queueCameraDetection = async (detectedIsbn: string) => {
+    if (cameraLookupPending.current) return;
+    cameraLookupPending.current = true;
+    const version = ++requestVersion.current;
+    setIsbn(detectedIsbn);
+    setState({ kind: "loading" });
+    const outcome = await lookupIsbn(client, detectedIsbn);
+    if (version === requestVersion.current) {
+      if (outcome.kind !== "found") {
+        setState(outcome);
+      } else if (isDuplicate(outcome.candidate.isbn)) {
+        setState(outcome);
+      } else {
+        const saved = await onSave(
+          candidateToDraft(outcome.candidate, libraryId),
+        );
+        if (saved) {
+          const canonical = canonicalizeIsbn(outcome.candidate.isbn);
+          if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
+          setState({ kind: "queued", title: outcome.candidate.title });
+        } else {
+          setState({ kind: "network" });
+        }
+      }
+    }
+    cameraLookupPending.current = false;
   };
 
   return (
@@ -120,9 +168,7 @@ export function IsbnDraftForm({
         {cameraOpen ? (
           <IsbnCameraPanel
             onDetected={(detectedIsbn) => {
-              setIsbn(detectedIsbn);
-              setCameraOpen(false);
-              void search(detectedIsbn);
+              void queueCameraDetection(detectedIsbn);
             }}
           />
         ) : null}
@@ -141,8 +187,13 @@ export function IsbnDraftForm({
           <CandidatePreview
             candidate={state.candidate}
             disabled={disabled || queuePending}
+            duplicate={isDuplicate(state.candidate.isbn)}
             onQueue={() => queue(state.candidate)}
           />
+        ) : state.kind === "queued" ? (
+          <p role="status" className="text-sm font-semibold text-ink">
+            {t("intake.isbn.camera.queued", { title: state.title })}
+          </p>
         ) : state.kind !== "idle" && state.kind !== "loading" ? (
           <p
             role={state.kind === "invalid" ? "alert" : "status"}
@@ -243,10 +294,12 @@ function IsbnCameraPanel({
 function CandidatePreview({
   candidate,
   disabled,
+  duplicate,
   onQueue,
 }: Readonly<{
   candidate: IsbnIntakeCandidate;
   disabled: boolean;
+  duplicate: boolean;
   onQueue: () => Promise<void>;
 }>) {
   const { t } = useTranslation();
@@ -293,7 +346,7 @@ function CandidatePreview({
         </a>
       )}
       <p className="mt-2 text-xs leading-5 text-muted">
-        {t("intake.isbn.reviewNotice")}
+        {duplicate ? t("intake.isbn.duplicate") : t("intake.isbn.reviewNotice")}
       </p>
       <button
         type="button"
@@ -301,13 +354,13 @@ function CandidatePreview({
         onClick={() => void onQueue()}
         className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-70"
       >
-        {t("intake.isbn.queue")}
+        {duplicate ? t("intake.isbn.addAnotherCopy") : t("intake.isbn.queue")}
       </button>
     </article>
   );
 }
 
-function candidateToDraft(
+export function candidateToDraft(
   candidate: IsbnIntakeCandidate,
   libraryId: string,
 ): IntakeDraftV1 {
