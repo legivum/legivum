@@ -32,6 +32,9 @@ const expectedNuget = [
 
 const expectedFrontend = [
   ["@babel/runtime", "7.29.7", "MIT"],
+  ["@zxing/browser", "0.2.1", "MIT"],
+  ["@zxing/library", "0.23.0", "Apache-2.0"],
+  ["@zxing/text-encoding", "0.9.0", "MIT"],
   ["cookie-es", "3.1.1", "MIT"],
   ["dexie", "4.4.5", "Apache-2.0"],
   ["html-parse-stringify", "4.0.1", "MIT"],
@@ -43,6 +46,7 @@ const expectedFrontend = [
   ["react-i18next", "17.0.11", "MIT"],
   ["react-router", "8.3.0", "MIT"],
   ["scheduler", "0.27.0", "MIT"],
+  ["ts-custom-error", "3.3.1", "MIT"],
   ["typescript", "6.0.3", "Apache-2.0"],
   ["use-sync-external-store", "1.6.0", "MIT"],
   ["workbox-core", "7.4.1", "MIT"],

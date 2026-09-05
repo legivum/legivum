@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  canonicalIsbn13,
+  createIsbnCameraScanner,
+  type CameraDecoder,
+} from "./isbnCameraScanner";
+
+describe("ISBN camera scanner", () => {
+  it("does not load the decoder when camera capture is unsupported", async () => {
+    const loadDecoder = vi.fn<() => Promise<CameraDecoder>>();
+    const result = await createIsbnCameraScanner({
+      isSupported: () => false,
+      loadDecoder,
+    }).start({ preview: preview(), onDetected: vi.fn() });
+
+    expect(result.kind).toBe("unsupported");
+    expect(loadDecoder).not.toHaveBeenCalled();
+  });
+
+  it("accepts valid book EAN values and debounces consecutive frames", async () => {
+    let emit: ((value: string) => void) | undefined;
+    let currentTime = 1_000;
+    const detected = vi.fn();
+    const decoder: CameraDecoder = {
+      decode: vi.fn(async (constraints, _preview, onValue) => {
+        expect(constraints).toEqual({
+          audio: false,
+          video: { facingMode: { ideal: "environment" } },
+        });
+        emit = onValue;
+        return { stop: vi.fn() };
+      }),
+    };
+    const result = await createIsbnCameraScanner({
+      isSupported: () => true,
+      loadDecoder: async () => decoder,
+      now: () => currentTime,
+    }).start({ preview: preview(), onDetected: detected });
+
+    expect(result.kind).toBe("started");
+    emit?.("4006381333931");
+    emit?.("978-0-14-044914-3");
+    emit?.("9780140449143");
+    currentTime += 1_500;
+    emit?.("9780140449143");
+    expect(detected.mock.calls).toEqual([["9780140449143"], ["9780140449143"]]);
+  });
+
+  it("returns permission-denied and releases preview tracks", async () => {
+    const track = { stop: vi.fn() };
+    const video = preview({ getTracks: () => [track] });
+    const error = Object.assign(new Error("denied"), {
+      name: "NotAllowedError",
+    });
+    const result = await createIsbnCameraScanner({
+      isSupported: () => true,
+      loadDecoder: async () => ({
+        decode: async () => {
+          throw error;
+        },
+      }),
+    }).start({ preview: video, onDetected: vi.fn() });
+
+    expect(result.kind).toBe("permission-denied");
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(video.srcObject).toBeNull();
+  });
+
+  it("stops decoder controls and every preview track idempotently", async () => {
+    const controls = { stop: vi.fn() };
+    const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+    const video = preview({ getTracks: () => tracks });
+    const result = await createIsbnCameraScanner({
+      isSupported: () => true,
+      loadDecoder: async () => ({ decode: async () => controls }),
+    }).start({ preview: video, onDetected: vi.fn() });
+
+    expect(result.kind).toBe("started");
+    if (result.kind !== "started") return;
+    result.stop();
+    result.stop();
+    expect(controls.stop).toHaveBeenCalledOnce();
+    for (const track of tracks) expect(track.stop).toHaveBeenCalledOnce();
+  });
+});
+
+describe("canonicalIsbn13", () => {
+  it("requires an ISBN-13 book prefix and valid checksum", () => {
+    expect(canonicalIsbn13("978-0-14-044914-3")).toBe("9780140449143");
+    expect(canonicalIsbn13("9780140449142")).toBeNull();
+    expect(canonicalIsbn13("4006381333931")).toBeNull();
+  });
+});
+
+function preview(stream: unknown = null): HTMLVideoElement {
+  return { srcObject: stream } as HTMLVideoElement;
+}
