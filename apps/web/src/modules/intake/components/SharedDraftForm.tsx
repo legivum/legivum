@@ -7,18 +7,21 @@ import {
   searchSharedEditions,
   type SharedEditionSearchItem,
 } from "../../libraries";
-import { defaultMedium } from "../intakeDrafts";
+import type { IntakeSessionDefaults } from "../candidateToDraft";
+import { canonicalFormat, compatibleMedium } from "../intakeDrafts";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 export function SharedDraftForm({
   client,
+  defaults,
   disabled,
   libraryId,
   onSave,
 }: Readonly<{
   client: LegivumApiClient;
+  defaults: IntakeSessionDefaults;
   disabled: boolean;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
@@ -74,8 +77,11 @@ export function SharedDraftForm({
         authors: item.authors,
         isbn: item.isbn,
         format: item.format,
-        copyMedium: defaultMedium(item.format),
-        hideFromPublic: false,
+        copyMedium: compatibleMedium(
+          canonicalFormat(item.format),
+          defaults.copyMedium,
+        ),
+        hideFromPublic: defaults.hideFromPublic,
       },
     });
   };

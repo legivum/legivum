@@ -2,17 +2,24 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
-import { parseAuthors, validManualFields } from "../intakeDrafts";
+import type { IntakeSessionDefaults } from "../candidateToDraft";
+import {
+  compatibleMedium,
+  parseAuthors,
+  validManualFields,
+} from "../intakeDrafts";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 export function ManualDraftForm({
   disabled,
+  defaults,
   libraryId,
   onSave,
 }: Readonly<{
   disabled: boolean;
+  defaults: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
 }>) {
@@ -51,8 +58,8 @@ export function ManualDraftForm({
         authors: canonicalAuthors,
         isbn: canonicalIsbn || null,
         format,
-        copyMedium: format === "EBook" ? "Digital" : "Physical",
-        hideFromPublic: false,
+        copyMedium: compatibleMedium(format, defaults.copyMedium),
+        hideFromPublic: defaults.hideFromPublic,
       },
     });
     if (saved) {

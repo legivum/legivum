@@ -328,6 +328,50 @@ describe("book intake", () => {
     expect(requestBody).toMatchObject({ title: "Saved title" });
   });
 
+  it("applies compatible session defaults to each new draft", async () => {
+    let requestBody: Record<string, unknown> | undefined;
+    apiWorker.use(
+      authenticatedMe(),
+      http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
+        requestBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
+      }),
+    );
+    await renderApplication();
+    await userEvent.selectOptions(
+      await screen.findByLabelText("Default medium"),
+      "Digital",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Default visibility"),
+      "Private",
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "Audiobook");
+    await userEvent.type(screen.getByLabelText("Title"), "Listening copy");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+
+    const draft = await screen.findByRole("article", {
+      name: "Listening copy",
+    });
+    expect(within(draft).getByLabelText("Medium")).toHaveValue("Digital");
+    expect(
+      within(draft).getByLabelText("Hide this copy from public views"),
+    ).toBeChecked();
+    await userEvent.click(
+      within(draft).getByRole("button", { name: "Add book" }),
+    );
+
+    expect(await within(draft).findByText("Added")).toBeVisible();
+    expect(requestBody).toMatchObject({
+      title: "Listening copy",
+      format: "Audiobook",
+      copyMedium: "Digital",
+      hideFromPublic: true,
+    });
+  });
+
   it("requires an explicit extra copy and clears duplicate state after removal", async () => {
     apiWorker.use(
       authenticatedMe(),

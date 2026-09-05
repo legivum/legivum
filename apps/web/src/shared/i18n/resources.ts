@@ -434,6 +434,15 @@ export const resources = {
         loading: "Opening intake queue…",
         storageError:
           "The local intake queue is unavailable. Reload before entering more books.",
+        defaults: {
+          title: "Defaults for new drafts",
+          description:
+            "Choose once for this intake session. You can still edit each draft.",
+          medium: "Default medium",
+          visibility: "Default visibility",
+          public: "Public",
+          private: "Private",
+        },
         isbn: {
           title: "Look up an ISBN",
           description:
@@ -1179,6 +1188,15 @@ export const resources = {
         loading: "Giriş kuyruğu açılıyor…",
         storageError:
           "Yerel giriş kuyruğu kullanılamıyor. Daha fazla kitap girmeden önce sayfayı yenile.",
+        defaults: {
+          title: "Yeni taslak varsayımları",
+          description:
+            "Bu giriş oturumu için bir kez seç. Her taslağı yine ayrı düzenleyebilirsin.",
+          medium: "Varsayılan ortam",
+          visibility: "Varsayılan görünürlük",
+          public: "Herkese açık",
+          private: "Gizli",
+        },
         isbn: {
           title: "ISBN ile bul",
           description:

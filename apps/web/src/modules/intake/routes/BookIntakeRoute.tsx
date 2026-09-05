@@ -10,6 +10,10 @@ import { ManualDraftForm } from "../components/ManualDraftForm";
 import { IsbnDraftForm } from "../components/IsbnDraftForm";
 import { SharedDraftForm } from "../components/SharedDraftForm";
 import { addAllReadyDrafts, type BatchIntakeResult } from "../batchIntake";
+import {
+  defaultIntakeSessionDefaults,
+  type IntakeSessionDefaults,
+} from "../candidateToDraft";
 
 export function BookIntakeRoute() {
   const { status, apiClient } = useAuth();
@@ -58,6 +62,9 @@ function AuthenticatedBookIntake({
   );
   const [batchResult, setBatchResult] = useState<BatchIntakeResult | null>(
     null,
+  );
+  const [defaults, setDefaults] = useState<IntakeSessionDefaults>(
+    defaultIntakeSessionDefaults,
   );
 
   const refresh = useCallback(async () => {
@@ -164,6 +171,57 @@ function AuthenticatedBookIntake({
         </p>
       </div>
 
+      <fieldset className="mt-6 rounded-2xl border border-line bg-paper/80 p-5">
+        <legend className="px-2 font-display text-xl font-semibold text-ink">
+          {t("intake.defaults.title")}
+        </legend>
+        <p className="text-sm leading-6 text-muted">
+          {t("intake.defaults.description")}
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label
+            className="text-sm font-semibold"
+            htmlFor="intake-default-medium"
+          >
+            {t("intake.defaults.medium")}
+            <select
+              id="intake-default-medium"
+              value={defaults.copyMedium}
+              onChange={(event) => {
+                setDefaults((current) => ({
+                  ...current,
+                  copyMedium: event.target.value as "Physical" | "Digital",
+                }));
+              }}
+              className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink"
+            >
+              <option value="Physical">{t("books.media.physical")}</option>
+              <option value="Digital">{t("books.media.digital")}</option>
+            </select>
+          </label>
+          <label
+            className="text-sm font-semibold"
+            htmlFor="intake-default-visibility"
+          >
+            {t("intake.defaults.visibility")}
+            <select
+              id="intake-default-visibility"
+              value={defaults.hideFromPublic ? "Private" : "Public"}
+              onChange={(event) => {
+                setDefaults((current) => ({
+                  ...current,
+                  hideFromPublic: event.target.value === "Private",
+                }));
+              }}
+              className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink"
+            >
+              <option value="Public">{t("intake.defaults.public")}</option>
+              <option value="Private">{t("intake.defaults.private")}</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
       {storageError || storeStatus === "error" ? (
         <p
           role="alert"
@@ -177,18 +235,21 @@ function AuthenticatedBookIntake({
         <div className="grid gap-5">
           <IsbnDraftForm
             client={client}
+            defaults={defaults}
             disabled={store === null}
             drafts={drafts}
             libraryId={libraryId}
             onSave={save}
           />
           <ManualDraftForm
+            defaults={defaults}
             disabled={store === null}
             libraryId={libraryId}
             onSave={save}
           />
           <SharedDraftForm
             client={client}
+            defaults={defaults}
             disabled={store === null}
             libraryId={libraryId}
             onSave={save}
