@@ -8,6 +8,8 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.Catalog.Endpoints;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Endpoints;
+using Legivum.Modules.Intake;
+using Legivum.Modules.Intake.Endpoints;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Endpoints;
 using Legivum.Modules.Reading;
@@ -35,6 +37,7 @@ internal static class HostApplication
         builder.Services.AddIdentityAccessModule(
             forceSecureCookies: canonicalOrigin.Scheme == Uri.UriSchemeHttps);
         builder.Services.AddCatalogModule();
+        builder.Services.AddIntakeModule(builder.Configuration);
         builder.Services.AddLibrariesModule();
         builder.Services.AddReadingModule();
         builder.Services.AddSyncModule();
@@ -76,6 +79,7 @@ internal static class HostApplication
         app.MapApiContract();
         app.MapIdentityAccessEndpoints();
         app.MapCatalogEndpoints();
+        app.MapIntakeEndpoints();
         app.MapLibrariesEndpoints();
         app.MapReadingEndpoints();
         app.MapSyncEndpoints();
