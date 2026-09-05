@@ -37,9 +37,9 @@ describe("continuous intake", () => {
       draft(3),
     ];
 
-    const result = await addAllReadyDrafts(client, drafts, async (value) => {
+    const result = await addAllReadyDrafts(client, drafts, (value) => {
       stored.push(value);
-      return true;
+      return Promise.resolve(true);
     });
 
     expect(result).toEqual({ added: 2, failed: 1 });
@@ -55,17 +55,17 @@ describe("continuous intake", () => {
 
   it("continues when persisting one result fails", async () => {
     const client = {
-      POST: vi.fn(async () => ({
-        data: { id: crypto.randomUUID() },
-        response: { status: 201 },
-      })),
+      POST: vi.fn(() =>
+        Promise.resolve({
+          data: { id: crypto.randomUUID() },
+          response: { status: 201 },
+        }),
+      ),
     } as unknown as LegivumApiClient;
     let saves = 0;
 
-    const result = await addAllReadyDrafts(
-      client,
-      [draft(0), draft(1)],
-      async () => ++saves !== 1,
+    const result = await addAllReadyDrafts(client, [draft(0), draft(1)], () =>
+      Promise.resolve(++saves !== 1),
     );
 
     expect(result).toEqual({ added: 1, failed: 1 });
@@ -86,7 +86,7 @@ function draft(index: number, isbn: string | null = null): IntakeDraftV1 {
     createdAt: index,
     updatedAt: index,
     book: {
-      title: `Book ${index}`,
+      title: `Book ${String(index)}`,
       authors: [],
       isbn,
       format: "Print",

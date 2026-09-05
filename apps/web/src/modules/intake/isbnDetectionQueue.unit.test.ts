@@ -48,10 +48,13 @@ describe("ISBN detection queue", () => {
     const handled: string[] = [];
     const failure = vi.fn();
     const queue = createIsbnDetectionQueue(50, failure);
-    const handle = async (isbn: string) => {
-      if (isbn === "9780140449143") throw new Error("lookup failed");
+    const handle = (isbn: string): Promise<void> => {
+      if (isbn === "9780140449143") {
+        return Promise.reject(new Error("lookup failed"));
+      }
       handled.push(isbn);
       finish?.();
+      return Promise.resolve();
     };
 
     queue.enqueue("9780140449143", handle);

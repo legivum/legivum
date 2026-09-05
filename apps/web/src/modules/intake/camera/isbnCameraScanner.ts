@@ -127,15 +127,23 @@ async function loadZxingDecoder(): Promise<CameraDecoder> {
           if (result !== undefined) onValue(result.getText());
         },
       );
-      return { stop: () => controls.stop() };
+      return {
+        stop: () => {
+          controls.stop();
+        },
+      };
     },
   };
 }
 
 function supportsCamera(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const mediaDevices: unknown = Reflect.get(navigator, "mediaDevices");
   return (
-    typeof navigator !== "undefined" &&
-    typeof navigator.mediaDevices?.getUserMedia === "function"
+    typeof mediaDevices === "object" &&
+    mediaDevices !== null &&
+    "getUserMedia" in mediaDevices &&
+    typeof mediaDevices.getUserMedia === "function"
   );
 }
 

@@ -70,15 +70,15 @@ function ScopedIsbnDraftForm({
   );
   const requestVersion = useRef(0);
   const optimisticQueuedIsbns = useRef(new Set<string>());
-  const scopeActive = useRef(true);
+  const [scopeAbort] = useState(() => new AbortController());
+  const isScopeAborted = () => scopeAbort.signal.aborted;
 
   useEffect(() => {
-    scopeActive.current = true;
     return () => {
-      scopeActive.current = false;
+      scopeAbort.abort();
       requestVersion.current += 1;
     };
-  }, [libraryId]);
+  }, [scopeAbort]);
 
   useEffect(() => {
     for (const draft of drafts) {
@@ -100,7 +100,7 @@ function ScopedIsbnDraftForm({
     const version = ++requestVersion.current;
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, canonical);
-    if (!scopeActive.current || version !== requestVersion.current) return;
+    if (isScopeAborted() || version !== requestVersion.current) return;
     setState(outcome);
   };
 
@@ -109,7 +109,7 @@ function ScopedIsbnDraftForm({
     const saved = await onSave(
       candidateToDraft(candidate, libraryId, defaults),
     );
-    if (!scopeActive.current) return;
+    if (isScopeAborted()) return;
     if (saved) {
       const canonical = canonicalizeIsbn(candidate.isbn);
       if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
@@ -120,11 +120,11 @@ function ScopedIsbnDraftForm({
   };
 
   const processCameraDetection = async (detectedIsbn: string) => {
-    if (!scopeActive.current) return;
+    if (isScopeAborted()) return;
     setIsbn(detectedIsbn);
     setState({ kind: "loading" });
     const outcome = await lookupIsbn(client, detectedIsbn);
-    if (!scopeActive.current) return;
+    if (isScopeAborted()) return;
     if (outcome.kind !== "found") {
       setState(outcome);
     } else if (isDuplicate(outcome.candidate.isbn)) {
@@ -133,7 +133,7 @@ function ScopedIsbnDraftForm({
       const saved = await onSave(
         candidateToDraft(outcome.candidate, libraryId, defaults),
       );
-      if (!scopeActive.current) return;
+      if (isScopeAborted()) return;
       if (saved) {
         const canonical = canonicalizeIsbn(outcome.candidate.isbn);
         if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);

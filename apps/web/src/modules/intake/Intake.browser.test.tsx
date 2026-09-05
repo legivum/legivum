@@ -139,8 +139,10 @@ describe("book intake", () => {
       "li",
     );
     expect(sharedResult).not.toBeNull();
+    if (sharedResult === null)
+      throw new Error("Shared result was not rendered.");
     await userEvent.click(
-      within(sharedResult!).getByRole("button", { name: "İncelemeye ekle" }),
+      within(sharedResult).getByRole("button", { name: "İncelemeye ekle" }),
     );
     const draft = await screen.findByRole("article", { name: "The Republic" });
     await userEvent.click(
@@ -440,14 +442,14 @@ describe("book intake", () => {
 
   it("clears draft, dirty, and session-default state before a new library finishes loading", async () => {
     const secondLibraryLoad = deferred<readonly IntakeDraftV1[]>();
-    const batchStarted = deferred<void>();
-    const batchRelease = deferred<void>();
+    const batchStarted = deferred<unknown>();
+    const batchRelease = deferred<unknown>();
     const firstDraft = intakeDraft(libraryId, "Library A book");
     const secondDraft = intakeDraft(secondLibraryId, "Library B book");
     let firstLibraryDrafts: readonly IntakeDraftV1[] = [firstDraft];
     apiWorker.use(
       http.post("/api/v1/libraries/:libraryId/books", async () => {
-        batchStarted.resolve();
+        batchStarted.resolve(undefined);
         await batchRelease.promise;
         return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
       }),
@@ -502,7 +504,7 @@ describe("book intake", () => {
     expect(screen.getByLabelText("Default visibility")).toHaveValue("Public");
     expect(screen.getByText("Opening intake queue…")).toBeVisible();
 
-    batchRelease.resolve();
+    batchRelease.resolve(undefined);
     secondLibraryLoad.resolve([secondDraft]);
     expect(
       await screen.findByRole("article", { name: "Library B book" }),
@@ -515,12 +517,12 @@ describe("book intake", () => {
 
   it("drops a late camera lookup when library scope changes", async () => {
     const isbn = "9780140449143";
-    const lookupStarted = deferred<void>();
-    const lookupRelease = deferred<void>();
+    const lookupStarted = deferred<unknown>();
+    const lookupRelease = deferred<unknown>();
     let detect: ((value: string) => void) | undefined;
     apiWorker.use(
       http.get("/api/v1/intake/isbn/:isbn", async () => {
-        lookupStarted.resolve();
+        lookupStarted.resolve(undefined);
         await lookupRelease.promise;
         return HttpResponse.json({
           status: "Found",
@@ -530,13 +532,9 @@ describe("book intake", () => {
     );
     const onSave = vi.fn(() => Promise.resolve(true));
     const createCameraScanner = () => ({
-      start: async ({
-        onDetected,
-      }: {
-        onDetected: (value: string) => void;
-      }) => {
+      start: ({ onDetected }: { onDetected: (value: string) => void }) => {
         detect = onDetected;
-        return { kind: "started" as const, stop: vi.fn() };
+        return Promise.resolve({ kind: "started" as const, stop: vi.fn() });
       },
     });
     const view = await renderScopedIsbnForm(
@@ -554,7 +552,7 @@ describe("book intake", () => {
     await lookupStarted.promise;
 
     view.rerender(secondLibraryId);
-    lookupRelease.resolve();
+    lookupRelease.resolve(undefined);
     await waitFor(() => {
       expect(onSave).not.toHaveBeenCalled();
     });

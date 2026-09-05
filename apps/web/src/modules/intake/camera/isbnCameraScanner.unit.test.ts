@@ -23,18 +23,18 @@ describe("ISBN camera scanner", () => {
     let currentTime = 1_000;
     const detected = vi.fn();
     const decoder: CameraDecoder = {
-      decode: vi.fn(async (constraints, _preview, onValue) => {
+      decode: (constraints, _preview, onValue) => {
         expect(constraints).toEqual({
           audio: false,
           video: { facingMode: { ideal: "environment" } },
         });
         emit = onValue;
-        return { stop: vi.fn() };
-      }),
+        return Promise.resolve({ stop: vi.fn() });
+      },
     };
     const result = await createIsbnCameraScanner({
       isSupported: () => true,
-      loadDecoder: async () => decoder,
+      loadDecoder: () => Promise.resolve(decoder),
       now: () => currentTime,
     }).start({ preview: preview(), onDetected: detected });
 
@@ -55,11 +55,10 @@ describe("ISBN camera scanner", () => {
     });
     const result = await createIsbnCameraScanner({
       isSupported: () => true,
-      loadDecoder: async () => ({
-        decode: async () => {
-          throw error;
-        },
-      }),
+      loadDecoder: () =>
+        Promise.resolve({
+          decode: () => Promise.reject(error),
+        }),
     }).start({ preview: video, onDetected: vi.fn() });
 
     expect(result.kind).toBe("permission-denied");
@@ -73,7 +72,8 @@ describe("ISBN camera scanner", () => {
     const video = preview({ getTracks: () => tracks });
     const result = await createIsbnCameraScanner({
       isSupported: () => true,
-      loadDecoder: async () => ({ decode: async () => controls }),
+      loadDecoder: () =>
+        Promise.resolve({ decode: () => Promise.resolve(controls) }),
     }).start({ preview: video, onDetected: vi.fn() });
 
     expect(result.kind).toBe("started");
