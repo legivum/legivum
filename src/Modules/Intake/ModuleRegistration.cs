@@ -20,9 +20,13 @@ public static class ModuleRegistration
                 OpenLibraryOptions.HasValidContact,
                 "Intake:OpenLibrary:Contact must be an HTTPS URL or mailto URI with at most 200 characters.")
             .ValidateOnStart();
+        services.AddOptions<KygmCatalogOptions>()
+            .Bind(configuration.GetSection(KygmCatalogOptions.SectionName));
         services.AddSingleton(OpenLibraryRequestGate.OneRequestPerSecond());
+        services.AddSingleton(KygmCatalogRequestGate.OneRequestPerSecond());
         services.AddScoped<IsbnIntakeLookupService>();
-        services.AddHttpClient<IIsbnMetadataProvider, OpenLibraryIsbnMetadataProvider>(client =>
+        services.AddScoped<IIsbnMetadataProvider, CompositeIsbnMetadataProvider>();
+        services.AddHttpClient<OpenLibraryIsbnMetadataProvider>(client =>
             {
                 client.BaseAddress = new Uri("https://openlibrary.org/");
                 client.Timeout = Timeout.InfiniteTimeSpan;
@@ -33,8 +37,25 @@ public static class ModuleRegistration
                 AllowAutoRedirect = false,
                 AutomaticDecompression = System.Net.DecompressionMethods.GZip |
                     System.Net.DecompressionMethods.Deflate,
-                ConnectTimeout = TimeSpan.FromSeconds(2),
+                ConnectTimeout = TimeSpan.FromSeconds(12),
             });
+        services.AddTransient<IIsbnMetadataSource>(provider =>
+            provider.GetRequiredService<OpenLibraryIsbnMetadataProvider>());
+        services.AddHttpClient<KygmIsbnMetadataProvider>(client =>
+            {
+                client.BaseAddress = new Uri("https://koha.ekutuphane.gov.tr/");
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/xml, text/xml;q=0.9");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.GZip |
+                    System.Net.DecompressionMethods.Deflate,
+                ConnectTimeout = TimeSpan.FromSeconds(12),
+            });
+        services.AddTransient<IIsbnMetadataSource>(provider =>
+            provider.GetRequiredService<KygmIsbnMetadataProvider>());
         return services;
     }
 }

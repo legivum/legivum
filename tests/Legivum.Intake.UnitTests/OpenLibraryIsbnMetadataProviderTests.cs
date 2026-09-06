@@ -11,6 +11,14 @@ namespace Legivum.Intake.UnitTests;
 public sealed class OpenLibraryIsbnMetadataProviderTests
 {
     [Fact]
+    public void ProductionRequestGate_AllowsSlowProviderWithinFiniteDeadline()
+    {
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.OneRequestPerSecond();
+
+        Assert.Equal(TimeSpan.FromSeconds(15), gate.TotalLookupTimeout);
+    }
+
+    [Fact]
     public void Options_DefaultToEnabledAndAcceptOnlySafeOptionalContact()
     {
         var defaults = new OpenLibraryOptions();
@@ -211,7 +219,7 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
             minimumInterval: TimeSpan.FromMilliseconds(200),
             totalLookupTimeout: TimeSpan.FromSeconds(1),
             maximumConcurrentLookups: 1);
-        OpenLibraryRequestGate.RequestLease? first =
+        MetadataSourceRequestGate.RequestLease? first =
             await gate.TryAcquireAsync(TestContext.Current.CancellationToken);
         Assert.NotNull(first);
         first.Dispose();
@@ -223,7 +231,7 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
         await Task.Delay(
             TimeSpan.FromMilliseconds(250),
             TestContext.Current.CancellationToken);
-        OpenLibraryRequestGate.RequestLease? recovered =
+        MetadataSourceRequestGate.RequestLease? recovered =
             await gate.TryAcquireAsync(TestContext.Current.CancellationToken);
         Assert.NotNull(recovered);
         recovered.Dispose();

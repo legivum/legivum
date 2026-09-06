@@ -77,7 +77,9 @@ public sealed class IsbnIntakeLookupServiceTests
                 null,
                 null,
                 null,
-                "https://openlibrary.org/isbn/9780306406157")));
+                "https://openlibrary.org/isbn/9780306406157",
+                "OpenLibrary",
+                [])));
         var service = new IsbnIntakeLookupService(new StubCatalogReader([]), provider);
 
         IsbnIntakeLookupResponse result = await service.LookupAsync(
@@ -102,7 +104,9 @@ public sealed class IsbnIntakeLookupServiceTests
                 2003,
                 416,
                 "eng",
-                "https://openlibrary.org/isbn/9780140449143")));
+                "https://openlibrary.org/isbn/9780140449143",
+                "OpenLibrary",
+                [])));
         var service = new IsbnIntakeLookupService(local, provider);
 
         IsbnIntakeLookupResponse result = await service.LookupAsync(

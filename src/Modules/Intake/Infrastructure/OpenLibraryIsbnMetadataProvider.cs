@@ -9,7 +9,7 @@ namespace Legivum.Modules.Intake.Infrastructure;
 internal sealed class OpenLibraryIsbnMetadataProvider(
     HttpClient httpClient,
     IOptions<OpenLibraryOptions> options,
-    OpenLibraryRequestGate requestGate) : IIsbnMetadataProvider
+    OpenLibraryRequestGate requestGate) : IIsbnMetadataSource
 {
     internal const int MaximumResponseBytes = 64 * 1024;
     public async Task<IsbnMetadataProviderResult> LookupAsync(
@@ -26,7 +26,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         deadline.CancelAfter(requestGate.TotalLookupTimeout);
         try
         {
-            using OpenLibraryRequestGate.RequestLease? requestLease =
+            using MetadataSourceRequestGate.RequestLease? requestLease =
                 await requestGate.TryAcquireAsync(deadline.Token);
             if (requestLease is null)
             {
@@ -45,13 +45,15 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             {
                 return IsbnMetadataProviderResult.NotFound();
             }
-            if (!response.IsSuccessStatusCode ||
-                response.Content.Headers.ContentLength > MaximumResponseBytes)
+            if (!response.IsSuccessStatusCode)
             {
                 return IsbnMetadataProviderResult.Unavailable();
             }
 
-            byte[] payload = await ReadBoundedAsync(response.Content, deadline.Token);
+            byte[] payload = await BoundedHttpContentReader.ReadAsync(
+                response.Content,
+                MaximumResponseBytes,
+                deadline.Token);
             deadline.Token.ThrowIfCancellationRequested();
             Dictionary<string, OpenLibraryBook>? books =
                 JsonSerializer.Deserialize<Dictionary<string, OpenLibraryBook>>(payload);
@@ -79,28 +81,6 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         }
     }
 
-    private static async Task<byte[]> ReadBoundedAsync(
-        HttpContent content,
-        CancellationToken cancellationToken)
-    {
-        await using Stream source = await content.ReadAsStreamAsync(cancellationToken);
-        using var destination = new MemoryStream();
-        var buffer = new byte[8192];
-        while (true)
-        {
-            int read = await source.ReadAsync(buffer, cancellationToken);
-            if (read == 0)
-            {
-                return destination.ToArray();
-            }
-            if (destination.Length + read > MaximumResponseBytes)
-            {
-                throw new InvalidDataException("The provider response exceeded its bound.");
-            }
-            destination.Write(buffer, 0, read);
-        }
-    }
-
     private static IsbnMetadataProviderCandidate? Map(
         OpenLibraryBook book,
         string canonicalIsbn)
@@ -124,7 +104,9 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 ? book.PageCount
                 : null,
             null,
-            $"https://openlibrary.org/isbn/{canonicalIsbn}");
+            $"https://openlibrary.org/isbn/{canonicalIsbn}",
+            "OpenLibrary",
+            []);
     }
 
     private static IReadOnlyList<string> CleanList(

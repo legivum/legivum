@@ -1,16 +1,11 @@
 namespace Legivum.Modules.Intake.Infrastructure;
 
-internal sealed class OpenLibraryRequestGate : IDisposable
+internal sealed class OpenLibraryRequestGate : MetadataSourceRequestGate
 {
-    private readonly SemaphoreSlim admission;
-    private readonly SemaphoreSlim scheduleMutex = new(1, 1);
-    private readonly TimeSpan minimumInterval;
-    private DateTimeOffset nextRequestAt = DateTimeOffset.MinValue;
-
     internal static OpenLibraryRequestGate OneRequestPerSecond() =>
         new(
             TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(3),
+            TimeSpan.FromSeconds(15),
             maximumConcurrentLookups: 4);
 
     internal static OpenLibraryRequestGate UnthrottledForTests() =>
@@ -26,6 +21,22 @@ internal sealed class OpenLibraryRequestGate : IDisposable
         new(minimumInterval, totalLookupTimeout, maximumConcurrentLookups);
 
     private OpenLibraryRequestGate(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups)
+        : base(minimumInterval, totalLookupTimeout, maximumConcurrentLookups)
+    {
+    }
+}
+
+internal abstract class MetadataSourceRequestGate : IDisposable
+{
+    private readonly SemaphoreSlim admission;
+    private readonly SemaphoreSlim scheduleMutex = new(1, 1);
+    private readonly TimeSpan minimumInterval;
+    private DateTimeOffset nextRequestAt = DateTimeOffset.MinValue;
+
+    protected MetadataSourceRequestGate(
         TimeSpan minimumInterval,
         TimeSpan totalLookupTimeout,
         int maximumConcurrentLookups)
@@ -90,10 +101,30 @@ internal sealed class OpenLibraryRequestGate : IDisposable
         scheduleMutex.Dispose();
     }
 
-    internal sealed class RequestLease(OpenLibraryRequestGate owner) : IDisposable
+    internal sealed class RequestLease(MetadataSourceRequestGate owner) : IDisposable
     {
-        private OpenLibraryRequestGate? owner = owner;
+        private MetadataSourceRequestGate? owner = owner;
 
         public void Dispose() => Interlocked.Exchange(ref owner, null)?.Release();
     }
+}
+
+internal sealed class KygmCatalogRequestGate : MetadataSourceRequestGate
+{
+    private KygmCatalogRequestGate(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups)
+        : base(minimumInterval, totalLookupTimeout, maximumConcurrentLookups)
+    {
+    }
+
+    internal static KygmCatalogRequestGate OneRequestPerSecond() =>
+        new(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(15),
+            maximumConcurrentLookups: 4);
+
+    internal static KygmCatalogRequestGate UnthrottledForTests() =>
+        new(TimeSpan.Zero, TimeSpan.FromMilliseconds(250), maximumConcurrentLookups: 16);
 }

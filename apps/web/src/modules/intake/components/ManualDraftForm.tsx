@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
@@ -17,21 +17,30 @@ export function ManualDraftForm({
   defaults,
   libraryId,
   onSave,
+  seed,
 }: Readonly<{
   disabled: boolean;
   defaults: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
+  seed?: Readonly<{ isbn: string; requestId: number }>;
 }>) {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
-  const [isbn, setIsbn] = useState("");
+  const [isbn, setIsbn] = useState(seed?.isbn ?? "");
   const [format, setFormat] = useState<"Print" | "EBook" | "Audiobook">(
     "Print",
   );
   const [validationError, setValidationError] = useState(false);
   const [pending, setPending] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (seed === undefined) return;
+    titleInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    titleInput.current?.focus({ preventScroll: true });
+  }, [seed]);
 
   const submit = async () => {
     const canonicalTitle = title.trim();
@@ -94,6 +103,7 @@ export function ManualDraftForm({
       </label>
       <input
         id="intake-title"
+        ref={titleInput}
         value={title}
         onChange={(event) => {
           setTitle(event.target.value);

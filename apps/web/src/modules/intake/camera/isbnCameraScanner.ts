@@ -17,6 +17,7 @@ export interface CameraDecoder {
 export interface IsbnCameraScannerOptions {
   readonly loadDecoder?: () => Promise<CameraDecoder>;
   readonly isSupported?: () => boolean;
+  readonly isPortrait?: () => boolean;
   readonly now?: () => number;
   readonly duplicateWindowMs?: number;
 }
@@ -32,6 +33,7 @@ export function createIsbnCameraScanner(
 ) {
   const loadDecoder = options.loadDecoder ?? loadZxingDecoder;
   const isSupported = options.isSupported ?? supportsCamera;
+  const isPortrait = options.isPortrait ?? isPortraitViewport;
   const now = options.now ?? Date.now;
   const duplicateWindowMs =
     options.duplicateWindowMs ?? DEFAULT_DUPLICATE_WINDOW_MS;
@@ -64,10 +66,15 @@ export function createIsbnCameraScanner(
           stop();
           return { kind: "unavailable" };
         }
+        const portrait = isPortrait();
         controls = await decoder.decode(
           {
             audio: false,
-            video: { facingMode: { ideal: "environment" } },
+            video: {
+              facingMode: { ideal: "environment" },
+              height: { ideal: portrait ? 1920 : 1080 },
+              width: { ideal: portrait ? 1080 : 1920 },
+            },
           },
           preview,
           (value) => {
@@ -86,6 +93,7 @@ export function createIsbnCameraScanner(
             onDetected(isbn);
           },
         );
+        await preferContinuousFocus(preview);
         if (isAborted(signal)) {
           stop();
           return { kind: "unavailable" };
@@ -100,6 +108,38 @@ export function createIsbnCameraScanner(
       }
     },
   };
+}
+
+async function preferContinuousFocus(preview: HTMLVideoElement): Promise<void> {
+  const stream: unknown = preview.srcObject;
+  if (!hasVideoTracks(stream)) return;
+  const track: MediaStreamTrack | undefined = stream.getVideoTracks()[0];
+  if (track === undefined || typeof track.getCapabilities !== "function")
+    return;
+  const capabilities: unknown = track.getCapabilities();
+  if (typeof capabilities !== "object" || capabilities === null) return;
+  const focusModes: unknown = Reflect.get(capabilities, "focusMode");
+  if (!Array.isArray(focusModes) || !focusModes.includes("continuous")) return;
+  const continuousFocus = {
+    focusMode: "continuous",
+  } as unknown as MediaTrackConstraintSet;
+  try {
+    await track.applyConstraints({ advanced: [continuousFocus] });
+  } catch {
+    // Camera capability reports are not reliable on every Android device.
+    // Scanning remains usable with the browser's default focus behavior.
+  }
+}
+
+function hasVideoTracks(
+  value: unknown,
+): value is Readonly<{ getVideoTracks: () => MediaStreamTrack[] }> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "getVideoTracks" in value &&
+    typeof value.getVideoTracks === "function"
+  );
 }
 
 export function canonicalIsbn13(value: string): string | null {
@@ -145,6 +185,14 @@ function supportsCamera(): boolean {
     "getUserMedia" in mediaDevices &&
     typeof mediaDevices.getUserMedia === "function"
   );
+}
+
+function isPortraitViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") {
+    return window.matchMedia("(orientation: portrait)").matches;
+  }
+  return window.innerHeight > window.innerWidth;
 }
 
 function isAborted(signal: AbortSignal | undefined): boolean {

@@ -42,6 +42,7 @@ type IsbnDraftFormProps = Readonly<{
   defaults?: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
+  onManualEntry?: (isbn: string) => void;
   createCameraScanner?: typeof createIsbnCameraScanner;
 }>;
 
@@ -56,6 +57,7 @@ function ScopedIsbnDraftForm({
   drafts,
   defaults = defaultIntakeSessionDefaults,
   libraryId,
+  onManualEntry,
   onSave,
 }: IsbnDraftFormProps) {
   const { t } = useTranslation();
@@ -240,12 +242,29 @@ function ScopedIsbnDraftForm({
             {t("intake.isbn.camera.queued", { title: state.title })}
           </p>
         ) : state.kind !== "idle" && state.kind !== "loading" ? (
-          <p
-            role={state.kind === "invalid" ? "alert" : "status"}
-            className="text-sm font-semibold text-ink"
-          >
-            {t(messageKey(state.kind))}
-          </p>
+          <>
+            <p
+              role={state.kind === "invalid" ? "alert" : "status"}
+              className="text-sm font-semibold text-ink"
+            >
+              {t(messageKey(state.kind))}
+            </p>
+            {onManualEntry !== undefined &&
+            (state.kind === "not-found" ||
+              state.kind === "unavailable" ||
+              state.kind === "network") ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const canonical = canonicalizeIsbn(isbn);
+                  if (canonical !== null) onManualEntry(canonical);
+                }}
+                className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
+              >
+                {t("intake.isbn.continueManually")}
+              </button>
+            ) : null}
+          </>
         ) : state.kind === "loading" ? (
           <p role="status" className="text-sm text-muted">
             {t("intake.isbn.loading")}
@@ -333,7 +352,7 @@ function IsbnCameraPanel({
           state === "permission-denied" ||
           state === "unavailable"
             ? "hidden"
-            : "aspect-[4/3] w-full rounded-lg bg-black object-cover"
+            : "aspect-[3/4] w-full rounded-lg bg-black object-cover sm:aspect-video"
         }
       />
       <p role="status" className="mt-2 text-sm font-semibold">
@@ -375,7 +394,7 @@ function CandidatePreview({
     >
       <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
         {candidate.sharedEditionId === null
-          ? t("intake.isbn.openLibrary")
+          ? t("intake.isbn.catalogSuggestion", { provider: candidate.provider })
           : t("intake.isbn.localCatalog")}
       </p>
       <h3 className="mt-2 font-display text-xl font-semibold text-ink">

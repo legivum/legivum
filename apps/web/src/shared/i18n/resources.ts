@@ -446,7 +446,7 @@ export const resources = {
         isbn: {
           title: "Look up an ISBN",
           description:
-            "Type or paste the ISBN. We will check your shared catalog first, then Open Library.",
+            "Type or paste the ISBN. We will check your shared catalog first, then configured catalog sources.",
           label: "ISBN",
           placeholder: "978-0-14-044914-3",
           hint: "Spaces and hyphens are accepted. You review every result before it is saved.",
@@ -460,8 +460,10 @@ export const resources = {
             "The book provider is unavailable. Try again or use manual entry.",
           network:
             "The lookup could not connect. Check your connection or use manual entry.",
+          continueManually: "Continue with this ISBN",
           localCatalog: "Your shared catalog",
           openLibrary: "Open Library suggestion",
+          catalogSuggestion: "{{provider}} catalog suggestion",
           pages: "{{count}} pages",
           source: "View metadata source",
           reviewNotice:
@@ -475,7 +477,8 @@ export const resources = {
             close: "Close camera",
             preview: "Barcode camera preview",
             starting: "Starting camera…",
-            active: "Align the ISBN barcode inside the camera view.",
+            active:
+              "Keep the entire ISBN barcode in view at a comfortable distance. The camera will focus automatically.",
             queued: "{{title}} was added to review. Keep scanning.",
             queueFull:
               "The scan queue is full. Wait for the current lookups to finish, then scan again.",
@@ -1200,7 +1203,7 @@ export const resources = {
         isbn: {
           title: "ISBN ile bul",
           description:
-            "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra Open Library'de arayacağız.",
+            "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra yapılandırılmış katalog kaynaklarında arayacağız.",
           label: "ISBN",
           placeholder: "978-0-14-044914-3",
           hint: "Boşluk ve tire kullanabilirsin. Her sonucu kaydetmeden önce sen incelersin.",
@@ -1214,8 +1217,10 @@ export const resources = {
             "Kitap sağlayıcısı şu anda kullanılamıyor. Tekrar dene veya elle giriş yap.",
           network:
             "Arama bağlantı kuramadı. Bağlantını kontrol et veya elle giriş yap.",
+          continueManually: "Bu ISBN ile elle devam et",
           localCatalog: "Ortak kataloğun",
           openLibrary: "Open Library önerisi",
+          catalogSuggestion: "{{provider}} katalog önerisi",
           pages: "{{count}} sayfa",
           source: "Bilgi kaynağını aç",
           reviewNotice:
@@ -1229,7 +1234,8 @@ export const resources = {
             close: "Kamerayı kapat",
             preview: "Barkod kamera önizlemesi",
             starting: "Kamera başlatılıyor…",
-            active: "ISBN barkodunu kamera görüntüsünün içine hizala.",
+            active:
+              "ISBN barkodunun tamamını rahat bir mesafeden görüntüde tut. Kamera otomatik odaklanacaktır.",
             queued: "{{title}} incelemeye eklendi. Taramaya devam edebilirsin.",
             queueFull:
               "Tarama kuyruğu dolu. Mevcut aramalar bitince yeniden tara.",

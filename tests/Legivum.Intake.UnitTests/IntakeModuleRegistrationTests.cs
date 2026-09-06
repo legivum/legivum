@@ -16,6 +16,9 @@ public sealed class IntakeModuleRegistrationTests
             new Dictionary<string, string?>());
 
         Assert.True(provider.GetRequiredService<IOptions<OpenLibraryOptions>>().Value.Enabled);
+        Assert.True(provider.GetRequiredService<IOptions<KygmCatalogOptions>>().Value.Enabled);
+        Assert.IsType<CompositeIsbnMetadataProvider>(
+            provider.GetRequiredService<Legivum.Modules.Intake.Contracts.IIsbnMetadataProvider>());
     }
 
     [Fact]
