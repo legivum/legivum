@@ -333,7 +333,7 @@ function IsbnCameraPanel({
           state === "permission-denied" ||
           state === "unavailable"
             ? "hidden"
-            : "aspect-video w-full rounded-lg bg-black object-contain"
+            : "aspect-[3/4] w-full rounded-lg bg-black object-cover sm:aspect-video"
         }
       />
       <p role="status" className="mt-2 text-sm font-semibold">

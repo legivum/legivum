@@ -17,6 +17,7 @@ export interface CameraDecoder {
 export interface IsbnCameraScannerOptions {
   readonly loadDecoder?: () => Promise<CameraDecoder>;
   readonly isSupported?: () => boolean;
+  readonly isPortrait?: () => boolean;
   readonly now?: () => number;
   readonly duplicateWindowMs?: number;
 }
@@ -32,6 +33,7 @@ export function createIsbnCameraScanner(
 ) {
   const loadDecoder = options.loadDecoder ?? loadZxingDecoder;
   const isSupported = options.isSupported ?? supportsCamera;
+  const isPortrait = options.isPortrait ?? isPortraitViewport;
   const now = options.now ?? Date.now;
   const duplicateWindowMs =
     options.duplicateWindowMs ?? DEFAULT_DUPLICATE_WINDOW_MS;
@@ -64,13 +66,14 @@ export function createIsbnCameraScanner(
           stop();
           return { kind: "unavailable" };
         }
+        const portrait = isPortrait();
         controls = await decoder.decode(
           {
             audio: false,
             video: {
               facingMode: { ideal: "environment" },
-              height: { ideal: 1080 },
-              width: { ideal: 1920 },
+              height: { ideal: portrait ? 1920 : 1080 },
+              width: { ideal: portrait ? 1080 : 1920 },
             },
           },
           preview,
@@ -182,6 +185,14 @@ function supportsCamera(): boolean {
     "getUserMedia" in mediaDevices &&
     typeof mediaDevices.getUserMedia === "function"
   );
+}
+
+function isPortraitViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") {
+    return window.matchMedia("(orientation: portrait)").matches;
+  }
+  return window.innerHeight > window.innerWidth;
 }
 
 function isAborted(signal: AbortSignal | undefined): boolean {

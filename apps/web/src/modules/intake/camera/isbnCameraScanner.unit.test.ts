@@ -49,6 +49,7 @@ describe("ISBN camera scanner", () => {
     };
     const result = await createIsbnCameraScanner({
       isSupported: () => true,
+      isPortrait: () => false,
       loadDecoder: () => Promise.resolve(decoder),
       now: () => currentTime,
     }).start({ preview: video, onDetected: detected });
@@ -63,6 +64,28 @@ describe("ISBN camera scanner", () => {
     currentTime += 1_500;
     emit?.("9780140449143");
     expect(detected.mock.calls).toEqual([["9780140449143"], ["9780140449143"]]);
+  });
+
+  it("requests a high-resolution portrait stream on a portrait phone", async () => {
+    const decode = vi.fn<CameraDecoder["decode"]>(() =>
+      Promise.resolve({ stop: vi.fn() }),
+    );
+
+    const result = await createIsbnCameraScanner({
+      isSupported: () => true,
+      isPortrait: () => true,
+      loadDecoder: () => Promise.resolve({ decode }),
+    }).start({ preview: preview(), onDetected: vi.fn() });
+
+    expect(result.kind).toBe("started");
+    expect(decode.mock.calls[0]?.[0]).toEqual({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
+        height: { ideal: 1920 },
+        width: { ideal: 1080 },
+      },
+    });
   });
 
   it("returns permission-denied and releases preview tracks", async () => {
