@@ -10,7 +10,7 @@ internal sealed class OpenLibraryRequestGate : IDisposable
     internal static OpenLibraryRequestGate OneRequestPerSecond() =>
         new(
             TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(3),
+            TimeSpan.FromSeconds(15),
             maximumConcurrentLookups: 4);
 
     internal static OpenLibraryRequestGate UnthrottledForTests() =>

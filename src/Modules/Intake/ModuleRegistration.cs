@@ -33,7 +33,7 @@ public static class ModuleRegistration
                 AllowAutoRedirect = false,
                 AutomaticDecompression = System.Net.DecompressionMethods.GZip |
                     System.Net.DecompressionMethods.Deflate,
-                ConnectTimeout = TimeSpan.FromSeconds(2),
+                ConnectTimeout = TimeSpan.FromSeconds(12),
             });
         return services;
     }

@@ -22,12 +22,27 @@ describe("ISBN camera scanner", () => {
     let emit: ((value: string) => void) | undefined;
     let currentTime = 1_000;
     const detected = vi.fn();
+    const applyConstraints = vi.fn(() => Promise.resolve());
+    const stream = {
+      getVideoTracks: () => [
+        {
+          applyConstraints,
+          getCapabilities: () => ({ focusMode: ["manual", "continuous"] }),
+        },
+      ],
+    };
+    const video = preview();
     const decoder: CameraDecoder = {
-      decode: (constraints, _preview, onValue) => {
+      decode: (constraints, cameraPreview, onValue) => {
         expect(constraints).toEqual({
           audio: false,
-          video: { facingMode: { ideal: "environment" } },
+          video: {
+            facingMode: { ideal: "environment" },
+            height: { ideal: 1080 },
+            width: { ideal: 1920 },
+          },
         });
+        cameraPreview.srcObject = stream as unknown as MediaStream;
         emit = onValue;
         return Promise.resolve({ stop: vi.fn() });
       },
@@ -36,9 +51,12 @@ describe("ISBN camera scanner", () => {
       isSupported: () => true,
       loadDecoder: () => Promise.resolve(decoder),
       now: () => currentTime,
-    }).start({ preview: preview(), onDetected: detected });
+    }).start({ preview: video, onDetected: detected });
 
     expect(result.kind).toBe("started");
+    expect(applyConstraints).toHaveBeenCalledWith({
+      advanced: [{ focusMode: "continuous" }],
+    });
     emit?.("4006381333931");
     emit?.("978-0-14-044914-3");
     emit?.("9780140449143");

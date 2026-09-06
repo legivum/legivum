@@ -11,6 +11,14 @@ namespace Legivum.Intake.UnitTests;
 public sealed class OpenLibraryIsbnMetadataProviderTests
 {
     [Fact]
+    public void ProductionRequestGate_AllowsSlowProviderWithinFiniteDeadline()
+    {
+        using OpenLibraryRequestGate gate = OpenLibraryRequestGate.OneRequestPerSecond();
+
+        Assert.Equal(TimeSpan.FromSeconds(15), gate.TotalLookupTimeout);
+    }
+
+    [Fact]
     public void Options_DefaultToEnabledAndAcceptOnlySafeOptionalContact()
     {
         var defaults = new OpenLibraryOptions();

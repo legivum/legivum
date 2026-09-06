@@ -475,7 +475,8 @@ export const resources = {
             close: "Close camera",
             preview: "Barcode camera preview",
             starting: "Starting camera…",
-            active: "Align the ISBN barcode inside the camera view.",
+            active:
+              "Keep the entire ISBN barcode in view at a comfortable distance. The camera will focus automatically.",
             queued: "{{title}} was added to review. Keep scanning.",
             queueFull:
               "The scan queue is full. Wait for the current lookups to finish, then scan again.",
@@ -1229,7 +1230,8 @@ export const resources = {
             close: "Kamerayı kapat",
             preview: "Barkod kamera önizlemesi",
             starting: "Kamera başlatılıyor…",
-            active: "ISBN barkodunu kamera görüntüsünün içine hizala.",
+            active:
+              "ISBN barkodunun tamamını rahat bir mesafeden görüntüde tut. Kamera otomatik odaklanacaktır.",
             queued: "{{title}} incelemeye eklendi. Taramaya devam edebilirsin.",
             queueFull:
               "Tarama kuyruğu dolu. Mevcut aramalar bitince yeniden tara.",

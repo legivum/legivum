@@ -67,7 +67,11 @@ export function createIsbnCameraScanner(
         controls = await decoder.decode(
           {
             audio: false,
-            video: { facingMode: { ideal: "environment" } },
+            video: {
+              facingMode: { ideal: "environment" },
+              height: { ideal: 1080 },
+              width: { ideal: 1920 },
+            },
           },
           preview,
           (value) => {
@@ -86,6 +90,7 @@ export function createIsbnCameraScanner(
             onDetected(isbn);
           },
         );
+        await preferContinuousFocus(preview);
         if (isAborted(signal)) {
           stop();
           return { kind: "unavailable" };
@@ -100,6 +105,38 @@ export function createIsbnCameraScanner(
       }
     },
   };
+}
+
+async function preferContinuousFocus(preview: HTMLVideoElement): Promise<void> {
+  const stream: unknown = preview.srcObject;
+  if (!hasVideoTracks(stream)) return;
+  const track: MediaStreamTrack | undefined = stream.getVideoTracks()[0];
+  if (track === undefined || typeof track.getCapabilities !== "function")
+    return;
+  const capabilities: unknown = track.getCapabilities();
+  if (typeof capabilities !== "object" || capabilities === null) return;
+  const focusModes: unknown = Reflect.get(capabilities, "focusMode");
+  if (!Array.isArray(focusModes) || !focusModes.includes("continuous")) return;
+  const continuousFocus = {
+    focusMode: "continuous",
+  } as unknown as MediaTrackConstraintSet;
+  try {
+    await track.applyConstraints({ advanced: [continuousFocus] });
+  } catch {
+    // Camera capability reports are not reliable on every Android device.
+    // Scanning remains usable with the browser's default focus behavior.
+  }
+}
+
+function hasVideoTracks(
+  value: unknown,
+): value is Readonly<{ getVideoTracks: () => MediaStreamTrack[] }> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "getVideoTracks" in value &&
+    typeof value.getVideoTracks === "function"
+  );
 }
 
 export function canonicalIsbn13(value: string): string | null {
