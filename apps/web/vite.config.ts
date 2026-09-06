@@ -38,9 +38,24 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         globPatterns: ["**/*.{css,html,js,svg,woff2}"],
+        globIgnores: ["ocr/**"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [...PWA_NAVIGATION_FALLBACK_DENYLIST],
-        runtimeCaching: [],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              url.pathname.startsWith("/ocr/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "legivum-ocr-runtime-v1",
+              expiration: {
+                maxEntries: 6,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+        ],
         skipWaiting: true,
       },
     }),

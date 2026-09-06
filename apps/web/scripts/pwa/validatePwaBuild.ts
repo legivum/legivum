@@ -65,11 +65,20 @@ for (const fragment of requiredDenylistFragments) {
   }
 }
 
-if (
-  /\b(?:CacheFirst|NetworkFirst|NetworkOnly|StaleWhileRevalidate)\b/u.test(
-    serviceWorker,
-  )
-) {
+const runtimeStrategies = [
+  ...serviceWorker.matchAll(
+    /\b(CacheFirst|NetworkFirst|NetworkOnly|StaleWhileRevalidate)\b/gu,
+  ),
+].map((match) => match[1]);
+const approvedOcrCache =
+  runtimeStrategies.length === 1 &&
+  runtimeStrategies[0] === "CacheFirst" &&
+  serviceWorker.includes('origin===self.location.origin') &&
+  serviceWorker.includes('pathname.startsWith("/ocr/")') &&
+  serviceWorker.includes('cacheName:"legivum-ocr-runtime-v1"') &&
+  serviceWorker.includes("maxEntries:6") &&
+  serviceWorker.includes("maxAgeSeconds:31536e3");
+if (runtimeStrategies.length > 0 && !approvedOcrCache) {
   failures.push(
     "The service worker contains an unapproved runtime cache strategy.",
   );

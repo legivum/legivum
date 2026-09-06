@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createOcrDraft, fieldsFromOcrSuggestions } from "./ocrDraft";
+
+describe("OCR intake draft", () => {
+  it("maps reviewed OCR fields into the existing manual draft contract", () => {
+    vi.spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce("01989d56-e1db-4d8f-8f38-4f4b5ec04de7")
+      .mockReturnValueOnce("01989d56-e1db-4d8f-8f38-4f4b5ec04de8");
+    const draft = createOcrDraft(
+      "01989d56-e1db-4d8f-8f38-4f4b5ec04de9",
+      { copyMedium: "Physical", hideFromPublic: true },
+      {
+        title: "Tanrısal Öngörü Üzerine",
+        authors: "Seneca",
+        translators: "C. Cengiz Çevik",
+        isbn: "978-625-384-142-3",
+        publisher: "Türkiye İş Bankası Kültür Yayınları",
+        publicationYear: "2025",
+        pageCount: "144",
+      },
+    );
+
+    expect(draft).toMatchObject({
+      source: "Manual",
+      book: {
+        title: "Tanrısal Öngörü Üzerine",
+        translators: ["C. Cengiz Çevik"],
+        isbn: "9786253841423",
+        publicationYear: 2025,
+        pageCount: 144,
+        hideFromPublic: true,
+      },
+    });
+  });
+
+  it("rejects missing title, invalid ISBN, multiline, and invalid numeric fields", () => {
+    const base = {
+      title: "Book",
+      authors: "",
+      translators: "",
+      isbn: "",
+      publisher: "",
+      publicationYear: "",
+      pageCount: "",
+    };
+    const defaults = { copyMedium: "Physical" as const, hideFromPublic: false };
+    const libraryId = "01989d56-e1db-4d8f-8f38-4f4b5ec04de9";
+    expect(createOcrDraft(libraryId, defaults, { ...base, title: "" })).toBeNull();
+    expect(createOcrDraft(libraryId, defaults, { ...base, isbn: "123" })).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, { ...base, publisher: "A\nB" }),
+    ).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, { ...base, pageCount: "1.5" }),
+    ).toBeNull();
+  });
+
+  it("turns field suggestions into editable strings", () => {
+    expect(
+      fieldsFromOcrSuggestions({
+        title: { value: "Book", confidence: "high", photoIndexes: [0], alternatives: [] },
+        authors: null,
+        translators: null,
+        isbn: null,
+        publisher: null,
+        publicationYear: { value: 2025, confidence: "medium", photoIndexes: [1], alternatives: [] },
+        pageCount: null,
+      }),
+    ).toMatchObject({ title: "Book", publicationYear: "2025" });
+  });
+});

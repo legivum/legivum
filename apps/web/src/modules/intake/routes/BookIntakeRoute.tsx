@@ -8,6 +8,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { DraftReviewCard } from "../components/DraftReviewCard";
 import { ManualDraftForm } from "../components/ManualDraftForm";
 import { IsbnDraftForm } from "../components/IsbnDraftForm";
+import { PhotoOcrDraftForm } from "../components/PhotoOcrDraftForm";
 import { SharedDraftForm } from "../components/SharedDraftForm";
 import { addAllReadyDrafts, type BatchIntakeResult } from "../batchIntake";
 import {
@@ -256,6 +257,12 @@ function AuthenticatedBookIntake({
             onManualEntry={(isbn) => {
               setManualSeed({ isbn, requestId: Date.now() });
             }}
+            onSave={save}
+          />
+          <PhotoOcrDraftForm
+            defaults={defaults}
+            disabled={store === null}
+            libraryId={libraryId}
             onSave={save}
           />
           <ManualDraftForm

@@ -19,6 +19,7 @@ export default defineConfig({
       "react-dom/client",
       "react-i18next",
       "react-router",
+      "tesseract.js",
     ],
   },
   test: {

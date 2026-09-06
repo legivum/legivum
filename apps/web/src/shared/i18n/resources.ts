@@ -490,6 +490,38 @@ export const resources = {
               "The camera could not start. Type the ISBN or try again.",
           },
         },
+        ocr: {
+          title: "Create a draft from photos",
+          description:
+            "Photograph the cover, copyright page, or back cover. Legivum will suggest fields for you to review.",
+          privacy:
+            "Private by design: photos are processed on this device, are not uploaded, and are discarded when you leave or finish.",
+          takePhoto: "Take photo",
+          choosePhotos: "Choose photos",
+          photoLimit: "{{count}} of {{maximum}} photos selected",
+          selectedPhotos: "Selected book photos",
+          photoAlt: "Selected book photo {{number}}",
+          removePhoto: "Remove photo",
+          extract: "Read photos",
+          processing: "Reading photos…",
+          cancel: "Cancel",
+          progress: "Photo {{current}} of {{total}} · {{percent}}%",
+          reviewTitle: "Review photo suggestions",
+          reviewDescription:
+            "OCR can make mistakes. Correct every field you need before adding this draft to review.",
+          uncertain: "Check these uncertain or conflicting fields: {{fields}}.",
+          rawText: "Show recognized text",
+          queue: "Add photo draft to review",
+          errors: {
+            "too-many": "Choose no more than four photos for one book.",
+            unsupported: "Use a JPEG, PNG, or WebP image.",
+            "too-large": "Each photo must be non-empty and no larger than 12 MiB.",
+            failed:
+              "The photos could not be read. Your photos were not uploaded; try clearer images or enter the book manually.",
+            validation:
+              "Enter a title and check the optional ISBN, year, page count, and single-line fields.",
+          },
+        },
         manual: {
           title: "Quick manual entry",
           description:
@@ -1245,6 +1277,38 @@ export const resources = {
               "Kamera izni verilmedi. İzin verebilir veya ISBN'i elle yazabilirsin.",
             unavailable:
               "Kamera başlatılamadı. ISBN'i elle yaz veya yeniden dene.",
+          },
+        },
+        ocr: {
+          title: "Fotoğraflardan taslak oluştur",
+          description:
+            "Kapağı, künye sayfasını veya arka kapağı fotoğrafla. Legivum incelemen için alan önerileri çıkarır.",
+          privacy:
+            "Gizlilik varsayılandır: fotoğraflar bu cihazda işlenir, yüklenmez ve ayrıldığında ya da bitirdiğinde atılır.",
+          takePhoto: "Fotoğraf çek",
+          choosePhotos: "Fotoğraf seç",
+          photoLimit: "{{maximum}} fotoğraftan {{count}} tanesi seçildi",
+          selectedPhotos: "Seçilen kitap fotoğrafları",
+          photoAlt: "Seçilen {{number}} numaralı kitap fotoğrafı",
+          removePhoto: "Fotoğrafı kaldır",
+          extract: "Fotoğrafları oku",
+          processing: "Fotoğraflar okunuyor…",
+          cancel: "İptal",
+          progress: "{{total}} fotoğraftan {{current}} · %{{percent}}",
+          reviewTitle: "Fotoğraf önerilerini incele",
+          reviewDescription:
+            "OCR hata yapabilir. Taslağı incelemeye eklemeden önce gereken bütün alanları düzelt.",
+          uncertain: "Belirsiz veya çelişen şu alanları kontrol et: {{fields}}.",
+          rawText: "Algılanan metni göster",
+          queue: "Fotoğraf taslağını incelemeye ekle",
+          errors: {
+            "too-many": "Bir kitap için en fazla dört fotoğraf seç.",
+            unsupported: "JPEG, PNG veya WebP görsel kullan.",
+            "too-large": "Her fotoğraf boş olmamalı ve en fazla 12 MiB olmalı.",
+            failed:
+              "Fotoğraflar okunamadı. Fotoğrafların yüklenmedi; daha net görseller dene veya kitabı elle gir.",
+            validation:
+              "Bir başlık gir; isteğe bağlı ISBN, yıl, sayfa ve tek satırlı alanları kontrol et.",
           },
         },
         manual: {
