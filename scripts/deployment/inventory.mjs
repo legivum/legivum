@@ -122,6 +122,7 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "MIT",
     "https://github.com/zxing-js/text-encoding",
   ),
+  dependency("bmp-js", "0.1.0", "MIT", "https://github.com/shaozilee/bmp-js"),
   dependency("cookie-es", "3.1.1", "MIT", "https://github.com/unjs/cookie-es"),
   dependency(
     "dexie",
@@ -137,6 +138,19 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
   ),
   dependency("i18next", "26.3.6", "MIT", "https://github.com/i18next/i18next"),
   dependency(
+    "idb-keyval",
+    "6.3.0",
+    "Apache-2.0",
+    "https://github.com/jakearchibald/idb-keyval",
+  ),
+  dependency("is-url", "1.2.4", "MIT", "https://github.com/segmentio/is-url"),
+  dependency(
+    "node-fetch",
+    "2.7.0",
+    "MIT",
+    "https://github.com/node-fetch/node-fetch",
+  ),
+  dependency(
     "openapi-fetch",
     "0.17.0",
     "MIT",
@@ -147,6 +161,12 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "0.1.0",
     "MIT",
     "https://github.com/openapi-ts/openapi-typescript",
+  ),
+  dependency(
+    "opencollective-postinstall",
+    "2.0.3",
+    "MIT",
+    "https://github.com/opencollective/opencollective-postinstall",
   ),
   dependency("react", "19.2.8", "MIT", "https://github.com/facebook/react"),
   dependency("react-dom", "19.2.8", "MIT", "https://github.com/facebook/react"),
@@ -162,7 +182,26 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "MIT",
     "https://github.com/remix-run/react-router",
   ),
+  dependency(
+    "regenerator-runtime",
+    "0.13.11",
+    "MIT",
+    "https://github.com/facebook/regenerator",
+  ),
   dependency("scheduler", "0.27.0", "MIT", "https://github.com/facebook/react"),
+  dependency(
+    "tesseract.js",
+    "7.0.0",
+    "Apache-2.0",
+    "https://github.com/naptha/tesseract.js",
+  ),
+  dependency(
+    "tesseract.js-core",
+    "7.0.0",
+    "Apache-2.0",
+    "https://github.com/naptha/tesseract.js-core",
+  ),
+  dependency("tr46", "0.0.3", "MIT", "https://github.com/Sebmaster/tr46.js"),
   dependency(
     "ts-custom-error",
     "3.3.1",
@@ -180,6 +219,24 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "1.6.0",
     "MIT",
     "https://github.com/facebook/react",
+  ),
+  dependency(
+    "wasm-feature-detect",
+    "1.9.0",
+    "Apache-2.0",
+    "https://github.com/GoogleChromeLabs/wasm-feature-detect",
+  ),
+  dependency(
+    "webidl-conversions",
+    "3.0.1",
+    "BSD-2-Clause",
+    "https://github.com/jsdom/webidl-conversions",
+  ),
+  dependency(
+    "whatwg-url",
+    "5.0.0",
+    "MIT",
+    "https://github.com/jsdom/whatwg-url",
   ),
   dependency(
     "workbox-core",
@@ -205,6 +262,7 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "MIT",
     "https://github.com/GoogleChrome/workbox",
   ),
+  dependency("zlibjs", "0.3.1", "MIT", "https://github.com/imaya/zlib.js"),
 ]);
 
 export const DISTRIBUTED_BUILD_OUTPUT_PACKAGES = Object.freeze([
