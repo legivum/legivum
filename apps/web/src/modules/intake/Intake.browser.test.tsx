@@ -244,7 +244,8 @@ describe("book intake", () => {
       .getByRole("heading", { name: "Quick manual entry" })
       .closest("form");
     expect(manualForm).not.toBeNull();
-    if (manualForm === null) throw new Error("Manual entry form was not rendered.");
+    if (manualForm === null)
+      throw new Error("Manual entry form was not rendered.");
     expect(within(manualForm).getByLabelText(/^ISBN/)).toHaveValue(
       "9780140446364",
     );
