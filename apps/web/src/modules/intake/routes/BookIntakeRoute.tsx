@@ -76,6 +76,9 @@ function AuthenticatedBookIntake({
   const [defaults, setDefaults] = useState<IntakeSessionDefaults>(
     defaultIntakeSessionDefaults,
   );
+  const [manualSeed, setManualSeed] = useState<
+    Readonly<{ isbn: string; requestId: number }> | undefined
+  >();
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -250,13 +253,18 @@ function AuthenticatedBookIntake({
             disabled={store === null}
             drafts={drafts}
             libraryId={libraryId}
+            onManualEntry={(isbn) => {
+              setManualSeed({ isbn, requestId: Date.now() });
+            }}
             onSave={save}
           />
           <ManualDraftForm
+            key={`manual-${String(manualSeed?.requestId ?? 0)}`}
             defaults={defaults}
             disabled={store === null}
             libraryId={libraryId}
             onSave={save}
+            {...(manualSeed === undefined ? {} : { seed: manualSeed })}
           />
           <SharedDraftForm
             client={client}

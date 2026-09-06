@@ -237,6 +237,18 @@ describe("book intake", () => {
     await userEvent.type(lookup, "9780140446364");
     await userEvent.click(screen.getByRole("button", { name: "Find book" }));
     expect(await screen.findByText(/provider is unavailable/i)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Continue with this ISBN" }),
+    );
+    const manualForm = screen
+      .getByRole("heading", { name: "Quick manual entry" })
+      .closest("form");
+    expect(manualForm).not.toBeNull();
+    if (manualForm === null) throw new Error("Manual entry form was not rendered.");
+    expect(within(manualForm).getByLabelText(/^ISBN/)).toHaveValue(
+      "9780140446364",
+    );
+    expect(within(manualForm).getByLabelText("Title")).toHaveFocus();
     expect(
       screen.getByRole("article", { name: "Republic — reviewed" }),
     ).toBeVisible();

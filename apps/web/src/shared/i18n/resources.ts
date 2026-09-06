@@ -460,6 +460,7 @@ export const resources = {
             "The book provider is unavailable. Try again or use manual entry.",
           network:
             "The lookup could not connect. Check your connection or use manual entry.",
+          continueManually: "Continue with this ISBN",
           localCatalog: "Your shared catalog",
           openLibrary: "Open Library suggestion",
           pages: "{{count}} pages",
@@ -1215,6 +1216,7 @@ export const resources = {
             "Kitap sağlayıcısı şu anda kullanılamıyor. Tekrar dene veya elle giriş yap.",
           network:
             "Arama bağlantı kuramadı. Bağlantını kontrol et veya elle giriş yap.",
+          continueManually: "Bu ISBN ile elle devam et",
           localCatalog: "Ortak kataloğun",
           openLibrary: "Open Library önerisi",
           pages: "{{count}} sayfa",
