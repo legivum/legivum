@@ -446,7 +446,7 @@ export const resources = {
         isbn: {
           title: "Look up an ISBN",
           description:
-            "Type or paste the ISBN. We will check your shared catalog first, then Open Library.",
+            "Type or paste the ISBN. We will check your shared catalog first, then configured catalog sources.",
           label: "ISBN",
           placeholder: "978-0-14-044914-3",
           hint: "Spaces and hyphens are accepted. You review every result before it is saved.",
@@ -463,6 +463,7 @@ export const resources = {
           continueManually: "Continue with this ISBN",
           localCatalog: "Your shared catalog",
           openLibrary: "Open Library suggestion",
+          catalogSuggestion: "{{provider}} catalog suggestion",
           pages: "{{count}} pages",
           source: "View metadata source",
           reviewNotice:
@@ -1202,7 +1203,7 @@ export const resources = {
         isbn: {
           title: "ISBN ile bul",
           description:
-            "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra Open Library'de arayacağız.",
+            "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra yapılandırılmış katalog kaynaklarında arayacağız.",
           label: "ISBN",
           placeholder: "978-0-14-044914-3",
           hint: "Boşluk ve tire kullanabilirsin. Her sonucu kaydetmeden önce sen incelersin.",
@@ -1219,6 +1220,7 @@ export const resources = {
           continueManually: "Bu ISBN ile elle devam et",
           localCatalog: "Ortak kataloğun",
           openLibrary: "Open Library önerisi",
+          catalogSuggestion: "{{provider}} katalog önerisi",
           pages: "{{count}} sayfa",
           source: "Bilgi kaynağını aç",
           reviewNotice:

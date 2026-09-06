@@ -74,16 +74,17 @@ internal sealed class IsbnIntakeLookupService(
     private static IsbnIntakeCandidate FromProvider(IsbnMetadataProviderCandidate item)
     {
         var sources = new List<IntakeFieldSource>();
-        AddSource(sources, "isbn", "OpenLibrary", item.SourceUrl);
-        AddSource(sources, "title", "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "subtitle", item.Subtitle, "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "titleLanguage", item.Language, "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "editionLanguage", item.Language, "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "publisher", item.Publisher, "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "publicationYear", item.PublicationYear, "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "pageCount", item.PageCount, "OpenLibrary", item.SourceUrl);
-        AddWhenPresent(sources, "authors", item.Authors.Count, "OpenLibrary", item.SourceUrl);
-        AddSource(sources, "format", "OpenLibrary", item.SourceUrl);
+        AddSource(sources, "isbn", item.Provider, item.SourceUrl);
+        AddSource(sources, "title", item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "subtitle", item.Subtitle, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "titleLanguage", item.Language, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "editionLanguage", item.Language, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "publisher", item.Publisher, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "publicationYear", item.PublicationYear, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "pageCount", item.PageCount, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "authors", item.Authors.Count, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "translators", item.Translators.Count, item.Provider, item.SourceUrl);
+        AddSource(sources, "format", item.Provider, item.SourceUrl);
 
         return new IsbnIntakeCandidate(
             item.Isbn,
@@ -95,10 +96,10 @@ internal sealed class IsbnIntakeLookupService(
             item.PublicationYear,
             item.PageCount,
             item.Authors,
-            [],
+            item.Translators,
             "Print",
             null,
-            "OpenLibrary",
+            item.Provider,
             sources);
     }
 

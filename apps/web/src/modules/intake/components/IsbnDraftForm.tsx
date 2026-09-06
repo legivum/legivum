@@ -394,7 +394,7 @@ function CandidatePreview({
     >
       <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
         {candidate.sharedEditionId === null
-          ? t("intake.isbn.openLibrary")
+          ? t("intake.isbn.catalogSuggestion", { provider: candidate.provider })
           : t("intake.isbn.localCatalog")}
       </p>
       <h3 className="mt-2 font-display text-xl font-semibold text-ink">

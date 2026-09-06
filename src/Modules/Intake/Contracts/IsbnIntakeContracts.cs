@@ -41,7 +41,9 @@ public sealed record IsbnMetadataProviderCandidate(
     int? PublicationYear,
     int? PageCount,
     string? Language,
-    string SourceUrl);
+    string SourceUrl,
+    string Provider,
+    IReadOnlyList<string> Translators);
 
 public sealed record IsbnMetadataProviderResult(
     IsbnMetadataProviderStatus Status,

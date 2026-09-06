@@ -26,7 +26,9 @@ public sealed class IsbnIntakeLookupIntegrationTests(
                 2003,
                 416,
                 "eng",
-                "https://openlibrary.org/isbn/9780140449143")));
+                "https://openlibrary.org/isbn/9780140449143",
+                "OpenLibrary",
+                [])));
         using HttpClient client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
