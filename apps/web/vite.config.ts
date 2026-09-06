@@ -9,6 +9,27 @@ export default defineConfig({
   optimizeDeps: {
     include: ["dexie"],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Keep the Tesseract dependency tree and its lazy loader in a single,
+        // deterministically named chunk so the bundle budget check can account
+        // for the on-device OCR engine separately from the initial payload.
+        // The chunk is only reachable through a dynamic import, so it stays out
+        // of the startup bundle.
+        manualChunks(id: string) {
+          if (
+            id.includes("/node_modules/tesseract.js/") ||
+            id.includes("/node_modules/tesseract.js-core/") ||
+            id.includes("/modules/intake/ocr/tesseractRuntime")
+          ) {
+            return "ocr-engine";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

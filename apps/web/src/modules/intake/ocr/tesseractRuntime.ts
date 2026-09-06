@@ -8,7 +8,9 @@ export async function loadTesseractWorker(
     langPath: string;
     workerPath: string;
   }>,
-  onProgress: (progress: Readonly<{ progress: number; status: string }>) => void,
+  onProgress: (
+    progress: Readonly<{ progress: number; status: string }>,
+  ) => void,
 ): Promise<OcrWorker> {
   return createWorker(["tur", "eng"], OEM.LSTM_ONLY, {
     ...paths,

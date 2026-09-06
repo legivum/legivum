@@ -46,8 +46,12 @@ describe("OCR intake draft", () => {
     };
     const defaults = { copyMedium: "Physical" as const, hideFromPublic: false };
     const libraryId = "01989d56-e1db-4d8f-8f38-4f4b5ec04de9";
-    expect(createOcrDraft(libraryId, defaults, { ...base, title: "" })).toBeNull();
-    expect(createOcrDraft(libraryId, defaults, { ...base, isbn: "123" })).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, { ...base, title: "" }),
+    ).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, { ...base, isbn: "123" }),
+    ).toBeNull();
     expect(
       createOcrDraft(libraryId, defaults, { ...base, publisher: "A\nB" }),
     ).toBeNull();
@@ -59,12 +63,22 @@ describe("OCR intake draft", () => {
   it("turns field suggestions into editable strings", () => {
     expect(
       fieldsFromOcrSuggestions({
-        title: { value: "Book", confidence: "high", photoIndexes: [0], alternatives: [] },
+        title: {
+          value: "Book",
+          confidence: "high",
+          photoIndexes: [0],
+          alternatives: [],
+        },
         authors: null,
         translators: null,
         isbn: null,
         publisher: null,
-        publicationYear: { value: 2025, confidence: "medium", photoIndexes: [1], alternatives: [] },
+        publicationYear: {
+          value: 2025,
+          confidence: "medium",
+          photoIndexes: [1],
+          alternatives: [],
+        },
         pageCount: null,
       }),
     ).toMatchObject({ title: "Book", publicationYear: "2025" });

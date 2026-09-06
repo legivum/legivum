@@ -30,7 +30,9 @@ type PreparedPhoto = Readonly<{
 
 type OcrRuntime = Readonly<{
   loadWorker: (
-    onProgress: (progress: Readonly<{ progress: number; status: string }>) => void,
+    onProgress: (
+      progress: Readonly<{ progress: number; status: string }>,
+    ) => void,
   ) => Promise<OcrWorker>;
   preparePhoto: (photo: File, signal: AbortSignal) => Promise<PreparedPhoto>;
 }>;
@@ -104,7 +106,9 @@ export function ocrAssetPaths(origin: string) {
 }
 
 async function loadTesseractWorker(
-  onProgress: (progress: Readonly<{ progress: number; status: string }>) => void,
+  onProgress: (
+    progress: Readonly<{ progress: number; status: string }>,
+  ) => void,
 ): Promise<OcrWorker> {
   const { loadTesseractWorker: load } = await import("./tesseractRuntime");
   return load(ocrAssetPaths(window.location.origin), onProgress);
@@ -114,22 +118,33 @@ async function downscaleForOcr(
   file: File,
   signal: AbortSignal,
 ): Promise<PreparedPhoto> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const bitmap = await createImageBitmap(file, {
+    imageOrientation: "from-image",
+  });
   try {
     throwIfAborted(signal);
-    const scale = Math.min(1, OCR_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(
+      1,
+      OCR_MAX_EDGE / Math.max(bitmap.width, bitmap.height),
+    );
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d", { alpha: false });
-    if (context === null) throw new Error("OCR image preparation is unavailable.");
+    if (context === null)
+      throw new Error("OCR image preparation is unavailable.");
     context.drawImage(bitmap, 0, 0, width, height);
     const blob = await canvasToBlob(canvas);
     throwIfAborted(signal);
     const source = URL.createObjectURL(blob);
-    return { source, dispose: () => { URL.revokeObjectURL(source); } };
+    return {
+      source,
+      dispose: () => {
+        URL.revokeObjectURL(source);
+      },
+    };
   } finally {
     bitmap.close();
   }
@@ -149,7 +164,8 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) throw new DOMException("OCR was cancelled.", "AbortError");
+  if (signal.aborted)
+    throw new DOMException("OCR was cancelled.", "AbortError");
 }
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -157,7 +173,9 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
     return Promise.reject(new DOMException("OCR was cancelled.", "AbortError"));
   }
   return new Promise<T>((resolve, reject) => {
-    const abort = () => { reject(new DOMException("OCR was cancelled.", "AbortError")); };
+    const abort = () => {
+      reject(new DOMException("OCR was cancelled.", "AbortError"));
+    };
     signal.addEventListener("abort", abort, { once: true });
     promise.then(
       (value) => {
@@ -166,7 +184,9 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
       },
       (error: unknown) => {
         signal.removeEventListener("abort", abort);
-        reject(error instanceof Error ? error : new Error("OCR worker failed."));
+        reject(
+          error instanceof Error ? error : new Error("OCR worker failed."),
+        );
       },
     );
   });

@@ -97,7 +97,9 @@ export function PhotoOcrDraftForm({
   const removePhoto = (photo: SelectedPhoto) => {
     URL.revokeObjectURL(photo.url);
     photoUrls.current.delete(photo.url);
-    setPhotos((current) => current.filter((candidate) => candidate.id !== photo.id));
+    setPhotos((current) =>
+      current.filter((candidate) => candidate.id !== photo.id),
+    );
     setResult(null);
     setFields(null);
     setSelectionError(null);
@@ -169,7 +171,9 @@ export function PhotoOcrDraftForm({
     key: K,
     value: OcrDraftFields[K],
   ) => {
-    setFields((current) => (current === null ? null : { ...current, [key]: value }));
+    setFields((current) =>
+      current === null ? null : { ...current, [key]: value },
+    );
     setValidationError(false);
   };
 
@@ -218,7 +222,10 @@ export function PhotoOcrDraftForm({
         </label>
       </div>
       <p className="mt-2 text-xs text-muted">
-        {t("intake.ocr.photoLimit", { count: photos.length, maximum: MAX_OCR_PHOTOS })}
+        {t("intake.ocr.photoLimit", {
+          count: photos.length,
+          maximum: MAX_OCR_PHOTOS,
+        })}
       </p>
 
       {selectionError === null ? null : (
@@ -228,9 +235,15 @@ export function PhotoOcrDraftForm({
       )}
 
       {photos.length === 0 ? null : (
-        <ul className="mt-4 grid grid-cols-2 gap-3" aria-label={t("intake.ocr.selectedPhotos")}>
+        <ul
+          className="mt-4 grid grid-cols-2 gap-3"
+          aria-label={t("intake.ocr.selectedPhotos")}
+        >
           {photos.map((photo, index) => (
-            <li key={photo.id} className="overflow-hidden rounded-xl border border-line bg-canvas p-2">
+            <li
+              key={photo.id}
+              className="overflow-hidden rounded-xl border border-line bg-canvas p-2"
+            >
               <img
                 src={photo.url}
                 alt={t("intake.ocr.photoAlt", { number: index + 1 })}
@@ -239,7 +252,9 @@ export function PhotoOcrDraftForm({
               <button
                 type="button"
                 disabled={processing}
-                onClick={() => { removePhoto(photo); }}
+                onClick={() => {
+                  removePhoto(photo);
+                }}
                 className="mt-2 min-h-11 w-full text-sm font-semibold text-muted underline-offset-4 hover:underline disabled:opacity-60"
               >
                 {t("intake.ocr.removePhoto")}
@@ -316,7 +331,10 @@ function OcrResultForm({
 }: Readonly<{
   disabled: boolean;
   fields: OcrDraftFields;
-  onChange: <K extends keyof OcrDraftFields>(key: K, value: OcrDraftFields[K]) => void;
+  onChange: <K extends keyof OcrDraftFields>(
+    key: K,
+    value: OcrDraftFields[K],
+  ) => void;
   onQueue: () => void;
   result: ResultState;
   validationError: boolean;
@@ -344,24 +362,82 @@ function OcrResultForm({
       </p>
       {uncertain.length === 0 ? null : (
         <p className="mt-3 rounded-xl border border-line bg-canvas p-3 text-xs leading-5 text-ink">
-          {t("intake.ocr.uncertain", { fields: uncertain.map(([key]) => key).join(", ") })}
+          {t("intake.ocr.uncertain", {
+            fields: uncertain.map(([key]) => key).join(", "),
+          })}
         </p>
       )}
-      <OcrInput id="ocr-title" label={t("books.add.titleLabel")} value={fields.title} onChange={(value) => { onChange("title", value); }} required />
-      <OcrInput id="ocr-authors" label={t("books.add.authorsLabel")} value={fields.authors} onChange={(value) => { onChange("authors", value); }} />
-      <OcrInput id="ocr-translators" label={t("books.add.translatorsLabel")} value={fields.translators} onChange={(value) => { onChange("translators", value); }} />
-      <OcrInput id="ocr-isbn" label={t("books.add.isbnLabel")} value={fields.isbn} onChange={(value) => { onChange("isbn", value); }} inputMode="numeric" />
-      <OcrInput id="ocr-publisher" label={t("books.add.publisherLabel")} value={fields.publisher} onChange={(value) => { onChange("publisher", value); }} />
+      <OcrInput
+        id="ocr-title"
+        label={t("books.add.titleLabel")}
+        value={fields.title}
+        onChange={(value) => {
+          onChange("title", value);
+        }}
+        required
+      />
+      <OcrInput
+        id="ocr-authors"
+        label={t("books.add.authorsLabel")}
+        value={fields.authors}
+        onChange={(value) => {
+          onChange("authors", value);
+        }}
+      />
+      <OcrInput
+        id="ocr-translators"
+        label={t("books.add.translatorsLabel")}
+        value={fields.translators}
+        onChange={(value) => {
+          onChange("translators", value);
+        }}
+      />
+      <OcrInput
+        id="ocr-isbn"
+        label={t("books.add.isbnLabel")}
+        value={fields.isbn}
+        onChange={(value) => {
+          onChange("isbn", value);
+        }}
+        inputMode="numeric"
+      />
+      <OcrInput
+        id="ocr-publisher"
+        label={t("books.add.publisherLabel")}
+        value={fields.publisher}
+        onChange={(value) => {
+          onChange("publisher", value);
+        }}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
-        <OcrInput id="ocr-year" label={t("books.add.yearLabel")} value={fields.publicationYear} onChange={(value) => { onChange("publicationYear", value); }} inputMode="numeric" />
-        <OcrInput id="ocr-pages" label={t("books.add.pagesLabel")} value={fields.pageCount} onChange={(value) => { onChange("pageCount", value); }} inputMode="numeric" />
+        <OcrInput
+          id="ocr-year"
+          label={t("books.add.yearLabel")}
+          value={fields.publicationYear}
+          onChange={(value) => {
+            onChange("publicationYear", value);
+          }}
+          inputMode="numeric"
+        />
+        <OcrInput
+          id="ocr-pages"
+          label={t("books.add.pagesLabel")}
+          value={fields.pageCount}
+          onChange={(value) => {
+            onChange("pageCount", value);
+          }}
+          inputMode="numeric"
+        />
       </div>
       <details className="mt-4 rounded-xl border border-line bg-canvas p-3">
         <summary className="cursor-pointer text-sm font-semibold text-ink">
           {t("intake.ocr.rawText")}
         </summary>
         {result.pages.map((page, index) => (
-          <pre key={index} className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-muted">
+          <pre
+            key={index}
+            className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-muted"
+          >
             {page.text}
           </pre>
         ))}
@@ -405,7 +481,9 @@ function OcrInput({
         value={value}
         required={required}
         {...(inputMode === undefined ? {} : { inputMode })}
-        onChange={(event) => { onChange(event.target.value); }}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
         className={inputClass}
       />
     </label>

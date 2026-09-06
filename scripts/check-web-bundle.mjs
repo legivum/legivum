@@ -1,19 +1,177 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const repositoryRoot = path.resolve(import.meta.dirname, "..");
-const distributionDirectory = path.join(repositoryRoot, "apps", "web", "dist");
-const budgetsInKibibytes = Object.freeze({
-  ".css": 30,
-  // M3 adds an on-demand ZXing camera decoder to the M2 PWA/IndexedDB bundle.
-  // Keep the complete offline-capable JS payload bounded while the per-asset
-  // ceiling below prevents the decoder from being folded into one monolith.
-  ".js": 330,
-});
-const largestAssetBudgetsInKibibytes = Object.freeze({
-  ".js": 170,
-});
+const KIBIBYTE = 1024;
+const MEBIBYTE = 1024 * 1024;
+
+// The startup budgets bound the initial, always-shipped application payload and
+// must not be relaxed for the on-device OCR engine. The M3 ZXing camera decoder
+// is a lazy chunk that is still counted here, while the per-asset ceiling keeps
+// any single dependency from being folded into one monolith.
+export const CSS_TOTAL_BUDGET_KIB = 30;
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 330;
+export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
+
+// The Tesseract runtime is downloaded on demand and self-hosted from the same
+// origin. Its combined raw footprint (lazy engine chunk plus the copied worker,
+// language models and LSTM cores) is bounded separately from the startup gate.
+export const OCR_RAW_TOTAL_BUDGET_MIB = 45;
+
+// Deterministic name produced by the `ocr-engine` manual chunk in vite.config.
+// Only this exact shape earns the startup-budget exemption, so an arbitrarily
+// named heavy chunk cannot masquerade as the OCR engine.
+export const OCR_ENGINE_CHUNK_PATTERN =
+  /^assets\/ocr-engine-[A-Za-z0-9_-]+\.js$/u;
+
+// The same-origin OCR runtime the worker requires at recognition time. Missing
+// any of these means the production image cannot run OCR without a third party.
+export const REQUIRED_OCR_RUNTIME_FILES = Object.freeze([
+  "ocr/worker.min.js",
+  "ocr/lang/tur.traineddata.gz",
+  "ocr/lang/eng.traineddata.gz",
+  "ocr/core/tesseract-core-lstm.wasm.js",
+  "ocr/core/tesseract-core-simd-lstm.wasm.js",
+  "ocr/core/tesseract-core-relaxedsimd-lstm.wasm.js",
+]);
+
+export function classifyAsset(relativePath) {
+  const normalized = relativePath.split(path.sep).join("/");
+  if (normalized === "ocr" || normalized.startsWith("ocr/")) {
+    return "ocr-runtime";
+  }
+  if (OCR_ENGINE_CHUNK_PATTERN.test(normalized)) {
+    return "ocr-engine";
+  }
+  const extension = path.extname(normalized);
+  if (extension === ".js") {
+    return "startup-js";
+  }
+  if (extension === ".css") {
+    return "startup-css";
+  }
+  return "other";
+}
+
+export function parseInitialEntryFiles(indexHtml) {
+  const files = new Set();
+  const patterns = [
+    /<script[^>]*\bsrc="([^"]+)"/gu,
+    /<link[^>]*\brel="modulepreload"[^>]*\bhref="([^"]+)"/gu,
+  ];
+  for (const pattern of patterns) {
+    for (const match of indexHtml.matchAll(pattern)) {
+      files.add(match[1].replace(/^\//u, ""));
+    }
+  }
+  return files;
+}
+
+function sumBytes(assets, selector) {
+  return assets.reduce((total, asset) => total + selector(asset), 0);
+}
+
+export function evaluateBundle(assets, initialEntryFiles) {
+  const entrySet = new Set(initialEntryFiles);
+  const groups = {
+    "startup-js": [],
+    "startup-css": [],
+    "ocr-engine": [],
+    "ocr-runtime": [],
+    other: [],
+  };
+  for (const asset of assets) {
+    groups[classifyAsset(asset.relativePath)].push(asset);
+  }
+
+  const failures = [];
+  const report = [];
+
+  const cssAssets = groups["startup-css"];
+  if (cssAssets.length === 0) {
+    failures.push("No CSS production asset was generated.");
+  } else {
+    const cssKib = sumBytes(cssAssets, (asset) => asset.gzipBytes) / KIBIBYTE;
+    report.push(
+      `CSS gzip total: ${cssKib.toFixed(1)} KiB / ${CSS_TOTAL_BUDGET_KIB} KiB`,
+    );
+    if (cssKib > CSS_TOTAL_BUDGET_KIB) {
+      failures.push(
+        `CSS assets exceed the gzip budget by ${(cssKib - CSS_TOTAL_BUDGET_KIB).toFixed(1)} KiB.`,
+      );
+    }
+  }
+
+  const startupJs = groups["startup-js"];
+  if (startupJs.length === 0) {
+    failures.push("No startup JavaScript production asset was generated.");
+  } else {
+    const totalKib = sumBytes(startupJs, (asset) => asset.gzipBytes) / KIBIBYTE;
+    report.push(
+      `Startup JavaScript gzip total: ${totalKib.toFixed(1)} KiB / ${STARTUP_JS_TOTAL_BUDGET_KIB} KiB`,
+    );
+    if (totalKib > STARTUP_JS_TOTAL_BUDGET_KIB) {
+      failures.push(
+        `Startup JavaScript assets exceed the gzip budget by ${(totalKib - STARTUP_JS_TOTAL_BUDGET_KIB).toFixed(1)} KiB.`,
+      );
+    }
+
+    const largestKib =
+      Math.max(...startupJs.map((asset) => asset.gzipBytes)) / KIBIBYTE;
+    report.push(
+      `Startup JavaScript gzip largest asset: ${largestKib.toFixed(1)} KiB / ${STARTUP_JS_LARGEST_BUDGET_KIB} KiB`,
+    );
+    if (largestKib > STARTUP_JS_LARGEST_BUDGET_KIB) {
+      failures.push(
+        `Startup JavaScript largest asset exceeds the gzip budget by ${(largestKib - STARTUP_JS_LARGEST_BUDGET_KIB).toFixed(1)} KiB.`,
+      );
+    }
+  }
+
+  const ocrEngineChunks = groups["ocr-engine"];
+  if (ocrEngineChunks.length === 0) {
+    failures.push(
+      "The deterministic OCR engine chunk (assets/ocr-engine-*.js) is missing; the Tesseract runtime may have been merged into the startup bundle.",
+    );
+  }
+  const eagerOcrChunks = ocrEngineChunks.filter((asset) =>
+    entrySet.has(asset.relativePath),
+  );
+  if (eagerOcrChunks.length > 0) {
+    failures.push(
+      `The OCR engine chunk is eagerly loaded from the initial entry (${eagerOcrChunks
+        .map((asset) => asset.relativePath)
+        .join(", ")}); it must stay behind a dynamic import.`,
+    );
+  }
+
+  const ocrRuntime = groups["ocr-runtime"];
+  const ocrRuntimePaths = new Set(
+    ocrRuntime.map((asset) => asset.relativePath.split(path.sep).join("/")),
+  );
+  for (const required of REQUIRED_OCR_RUNTIME_FILES) {
+    if (!ocrRuntimePaths.has(required)) {
+      failures.push(`Missing required OCR runtime asset: ${required}.`);
+    }
+  }
+
+  const ocrRawBytes = sumBytes(
+    [...ocrEngineChunks, ...ocrRuntime],
+    (asset) => asset.rawBytes,
+  );
+  const ocrRawMib = ocrRawBytes / MEBIBYTE;
+  report.push(
+    `OCR runtime raw total: ${ocrRawMib.toFixed(1)} MiB / ${OCR_RAW_TOTAL_BUDGET_MIB} MiB`,
+  );
+  if (ocrRawBytes > OCR_RAW_TOTAL_BUDGET_MIB * MEBIBYTE) {
+    failures.push(
+      `OCR runtime assets exceed the raw budget by ${(ocrRawMib - OCR_RAW_TOTAL_BUDGET_MIB).toFixed(1)} MiB.`,
+    );
+  }
+
+  return { failures, report };
+}
 
 async function findFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -27,53 +185,52 @@ async function findFiles(directory) {
   return nestedFiles.flat();
 }
 
-const outputFiles = await findFiles(distributionDirectory);
-const failures = [];
+async function readAssets(distributionDirectory) {
+  const files = await findFiles(distributionDirectory);
+  return Promise.all(
+    files.map(async (file) => {
+      const contents = await readFile(file);
+      return {
+        relativePath: path
+          .relative(distributionDirectory, file)
+          .split(path.sep)
+          .join("/"),
+        rawBytes: contents.length,
+        gzipBytes: gzipSync(contents).length,
+      };
+    }),
+  );
+}
 
-for (const [extension, budget] of Object.entries(budgetsInKibibytes)) {
-  const matchingFiles = outputFiles.filter(
-    (file) => path.extname(file) === extension,
+async function main() {
+  const repositoryRoot = path.resolve(import.meta.dirname, "..");
+  const distributionDirectory = path.join(
+    repositoryRoot,
+    "apps",
+    "web",
+    "dist",
+  );
+  const assets = await readAssets(distributionDirectory);
+  const indexHtml = await readFile(
+    path.join(distributionDirectory, "index.html"),
+    "utf8",
+  );
+  const { failures, report } = evaluateBundle(
+    assets,
+    parseInitialEntryFiles(indexHtml),
   );
 
-  if (matchingFiles.length === 0) {
-    failures.push(`No ${extension} production asset was generated.`);
-    continue;
+  for (const line of report) {
+    process.stdout.write(`${line}\n`);
   }
-
-  const compressedAssetBytes = await Promise.all(
-    matchingFiles.map(async (file) => gzipSync(await readFile(file)).length),
-  );
-  const compressedBytes = compressedAssetBytes.reduce(
-    (total, bytes) => total + bytes,
-    0,
-  );
-  const compressedKibibytes = compressedBytes / 1024;
-
-  process.stdout.write(
-    `${extension.slice(1).toUpperCase()} gzip total: ${compressedKibibytes.toFixed(1)} KiB / ${budget} KiB\n`,
-  );
-
-  if (compressedKibibytes > budget) {
-    failures.push(
-      `${extension} assets exceed the gzip budget by ${(compressedKibibytes - budget).toFixed(1)} KiB.`,
-    );
-  }
-
-  const largestAssetBudget = largestAssetBudgetsInKibibytes[extension];
-  if (largestAssetBudget === undefined) continue;
-  const largestCompressedBytes = Math.max(...compressedAssetBytes);
-  const largestCompressedKibibytes = largestCompressedBytes / 1024;
-  process.stdout.write(
-    `${extension.slice(1).toUpperCase()} gzip largest asset: ${largestCompressedKibibytes.toFixed(1)} KiB / ${largestAssetBudget} KiB\n`,
-  );
-  if (largestCompressedKibibytes > largestAssetBudget) {
-    failures.push(
-      `${extension} largest asset exceeds the gzip budget by ${(largestCompressedKibibytes - largestAssetBudget).toFixed(1)} KiB.`,
-    );
+  if (failures.length > 0) {
+    for (const failure of failures) {
+      process.stderr.write(`${failure}\n`);
+    }
+    process.exitCode = 1;
   }
 }
 
-if (failures.length > 0) {
-  failures.forEach((failure) => process.stderr.write(`${failure}\n`));
-  process.exitCode = 1;
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
 }

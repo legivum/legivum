@@ -6,7 +6,10 @@ describe("OCR book metadata extraction", () => {
   it("extracts labelled Turkish edition metadata without changing Unicode", () => {
     vi.setSystemTime(new Date("2026-09-06T00:00:00Z"));
     const result = extractBookMetadata([
-      { text: "Başlık: Tanrısal Öngörü Üzerine\nYazar: Lucius Annaeus Seneca", confidence: 94 },
+      {
+        text: "Başlık: Tanrısal Öngörü Üzerine\nYazar: Lucius Annaeus Seneca",
+        confidence: 94,
+      },
       {
         text: [
           "Çeviren: C. Cengiz Çevik",

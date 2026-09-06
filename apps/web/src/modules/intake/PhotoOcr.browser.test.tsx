@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
@@ -19,7 +25,10 @@ describe("photo OCR intake", () => {
   it("processes multiple photos locally and queues editable extracted metadata", async () => {
     const recognize = vi.fn<PhotoOcrEngine>((photos, signal, onProgress) => {
       expect(signal.aborted).toBe(false);
-      expect(photos.map((photo) => photo.name)).toEqual(["cover.jpg", "copyright.jpg"]);
+      expect(photos.map((photo) => photo.name)).toEqual([
+        "cover.jpg",
+        "copyright.jpg",
+      ]);
       onProgress({
         photoIndex: 1,
         photoCount: 2,
@@ -53,7 +62,9 @@ describe("photo OCR intake", () => {
     expect(screen.getByText("2 of 4 photos selected")).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Read photos" }));
-    expect(await screen.findByDisplayValue("Tanrısal Öngörü Üzerine")).toBeVisible();
+    expect(
+      await screen.findByDisplayValue("Tanrısal Öngörü Üzerine"),
+    ).toBeVisible();
     expect(screen.getByDisplayValue("C. Cengiz Çevik")).toBeVisible();
     expect(screen.getByDisplayValue("9786253841423")).toBeVisible();
     await userEvent.fill(screen.getByLabelText("Title"), "Tanrısal Öngörü");
@@ -61,7 +72,9 @@ describe("photo OCR intake", () => {
       screen.getByRole("button", { name: "Add photo draft to review" }),
     );
 
-    await waitFor(() => { expect(onSave).toHaveBeenCalledOnce(); });
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledOnce();
+    });
     expect(savedDrafts[0]).toMatchObject({
       source: "Manual",
       book: {
@@ -77,10 +90,19 @@ describe("photo OCR intake", () => {
 
   it("rejects a fifth photo before running OCR", async () => {
     const recognize = vi.fn<PhotoOcrEngine>();
-    await renderForm(recognize, vi.fn(() => Promise.resolve(true)));
+    await renderForm(
+      recognize,
+      vi.fn(() => Promise.resolve(true)),
+    );
     fireEvent.change(screen.getByLabelText("Choose photos"), {
       target: {
-        files: [image("1.jpg"), image("2.jpg"), image("3.jpg"), image("4.jpg"), image("5.jpg")],
+        files: [
+          image("1.jpg"),
+          image("2.jpg"),
+          image("3.jpg"),
+          image("4.jpg"),
+          image("5.jpg"),
+        ],
       },
     });
     expect(
@@ -94,17 +116,26 @@ describe("photo OCR intake", () => {
       new Promise((_, reject) => {
         signal.addEventListener(
           "abort",
-          () => { reject(new DOMException("cancelled", "AbortError")); },
+          () => {
+            reject(new DOMException("cancelled", "AbortError"));
+          },
           { once: true },
         );
       });
-    await renderForm(recognize, vi.fn(() => Promise.resolve(true)));
+    await renderForm(
+      recognize,
+      vi.fn(() => Promise.resolve(true)),
+    );
     fireEvent.change(screen.getByLabelText("Choose photos"), {
       target: { files: [image("cover.jpg")] },
     });
     await userEvent.click(screen.getByRole("button", { name: "Read photos" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(await screen.findByRole("button", { name: "Read photos" })).toBeEnabled();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Cancel" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Read photos" }),
+    ).toBeEnabled();
     expect(screen.getByAltText("Selected book photo 1")).toBeVisible();
   });
 });

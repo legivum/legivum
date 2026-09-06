@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MAX_OCR_PHOTO_BYTES,
-  selectOcrPhotos,
-} from "./photoSelection";
+import { MAX_OCR_PHOTO_BYTES, selectOcrPhotos } from "./photoSelection";
 
 describe("OCR photo selection", () => {
   it("accepts supported non-empty images within the four-photo boundary", () => {
     const photos = [image("cover.jpg"), image("copyright.png", "image/png")];
-    expect(selectOcrPhotos(2, photos)).toEqual({ kind: "accepted", files: photos });
+    expect(selectOcrPhotos(2, photos)).toEqual({
+      kind: "accepted",
+      files: photos,
+    });
   });
 
   it("rejects too many, unsupported, empty, and oversized files", () => {
@@ -21,7 +21,9 @@ describe("OCR photo selection", () => {
       failure: "unsupported",
       fileName: "book.gif",
     });
-    expect(selectOcrPhotos(0, [new File([], "empty.jpg", { type: "image/jpeg" })])).toMatchObject({
+    expect(
+      selectOcrPhotos(0, [new File([], "empty.jpg", { type: "image/jpeg" })]),
+    ).toMatchObject({
       kind: "rejected",
       failure: "too-large",
     });

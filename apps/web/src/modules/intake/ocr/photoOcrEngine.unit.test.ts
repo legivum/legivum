@@ -50,10 +50,11 @@ describe("photo OCR engine", () => {
     const controller = new AbortController();
     const terminate = vi.fn(() => Promise.resolve());
     const engine = createPhotoOcrEngine({
-      loadWorker: () => Promise.resolve({
-        recognize: () => new Promise(() => undefined),
-        terminate,
-      }),
+      loadWorker: () =>
+        Promise.resolve({
+          recognize: () => new Promise(() => undefined),
+          terminate,
+        }),
       preparePhoto: () =>
         Promise.resolve({ source: "photo", dispose: vi.fn() }),
     });

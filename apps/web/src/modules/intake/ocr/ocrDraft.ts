@@ -88,12 +88,18 @@ function singleLine(value: string, maximum: number): string | null {
     : null;
 }
 
-function optionalSingleLine(value: string, maximum: number): string | null | undefined {
+function optionalSingleLine(
+  value: string,
+  maximum: number,
+): string | null | undefined {
   if (value.trim().length === 0) return null;
   return singleLine(value, maximum) ?? undefined;
 }
 
-function optionalInteger(value: string, maximum: number): number | null | undefined {
+function optionalInteger(
+  value: string,
+  maximum: number,
+): number | null | undefined {
   if (value.trim().length === 0) return null;
   if (!/^\d+$/u.test(value.trim())) return undefined;
   const parsed = Number(value);

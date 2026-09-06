@@ -73,7 +73,7 @@ const runtimeStrategies = [
 const approvedOcrCache =
   runtimeStrategies.length === 1 &&
   runtimeStrategies[0] === "CacheFirst" &&
-  serviceWorker.includes('origin===self.location.origin') &&
+  serviceWorker.includes("origin===self.location.origin") &&
   serviceWorker.includes('pathname.startsWith("/ocr/")') &&
   serviceWorker.includes('cacheName:"legivum-ocr-runtime-v1"') &&
   serviceWorker.includes("maxEntries:6") &&

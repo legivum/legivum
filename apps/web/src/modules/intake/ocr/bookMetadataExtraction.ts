@@ -34,7 +34,8 @@ const labelledTitle = /^(?:başlık|kitap adı|eser adı|title)\s*[:-]\s*(.+)$/i
 const labelledAuthor = /^(?:yazar|yazan|author|written by)\s*[:-]\s*(.+)$/iu;
 const labelledTranslator =
   /^(?:çeviren|çeviri|tercüme|translator|translated by)\s*[:-]\s*(.+)$/iu;
-const publisherMarker = /(?:yayınları|yayıncılık|yayınevi|publishing|publisher|press)/iu;
+const publisherMarker =
+  /(?:yayınları|yayıncılık|yayınevi|publishing|publisher|press)/iu;
 
 export function extractBookMetadata(
   pages: readonly OcrTextPage[],
@@ -55,7 +56,11 @@ export function extractBookMetadata(
     for (const line of lines) {
       const title = labelledTitle.exec(line)?.[1];
       if (title !== undefined) {
-        titles.push({ value: title.trim(), score: confidence * 0.95, photoIndex });
+        titles.push({
+          value: title.trim(),
+          score: confidence * 0.95,
+          photoIndex,
+        });
         foundLabelledTitle = true;
       }
 
@@ -87,12 +92,20 @@ export function extractBookMetadata(
 
       const year = extractYear(line);
       if (year !== null) {
-        years.push({ value: year.value, score: confidence * year.weight, photoIndex });
+        years.push({
+          value: year.value,
+          score: confidence * year.weight,
+          photoIndex,
+        });
       }
 
       const pageCount = extractPageCount(line);
       if (pageCount !== null) {
-        pageCounts.push({ value: pageCount, score: confidence * 0.9, photoIndex });
+        pageCounts.push({
+          value: pageCount,
+          score: confidence * 0.9,
+          photoIndex,
+        });
       }
     }
 
@@ -122,23 +135,29 @@ function suggestion<T>(
   const valid = candidates.filter((candidate) => !emptyValue(candidate.value));
   if (valid.length === 0) return null;
   const sorted = [...valid].sort(
-    (left, right) => right.score - left.score || left.photoIndex - right.photoIndex,
+    (left, right) =>
+      right.score - left.score || left.photoIndex - right.photoIndex,
   );
   const selected = sorted[0];
   if (selected === undefined) return null;
-  const matching = sorted.filter((candidate) => equals(candidate.value, selected.value));
+  const matching = sorted.filter((candidate) =>
+    equals(candidate.value, selected.value),
+  );
   const alternatives = sorted
     .filter((candidate) => !equals(candidate.value, selected.value))
     .filter(
       (candidate, index, all) =>
-        all.findIndex((other) => equals(other.value, candidate.value)) === index,
+        all.findIndex((other) => equals(other.value, candidate.value)) ===
+        index,
     )
     .map((candidate) => candidate.value);
 
   return {
     value: selected.value,
     confidence: confidenceBand(selected.score, alternatives.length > 0),
-    photoIndexes: [...new Set(matching.map((candidate) => candidate.photoIndex))],
+    photoIndexes: [
+      ...new Set(matching.map((candidate) => candidate.photoIndex)),
+    ],
     alternatives,
   };
 }
@@ -160,7 +179,8 @@ function splitContributors(value: string): readonly string[] {
 }
 
 function validIsbns(line: string): readonly string[] {
-  const values = line.match(/(?:97[89][\d\s-]{9,20}|\d[\d\s-]{8,15}[\dXx])/gu) ?? [];
+  const values =
+    line.match(/(?:97[89][\d\s-]{9,20}|\d[\d\s-]{8,15}[\dXx])/gu) ?? [];
   const canonical = values
     .map((value) => canonicalizeIsbn(value))
     .filter((value): value is string => value !== null);
@@ -170,9 +190,13 @@ function validIsbns(line: string): readonly string[] {
 function extractYear(line: string): { value: number; weight: number } | null {
   const matches = [...line.matchAll(/\b(1[5-9]\d{2}|20\d{2})\b/gu)];
   const currentYear = new Date().getUTCFullYear() + 1;
-  const match = matches.find((candidate) => Number(candidate[1]) <= currentYear);
+  const match = matches.find(
+    (candidate) => Number(candidate[1]) <= currentYear,
+  );
   if (match?.[1] === undefined) return null;
-  const labelled = /(?:basım|baskı|yayın|copyright|edition|published|©)/iu.test(line);
+  const labelled = /(?:basım|baskı|yayın|copyright|edition|published|©)/iu.test(
+    line,
+  );
   return { value: Number(match[1]), weight: labelled ? 0.95 : 0.55 };
 }
 
@@ -221,5 +245,8 @@ function sameContributors(
   left: readonly string[],
   right: readonly string[],
 ): boolean {
-  return left.length === right.length && left.every((value, index) => sameText(value, right[index] ?? ""));
+  return (
+    left.length === right.length &&
+    left.every((value, index) => sameText(value, right[index] ?? ""))
+  );
 }

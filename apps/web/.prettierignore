@@ -4,5 +4,6 @@ dist/
 playwright-report/
 src/test/public/
 public/*.svg
+public/ocr/
 storybook-static/
 test-results/

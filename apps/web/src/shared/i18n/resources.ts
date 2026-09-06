@@ -515,7 +515,8 @@ export const resources = {
           errors: {
             "too-many": "Choose no more than four photos for one book.",
             unsupported: "Use a JPEG, PNG, or WebP image.",
-            "too-large": "Each photo must be non-empty and no larger than 12 MiB.",
+            "too-large":
+              "Each photo must be non-empty and no larger than 12 MiB.",
             failed:
               "The photos could not be read. Your photos were not uploaded; try clearer images or enter the book manually.",
             validation:
@@ -1298,7 +1299,8 @@ export const resources = {
           reviewTitle: "Fotoğraf önerilerini incele",
           reviewDescription:
             "OCR hata yapabilir. Taslağı incelemeye eklemeden önce gereken bütün alanları düzelt.",
-          uncertain: "Belirsiz veya çelişen şu alanları kontrol et: {{fields}}.",
+          uncertain:
+            "Belirsiz veya çelişen şu alanları kontrol et: {{fields}}.",
           rawText: "Algılanan metni göster",
           queue: "Fotoğraf taslağını incelemeye ekle",
           errors: {

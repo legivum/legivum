@@ -6,7 +6,9 @@ const require = createRequire(import.meta.url);
 const webRoot = path.resolve(import.meta.dirname, "../..");
 const outputRoot = path.join(webRoot, "public", "ocr");
 
-const tesseractRoot = path.dirname(require.resolve("tesseract.js/package.json"));
+const tesseractRoot = path.dirname(
+  require.resolve("tesseract.js/package.json"),
+);
 const coreRoot = path.dirname(
   require.resolve("tesseract.js-core/package.json", {
     paths: [path.dirname(tesseractRoot)],
@@ -33,7 +35,10 @@ for (const file of [
   "tesseract-core-simd-lstm.wasm.js",
   "tesseract-core-relaxedsimd-lstm.wasm.js",
 ]) {
-  await copyFile(path.join(coreRoot, file), path.join(outputRoot, "core", file));
+  await copyFile(
+    path.join(coreRoot, file),
+    path.join(outputRoot, "core", file),
+  );
 }
 
 for (const { language, root } of languageRoots) {
@@ -44,4 +49,3 @@ for (const { language, root } of languageRoots) {
 }
 
 process.stdout.write("Prepared same-origin OCR runtime assets.\n");
-
