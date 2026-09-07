@@ -255,6 +255,29 @@ export function DraftReviewCard({
           />
         </label>
         <label className="text-sm font-semibold">
+          {t("books.add.editionNumberLabel")}
+          <input
+            value={fields.editionNumber}
+            disabled={disabled || draft.status === "Added"}
+            inputMode="numeric"
+            onChange={(event) => {
+              update("editionNumber", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-semibold">
+          {t("books.add.editionStatementLabel")}
+          <input
+            value={fields.editionStatement}
+            disabled={disabled || draft.status === "Added"}
+            onChange={(event) => {
+              update("editionStatement", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-semibold">
           {t("books.add.titleLanguageLabel")}
           <input
             value={fields.titleLanguage}
@@ -353,6 +376,8 @@ function fieldsFrom(draft: IntakeDraftV1): IntakeReviewFields {
     editionLanguage: draft.book.editionLanguage ?? "",
     publisher: draft.book.publisher ?? "",
     publicationYear: draft.book.publicationYear?.toString() ?? "",
+    editionNumber: draft.book.editionNumber?.toString() ?? "",
+    editionStatement: draft.book.editionStatement ?? "",
     pageCount: draft.book.pageCount?.toString() ?? "",
     authors: draft.book.authors.join(", "),
     translators: (draft.book.translators ?? []).join(", "),

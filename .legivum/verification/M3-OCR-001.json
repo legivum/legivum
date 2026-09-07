@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M3-OCR-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-architecture",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

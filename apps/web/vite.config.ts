@@ -9,6 +9,27 @@ export default defineConfig({
   optimizeDeps: {
     include: ["dexie"],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Keep the Tesseract dependency tree and its lazy loader in a single,
+        // deterministically named chunk so the bundle budget check can account
+        // for the on-device OCR engine separately from the initial payload.
+        // The chunk is only reachable through a dynamic import, so it stays out
+        // of the startup bundle.
+        manualChunks(id: string) {
+          if (
+            id.includes("/node_modules/tesseract.js/") ||
+            id.includes("/node_modules/tesseract.js-core/") ||
+            id.includes("/modules/intake/ocr/tesseractRuntime")
+          ) {
+            return "ocr-engine";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -38,9 +59,24 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         globPatterns: ["**/*.{css,html,js,svg,woff2}"],
+        globIgnores: ["ocr/**"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [...PWA_NAVIGATION_FALLBACK_DENYLIST],
-        runtimeCaching: [],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              url.pathname.startsWith("/ocr/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "legivum-ocr-runtime-v1",
+              expiration: {
+                maxEntries: 6,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+        ],
         skipWaiting: true,
       },
     }),

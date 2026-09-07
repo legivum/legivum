@@ -72,6 +72,8 @@ export interface IntakeManualBookV1 {
   readonly editionLanguage?: string | null;
   readonly publisher?: string | null;
   readonly publicationYear?: number | null;
+  readonly editionNumber?: number | null;
+  readonly editionStatement?: string | null;
   readonly pageCount?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
@@ -89,6 +91,8 @@ export interface IntakeSharedBookV1 {
   readonly editionLanguage?: string | null;
   readonly publisher?: string | null;
   readonly publicationYear?: number | null;
+  readonly editionNumber?: number | null;
+  readonly editionStatement?: string | null;
   readonly pageCount?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;

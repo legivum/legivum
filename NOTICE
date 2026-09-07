@@ -37,20 +37,33 @@ Resolved production frontend packages:
 - @zxing/browser 0.2.1 | MIT | https://github.com/zxing-js/browser
 - @zxing/library 0.23.0 | Apache-2.0 | https://github.com/zxing-js/library
 - @zxing/text-encoding 0.9.0 | MIT | https://github.com/zxing-js/text-encoding
+- bmp-js 0.1.0 | MIT | https://github.com/shaozilee/bmp-js
 - cookie-es 3.1.1 | MIT | https://github.com/unjs/cookie-es
 - dexie 4.4.5 | Apache-2.0 | https://github.com/dexie/Dexie.js
 - html-parse-stringify 4.0.1 | MIT | https://github.com/HenningM/html-parse-stringify
 - i18next 26.3.6 | MIT | https://github.com/i18next/i18next
+- idb-keyval 6.3.0 | Apache-2.0 | https://github.com/jakearchibald/idb-keyval
+- is-url 1.2.4 | MIT | https://github.com/segmentio/is-url
+- node-fetch 2.7.0 | MIT | https://github.com/node-fetch/node-fetch
 - openapi-fetch 0.17.0 | MIT | https://github.com/openapi-ts/openapi-typescript
 - openapi-typescript-helpers 0.1.0 | MIT | https://github.com/openapi-ts/openapi-typescript
+- opencollective-postinstall 2.0.3 | MIT | https://github.com/opencollective/opencollective-postinstall
 - react 19.2.8 | MIT | https://github.com/facebook/react
 - react-dom 19.2.8 | MIT | https://github.com/facebook/react
 - react-i18next 17.0.11 | MIT | https://github.com/i18next/react-i18next
 - react-router 8.3.0 | MIT | https://github.com/remix-run/react-router
+- regenerator-runtime 0.13.11 | MIT | https://github.com/facebook/regenerator
 - scheduler 0.27.0 | MIT | https://github.com/facebook/react
+- tesseract.js 7.0.0 | Apache-2.0 | https://github.com/naptha/tesseract.js
+- tesseract.js-core 7.0.0 | Apache-2.0 | https://github.com/naptha/tesseract.js-core
+- tr46 0.0.3 | MIT | https://github.com/Sebmaster/tr46.js
 - ts-custom-error 3.3.1 | MIT | https://github.com/adriengibrat/ts-custom-error
 - typescript 6.0.3 | Apache-2.0 | https://github.com/microsoft/TypeScript
 - use-sync-external-store 1.6.0 | MIT | https://github.com/facebook/react
+- wasm-feature-detect 1.9.0 | Apache-2.0 | https://github.com/GoogleChromeLabs/wasm-feature-detect
+- webidl-conversions 3.0.1 | BSD-2-Clause | https://github.com/jsdom/webidl-conversions
+- whatwg-url 5.0.0 | MIT | https://github.com/jsdom/whatwg-url
+- zlibjs 0.3.1 | MIT | https://github.com/imaya/zlib.js
 
 Production CSS build output:
 

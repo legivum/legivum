@@ -29,6 +29,8 @@ export function ManualDraftForm({
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
   const [isbn, setIsbn] = useState(seed?.isbn ?? "");
+  const [editionNumber, setEditionNumber] = useState("");
+  const [editionStatement, setEditionStatement] = useState("");
   const [format, setFormat] = useState<"Print" | "EBook" | "Audiobook">(
     "Print",
   );
@@ -46,7 +48,14 @@ export function ManualDraftForm({
     const canonicalTitle = title.trim();
     const canonicalAuthors = parseAuthors(authors);
     const canonicalIsbn = isbn.trim();
-    if (!validManualFields(canonicalTitle, canonicalAuthors, canonicalIsbn)) {
+    const canonicalEditionStatement = editionStatement.trim();
+    const canonicalEditionNumber = parseEditionNumber(editionNumber);
+    if (
+      !validManualFields(canonicalTitle, canonicalAuthors, canonicalIsbn) ||
+      canonicalEditionNumber === undefined ||
+      Array.from(canonicalEditionStatement).length > 120 ||
+      /[\0\r\n]/u.test(canonicalEditionStatement)
+    ) {
       setValidationError(true);
       return;
     }
@@ -66,6 +75,8 @@ export function ManualDraftForm({
         title: canonicalTitle,
         authors: canonicalAuthors,
         isbn: canonicalIsbn || null,
+        editionNumber: canonicalEditionNumber,
+        editionStatement: canonicalEditionStatement || null,
         format,
         copyMedium: compatibleMedium(format, defaults.copyMedium),
         hideFromPublic: defaults.hideFromPublic,
@@ -75,6 +86,8 @@ export function ManualDraftForm({
       setTitle("");
       setAuthors("");
       setIsbn("");
+      setEditionNumber("");
+      setEditionStatement("");
       setFormat("Print");
     }
     setPending(false);
@@ -161,6 +174,42 @@ export function ManualDraftForm({
         <option value="EBook">{t("books.formats.ebook")}</option>
         <option value="Audiobook">{t("books.formats.audiobook")}</option>
       </select>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label
+          className="text-sm font-semibold"
+          htmlFor="intake-edition-number"
+        >
+          {t("books.add.editionNumberLabel")}
+          <input
+            id="intake-edition-number"
+            value={editionNumber}
+            onChange={(event) => {
+              setEditionNumber(event.target.value);
+              setValidationError(false);
+            }}
+            type="number"
+            min={1}
+            max={1_000_000}
+            className={inputClass}
+          />
+        </label>
+        <label
+          className="text-sm font-semibold"
+          htmlFor="intake-edition-statement"
+        >
+          {t("books.add.editionStatementLabel")}
+          <input
+            id="intake-edition-statement"
+            value={editionStatement}
+            onChange={(event) => {
+              setEditionStatement(event.target.value);
+              setValidationError(false);
+            }}
+            autoComplete="off"
+            className={inputClass}
+          />
+        </label>
+      </div>
       {validationError ? (
         <p role="alert" className="mt-3 text-sm font-semibold text-ink">
           {t("intake.manual.validation")}
@@ -175,4 +224,14 @@ export function ManualDraftForm({
       </button>
     </form>
   );
+}
+
+function parseEditionNumber(value: string): number | null | undefined {
+  const canonical = value.trim();
+  if (canonical.length === 0) return null;
+  if (!/^\d+$/u.test(canonical)) return undefined;
+  const parsed = Number(canonical);
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 1_000_000
+    ? parsed
+    : undefined;
 }
