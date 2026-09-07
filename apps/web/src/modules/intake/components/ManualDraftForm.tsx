@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
-import type { IntakeSessionDefaults } from "../candidateToDraft";
+import {
+  locationForMedium,
+  type IntakeSessionDefaults,
+} from "../candidateToDraft";
 import {
   compatibleMedium,
   parseAuthors,
@@ -80,6 +83,10 @@ export function ManualDraftForm({
         format,
         copyMedium: compatibleMedium(format, defaults.copyMedium),
         hideFromPublic: defaults.hideFromPublic,
+        locationId: locationForMedium(
+          compatibleMedium(format, defaults.copyMedium),
+          defaults.locationId,
+        ),
       },
     });
     if (saved) {

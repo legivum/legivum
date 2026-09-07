@@ -443,6 +443,20 @@ export const resources = {
           public: "Public",
           private: "Private",
         },
+        location: {
+          label: "Default location",
+          digital: "Digital copies are not shelved, so no location is applied.",
+          willClear:
+            "Switching this copy to digital will remove the assigned location.",
+          loading: "Loading locations…",
+          empty: "No locations yet. Create one to place these copies.",
+          truncated:
+            "Showing the first locations only. Some are not listed here.",
+          unauthorized: "Sign in again to load locations.",
+          unavailable: "Locations are unavailable right now.",
+          error: "Locations could not be loaded.",
+          createCancel: "Cancel",
+        },
         isbn: {
           title: "Look up an ISBN",
           description:
@@ -1244,6 +1258,21 @@ export const resources = {
           visibility: "Varsayılan görünürlük",
           public: "Herkese açık",
           private: "Gizli",
+        },
+        location: {
+          label: "Varsayılan konum",
+          digital:
+            "Dijital kopyalar rafta tutulmaz, bu yüzden konum uygulanmaz.",
+          willClear: "Bu kopyayı dijitale çevirmek atanmış konumu kaldırır.",
+          loading: "Konumlar yükleniyor…",
+          empty:
+            "Henüz konum yok. Bu kopyaları yerleştirmek için bir tane oluştur.",
+          truncated:
+            "Yalnızca ilk konumlar gösteriliyor. Bazıları burada listelenmiyor.",
+          unauthorized: "Konumları yüklemek için tekrar giriş yap.",
+          unavailable: "Konumlar şu anda kullanılamıyor.",
+          error: "Konumlar yüklenemedi.",
+          createCancel: "Vazgeç",
         },
         isbn: {
           title: "ISBN ile bul",

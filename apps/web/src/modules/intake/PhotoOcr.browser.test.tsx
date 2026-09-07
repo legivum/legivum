@@ -268,7 +268,11 @@ async function renderForm(
   return render(
     <I18nextProvider i18n={i18n}>
       <PhotoOcrDraftForm
-        defaults={{ copyMedium: "Physical", hideFromPublic: false }}
+        defaults={{
+          copyMedium: "Physical",
+          hideFromPublic: false,
+          locationId: null,
+        }}
         disabled={false}
         libraryId={libraryId}
         onSave={onSave}

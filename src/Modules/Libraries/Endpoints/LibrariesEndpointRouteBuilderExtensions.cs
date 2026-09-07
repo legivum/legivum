@@ -672,6 +672,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             request.SharedEditionId,
             request.CopyMedium,
             request.HideFromPublic,
+            request.LocationId,
             cancellationToken);
         return result.Status switch
         {
@@ -696,6 +697,12 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 StatusCodes.Status404NotFound,
                 "The shared edition was not found.",
                 "legivum.catalog.shared_edition_not_found"),
+            ReuseSharedLibraryBookStatus.LocationNotFound => LocationProblem(
+                StatusCodes.Status404NotFound,
+                "location_not_found"),
+            ReuseSharedLibraryBookStatus.LocationMediumConflict => LocationProblem(
+                StatusCodes.Status400BadRequest,
+                "location_medium_conflict"),
             _ => throw new InvalidOperationException("The shared book result is invalid."),
         };
     }
@@ -922,6 +929,12 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 StatusCodes.Status403Forbidden,
                 "The library role cannot add books.",
                 "legivum.libraries.book_add_forbidden"),
+            AddLibraryBookStatus.LocationNotFound => LocationProblem(
+                StatusCodes.Status404NotFound,
+                "location_not_found"),
+            AddLibraryBookStatus.LocationMediumConflict => LocationProblem(
+                StatusCodes.Status400BadRequest,
+                "location_medium_conflict"),
             _ => throw new InvalidOperationException(
                 "The book creation result is invalid."),
         };

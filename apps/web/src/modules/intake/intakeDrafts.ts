@@ -1,5 +1,6 @@
 import type { IntakeDraftV1, IntakeManualBookV1 } from "../../offline";
 import type { AddBookRequest } from "../libraries";
+import { locationForMedium } from "./candidateToDraft";
 
 export interface IntakeReviewFields {
   readonly title: string;
@@ -17,6 +18,7 @@ export interface IntakeReviewFields {
   readonly format: "Print" | "EBook" | "Audiobook";
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
+  readonly locationId: string | null;
 }
 
 export function createReviewedDraft(
@@ -71,6 +73,7 @@ export function createReviewedDraft(
             ...draft.book,
             copyMedium: fields.copyMedium,
             hideFromPublic: fields.hideFromPublic,
+            locationId: locationForMedium(fields.copyMedium, fields.locationId),
           },
         }
       : {
@@ -93,6 +96,10 @@ export function createReviewedDraft(
             pageCount,
             copyMedium: compatibleMedium(fields.format, fields.copyMedium),
             hideFromPublic: fields.hideFromPublic,
+            locationId: locationForMedium(
+              compatibleMedium(fields.format, fields.copyMedium),
+              fields.locationId,
+            ),
           },
         };
   return submissionFingerprint(next) === submissionFingerprint(draft)
@@ -143,6 +150,7 @@ export function toAddRequest(book: IntakeManualBookV1): AddBookRequest {
     format: book.format,
     copyMedium: book.copyMedium,
     hideFromPublic: book.hideFromPublic,
+    locationId: book.locationId,
   };
 }
 
@@ -219,7 +227,9 @@ export function isDraftReviewEdited(
   return (
     isDraftMetadataEdited(draft, fields) ||
     fields.copyMedium !== draft.book.copyMedium ||
-    fields.hideFromPublic !== draft.book.hideFromPublic
+    fields.hideFromPublic !== draft.book.hideFromPublic ||
+    locationForMedium(fields.copyMedium, fields.locationId) !==
+      draft.book.locationId
   );
 }
 
@@ -231,6 +241,7 @@ function submissionFingerprint(draft: IntakeDraftV1): string {
         draft.book.sharedEditionId,
         draft.book.copyMedium,
         draft.book.hideFromPublic,
+        draft.book.locationId,
       ]);
 }
 

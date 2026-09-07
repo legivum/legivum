@@ -173,6 +173,7 @@ describe("book intake", () => {
       sharedEditionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa",
       copyMedium: "Physical",
       hideFromPublic: false,
+      locationId: null,
     });
   });
 
@@ -760,6 +761,7 @@ function intakeDraft(scope: string, title: string): IntakeDraftV1 {
       format: "Print",
       copyMedium: "Physical",
       hideFromPublic: false,
+      locationId: null,
     },
   };
 }

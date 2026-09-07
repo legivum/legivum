@@ -1,5 +1,8 @@
 import type { IntakeDraftV1 } from "../../../offline";
-import type { IntakeSessionDefaults } from "../candidateToDraft";
+import {
+  locationForMedium,
+  type IntakeSessionDefaults,
+} from "../candidateToDraft";
 import { canonicalizeIsbn } from "../isbnLookupApi";
 import { parseAuthors } from "../intakeDrafts";
 import type { OcrBookSuggestions } from "./bookMetadataExtraction";
@@ -85,6 +88,7 @@ export function createOcrDraft(
       pageCount: pageCount ?? null,
       copyMedium: defaults.copyMedium,
       hideFromPublic: defaults.hideFromPublic,
+      locationId: locationForMedium(defaults.copyMedium, defaults.locationId),
     },
   };
 }

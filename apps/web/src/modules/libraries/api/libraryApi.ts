@@ -520,8 +520,12 @@ export async function getLibraryCopy(
 }
 
 export type LocationListOutcome =
-  | { readonly kind: "ok"; readonly items: readonly LibraryLocation[] }
-  | { readonly kind: "unauthorized" | "not-found" | "error" };
+  | {
+      readonly kind: "ok";
+      readonly items: readonly LibraryLocation[];
+      readonly isTruncated: boolean;
+    }
+  | { readonly kind: "unauthorized" | "not-found" | "unavailable" | "error" };
 
 export async function listLibraryLocations(
   client: LegivumApiClient,
@@ -532,12 +536,14 @@ export async function listLibraryLocations(
       "/api/v1/libraries/{libraryId}/locations",
       { params: { path: { libraryId } } },
     );
-    if (data !== undefined) return { kind: "ok", items: data.items };
+    if (data !== undefined) {
+      return { kind: "ok", items: data.items, isTruncated: data.isTruncated };
+    }
     if (response.status === 401) return { kind: "unauthorized" };
     if (response.status === 404) return { kind: "not-found" };
     return { kind: "error" };
-  } catch {
-    return { kind: "error" };
+  } catch (error) {
+    return { kind: error instanceof TypeError ? "unavailable" : "error" };
   }
 }
 

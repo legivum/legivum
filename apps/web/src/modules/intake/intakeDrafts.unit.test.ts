@@ -42,6 +42,54 @@ describe("intake draft submission identity", () => {
   });
 });
 
+describe("intake draft default location", () => {
+  const location = "01989d56-e1db-4d8f-8f38-4f4b5ec04dfb";
+
+  it("saves a changed location and rotates the idempotency key", () => {
+    const draft = manualDraft();
+    const reviewed = review(draft, { locationId: location });
+    expect(reviewed?.book.locationId).toBe(location);
+    expect(reviewed?.idempotencyKey).not.toBe(draft.idempotencyKey);
+  });
+
+  it("keeps a shared draft shared when only the location changes", () => {
+    const draft = sharedDraft();
+    const reviewed = review(draft, { locationId: location });
+    expect(reviewed?.source).toBe("SharedCatalog");
+    expect(reviewed?.book.locationId).toBe(location);
+    expect(reviewed?.idempotencyKey).not.toBe(draft.idempotencyKey);
+  });
+
+  it("drops the location when the reviewed medium becomes digital", () => {
+    const draft: IntakeDraftV1 = {
+      id: "01989d56-e1db-4d8f-8f38-4f4b5ec04de7",
+      version: 1,
+      libraryId: "01989d56-e1db-4d8f-8f38-4f4b5ec04de8",
+      idempotencyKey: "01989d56-e1db-4d8f-8f38-4f4b5ec04de9",
+      source: "SharedCatalog",
+      status: "Ready",
+      failureKind: null,
+      createdAt: 1,
+      updatedAt: 1,
+      book: {
+        sharedEditionId: "01989d56-e1db-4d8f-8f38-4f4b5ec04dea",
+        title: "Poetics",
+        authors: ["Aristotle"],
+        isbn: "9780000000001",
+        format: "Audiobook",
+        copyMedium: "Physical",
+        hideFromPublic: false,
+        locationId: location,
+      },
+    };
+    const reviewed = review(draft, {
+      copyMedium: "Digital",
+      locationId: location,
+    });
+    expect(reviewed?.book.locationId).toBeNull();
+  });
+});
+
 function review(
   draft: IntakeDraftV1,
   change: Partial<Parameters<typeof createReviewedDraft>[1]>,
@@ -62,6 +110,7 @@ function review(
     format: canonicalFormat(draft.book.format),
     copyMedium: "Physical",
     hideFromPublic: false,
+    locationId: draft.book.locationId,
     ...change,
   });
 }
@@ -84,6 +133,7 @@ function manualDraft(): IntakeDraftV1 {
       format: "Print",
       copyMedium: "Physical",
       hideFromPublic: false,
+      locationId: null,
     },
   };
 }

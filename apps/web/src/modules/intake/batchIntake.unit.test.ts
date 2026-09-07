@@ -92,6 +92,7 @@ function draft(index: number, isbn: string | null = null): IntakeDraftV1 {
       format: "Print",
       copyMedium: "Physical",
       hideFromPublic: false,
+      locationId: null,
     },
   };
 }

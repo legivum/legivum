@@ -77,6 +77,7 @@ export interface IntakeManualBookV1 {
   readonly pageCount?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
+  readonly locationId: string | null;
 }
 
 export interface IntakeSharedBookV1 {
@@ -96,6 +97,7 @@ export interface IntakeSharedBookV1 {
   readonly pageCount?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
+  readonly locationId: string | null;
 }
 
 export type IntakeDraftV1 = Readonly<{
