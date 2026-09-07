@@ -41,7 +41,7 @@ describe("photo OCR intake", () => {
           confidence: 95,
         },
         {
-          text: "Çeviren: C. Cengiz Çevik\n144 sayfa\nISBN 9786253841423",
+          text: "Çeviren: C. Cengiz Çevik\n1. Basım 2025\n144 sayfa\nISBN 9786253841423",
           confidence: 91,
         },
       ]);
@@ -67,7 +67,17 @@ describe("photo OCR intake", () => {
     ).toBeVisible();
     expect(screen.getByDisplayValue("C. Cengiz Çevik")).toBeVisible();
     expect(screen.getByDisplayValue("9786253841423")).toBeVisible();
+    // The photographed "1. Basım 2025" auto-fills the edition fields
+    // conservatively while keeping 2025 as the publication year, never as the
+    // edition number.
+    expect(
+      screen.getByLabelText("Edition number (optional)"),
+    ).toHaveDisplayValue("1");
+    expect(
+      screen.getByLabelText("Edition statement (optional)"),
+    ).toHaveDisplayValue("1. Basım");
     await userEvent.fill(screen.getByLabelText("Title"), "Tanrısal Öngörü");
+    // The user reviews and overrides the auto-filled edition suggestions.
     await userEvent.fill(
       screen.getByLabelText("Edition number (optional)"),
       "3",

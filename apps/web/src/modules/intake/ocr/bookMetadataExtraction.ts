@@ -21,6 +21,8 @@ export type OcrBookSuggestions = Readonly<{
   isbn: OcrFieldSuggestion<string> | null;
   publisher: OcrFieldSuggestion<string> | null;
   publicationYear: OcrFieldSuggestion<number> | null;
+  editionNumber: OcrFieldSuggestion<number> | null;
+  editionStatement: OcrFieldSuggestion<string> | null;
   pageCount: OcrFieldSuggestion<number> | null;
 }>;
 
@@ -46,6 +48,8 @@ export function extractBookMetadata(
   const isbns: Candidate<string>[] = [];
   const publishers: Candidate<string>[] = [];
   const years: Candidate<number>[] = [];
+  const editionNumbers: Candidate<number>[] = [];
+  const editionStatements: Candidate<string>[] = [];
   const pageCounts: Candidate<number>[] = [];
 
   pages.forEach((page, photoIndex) => {
@@ -107,6 +111,20 @@ export function extractBookMetadata(
           photoIndex,
         });
       }
+
+      const edition = extractEdition(line);
+      if (edition !== null) {
+        editionNumbers.push({
+          value: edition.number,
+          score: confidence * 0.9,
+          photoIndex,
+        });
+        editionStatements.push({
+          value: edition.statement,
+          score: confidence * 0.85,
+          photoIndex,
+        });
+      }
     }
 
     if (!foundLabelledTitle && photoIndex === 0) {
@@ -124,6 +142,8 @@ export function extractBookMetadata(
     isbn: suggestion(isbns, sameText),
     publisher: suggestion(publishers, sameText),
     publicationYear: suggestion(years, (left, right) => left === right),
+    editionNumber: suggestion(editionNumbers, (left, right) => left === right),
+    editionStatement: suggestion(editionStatements, sameText),
     pageCount: suggestion(pageCounts, (left, right) => left === right),
   };
 }
@@ -205,6 +225,109 @@ function extractPageCount(line: string): number | null {
   if (match?.[1] === undefined) return null;
   const value = Number(match[1]);
   return value > 0 ? value : null;
+}
+
+const TURKISH_ORDINAL_WORDS: Readonly<Record<string, number>> = {
+  birinci: 1,
+  ikinci: 2,
+  üçüncü: 3,
+  dördüncü: 4,
+  beşinci: 5,
+  altıncı: 6,
+  yedinci: 7,
+  sekizinci: 8,
+  dokuzuncu: 9,
+  onuncu: 10,
+};
+
+const ENGLISH_ORDINAL_WORDS: Readonly<Record<string, number>> = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+};
+
+// Conservative extraction only: an edition number is proposed solely when an
+// ordinal is directly bound to an explicit edition marker, and never above this
+// plausible ceiling. A publication year is handled separately by extractYear.
+const EDITION_NUMBER_MAX = 1000;
+const EDITION_STATEMENT_MAX = 120;
+
+// Ordinal bound to an explicit Turkish edition marker (baskı/basım):
+//   "1. Basım", "3. Baskı", "2'nci Baskı", "Birinci baskı", "İkinci basım",
+// optionally prefixed by a bounded revision descriptor. Matched on a
+// tr-locale lowercased copy so the original casing survives in the statement.
+const turkishEdition = new RegExp(
+  "(?:(?:gözden geçirilmiş(?: ve genişletilmiş)?|genişletilmiş|güncellenmiş|" +
+    "düzeltilmiş|yenilenmiş|revize(?: edilmiş)?) )?" +
+    "(?:(\\d{1,4}) ?(?:\\.|['’]?(?:nci|ncı|ncu|ncü|inci|ıncı|uncu|üncü))|" +
+    "(birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|" +
+    "dokuzuncu|onuncu))" +
+    " (baskı|basım)",
+  "u",
+);
+
+// Ordinal bound to the English "edition" marker, with an optional bounded
+// revision descriptor before or after the ordinal:
+//   "First edition", "2nd edition", "Third revised edition",
+//   "Revised third edition".
+const englishEdition = new RegExp(
+  "(?:(?:revised|expanded|updated|enlarged|new) )?" +
+    "(?:(\\d{1,4})(?:st|nd|rd|th)|" +
+    "(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))" +
+    "(?: (?:revised|expanded|updated|enlarged|new))? edition",
+  "u",
+);
+
+function extractEdition(
+  line: string,
+): { number: number; statement: string } | null {
+  const lower = line.toLocaleLowerCase("tr");
+  return (
+    buildEdition(line, turkishEdition.exec(lower), TURKISH_ORDINAL_WORDS) ??
+    buildEdition(line, englishEdition.exec(lower), ENGLISH_ORDINAL_WORDS)
+  );
+}
+
+function buildEdition(
+  line: string,
+  match: RegExpExecArray | null,
+  words: Readonly<Record<string, number>>,
+): { number: number; statement: string } | null {
+  if (match === null) return null;
+  const numeric = match[1];
+  const word = match[2];
+  const number =
+    numeric !== undefined
+      ? Number(numeric)
+      : word !== undefined
+        ? words[word]
+        : undefined;
+  if (
+    number === undefined ||
+    !Number.isInteger(number) ||
+    number < 1 ||
+    number > EDITION_NUMBER_MAX
+  ) {
+    return null;
+  }
+  const statement = line
+    .slice(match.index, match.index + match[0].length)
+    .trim();
+  if (
+    statement.length === 0 ||
+    Array.from(statement).length > EDITION_STATEMENT_MAX ||
+    /[\r\n\0]/u.test(statement)
+  ) {
+    return null;
+  }
+  return { number, statement };
 }
 
 function isLikelyTitleLine(line: string): boolean {

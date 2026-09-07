@@ -73,9 +73,15 @@ describe("OCR intake draft", () => {
         editionStatement: "First\nprinting",
       }),
     ).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, {
+        ...base,
+        editionStatement: "x".repeat(121),
+      }),
+    ).toBeNull();
   });
 
-  it("turns field suggestions into editable strings", () => {
+  it("turns field suggestions into editable strings including edition fields", () => {
     expect(
       fieldsFromOcrSuggestions({
         title: {
@@ -95,12 +101,40 @@ describe("OCR intake draft", () => {
           alternatives: [],
         },
         pageCount: null,
+        editionNumber: {
+          value: 3,
+          confidence: "medium",
+          photoIndexes: [0],
+          alternatives: [2],
+        },
+        editionStatement: {
+          value: "Gözden geçirilmiş 3. baskı",
+          confidence: "medium",
+          photoIndexes: [0],
+          alternatives: [],
+        },
       }),
     ).toMatchObject({
       title: "Book",
       publicationYear: "2025",
-      editionNumber: "",
-      editionStatement: "",
+      editionNumber: "3",
+      editionStatement: "Gözden geçirilmiş 3. baskı",
     });
+  });
+
+  it("leaves edition fields empty when no suggestion is present", () => {
+    expect(
+      fieldsFromOcrSuggestions({
+        title: null,
+        authors: null,
+        translators: null,
+        isbn: null,
+        publisher: null,
+        publicationYear: null,
+        pageCount: null,
+        editionNumber: null,
+        editionStatement: null,
+      }),
+    ).toMatchObject({ editionNumber: "", editionStatement: "" });
   });
 });
