@@ -11,6 +11,8 @@ export type OcrDraftFields = Readonly<{
   isbn: string;
   publisher: string;
   publicationYear: string;
+  editionNumber: string;
+  editionStatement: string;
   pageCount: string;
 }>;
 
@@ -24,6 +26,8 @@ export function fieldsFromOcrSuggestions(
     isbn: suggestions.isbn?.value ?? "",
     publisher: suggestions.publisher?.value ?? "",
     publicationYear: numberText(suggestions.publicationYear?.value),
+    editionNumber: "",
+    editionStatement: "",
     pageCount: numberText(suggestions.pageCount?.value),
   };
 }
@@ -40,6 +44,8 @@ export function createOcrDraft(
   const isbn = rawIsbn.length === 0 ? null : canonicalizeIsbn(rawIsbn);
   const publisher = optionalSingleLine(fields.publisher, 300);
   const publicationYear = optionalInteger(fields.publicationYear, 9_999);
+  const editionNumber = optionalInteger(fields.editionNumber, 1_000_000);
+  const editionStatement = optionalSingleLine(fields.editionStatement, 120);
   const pageCount = optionalInteger(fields.pageCount, 10_000_000);
   if (
     title === null ||
@@ -48,6 +54,8 @@ export function createOcrDraft(
     (rawIsbn.length > 0 && isbn === null) ||
     publisher === undefined ||
     publicationYear === undefined ||
+    editionNumber === undefined ||
+    editionStatement === undefined ||
     pageCount === undefined
   ) {
     return null;
@@ -72,6 +80,8 @@ export function createOcrDraft(
       format: "Print",
       publisher: publisher ?? null,
       publicationYear: publicationYear ?? null,
+      editionNumber: editionNumber ?? null,
+      editionStatement: editionStatement ?? null,
       pageCount: pageCount ?? null,
       copyMedium: defaults.copyMedium,
       hideFromPublic: defaults.hideFromPublic,

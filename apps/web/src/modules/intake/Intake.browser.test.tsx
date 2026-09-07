@@ -53,11 +53,13 @@ describe("book intake", () => {
   it("restores a manual draft after reload and keeps it after an API error", async () => {
     let attempts = 0;
     const idempotencyKeys: string[] = [];
+    let addBody: Record<string, unknown> | undefined;
     apiWorker.use(
       authenticatedMe(),
-      http.post("/api/v1/libraries/:libraryId/books", ({ request }) => {
+      http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
         attempts += 1;
         idempotencyKeys.push(request.headers.get("idempotency-key") ?? "");
+        addBody = (await request.json()) as Record<string, unknown>;
         return attempts === 1
           ? HttpResponse.json({}, { status: 503 })
           : HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 });
@@ -70,6 +72,14 @@ describe("book intake", () => {
       await screen.findByLabelText("Authors (optional)"),
       "Aristotle",
     );
+    await userEvent.type(
+      screen.getByLabelText("Edition number (optional)"),
+      "2",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Edition statement (optional)"),
+      "Revised second edition",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "Add to review" }),
     );
@@ -80,6 +90,12 @@ describe("book intake", () => {
     cleanup();
     await renderApplication();
     const restored = await screen.findByRole("article", { name: "Poetics" });
+    expect(
+      within(restored).getByLabelText("Edition number (optional)"),
+    ).toHaveValue("2");
+    expect(
+      within(restored).getByLabelText("Edition statement (optional)"),
+    ).toHaveValue("Revised second edition");
     await userEvent.click(
       within(restored).getByRole("button", { name: "Add book" }),
     );
@@ -95,6 +111,10 @@ describe("book intake", () => {
     ).not.toBeInTheDocument();
     expect(idempotencyKeys).toHaveLength(2);
     expect(idempotencyKeys[0]).toBe(idempotencyKeys[1]);
+    expect(addBody).toMatchObject({
+      editionNumber: 2,
+      editionStatement: "Revised second edition",
+    });
   });
 
   it("queues a shared catalog result for review before reusing it", async () => {
@@ -220,6 +240,14 @@ describe("book intake", () => {
     if (draft === null) throw new Error("ISBN draft was not rendered.");
     await userEvent.clear(title);
     await userEvent.type(title, "Republic — reviewed");
+    await userEvent.type(
+      within(draft).getByLabelText("Edition number (optional)"),
+      "3",
+    );
+    await userEvent.type(
+      within(draft).getByLabelText("Edition statement (optional)"),
+      "Third printing",
+    );
     await userEvent.click(
       within(draft).getByRole("button", { name: "Add book" }),
     );
@@ -229,6 +257,8 @@ describe("book intake", () => {
       subtitle: "A dialogue",
       publisher: "Penguin",
       publicationYear: 2003,
+      editionNumber: 3,
+      editionStatement: "Third printing",
       pageCount: 416,
       isbn: "9780140449143",
     });

@@ -68,6 +68,14 @@ describe("photo OCR intake", () => {
     expect(screen.getByDisplayValue("C. Cengiz Çevik")).toBeVisible();
     expect(screen.getByDisplayValue("9786253841423")).toBeVisible();
     await userEvent.fill(screen.getByLabelText("Title"), "Tanrısal Öngörü");
+    await userEvent.fill(
+      screen.getByLabelText("Edition number (optional)"),
+      "3",
+    );
+    await userEvent.fill(
+      screen.getByLabelText("Edition statement (optional)"),
+      "Revised third edition",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "Add photo draft to review" }),
     );
@@ -82,6 +90,8 @@ describe("photo OCR intake", () => {
         authors: ["Seneca"],
         translators: ["C. Cengiz Çevik"],
         isbn: "9786253841423",
+        editionNumber: 3,
+        editionStatement: "Revised third edition",
         pageCount: 144,
       },
     });

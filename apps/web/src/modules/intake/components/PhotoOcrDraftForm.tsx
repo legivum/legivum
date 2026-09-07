@@ -428,6 +428,23 @@ function OcrResultForm({
           }}
           inputMode="numeric"
         />
+        <OcrInput
+          id="ocr-edition-number"
+          label={t("books.add.editionNumberLabel")}
+          value={fields.editionNumber}
+          onChange={(value) => {
+            onChange("editionNumber", value);
+          }}
+          inputMode="numeric"
+        />
+        <OcrInput
+          id="ocr-edition-statement"
+          label={t("books.add.editionStatementLabel")}
+          value={fields.editionStatement}
+          onChange={(value) => {
+            onChange("editionStatement", value);
+          }}
+        />
       </div>
       <details className="mt-4 rounded-xl border border-line bg-canvas p-3">
         <summary className="cursor-pointer text-sm font-semibold text-ink">

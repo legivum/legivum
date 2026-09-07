@@ -17,6 +17,8 @@ describe("OCR intake draft", () => {
         isbn: "978-625-384-142-3",
         publisher: "Türkiye İş Bankası Kültür Yayınları",
         publicationYear: "2025",
+        editionNumber: "3",
+        editionStatement: "Gözden geçirilmiş üçüncü baskı",
         pageCount: "144",
       },
     );
@@ -28,6 +30,8 @@ describe("OCR intake draft", () => {
         translators: ["C. Cengiz Çevik"],
         isbn: "9786253841423",
         publicationYear: 2025,
+        editionNumber: 3,
+        editionStatement: "Gözden geçirilmiş üçüncü baskı",
         pageCount: 144,
         hideFromPublic: true,
       },
@@ -42,6 +46,8 @@ describe("OCR intake draft", () => {
       isbn: "",
       publisher: "",
       publicationYear: "",
+      editionNumber: "",
+      editionStatement: "",
       pageCount: "",
     };
     const defaults = { copyMedium: "Physical" as const, hideFromPublic: false };
@@ -57,6 +63,15 @@ describe("OCR intake draft", () => {
     ).toBeNull();
     expect(
       createOcrDraft(libraryId, defaults, { ...base, pageCount: "1.5" }),
+    ).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, { ...base, editionNumber: "0" }),
+    ).toBeNull();
+    expect(
+      createOcrDraft(libraryId, defaults, {
+        ...base,
+        editionStatement: "First\nprinting",
+      }),
     ).toBeNull();
   });
 
@@ -81,6 +96,11 @@ describe("OCR intake draft", () => {
         },
         pageCount: null,
       }),
-    ).toMatchObject({ title: "Book", publicationYear: "2025" });
+    ).toMatchObject({
+      title: "Book",
+      publicationYear: "2025",
+      editionNumber: "",
+      editionStatement: "",
+    });
   });
 });

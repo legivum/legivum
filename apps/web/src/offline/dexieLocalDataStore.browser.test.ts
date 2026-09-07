@@ -427,6 +427,8 @@ function intakeDraft(libraryId: string): IntakeDraftV1 {
       authors: ["Aristotle"],
       translators: [],
       isbn: "9780140446364",
+      editionNumber: 2,
+      editionStatement: "Second edition",
       format: "Print",
       copyMedium: "Physical",
       hideFromPublic: false,

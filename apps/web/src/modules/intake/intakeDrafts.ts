@@ -8,6 +8,8 @@ export interface IntakeReviewFields {
   readonly editionLanguage: string;
   readonly publisher: string;
   readonly publicationYear: string;
+  readonly editionNumber: string;
+  readonly editionStatement: string;
   readonly pageCount: string;
   readonly authors: string;
   readonly translators: string;
@@ -30,6 +32,8 @@ export function createReviewedDraft(
   const editionLanguage = optionalText(fields.editionLanguage, 35);
   const publisher = optionalText(fields.publisher, 300);
   const publicationYear = optionalInteger(fields.publicationYear, 9_999);
+  const editionNumber = optionalInteger(fields.editionNumber, 1_000_000);
+  const editionStatement = optionalText(fields.editionStatement, 120);
   const pageCount = optionalInteger(fields.pageCount, 10_000_000);
   if (
     !validTitle(title) ||
@@ -41,6 +45,8 @@ export function createReviewedDraft(
     editionLanguage === undefined ||
     publisher === undefined ||
     publicationYear === undefined ||
+    editionNumber === undefined ||
+    editionStatement === undefined ||
     pageCount === undefined
   ) {
     return null;
@@ -82,6 +88,8 @@ export function createReviewedDraft(
             editionLanguage,
             publisher,
             publicationYear,
+            editionNumber,
+            editionStatement,
             pageCount,
             copyMedium: compatibleMedium(fields.format, fields.copyMedium),
             hideFromPublic: fields.hideFromPublic,
@@ -104,6 +112,9 @@ export function isDraftMetadataEdited(
     fields.publisher.trim() !== (draft.book.publisher ?? "") ||
     fields.publicationYear.trim() !==
       (draft.book.publicationYear?.toString() ?? "") ||
+    fields.editionNumber.trim() !==
+      (draft.book.editionNumber?.toString() ?? "") ||
+    fields.editionStatement.trim() !== (draft.book.editionStatement ?? "") ||
     fields.pageCount.trim() !== (draft.book.pageCount?.toString() ?? "") ||
     fields.authors.trim() !== draft.book.authors.join(", ") ||
     fields.translators.trim() !== (draft.book.translators ?? []).join(", ") ||
@@ -120,6 +131,8 @@ export function toAddRequest(book: IntakeManualBookV1): AddBookRequest {
     editionLanguage: book.editionLanguage ?? null,
     publisher: book.publisher ?? null,
     publicationYear: book.publicationYear ?? null,
+    editionNumber: book.editionNumber ?? null,
+    editionStatement: book.editionStatement ?? null,
     pageCount: book.pageCount ?? null,
     authors: book.authors.length === 0 ? null : [...book.authors],
     translators:

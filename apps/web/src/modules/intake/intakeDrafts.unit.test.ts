@@ -16,6 +16,8 @@ describe("intake draft submission identity", () => {
       { title: "Poetics II" },
       { authors: "Aristotle, Editor" },
       { isbn: "9780000000002" },
+      { editionNumber: "2" },
+      { editionStatement: "Revised second edition" },
       { format: "EBook" as const, copyMedium: "Digital" as const },
       { hideFromPublic: true },
     ]) {
@@ -51,6 +53,8 @@ function review(
     editionLanguage: draft.book.editionLanguage ?? "",
     publisher: draft.book.publisher ?? "",
     publicationYear: draft.book.publicationYear?.toString() ?? "",
+    editionNumber: draft.book.editionNumber?.toString() ?? "",
+    editionStatement: draft.book.editionStatement ?? "",
     pageCount: draft.book.pageCount?.toString() ?? "",
     authors: draft.book.authors.join(", "),
     translators: (draft.book.translators ?? []).join(", "),

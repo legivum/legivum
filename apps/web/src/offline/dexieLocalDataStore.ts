@@ -749,6 +749,16 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
     9_999,
   );
   validateOptionalPositiveInteger(
+    book.editionNumber,
+    "intake edition number",
+    1_000_000,
+  );
+  validateOptionalBoundedText(
+    book.editionStatement,
+    "intake edition statement",
+    120,
+  );
+  validateOptionalPositiveInteger(
     book.pageCount,
     "intake page count",
     10_000_000,
