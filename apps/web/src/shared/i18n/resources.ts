@@ -461,6 +461,7 @@ export const resources = {
           network:
             "The lookup could not connect. Check your connection or use manual entry.",
           continueManually: "Continue with this ISBN",
+          continueWithPhotos: "Continue with photos",
           localCatalog: "Your shared catalog",
           openLibrary: "Open Library suggestion",
           catalogSuggestion: "{{provider}} catalog suggestion",
@@ -496,12 +497,23 @@ export const resources = {
             "Photograph the cover, copyright page, or back cover. Legivum will suggest fields for you to review.",
           privacy:
             "Private by design: photos are processed on this device, are not uploaded, and are discarded when you leave or finish.",
+          seededIsbn:
+            "Starting from ISBN {{isbn}}. Add cover and copyright-page photos so Legivum can suggest the rest.",
           takePhoto: "Take photo",
           choosePhotos: "Choose photos",
           photoLimit: "{{count}} of {{maximum}} photos selected",
           selectedPhotos: "Selected book photos",
           photoAlt: "Selected book photo {{number}}",
           removePhoto: "Remove photo",
+          roleFor: "Role for photo {{number}}",
+          roleHint: "The role tells Legivum which fields this photo can fill.",
+          roles: {
+            "front-cover": "Front cover",
+            "title-page": "Title page",
+            imprint: "Imprint / copyright",
+            "back-cover": "Back cover",
+            other: "Other",
+          },
           extract: "Read photos",
           processing: "Reading photos…",
           cancel: "Cancel",
@@ -1251,6 +1263,7 @@ export const resources = {
           network:
             "Arama bağlantı kuramadı. Bağlantını kontrol et veya elle giriş yap.",
           continueManually: "Bu ISBN ile elle devam et",
+          continueWithPhotos: "Fotoğraflarla devam et",
           localCatalog: "Ortak kataloğun",
           openLibrary: "Open Library önerisi",
           catalogSuggestion: "{{provider}} katalog önerisi",
@@ -1286,12 +1299,24 @@ export const resources = {
             "Kapağı, künye sayfasını veya arka kapağı fotoğrafla. Legivum incelemen için alan önerileri çıkarır.",
           privacy:
             "Gizlilik varsayılandır: fotoğraflar bu cihazda işlenir, yüklenmez ve ayrıldığında ya da bitirdiğinde atılır.",
+          seededIsbn:
+            "ISBN {{isbn}} ile başlıyorsun. Kapak ve künye sayfası fotoğrafları ekle ki Legivum gerisini önersin.",
           takePhoto: "Fotoğraf çek",
           choosePhotos: "Fotoğraf seç",
           photoLimit: "{{maximum}} fotoğraftan {{count}} tanesi seçildi",
           selectedPhotos: "Seçilen kitap fotoğrafları",
           photoAlt: "Seçilen {{number}} numaralı kitap fotoğrafı",
           removePhoto: "Fotoğrafı kaldır",
+          roleFor: "{{number}} numaralı fotoğrafın rolü",
+          roleHint:
+            "Rol, bu fotoğrafın hangi alanları doldurabileceğini Legivum'a bildirir.",
+          roles: {
+            "front-cover": "Ön kapak",
+            "title-page": "İç kapak",
+            imprint: "Künye / telif",
+            "back-cover": "Arka kapak",
+            other: "Diğer",
+          },
           extract: "Fotoğrafları oku",
           processing: "Fotoğraflar okunuyor…",
           cancel: "İptal",

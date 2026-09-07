@@ -80,6 +80,9 @@ function AuthenticatedBookIntake({
   const [manualSeed, setManualSeed] = useState<
     Readonly<{ isbn: string; requestId: number }> | undefined
   >();
+  const [ocrSeed, setOcrSeed] = useState<
+    Readonly<{ isbn: string; requestId: number }> | undefined
+  >();
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -257,13 +260,18 @@ function AuthenticatedBookIntake({
             onManualEntry={(isbn) => {
               setManualSeed({ isbn, requestId: Date.now() });
             }}
+            onPhotoOcrEntry={(isbn) => {
+              setOcrSeed({ isbn, requestId: Date.now() });
+            }}
             onSave={save}
           />
           <PhotoOcrDraftForm
+            key={`photo-ocr-${String(ocrSeed?.requestId ?? 0)}`}
             defaults={defaults}
             disabled={store === null}
             libraryId={libraryId}
             onSave={save}
+            {...(ocrSeed === undefined ? {} : { seed: ocrSeed })}
           />
           <ManualDraftForm
             key={`manual-${String(manualSeed?.requestId ?? 0)}`}
