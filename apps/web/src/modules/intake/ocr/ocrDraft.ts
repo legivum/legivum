@@ -26,8 +26,8 @@ export function fieldsFromOcrSuggestions(
     isbn: suggestions.isbn?.value ?? "",
     publisher: suggestions.publisher?.value ?? "",
     publicationYear: numberText(suggestions.publicationYear?.value),
-    editionNumber: "",
-    editionStatement: "",
+    editionNumber: numberText(suggestions.editionNumber?.value),
+    editionStatement: suggestions.editionStatement?.value ?? "",
     pageCount: numberText(suggestions.pageCount?.value),
   };
 }
