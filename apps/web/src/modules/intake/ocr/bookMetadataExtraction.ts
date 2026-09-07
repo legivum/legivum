@@ -1,10 +1,14 @@
 import { canonicalizeIsbn } from "../isbnLookupApi";
+import type { PhotoRole } from "./photoRoles";
 
 export type OcrConfidence = "high" | "medium" | "low";
 
 export type OcrTextPage = Readonly<{
   text: string;
   confidence: number;
+  // Optional guided role. When omitted the page is scored role-neutrally, which
+  // preserves the earlier (M3-OCR-001/002) extraction behaviour exactly.
+  role?: PhotoRole;
 }>;
 
 export type OcrFieldSuggestion<T> = Readonly<{
@@ -32,6 +36,86 @@ type Candidate<T> = Readonly<{
   photoIndex: number;
 }>;
 
+type RoleField =
+  | "title"
+  | "authors"
+  | "translators"
+  | "isbn"
+  | "publisher"
+  | "publicationYear"
+  | "editionNumber"
+  | "editionStatement"
+  | "pageCount";
+
+// Role-aware multipliers applied on top of the base per-field confidence score.
+// A page without a role always scores at 1 for every field, so a role-less page
+// set behaves exactly as it did before roles existed. Weights only bias which
+// page a value is preferred from and how confident it looks; they never
+// fabricate a value or relax the conservative marker/range rules below.
+const ROLE_WEIGHTS: Readonly<
+  Record<PhotoRole, Readonly<Record<RoleField, number>>>
+> = {
+  "front-cover": {
+    title: 1,
+    authors: 1,
+    translators: 0.6,
+    isbn: 0.6,
+    publisher: 0.5,
+    publicationYear: 0.4,
+    editionNumber: 0.5,
+    editionStatement: 0.5,
+    pageCount: 0.3,
+  },
+  "title-page": {
+    title: 1,
+    authors: 1,
+    translators: 0.9,
+    isbn: 0.7,
+    publisher: 0.8,
+    publicationYear: 0.7,
+    editionNumber: 0.85,
+    editionStatement: 0.85,
+    pageCount: 0.6,
+  },
+  imprint: {
+    title: 0.5,
+    authors: 0.6,
+    translators: 1,
+    isbn: 0.9,
+    publisher: 1,
+    publicationYear: 1,
+    editionNumber: 1,
+    editionStatement: 1,
+    pageCount: 1,
+  },
+  "back-cover": {
+    title: 0.2,
+    authors: 0.2,
+    translators: 0.3,
+    isbn: 1,
+    publisher: 0.5,
+    publicationYear: 0.5,
+    editionNumber: 0.4,
+    editionStatement: 0.4,
+    pageCount: 0.5,
+  },
+  other: {
+    title: 0.6,
+    authors: 0.6,
+    translators: 0.6,
+    isbn: 0.7,
+    publisher: 0.6,
+    publicationYear: 0.6,
+    editionNumber: 0.6,
+    editionStatement: 0.6,
+    pageCount: 0.6,
+  },
+};
+
+function roleWeight(role: PhotoRole | undefined, field: RoleField): number {
+  return role === undefined ? 1 : ROLE_WEIGHTS[role][field];
+}
+
 const labelledTitle = /^(?:başlık|kitap adı|eser adı|title)\s*[:-]\s*(.+)$/iu;
 const labelledAuthor = /^(?:yazar|yazan|author|written by)\s*[:-]\s*(.+)$/iu;
 const labelledTranslator =
@@ -52,9 +136,12 @@ export function extractBookMetadata(
   const editionStatements: Candidate<string>[] = [];
   const pageCounts: Candidate<number>[] = [];
 
+  const hasRoles = pages.some((page) => page.role !== undefined);
+
   pages.forEach((page, photoIndex) => {
     const confidence = normalizedConfidence(page.confidence);
     const lines = normalizedLines(page.text);
+    const role = page.role;
     let foundLabelledTitle = false;
 
     for (const line of lines) {
@@ -62,7 +149,7 @@ export function extractBookMetadata(
       if (title !== undefined) {
         titles.push({
           value: title.trim(),
-          score: confidence * 0.95,
+          score: confidence * 0.95 * roleWeight(role, "title"),
           photoIndex,
         });
         foundLabelledTitle = true;
@@ -72,7 +159,7 @@ export function extractBookMetadata(
       if (author !== undefined) {
         authors.push({
           value: splitContributors(author),
-          score: confidence * 0.95,
+          score: confidence * 0.95 * roleWeight(role, "authors"),
           photoIndex,
         });
       }
@@ -81,24 +168,32 @@ export function extractBookMetadata(
       if (translator !== undefined) {
         translators.push({
           value: splitContributors(translator),
-          score: confidence * 0.95,
+          score: confidence * 0.95 * roleWeight(role, "translators"),
           photoIndex,
         });
       }
 
       if (publisherMarker.test(line) && line.length <= 300) {
-        publishers.push({ value: line, score: confidence * 0.8, photoIndex });
+        publishers.push({
+          value: line,
+          score: confidence * 0.8 * roleWeight(role, "publisher"),
+          photoIndex,
+        });
       }
 
       for (const isbn of validIsbns(line)) {
-        isbns.push({ value: isbn, score: confidence, photoIndex });
+        isbns.push({
+          value: isbn,
+          score: confidence * roleWeight(role, "isbn"),
+          photoIndex,
+        });
       }
 
       const year = extractYear(line);
       if (year !== null) {
         years.push({
           value: year.value,
-          score: confidence * year.weight,
+          score: confidence * year.weight * roleWeight(role, "publicationYear"),
           photoIndex,
         });
       }
@@ -107,7 +202,7 @@ export function extractBookMetadata(
       if (pageCount !== null) {
         pageCounts.push({
           value: pageCount,
-          score: confidence * 0.9,
+          score: confidence * 0.9 * roleWeight(role, "pageCount"),
           photoIndex,
         });
       }
@@ -116,21 +211,33 @@ export function extractBookMetadata(
       if (edition !== null) {
         editionNumbers.push({
           value: edition.number,
-          score: confidence * 0.9,
+          score: confidence * 0.9 * roleWeight(role, "editionNumber"),
           photoIndex,
         });
         editionStatements.push({
           value: edition.statement,
-          score: confidence * 0.85,
+          score: confidence * 0.85 * roleWeight(role, "editionStatement"),
           photoIndex,
         });
       }
     }
 
-    if (!foundLabelledTitle && photoIndex === 0) {
+    // Unlabelled title inference is only trusted on the pages that actually show
+    // the title. With guided roles that means the front cover or title page;
+    // without roles it falls back to the first photo, preserving legacy
+    // behaviour. This keeps back-cover promotional prose from being guessed as a
+    // title.
+    const inferTitleHere = hasRoles
+      ? role === "front-cover" || role === "title-page"
+      : photoIndex === 0;
+    if (!foundLabelledTitle && inferTitleHere) {
       const inferred = lines.find(isLikelyTitleLine);
       if (inferred !== undefined) {
-        titles.push({ value: inferred, score: confidence * 0.55, photoIndex });
+        titles.push({
+          value: inferred,
+          score: confidence * 0.55 * roleWeight(role, "title"),
+          photoIndex,
+        });
       }
     }
   });
@@ -339,8 +446,22 @@ function isLikelyTitleLine(line: string): boolean {
     labelledTranslator.exec(line) === null &&
     validIsbns(line).length === 0 &&
     extractPageCount(line) === null &&
-    !/^\d+$/u.test(line)
+    !/^\d+$/u.test(line) &&
+    !looksLikeProse(line)
   );
+}
+
+// A blurb line (typical of back covers or flap copy) should never be guessed as
+// a title. Real titles are short and rarely a full sentence, so reject lines
+// that are long-winded or clearly sentence-shaped.
+function looksLikeProse(line: string): boolean {
+  const words = line.split(/\s+/u).filter((word) => word.length > 0);
+  if (words.length > 12) return true;
+  // An internal sentence break: terminal punctuation followed by more text.
+  if (/[.!?][)"'”»]?\s+\S/u.test(line)) return true;
+  // A trailing sentence terminator on an already wordy line.
+  if (/[.!?]$/u.test(line) && words.length > 6) return true;
+  return false;
 }
 
 function normalizedConfidence(value: number): number {

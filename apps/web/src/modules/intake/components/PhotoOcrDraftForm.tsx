@@ -23,6 +23,11 @@ import {
   selectOcrPhotos,
   type PhotoSelectionFailure,
 } from "../ocr/photoSelection";
+import {
+  PHOTO_ROLES,
+  defaultPhotoRoleForIndex,
+  type PhotoRole,
+} from "../ocr/photoRoles";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -31,6 +36,7 @@ type SelectedPhoto = Readonly<{
   id: string;
   file: File;
   url: string;
+  role: PhotoRole;
 }>;
 
 type ResultState = Readonly<{
@@ -44,12 +50,14 @@ export function PhotoOcrDraftForm({
   libraryId,
   onSave,
   recognize = recognizeBookPhotos,
+  seed,
 }: Readonly<{
   defaults: IntakeSessionDefaults;
   disabled: boolean;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
   recognize?: PhotoOcrEngine;
+  seed?: Readonly<{ isbn: string; requestId: number }>;
 }>) {
   const { t } = useTranslation();
   const [photos, setPhotos] = useState<readonly SelectedPhoto[]>([]);
@@ -64,6 +72,8 @@ export function PhotoOcrDraftForm({
   const [validationError, setValidationError] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const photoUrls = useRef(new Set<string>());
+  const seededIsbn = seed?.isbn ?? "";
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(
     () => () => {
@@ -74,6 +84,14 @@ export function PhotoOcrDraftForm({
     [],
   );
 
+  // When the intake flow bridges here from a not-found/unavailable ISBN lookup,
+  // bring this panel into view and announce the carried-over ISBN.
+  useEffect(() => {
+    if (seed === undefined) return;
+    headingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [seed]);
+
   const addPhotos = (files: FileList | null) => {
     if (files === null || files.length === 0) return;
     const candidates = Array.from(files);
@@ -82,12 +100,19 @@ export function PhotoOcrDraftForm({
       setSelectionError(selected.failure);
       return;
     }
-    const additions = selected.files.map((file) => {
-      const url = URL.createObjectURL(file);
-      photoUrls.current.add(url);
-      return { id: crypto.randomUUID(), file, url };
-    });
-    setPhotos((current) => [...current, ...additions]);
+    setPhotos((current) => [
+      ...current,
+      ...selected.files.map((file, offset) => {
+        const url = URL.createObjectURL(file);
+        photoUrls.current.add(url);
+        return {
+          id: crypto.randomUUID(),
+          file,
+          url,
+          role: defaultPhotoRoleForIndex(current.length + offset),
+        };
+      }),
+    ]);
     setSelectionError(null);
     setResult(null);
     setFields(null);
@@ -105,6 +130,16 @@ export function PhotoOcrDraftForm({
     setSelectionError(null);
   };
 
+  const changeRole = (photoId: string, role: PhotoRole) => {
+    setPhotos((current) =>
+      current.map((candidate) =>
+        candidate.id === photoId ? { ...candidate, role } : candidate,
+      ),
+    );
+    setResult(null);
+    setFields(null);
+  };
+
   const extract = async () => {
     if (photos.length === 0 || status === "processing") return;
     const controller = new AbortController();
@@ -118,16 +153,28 @@ export function PhotoOcrDraftForm({
     });
     setResult(null);
     setFields(null);
+    const roles = photos.map((photo) => photo.role);
     try {
-      const pages = await recognize(
+      const recognized = await recognize(
         photos.map((photo) => photo.file),
         controller.signal,
         setProgress,
       );
       if (controller.signal.aborted) return;
+      // Attach each photo's guided role so the extractor can weight fields by
+      // where they are most reliably found.
+      const pages = recognized.map((page, index) => {
+        const role = roles[index];
+        return role === undefined ? page : { ...page, role };
+      });
       const suggestions = extractBookMetadata(pages);
+      const extracted = fieldsFromOcrSuggestions(suggestions);
       setResult({ pages, suggestions });
-      setFields(fieldsFromOcrSuggestions(suggestions));
+      // A valid ISBN carried over from an ISBN lookup is authoritative; keep it
+      // rather than an OCR guess.
+      setFields(
+        seededIsbn.length > 0 ? { ...extracted, isbn: seededIsbn } : extracted,
+      );
       setStatus("idle");
     } catch (error) {
       if (controller.signal.aborted || isAbortError(error)) {
@@ -181,7 +228,11 @@ export function PhotoOcrDraftForm({
 
   return (
     <section className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm">
-      <h2 className="font-display text-2xl font-semibold text-ink">
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="font-display text-2xl font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+      >
         {t("intake.ocr.title")}
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted">
@@ -190,6 +241,14 @@ export function PhotoOcrDraftForm({
       <p className="mt-3 rounded-xl bg-brand-soft/50 p-3 text-xs leading-5 text-ink">
         {t("intake.ocr.privacy")}
       </p>
+      {seededIsbn.length === 0 ? null : (
+        <p
+          role="status"
+          className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/40 p-3 text-sm font-semibold text-ink"
+        >
+          {t("intake.ocr.seededIsbn", { isbn: seededIsbn })}
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-3">
         <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast">
@@ -249,6 +308,27 @@ export function PhotoOcrDraftForm({
                 alt={t("intake.ocr.photoAlt", { number: index + 1 })}
                 className="aspect-[3/4] w-full rounded-lg object-cover"
               />
+              <label
+                className="mt-2 block text-xs font-semibold text-ink"
+                htmlFor={`ocr-photo-role-${photo.id}`}
+              >
+                {t("intake.ocr.roleFor", { number: index + 1 })}
+                <select
+                  id={`ocr-photo-role-${photo.id}`}
+                  value={photo.role}
+                  disabled={processing}
+                  onChange={(event) => {
+                    changeRole(photo.id, event.target.value as PhotoRole);
+                  }}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-line bg-canvas px-2 text-sm text-ink disabled:opacity-60"
+                >
+                  {PHOTO_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {t(`intake.ocr.roles.${role}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 disabled={processing}

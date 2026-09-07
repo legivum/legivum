@@ -43,6 +43,7 @@ type IsbnDraftFormProps = Readonly<{
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
   onManualEntry?: (isbn: string) => void;
+  onPhotoOcrEntry?: (isbn: string) => void;
   createCameraScanner?: typeof createIsbnCameraScanner;
 }>;
 
@@ -58,6 +59,7 @@ function ScopedIsbnDraftForm({
   defaults = defaultIntakeSessionDefaults,
   libraryId,
   onManualEntry,
+  onPhotoOcrEntry,
   onSave,
 }: IsbnDraftFormProps) {
   const { t } = useTranslation();
@@ -249,20 +251,35 @@ function ScopedIsbnDraftForm({
             >
               {t(messageKey(state.kind))}
             </p>
-            {onManualEntry !== undefined &&
-            (state.kind === "not-found" ||
-              state.kind === "unavailable" ||
-              state.kind === "network") ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const canonical = canonicalizeIsbn(isbn);
-                  if (canonical !== null) onManualEntry(canonical);
-                }}
-                className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
-              >
-                {t("intake.isbn.continueManually")}
-              </button>
+            {state.kind === "not-found" ||
+            state.kind === "unavailable" ||
+            state.kind === "network" ? (
+              <div className="mt-3 flex flex-wrap gap-3">
+                {onPhotoOcrEntry === undefined ? null : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const canonical = canonicalizeIsbn(isbn);
+                      if (canonical !== null) onPhotoOcrEntry(canonical);
+                    }}
+                    className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast"
+                  >
+                    {t("intake.isbn.continueWithPhotos")}
+                  </button>
+                )}
+                {onManualEntry === undefined ? null : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const canonical = canonicalizeIsbn(isbn);
+                      if (canonical !== null) onManualEntry(canonical);
+                    }}
+                    className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
+                  >
+                    {t("intake.isbn.continueManually")}
+                  </button>
+                )}
+              </div>
             ) : null}
           </>
         ) : state.kind === "loading" ? (

@@ -148,4 +148,89 @@ describe("OCR book metadata extraction", () => {
     expect(result.editionNumber).toBeNull();
     expect(result.editionStatement).toBeNull();
   });
+
+  it("prefers imprint-page publisher, year, and edition over the front cover", () => {
+    vi.setSystemTime(new Date("2026-09-06T00:00:00Z"));
+    const pages = [
+      { text: "Küçük Prens\nHayal Yayınları", confidence: 96 },
+      {
+        text: "Gerçek Yayıncılık\n3. Basım 2019\n210 sayfa",
+        confidence: 80,
+      },
+    ] as const;
+
+    const roleAware = extractBookMetadata([
+      { ...pages[0], role: "front-cover" },
+      { ...pages[1], role: "imprint" },
+    ]);
+    expect(roleAware.title?.value).toBe("Küçük Prens");
+    expect(roleAware.publisher?.value).toBe("Gerçek Yayıncılık");
+    expect(roleAware.publicationYear?.value).toBe(2019);
+    expect(roleAware.editionNumber?.value).toBe(3);
+    expect(roleAware.pageCount?.value).toBe(210);
+
+    // Without roles the higher-confidence, earlier front cover wins the
+    // publisher, proving the role weighting — not photo order — drove the change.
+    const roleLess = extractBookMetadata([pages[0], pages[1]]);
+    expect(roleLess.publisher?.value).toBe("Hayal Yayınları");
+  });
+
+  it("keeps front-cover title/author priority over a conflicting imprint page", () => {
+    const result = extractBookMetadata([
+      { text: "Yazar: Orhan Pamuk", confidence: 85, role: "title-page" },
+      {
+        text: "Yazar: Editör Yardımcısı\nİletişim Yayınları",
+        confidence: 95,
+        role: "imprint",
+      },
+    ]);
+
+    expect(result.authors?.value).toEqual(["Orhan Pamuk"]);
+    expect(result.publisher?.value).toBe("İletişim Yayınları");
+  });
+
+  it("never selects back-cover promotional prose as the title or author", () => {
+    const result = extractBookMetadata([
+      { text: "Sessiz Ev", confidence: 90, role: "front-cover" },
+      {
+        text: [
+          "Bu unutulmaz roman, bir ailenin çöküşünü anlatır ve okuru",
+          "derinden sarsar. Kaçırmayın.",
+          "ISBN 978-625-384-142-3",
+        ].join("\n"),
+        confidence: 96,
+        role: "back-cover",
+      },
+    ]);
+
+    expect(result.title?.value).toBe("Sessiz Ev");
+    expect(result.authors).toBeNull();
+    expect(result.isbn?.value).toBe("9786253841423");
+  });
+
+  it("prioritizes a back-cover ISBN with high confidence", () => {
+    const result = extractBookMetadata([
+      { text: "Cesur Yeni Dünya", confidence: 92, role: "front-cover" },
+      {
+        text: "ISBN 978-625-384-142-3",
+        confidence: 90,
+        role: "back-cover",
+      },
+    ]);
+
+    expect(result.isbn).toMatchObject({
+      value: "9786253841423",
+      confidence: "high",
+    });
+  });
+
+  it("still infers a first-photo title when no roles are provided", () => {
+    const result = extractBookMetadata([
+      { text: "Yeraltından Notlar", confidence: 88 },
+      { text: "Can Yayınları\n2. Basım", confidence: 90 },
+    ]);
+
+    expect(result.title?.value).toBe("Yeraltından Notlar");
+    expect(result.editionNumber?.value).toBe(2);
+  });
 });

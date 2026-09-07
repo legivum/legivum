@@ -285,6 +285,58 @@ describe("book intake", () => {
     ).toBeVisible();
   });
 
+  it("bridges a not-found ISBN to guided photo OCR with the ISBN carried over", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/intake/isbn/:isbn", () =>
+        HttpResponse.json({ status: "NotFound", candidate: null }),
+      ),
+    );
+
+    await renderApplication();
+    const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
+    await userEvent.type(lookup, "9786253841423");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+    expect(await screen.findByText(/No edition was found/i)).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Continue with photos" }),
+    );
+    const ocrForm = screen
+      .getByRole("heading", { name: "Create a draft from photos" })
+      .closest("section");
+    expect(ocrForm).not.toBeNull();
+    if (ocrForm === null) throw new Error("Photo OCR form was not rendered.");
+    expect(
+      within(ocrForm).getByText(/Starting from ISBN 9786253841423/),
+    ).toBeVisible();
+    // The manual fallback stays available alongside the photo bridge.
+    expect(
+      screen.getByRole("button", { name: "Continue with this ISBN" }),
+    ).toBeVisible();
+  });
+
+  it("offers OCR and manual options on a network error without calling it not found", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/intake/isbn/:isbn", () => HttpResponse.error()),
+    );
+
+    await renderApplication();
+    const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
+    await userEvent.type(lookup, "9786253841423");
+    await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+
+    expect(await screen.findByText(/could not connect/i)).toBeVisible();
+    expect(screen.queryByText(/No edition was found/i)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Continue with photos" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Continue with this ISBN" }),
+    ).toBeVisible();
+  });
+
   it("keeps typed ISBN entry available when camera scanning is unsupported", async () => {
     apiWorker.use(authenticatedMe());
     const descriptor = Object.getOwnPropertyDescriptor(
