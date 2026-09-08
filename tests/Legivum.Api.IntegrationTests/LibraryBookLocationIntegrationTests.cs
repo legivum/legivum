@@ -5,14 +5,14 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
 using Xunit;
 
+using static Legivum.Api.IntegrationTests.LocationTestSupport;
+
 namespace Legivum.Api.IntegrationTests;
 
 public sealed class LibraryBookLocationIntegrationTests(
     IdentityAccessWebApplicationFactory factory)
     : IClassFixture<IdentityAccessWebApplicationFactory>
 {
-    private static readonly string[] CatalogAuthors = ["Catalog Author"];
-
     [Fact]
     [Trait("Category", "Integration")]
     public async Task AddBook_AssignsAnAtomicSameLibraryLocationOrRejectsSafely()
@@ -23,7 +23,11 @@ public sealed class LibraryBookLocationIntegrationTests(
             BaseAddress = new Uri("https://localhost"),
             HandleCookies = false,
         });
-        (string cookie, string csrf) = await CompleteSetupAsync(client, factory, timeout.Token);
+        (string cookie, string csrf) = await CompleteSetupAsync(
+            client,
+            factory,
+            "LocationOwner",
+            timeout.Token);
         Guid libraryId = await CreateLibraryAsync(client, cookie, csrf, "Home", timeout.Token);
         Guid otherLibraryId = await CreateLibraryAsync(client, cookie, csrf, "Away", timeout.Token);
         Guid locationId = await CreateLocationAsync(
@@ -143,7 +147,12 @@ public sealed class LibraryBookLocationIntegrationTests(
             "legivum.libraries.book_add_forbidden",
             timeout.Token);
     }
+}
 
+public sealed class ReuseSharedBookLocationIntegrationTests(
+    IdentityAccessWebApplicationFactory factory)
+    : IClassFixture<IdentityAccessWebApplicationFactory>
+{
     [Fact]
     [Trait("Category", "Integration")]
     public async Task ReuseSharedBook_AssignsALocationAndRejectsSafely()
@@ -154,7 +163,11 @@ public sealed class LibraryBookLocationIntegrationTests(
             BaseAddress = new Uri("https://localhost"),
             HandleCookies = false,
         });
-        (string cookie, string csrf) = await CompleteSetupAsync(client, factory, timeout.Token);
+        (string cookie, string csrf) = await CompleteSetupAsync(
+            client,
+            factory,
+            "ReuseLocationOwner",
+            timeout.Token);
         Guid sourceLibraryId = await CreateLibraryAsync(
             client, cookie, csrf, "Reuse source", timeout.Token);
         Guid targetLibraryId = await CreateLibraryAsync(
@@ -232,8 +245,114 @@ public sealed class LibraryBookLocationIntegrationTests(
             "legivum.libraries.idempotency_conflict",
             timeout.Token);
     }
+}
 
-    private static async Task<Guid> PromoteSharedEditionAsync(
+internal static class LocationTestSupport
+{
+    private static readonly string[] CatalogAuthors = ["Catalog Author"];
+
+    internal static object PhysicalBody(string title, Guid? locationId) =>
+        locationId is Guid value
+            ? new
+            {
+                title,
+                format = "Print",
+                copyMedium = "Physical",
+                locationId = value,
+            }
+            : new
+            {
+                title,
+                format = "Print",
+                copyMedium = "Physical",
+            };
+
+    internal static async Task<(string Cookie, string Csrf)> CompleteSetupAsync(
+        HttpClient client,
+        IdentityAccessWebApplicationFactory factory,
+        string username,
+        CancellationToken cancellationToken)
+    {
+        string credential = await factory.IssueSetupCredentialAsync(cancellationToken);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/v1/setup/complete",
+            new
+            {
+                credential,
+                username,
+                password = "correct horse battery staple 2026",
+            },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        string cookie = string.Join(
+            "; ",
+            response.Headers.GetValues("Set-Cookie")
+                .Select(value => value.Split(';', 2)[0]));
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return (
+            cookie,
+            Assert.IsType<string>(body.RootElement.GetProperty("csrfToken").GetString()));
+    }
+
+    internal static async Task<Guid> CreateLibraryAsync(
+        HttpClient client,
+        string cookie,
+        string csrf,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/libraries")
+        {
+            Content = JsonContent.Create(new { name }),
+        };
+        AddMutationHeaders(request, cookie, csrf, Guid.NewGuid());
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return body.RootElement.GetProperty("id").GetGuid();
+    }
+
+    internal static async Task<Guid> CreateLocationAsync(
+        HttpClient client,
+        Guid libraryId,
+        string cookie,
+        string csrf,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/libraries/{libraryId:D}/locations")
+        {
+            Content = JsonContent.Create(new { name }),
+        };
+        AddMutationHeaders(request, cookie, csrf, Guid.NewGuid());
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return body.RootElement.GetProperty("id").GetGuid();
+    }
+
+    internal static Task<HttpResponseMessage> SendAddAsync(
+        HttpClient client,
+        Guid libraryId,
+        string cookie,
+        string? csrf,
+        Guid requestId,
+        object body,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/libraries/{libraryId:D}/books")
+        {
+            Content = JsonContent.Create(body),
+        };
+        AddMutationHeaders(request, cookie, csrf, requestId);
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    internal static async Task<Guid> PromoteSharedEditionAsync(
         HttpClient client,
         Guid libraryId,
         string cookie,
@@ -271,7 +390,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         return promoteBody.RootElement.GetProperty("sharedEditionId").GetGuid();
     }
 
-    private static Task<HttpResponseMessage> SendReuseAsync(
+    internal static Task<HttpResponseMessage> SendReuseAsync(
         HttpClient client,
         Guid libraryId,
         string cookie,
@@ -295,107 +414,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         return client.SendAsync(request, cancellationToken);
     }
 
-    private static object PhysicalBody(string title, Guid? locationId) =>
-        locationId is Guid value
-            ? new
-            {
-                title,
-                format = "Print",
-                copyMedium = "Physical",
-                locationId = value,
-            }
-            : new
-            {
-                title,
-                format = "Print",
-                copyMedium = "Physical",
-            };
-
-    private static async Task<(string Cookie, string Csrf)> CompleteSetupAsync(
-        HttpClient client,
-        IdentityAccessWebApplicationFactory factory,
-        CancellationToken cancellationToken)
-    {
-        string credential = await factory.IssueSetupCredentialAsync(cancellationToken);
-        using HttpResponseMessage response = await client.PostAsJsonAsync(
-            "/api/v1/setup/complete",
-            new
-            {
-                credential,
-                username = "LocationOwner",
-                password = "correct horse battery staple 2026",
-            },
-            cancellationToken);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        string cookie = string.Join(
-            "; ",
-            response.Headers.GetValues("Set-Cookie")
-                .Select(value => value.Split(';', 2)[0]));
-        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
-        return (
-            cookie,
-            Assert.IsType<string>(body.RootElement.GetProperty("csrfToken").GetString()));
-    }
-
-    private static async Task<Guid> CreateLibraryAsync(
-        HttpClient client,
-        string cookie,
-        string csrf,
-        string name,
-        CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/libraries")
-        {
-            Content = JsonContent.Create(new { name }),
-        };
-        AddMutationHeaders(request, cookie, csrf, Guid.NewGuid());
-        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
-        return body.RootElement.GetProperty("id").GetGuid();
-    }
-
-    private static async Task<Guid> CreateLocationAsync(
-        HttpClient client,
-        Guid libraryId,
-        string cookie,
-        string csrf,
-        string name,
-        CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            $"/api/v1/libraries/{libraryId:D}/locations")
-        {
-            Content = JsonContent.Create(new { name }),
-        };
-        AddMutationHeaders(request, cookie, csrf, Guid.NewGuid());
-        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
-        return body.RootElement.GetProperty("id").GetGuid();
-    }
-
-    private static Task<HttpResponseMessage> SendAddAsync(
-        HttpClient client,
-        Guid libraryId,
-        string cookie,
-        string? csrf,
-        Guid requestId,
-        object body,
-        CancellationToken cancellationToken)
-    {
-        var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            $"/api/v1/libraries/{libraryId:D}/books")
-        {
-            Content = JsonContent.Create(body),
-        };
-        AddMutationHeaders(request, cookie, csrf, requestId);
-        return client.SendAsync(request, cancellationToken);
-    }
-
-    private static Task<HttpResponseMessage> GetAsync(
+    internal static Task<HttpResponseMessage> GetAsync(
         HttpClient client,
         string path,
         string cookie,
@@ -406,7 +425,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         return client.SendAsync(request, cancellationToken);
     }
 
-    private static void AddMutationHeaders(
+    internal static void AddMutationHeaders(
         HttpRequestMessage request,
         string cookie,
         string? csrf,
@@ -420,7 +439,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         request.Headers.TryAddWithoutValidation("Idempotency-Key", requestId.ToString("D"));
     }
 
-    private static async Task SetRoleAsync(
+    internal static async Task SetRoleAsync(
         string connectionString,
         Guid libraryId,
         string role,
@@ -436,7 +455,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
     }
 
-    private static async Task<Guid?> ReadCopyLocationAsync(
+    internal static async Task<Guid?> ReadCopyLocationAsync(
         string connectionString,
         Guid copyId,
         CancellationToken cancellationToken)
@@ -451,7 +470,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         return value is Guid guid ? guid : null;
     }
 
-    private static async Task<long> ReadCopyCountAsync(
+    internal static async Task<long> ReadCopyCountAsync(
         string connectionString,
         Guid libraryId,
         CancellationToken cancellationToken)
@@ -465,7 +484,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
-    private static async Task AssertProblemAsync(
+    internal static async Task AssertProblemAsync(
         HttpResponseMessage response,
         HttpStatusCode status,
         string code,
@@ -479,7 +498,7 @@ public sealed class LibraryBookLocationIntegrationTests(
             "Problem details must not leak library identifiers.");
     }
 
-    private static async Task<JsonDocument> ReadJsonAsync(
+    internal static async Task<JsonDocument> ReadJsonAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken) =>
         Assert.IsType<JsonDocument>(
