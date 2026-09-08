@@ -9,7 +9,7 @@ describe("OCR intake draft", () => {
       .mockReturnValueOnce("01989d56-e1db-4d8f-8f38-4f4b5ec04de8");
     const draft = createOcrDraft(
       "01989d56-e1db-4d8f-8f38-4f4b5ec04de9",
-      { copyMedium: "Physical", hideFromPublic: true },
+      { copyMedium: "Physical", hideFromPublic: true, locationId: null },
       {
         title: "Tanrısal Öngörü Üzerine",
         authors: "Seneca",
@@ -50,7 +50,11 @@ describe("OCR intake draft", () => {
       editionStatement: "",
       pageCount: "",
     };
-    const defaults = { copyMedium: "Physical" as const, hideFromPublic: false };
+    const defaults = {
+      copyMedium: "Physical" as const,
+      hideFromPublic: false,
+      locationId: null,
+    };
     const libraryId = "01989d56-e1db-4d8f-8f38-4f4b5ec04de9";
     expect(
       createOcrDraft(libraryId, defaults, { ...base, title: "" }),
@@ -120,6 +124,42 @@ describe("OCR intake draft", () => {
       editionNumber: "3",
       editionStatement: "Gözden geçirilmiş 3. baskı",
     });
+  });
+
+  it("carries the default physical location and drops it for digital", () => {
+    const fields = {
+      title: "Located book",
+      authors: "",
+      translators: "",
+      isbn: "",
+      publisher: "",
+      publicationYear: "",
+      editionNumber: "",
+      editionStatement: "",
+      pageCount: "",
+    };
+    const physical = createOcrDraft(
+      "01989d56-e1db-4d8f-8f38-4f4b5ec04de9",
+      {
+        copyMedium: "Physical",
+        hideFromPublic: false,
+        locationId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfb",
+      },
+      fields,
+    );
+    expect(physical?.book.locationId).toBe(
+      "01989d56-e1db-7d8f-8f38-4f4b5ec04dfb",
+    );
+    const digital = createOcrDraft(
+      "01989d56-e1db-4d8f-8f38-4f4b5ec04de9",
+      {
+        copyMedium: "Digital",
+        hideFromPublic: false,
+        locationId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfb",
+      },
+      fields,
+    );
+    expect(digital?.book.locationId).toBeNull();
   });
 
   it("leaves edition fields empty when no suggestion is present", () => {

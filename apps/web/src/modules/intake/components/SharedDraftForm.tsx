@@ -7,7 +7,10 @@ import {
   searchSharedEditions,
   type SharedEditionSearchItem,
 } from "../../libraries";
-import type { IntakeSessionDefaults } from "../candidateToDraft";
+import {
+  locationForMedium,
+  type IntakeSessionDefaults,
+} from "../candidateToDraft";
 import { canonicalFormat, compatibleMedium } from "../intakeDrafts";
 
 const inputClass =
@@ -82,6 +85,10 @@ export function SharedDraftForm({
           defaults.copyMedium,
         ),
         hideFromPublic: defaults.hideFromPublic,
+        locationId: locationForMedium(
+          compatibleMedium(canonicalFormat(item.format), defaults.copyMedium),
+          defaults.locationId,
+        ),
       },
     });
   };

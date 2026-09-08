@@ -13,6 +13,7 @@ internal sealed record ManualBookDraft(
     ManualCatalogDraft CatalogDraft,
     CopyMedium Medium,
     bool HideFromPublic,
+    Guid? LocationId,
     byte[] Fingerprint)
 {
     internal static ManualBookDraft Create(Guid libraryId, AddBookRequest request)
@@ -44,7 +45,12 @@ internal sealed record ManualBookDraft(
             catalogDraft,
             medium,
             request.HideFromPublic,
-            BookRequestFingerprint.Compute(catalogDraft, medium, request.HideFromPublic));
+            request.LocationId,
+            BookRequestFingerprint.Compute(
+                catalogDraft,
+                medium,
+                request.HideFromPublic,
+                request.LocationId));
     }
 
     private static CatalogEditionFormat ParseFormat(string? value) => value switch
@@ -83,12 +89,16 @@ internal sealed record ManualBookDraft(
 
 internal static class BookRequestFingerprint
 {
-    private const byte Version = 2;
+    // Version 3 adds the optional location assignment to the idempotency key so
+    // that replays with the same location succeed while a changed location is a
+    // conflict.
+    private const byte Version = 3;
 
     internal static byte[] Compute(
         ManualCatalogDraft draft,
         CopyMedium medium,
-        bool hideFromPublic)
+        bool hideFromPublic,
+        Guid? locationId)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var writer = new ArrayBufferWriter<byte>();
@@ -112,7 +122,17 @@ internal static class BookRequestFingerprint
         WriteInt32(writer, (int)draft.Format);
         WriteInt32(writer, (int)medium);
         WriteByte(writer, hideFromPublic ? (byte)1 : (byte)0);
+        WriteNullableGuid(writer, locationId);
         return SHA256.HashData(writer.WrittenSpan);
+    }
+
+    private static void WriteNullableGuid(ArrayBufferWriter<byte> writer, Guid? value)
+    {
+        WriteByte(writer, value.HasValue ? (byte)1 : (byte)0);
+        if (value.HasValue)
+        {
+            WriteGuid(writer, value.Value);
+        }
     }
 
     private static void WriteStrings(

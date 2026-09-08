@@ -150,6 +150,63 @@ public sealed class CopyTests
             copy.Archive(Guid.CreateVersion7(), Now.AddMinutes(2)));
     }
 
+    [Fact]
+    public void Create_AssignsAnInitialPhysicalLocationAtRevisionOne()
+    {
+        Guid locationId = Guid.CreateVersion7();
+
+        Copy copy = Copy.Create(
+            Guid.CreateVersion7(),
+            new CatalogLibraryEditionId(Guid.CreateVersion7()),
+            CatalogEditionFormat.Print,
+            Guid.CreateVersion7(),
+            Guid.NewGuid(),
+            new byte[32],
+            CopyMedium.Physical,
+            Now,
+            hideFromPublic: false,
+            locationId);
+
+        Assert.Equal(locationId, copy.LocationId);
+        Assert.Equal(1, copy.Revision);
+    }
+
+    [Theory]
+    [InlineData(CatalogEditionFormat.EBook, CopyMedium.Digital)]
+    [InlineData(CatalogEditionFormat.Audiobook, CopyMedium.Digital)]
+    internal void Create_RejectsALocationOnADigitalCopy(
+        CatalogEditionFormat format,
+        CopyMedium medium)
+    {
+        Assert.Throws<ArgumentException>(() => Copy.Create(
+            Guid.CreateVersion7(),
+            new CatalogLibraryEditionId(Guid.CreateVersion7()),
+            format,
+            Guid.CreateVersion7(),
+            Guid.NewGuid(),
+            new byte[32],
+            medium,
+            Now,
+            hideFromPublic: false,
+            Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public void Create_RejectsAnEmptyLocationIdentifier()
+    {
+        Assert.Throws<ArgumentException>(() => Copy.Create(
+            Guid.CreateVersion7(),
+            new CatalogLibraryEditionId(Guid.CreateVersion7()),
+            CatalogEditionFormat.Print,
+            Guid.CreateVersion7(),
+            Guid.NewGuid(),
+            new byte[32],
+            CopyMedium.Physical,
+            Now,
+            hideFromPublic: false,
+            Guid.Empty));
+    }
+
     private static Copy Create(
         CatalogEditionFormat format,
         CopyMedium medium,

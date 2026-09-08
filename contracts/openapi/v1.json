@@ -4046,6 +4046,10 @@
           "hideFromPublic": {
             "type": "boolean",
             "default": false
+          },
+          "locationId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },
@@ -5795,6 +5799,10 @@
           "hideFromPublic": {
             "type": "boolean",
             "default": false
+          },
+          "locationId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },

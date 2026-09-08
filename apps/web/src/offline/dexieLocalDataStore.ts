@@ -766,15 +766,26 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
   if (!intakeMedia.has(book.copyMedium)) {
     throw new Error("Invalid local intake medium.");
   }
+  const locationId = normalizeIntakeLocationId(book.locationId);
   if (draft.source === "Manual") {
     if (!intakeFormats.has(book.format)) {
       throw new Error("Invalid local intake format.");
     }
-    return { ...book, authors, translators };
+    return { ...book, authors, translators, locationId };
   }
   validateUuid(draft.book.sharedEditionId, "shared edition ID");
   validateBoundedText(draft.book.format, "intake format", 32, false);
-  return { ...draft.book, authors, translators };
+  return { ...draft.book, authors, translators, locationId };
+}
+
+// A durable draft written before locations existed has no location field; a
+// missing value is a valid "no location" rather than corruption.
+function normalizeIntakeLocationId(value: unknown): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  validateUuid(value as string, "intake location ID");
+  return value as string;
 }
 
 function isValidStoredIntakeDraft(draft: IntakeDraftV1): boolean {

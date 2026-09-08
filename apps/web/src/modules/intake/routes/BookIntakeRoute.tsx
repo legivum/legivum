@@ -15,6 +15,8 @@ import {
   defaultIntakeSessionDefaults,
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
+import { LocationPicker } from "../components/LocationPicker";
+import { useLibraryLocations } from "../locations/useLibraryLocations";
 
 export function BookIntakeRoute() {
   const { status, apiClient } = useAuth();
@@ -77,6 +79,7 @@ function AuthenticatedBookIntake({
   const [defaults, setDefaults] = useState<IntakeSessionDefaults>(
     defaultIntakeSessionDefaults,
   );
+  const locations = useLibraryLocations(client, libraryId);
   const [manualSeed, setManualSeed] = useState<
     Readonly<{ isbn: string; requestId: number }> | undefined
   >();
@@ -237,6 +240,22 @@ function AuthenticatedBookIntake({
             </select>
           </label>
         </div>
+        <div className="mt-4">
+          <LocationPicker
+            idPrefix="intake-default"
+            label={t("intake.location.label")}
+            value={defaults.locationId ?? ""}
+            digital={defaults.copyMedium === "Digital"}
+            locations={locations}
+            create={{ client, libraryId }}
+            onChange={(value) => {
+              setDefaults((current) => ({
+                ...current,
+                locationId: value === "" ? null : value,
+              }));
+            }}
+          />
+        </div>
       </fieldset>
 
       {storageError || storeStatus === "error" ? (
@@ -351,6 +370,7 @@ function AuthenticatedBookIntake({
                     client={client}
                     draft={draft}
                     disabled={batchPending}
+                    locations={locations}
                     onRemove={remove}
                     onSave={save}
                     onDirtyChange={setDraftDirty}

@@ -432,6 +432,7 @@ function intakeDraft(libraryId: string): IntakeDraftV1 {
       format: "Print",
       copyMedium: "Physical",
       hideFromPublic: false,
+      locationId: null,
     },
   };
 }

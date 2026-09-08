@@ -6,12 +6,23 @@ import { canonicalFormat, compatibleMedium } from "./intakeDrafts";
 export interface IntakeSessionDefaults {
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
+  readonly locationId: string | null;
 }
 
 export const defaultIntakeSessionDefaults: IntakeSessionDefaults = {
   copyMedium: "Physical",
   hideFromPublic: false,
+  locationId: null,
 };
+
+// A physical location can only describe a physical copy, so a digital draft
+// always drops the session's default location.
+export function locationForMedium(
+  medium: "Physical" | "Digital",
+  locationId: string | null,
+): string | null {
+  return medium === "Physical" ? locationId : null;
+}
 
 export function candidateToDraft(
   candidate: IsbnIntakeCandidate,
@@ -20,6 +31,7 @@ export function candidateToDraft(
 ): IntakeDraftV1 {
   const now = Date.now();
   const format = canonicalFormat(candidate.format);
+  const copyMedium = compatibleMedium(format, defaults.copyMedium);
   const metadata = {
     title: candidate.title,
     subtitle: candidate.subtitle,
@@ -32,8 +44,9 @@ export function candidateToDraft(
     translators: candidate.translators,
     isbn: candidate.isbn,
     format,
-    copyMedium: compatibleMedium(format, defaults.copyMedium),
+    copyMedium,
     hideFromPublic: defaults.hideFromPublic,
+    locationId: locationForMedium(copyMedium, defaults.locationId),
   } as const;
   const common = {
     id: crypto.randomUUID(),

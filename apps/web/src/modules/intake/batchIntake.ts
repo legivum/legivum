@@ -40,6 +40,7 @@ export async function submitIntakeDraft(
           sharedEditionId: draft.book.sharedEditionId,
           copyMedium: draft.book.copyMedium,
           hideFromPublic: draft.book.hideFromPublic,
+          locationId: draft.book.locationId,
         });
   const succeeded = outcome.kind === "created";
   return {

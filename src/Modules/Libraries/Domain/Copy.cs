@@ -42,7 +42,8 @@ internal sealed class Copy
         ReadOnlySpan<byte> requestFingerprint,
         CopyMedium medium,
         DateTimeOffset now,
-        bool hideFromPublic = false)
+        bool hideFromPublic = false,
+        Guid? locationId = null)
     {
         if (libraryId == Guid.Empty ||
             catalogEntryId.Value == Guid.Empty ||
@@ -50,7 +51,8 @@ internal sealed class Copy
             creationRequestId == Guid.Empty ||
             requestFingerprint.Length != 32 ||
             now.Offset != TimeSpan.Zero ||
-            !IsCompatible(catalogFormat, medium))
+            !IsCompatible(catalogFormat, medium) ||
+            !IsLocationCompatible(locationId, medium))
         {
             throw new ArgumentException("Copy values are invalid.");
         }
@@ -66,12 +68,25 @@ internal sealed class Copy
             RequestFingerprint = requestFingerprint.ToArray(),
             Medium = medium,
             State = CopyState.Active,
+            // The initial placement is the copy's location baseline. A move
+            // history row is intentionally not emitted here: CopyLocationHistory
+            // requires revision >= 2, and creation stays at revision 1.
+            LocationId = locationId,
             HideFromPublic = hideFromPublic,
             Revision = 1,
             CreatedAt = now,
             UpdatedAt = now,
         };
     }
+
+    // A physical location can only describe a physical copy. A digital copy
+    // must never carry a shelf/room assignment.
+    private static bool IsLocationCompatible(Guid? locationId, CopyMedium medium) =>
+        locationId switch
+        {
+            null => true,
+            Guid value => value != Guid.Empty && medium == CopyMedium.Physical,
+        };
 
     internal bool UpdateDetails(
         Guid? locationId,

@@ -76,14 +76,67 @@ public sealed class ManualBookDraftTests
             libraryId,
             editionId,
             CopyMedium.Physical,
-            hideFromPublic: false);
+            hideFromPublic: false,
+            locationId: null);
         byte[] hidden = SharedBookRequestFingerprint.Compute(
             libraryId,
             editionId,
             CopyMedium.Physical,
-            hideFromPublic: true);
+            hideFromPublic: true,
+            locationId: null);
 
         Assert.NotEqual(visible, hidden);
+    }
+
+    [Fact]
+    public void SharedReuseFingerprintIncludesTheLocationAssignment()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        Guid editionId = Guid.CreateVersion7();
+        Guid locationId = Guid.CreateVersion7();
+
+        byte[] noLocation = SharedBookRequestFingerprint.Compute(
+            libraryId,
+            editionId,
+            CopyMedium.Physical,
+            hideFromPublic: false,
+            locationId: null);
+        byte[] withLocation = SharedBookRequestFingerprint.Compute(
+            libraryId,
+            editionId,
+            CopyMedium.Physical,
+            hideFromPublic: false,
+            locationId);
+        byte[] otherLocation = SharedBookRequestFingerprint.Compute(
+            libraryId,
+            editionId,
+            CopyMedium.Physical,
+            hideFromPublic: false,
+            Guid.CreateVersion7());
+
+        Assert.NotEqual(noLocation, withLocation);
+        Assert.NotEqual(withLocation, otherLocation);
+    }
+
+    [Fact]
+    public void ManualDraftFingerprintIncludesTheLocationAssignment()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        Guid locationId = Guid.CreateVersion7();
+
+        ManualBookDraft noLocation = ManualBookDraft.Create(
+            libraryId,
+            Request());
+        ManualBookDraft withLocation = ManualBookDraft.Create(
+            libraryId,
+            Request() with { LocationId = locationId });
+        ManualBookDraft otherLocation = ManualBookDraft.Create(
+            libraryId,
+            Request() with { LocationId = Guid.CreateVersion7() });
+
+        Assert.Equal(locationId, withLocation.LocationId);
+        Assert.NotEqual(noLocation.Fingerprint, withLocation.Fingerprint);
+        Assert.NotEqual(withLocation.Fingerprint, otherLocation.Fingerprint);
     }
 
     [Fact]

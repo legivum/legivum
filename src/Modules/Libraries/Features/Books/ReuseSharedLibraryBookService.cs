@@ -25,6 +25,7 @@ internal sealed class ReuseSharedLibraryBookService(
         Guid sharedEditionId,
         string? copyMedium,
         bool hideFromPublic,
+        Guid? locationId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -47,15 +48,30 @@ internal sealed class ReuseSharedLibraryBookService(
             return new ReuseSharedLibraryBookResult(access, null);
         }
 
+        if (locationId is Guid requestedLocation &&
+            (requestedLocation == Guid.Empty || medium != CopyMedium.Physical))
+        {
+            return ReuseSharedLibraryBookResult.LocationMediumConflict;
+        }
+
         byte[] fingerprint = SharedBookRequestFingerprint.Compute(
             libraryId,
             sharedEditionId,
             medium,
-            hideFromPublic);
+            hideFromPublic,
+            locationId);
         Copy? existing = await FindExistingAsync(actor.AccountId, requestId, cancellationToken);
         if (existing is not null)
         {
             return Replay(existing, libraryId, fingerprint);
+        }
+
+        if (locationId is Guid location &&
+            !await LocationBelongsToLibraryAsync(location, libraryId, cancellationToken))
+        {
+            // A missing location and a location owned by another library answer
+            // the same way so a caller cannot probe cross-library identifiers.
+            return ReuseSharedLibraryBookResult.LocationNotFound;
         }
 
         for (int attempt = 1; attempt <= MaximumBindingAttempts; attempt++)
@@ -87,7 +103,8 @@ internal sealed class ReuseSharedLibraryBookService(
                 fingerprint,
                 medium,
                 timeProvider.GetUtcNow(),
-                hideFromPublic);
+                hideFromPublic,
+                locationId);
             database.Add(copy);
             try
             {
@@ -179,6 +196,18 @@ internal sealed class ReuseSharedLibraryBookService(
                         copy.CreationRequestId == requestId,
                 cancellationToken);
 
+    private Task<bool> LocationBelongsToLibraryAsync(
+        Guid locationId,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        database.Set<Location>()
+            .AsNoTracking()
+            .AnyAsync(
+                location =>
+                    location.Id == locationId &&
+                    location.LibraryId == libraryId,
+                cancellationToken);
+
     private static ReuseSharedLibraryBookResult Replay(
         Copy copy,
         Guid libraryId,
@@ -223,14 +252,18 @@ internal sealed class ReuseSharedLibraryBookService(
 
 internal static class SharedBookRequestFingerprint
 {
+    // Version 3 adds the optional location assignment to the idempotency key so
+    // that replays with the same location succeed while a changed location is a
+    // conflict.
     internal static byte[] Compute(
         Guid libraryId,
         Guid sharedEditionId,
         CopyMedium medium,
-        bool hideFromPublic)
+        bool hideFromPublic,
+        Guid? locationId)
     {
-        Span<byte> payload = stackalloc byte[35];
-        payload[0] = 2;
+        Span<byte> payload = stackalloc byte[52];
+        payload[0] = 3;
         if (!libraryId.TryWriteBytes(payload[1..17], bigEndian: true, out int libraryBytes) ||
             !sharedEditionId.TryWriteBytes(payload[17..33], bigEndian: true, out int editionBytes) ||
             libraryBytes != 16 || editionBytes != 16)
@@ -239,6 +272,15 @@ internal static class SharedBookRequestFingerprint
         }
         payload[33] = checked((byte)medium);
         payload[34] = hideFromPublic ? (byte)1 : (byte)0;
+        if (locationId is Guid location)
+        {
+            payload[35] = 1;
+            if (!location.TryWriteBytes(payload[36..52], bigEndian: true, out int locationBytes) ||
+                locationBytes != 16)
+            {
+                throw new InvalidOperationException("The shared book identity could not be encoded.");
+            }
+        }
         return SHA256.HashData(payload);
     }
 }
@@ -251,6 +293,10 @@ internal sealed record ReuseSharedLibraryBookResult(
         new(ReuseSharedLibraryBookStatus.Invalid, null);
     internal static ReuseSharedLibraryBookResult SharedEditionNotFound { get; } =
         new(ReuseSharedLibraryBookStatus.SharedEditionNotFound, null);
+    internal static ReuseSharedLibraryBookResult LocationNotFound { get; } =
+        new(ReuseSharedLibraryBookStatus.LocationNotFound, null);
+    internal static ReuseSharedLibraryBookResult LocationMediumConflict { get; } =
+        new(ReuseSharedLibraryBookStatus.LocationMediumConflict, null);
     internal static ReuseSharedLibraryBookResult Conflict { get; } =
         new(ReuseSharedLibraryBookStatus.Conflict, null);
     internal static ReuseSharedLibraryBookResult Created(BookCopyResponse book) =>
@@ -268,4 +314,6 @@ internal enum ReuseSharedLibraryBookStatus
     NotFound,
     Forbidden,
     SharedEditionNotFound,
+    LocationNotFound,
+    LocationMediumConflict,
 }

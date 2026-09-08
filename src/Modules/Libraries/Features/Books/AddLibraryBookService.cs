@@ -41,6 +41,12 @@ internal sealed class AddLibraryBookService(
             return new AddLibraryBookResult(access, null);
         }
 
+        if (draft.LocationId is Guid requestedLocation &&
+            (requestedLocation == Guid.Empty || draft.Medium != CopyMedium.Physical))
+        {
+            return AddLibraryBookResult.LocationMediumConflict;
+        }
+
         Copy? existing = await FindExistingAsync(
             actor.AccountId,
             requestId,
@@ -48,6 +54,14 @@ internal sealed class AddLibraryBookService(
         if (existing is not null)
         {
             return Replay(existing, libraryId, draft.Fingerprint);
+        }
+
+        if (draft.LocationId is Guid locationId &&
+            !await LocationBelongsToLibraryAsync(locationId, libraryId, cancellationToken))
+        {
+            // A missing location and a location owned by another library answer
+            // the same way so a caller cannot probe cross-library identifiers.
+            return AddLibraryBookResult.LocationNotFound;
         }
 
         await using var transaction = await database.Database
@@ -63,7 +77,8 @@ internal sealed class AddLibraryBookService(
             draft.Fingerprint,
             draft.Medium,
             timeProvider.GetUtcNow(),
-            draft.HideFromPublic);
+            draft.HideFromPublic,
+            draft.LocationId);
         database.Add(copy);
 
         try
@@ -118,6 +133,18 @@ internal sealed class AddLibraryBookService(
             ? AddLibraryBookStatus.Created
             : AddLibraryBookStatus.Forbidden;
     }
+
+    private Task<bool> LocationBelongsToLibraryAsync(
+        Guid locationId,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        database.Set<Location>()
+            .AsNoTracking()
+            .AnyAsync(
+                location =>
+                    location.Id == locationId &&
+                    location.LibraryId == libraryId,
+                cancellationToken);
 
     private Task<Copy?> FindExistingAsync(
         Guid accountId,
@@ -177,6 +204,12 @@ internal sealed record AddLibraryBookResult(
     internal static AddLibraryBookResult Conflict { get; } =
         new(AddLibraryBookStatus.Conflict, null);
 
+    internal static AddLibraryBookResult LocationNotFound { get; } =
+        new(AddLibraryBookStatus.LocationNotFound, null);
+
+    internal static AddLibraryBookResult LocationMediumConflict { get; } =
+        new(AddLibraryBookStatus.LocationMediumConflict, null);
+
     internal static AddLibraryBookResult Created(BookCopyResponse book) =>
         new(AddLibraryBookStatus.Created, book);
 
@@ -191,4 +224,6 @@ internal enum AddLibraryBookStatus
     Conflict,
     NotFound,
     Forbidden,
+    LocationNotFound,
+    LocationMediumConflict,
 }

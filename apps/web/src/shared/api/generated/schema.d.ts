@@ -777,6 +777,8 @@ export interface components {
       translators?: null | string[];
       /** @default false */
       hideFromPublic: boolean;
+      /** Format: uuid */
+      locationId?: null | string;
     };
     ApiProblemDetails: {
       type?: null | string;
@@ -1340,6 +1342,8 @@ export interface components {
       copyMedium: string;
       /** @default false */
       hideFromPublic: boolean;
+      /** Format: uuid */
+      locationId?: null | string;
     };
     RevokeLibraryInvitationRequest: {
       /** Format: int64 */

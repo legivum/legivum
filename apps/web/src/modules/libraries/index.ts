@@ -14,6 +14,10 @@ export {
 export {
   listLibraries,
   listLibraryLocations,
+  createLibraryLocation,
   type LibraryListItem,
   type LibraryLocation,
+  type CreateLocationRequest,
+  type LocationListOutcome,
+  type CreateLocationOutcome,
 } from "./api/libraryApi";

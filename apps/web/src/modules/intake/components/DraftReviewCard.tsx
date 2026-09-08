@@ -12,6 +12,8 @@ import {
   mediumOptions,
   type IntakeReviewFields,
 } from "../intakeDrafts";
+import { LocationPicker } from "./LocationPicker";
+import type { LibraryLocationsState } from "../locations/useLibraryLocations";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -20,6 +22,7 @@ export function DraftReviewCard({
   client,
   disabled = false,
   draft,
+  locations,
   onRemove,
   onSave,
   onDirtyChange,
@@ -27,6 +30,7 @@ export function DraftReviewCard({
   client: LegivumApiClient;
   disabled?: boolean;
   draft: IntakeDraftV1;
+  locations: LibraryLocationsState;
   onRemove: (draft: IntakeDraftV1) => Promise<void>;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
   onDirtyChange: (draftId: string, dirty: boolean) => void;
@@ -218,6 +222,24 @@ export function DraftReviewCard({
           </select>
         </label>
       </div>
+      <div className="mt-3">
+        <LocationPicker
+          idPrefix={`draft-${draft.id}`}
+          label={t("copy.location")}
+          value={fields.locationId ?? ""}
+          disabled={draft.status === "Added"}
+          digital={fields.copyMedium === "Digital"}
+          locations={locations}
+          onChange={(value) => {
+            update("locationId", value === "" ? null : value);
+          }}
+        />
+        {fields.copyMedium === "Digital" && draft.book.locationId !== null ? (
+          <p role="status" className="mt-2 text-xs leading-5 text-ink">
+            {t("intake.location.willClear")}
+          </p>
+        ) : null}
+      </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold">
           {t("books.add.publisherLabel")}
@@ -385,5 +407,6 @@ function fieldsFrom(draft: IntakeDraftV1): IntakeReviewFields {
     format: canonicalFormat(draft.book.format),
     copyMedium: draft.book.copyMedium,
     hideFromPublic: draft.book.hideFromPublic,
+    locationId: draft.book.locationId,
   };
 }
