@@ -1,7 +1,13 @@
+using System.Security.Cryptography;
+
 namespace Legivum.Modules.IdentityAccess.Domain;
 
 internal sealed class WebSession
 {
+    // Native grant sessions are versioned apart from browser cookie sessions so
+    // the cookie authenticator can never resolve one by accident.
+    internal const short NativeTokenVersion = 100;
+
     private WebSession()
     {
     }
@@ -60,6 +66,38 @@ internal sealed class WebSession
             IdleExpiresAt = idleExpiresAt,
             AbsoluteExpiresAt = absoluteExpiresAt,
         };
+    }
+
+    // A native OAuth grant is a real, individually revocable device session, so
+    // it gets a session record like any other. It differs in one way: the
+    // session secret is generated and discarded here and is never handed to a
+    // client. Nothing can therefore present this session as a browser cookie;
+    // the OAuth refresh token is the only credential bound to the grant, and
+    // revoking this record revokes the device (D-057).
+    internal static WebSession CreateForNativeGrant(
+        Guid accountId,
+        string deviceLabel,
+        DateTimeOffset now,
+        DateTimeOffset expiresAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceLabel);
+        byte[] unissuedSecret = RandomNumberGenerator.GetBytes(32);
+        try
+        {
+            WebSession session = Create(
+                accountId,
+                SHA256.HashData(unissuedSecret),
+                NativeTokenVersion,
+                now,
+                expiresAt,
+                expiresAt);
+            session.DeviceLabel = deviceLabel;
+            return session;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(unissuedSecret);
+        }
     }
 
     internal bool Touch(DateTimeOffset now, TimeSpan idleLifetime)

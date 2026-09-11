@@ -38,7 +38,12 @@ public sealed class IdentityAccessSchemaTests
             "accounts",
             "instance_setup",
             "local_credentials",
+            "oauth_applications",
+            "oauth_authorizations",
+            "oauth_scopes",
+            "oauth_tokens",
             "security_audit_events",
+            "token_protection_keys",
             "web_sessions",
         ],
             tables);

@@ -1,5 +1,6 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.BuildingBlocks.Security;
+using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Intake.Contracts;
 using Microsoft.AspNetCore.DataProtection;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -26,8 +28,20 @@ public sealed class IdentityAccessWebApplicationFactory
             .WithPassword($"api-secret-{Guid.NewGuid():N}")
             .Build();
     private readonly OverridableIsbnMetadataProvider intakeProvider = new();
+    private readonly CapturingLoggerProvider logSink = new();
+
+    // A deployment has one persistent key ring. Every host this factory builds —
+    // including WithWebHostBuilder variants over the same database — shares it,
+    // so key material one host protected stays readable by the next.
+    private readonly string dataProtectionKeyRing = Path.Combine(
+        Path.GetTempPath(),
+        $"legivum-dp-tests-{Guid.NewGuid():N}");
 
     public string ConnectionString => _database.GetConnectionString();
+
+    // Lets a test prove that a code path wrote no credential material to the
+    // log pipeline. Reading is a snapshot; the sink stays writable.
+    public CapturedLogSink CapturedLogs => logSink.Sink;
 
     public IIsbnMetadataProvider IntakeProviderOverride
     {
@@ -41,6 +55,10 @@ public sealed class IdentityAccessWebApplicationFactory
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
         await context.Database.MigrateAsync(timeout.Token);
+        // Mirrors production start-up order: the one-shot migrator registers
+        // the native client before the host serves a request. The host
+        // establishes its own token protection key set on first use.
+        await Services.EnsureNativeClientAsync(timeout.Token);
     }
 
     public override async ValueTask DisposeAsync()
@@ -87,14 +105,50 @@ public sealed class IdentityAccessWebApplicationFactory
         {
             services
                 .AddDataProtection()
-                .PersistKeysToFileSystem(
-                    new DirectoryInfo(
-                        Path.Combine(
-                            Path.GetTempPath(),
-                            $"legivum-dp-tests-{Guid.NewGuid():N}")));
+                .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeyRing));
             services.RemoveAll<IIsbnMetadataProvider>();
             services.AddSingleton<IIsbnMetadataProvider>(intakeProvider);
         });
+        // Verbose logging is requested on purpose so a secret-leak assertion is
+        // meaningful, and the sink observes exactly what the host's own filters
+        // let through. Console output is replaced by the sink to keep the suite
+        // readable; the JSON console format is covered by the foundation tests.
+        builder.UseSetting("Logging:LogLevel:Default", "Debug");
+        builder.ConfigureLogging(logging =>
+        {
+            logging.ClearProviders();
+            logging.AddProvider(logSink);
+        });
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        internal CapturedLogSink Sink { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) =>
+            new CapturingLogger(categoryName, Sink);
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class CapturingLogger(string category, CapturedLogSink sink) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            ArgumentNullException.ThrowIfNull(formatter);
+            sink.Add($"{logLevel}|{category}|{formatter(state, exception)}|{exception}");
+        }
     }
 
     private sealed class OverridableIsbnMetadataProvider : IIsbnMetadataProvider
@@ -118,5 +172,35 @@ public sealed class IdentityAccessWebApplicationFactory
             string canonicalIsbn,
             CancellationToken cancellationToken) =>
             Task.FromResult(IsbnMetadataProviderResult.Unavailable());
+    }
+}
+
+public sealed class CapturedLogSink
+{
+    private readonly Lock gate = new();
+    private readonly List<string> entries = [];
+
+    public void Add(string entry)
+    {
+        lock (gate)
+        {
+            entries.Add(entry);
+        }
+    }
+
+    public void Clear()
+    {
+        lock (gate)
+        {
+            entries.Clear();
+        }
+    }
+
+    public IReadOnlyList<string> Snapshot()
+    {
+        lock (gate)
+        {
+            return [.. entries];
+        }
     }
 }

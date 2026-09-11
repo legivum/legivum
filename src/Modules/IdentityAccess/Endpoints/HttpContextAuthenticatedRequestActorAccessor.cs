@@ -1,12 +1,23 @@
+using System.Security.Claims;
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
+using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using OpenIddict.Abstractions;
+using OpenIddict.Validation.AspNetCore;
 
 namespace Legivum.Modules.IdentityAccess.Endpoints;
 
+// A protected API request is authorized by exactly one of two credentials: the
+// same-origin browser session cookie, or an OpenIddict bearer access token from
+// the native client. A bearer credential is preferred when present so that a
+// stray cookie can never silently upgrade a native request (D-057).
 internal sealed class HttpContextAuthenticatedRequestActorAccessor(
     IHttpContextAccessor httpContextAccessor,
-    SessionService sessionService) : IAuthenticatedRequestActorAccessor
+    SessionService sessionService,
+    NativeGrantSessionStore nativeSessions) : IAuthenticatedRequestActorAccessor
 {
     public async ValueTask<AuthenticatedRequestActor?> GetCurrentAsync(
         CancellationToken cancellationToken)
@@ -15,6 +26,11 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
         if (context is null)
         {
             return null;
+        }
+
+        if (BearerCredentialPolicy.CarriesBearerCredential(context.Request.Headers.Authorization))
+        {
+            return await AuthenticateBearerAsync(context, cancellationToken);
         }
 
         context.Request.Cookies.TryGetValue(
@@ -31,4 +47,39 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
                 session.SessionId,
                 session.IsInstanceAdmin);
     }
+
+    private async ValueTask<AuthenticatedRequestActor?> AuthenticateBearerAsync(
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        AuthenticateResult result = await context.AuthenticateAsync(
+            OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+        if (result.Principal is not { } principal)
+        {
+            return null;
+        }
+
+        Guid? accountId = NativeAuthorizationService.ReadAccountId(principal);
+        Guid? sessionId = NativeAuthorizationService.ReadSessionId(principal);
+        if (accountId is null || sessionId is null || !HasApiScope(principal))
+        {
+            return null;
+        }
+
+        // The token is cryptographically intact and its storage entry is still
+        // valid, but the device session is the final authority: revoking it
+        // ends access immediately rather than at token expiry.
+        NativeGrantSession? session = await nativeSessions.FindActiveAsync(
+            sessionId.Value,
+            cancellationToken);
+        return session is null || session.AccountId != accountId.Value
+            ? null
+            : new AuthenticatedRequestActor(
+                session.AccountId,
+                session.SessionId,
+                session.IsInstanceAdmin);
+    }
+
+    private static bool HasApiScope(ClaimsPrincipal principal) =>
+        principal.HasScope(NativeClientRegistry.ApiScope);
 }

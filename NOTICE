@@ -18,12 +18,29 @@ version, license expression, and upstream source used for notice verification.
 Published .NET application packages:
 
 - Microsoft.AspNetCore.OpenApi 10.0.4 | MIT | https://github.com/dotnet/aspnetcore
-- Microsoft.EntityFrameworkCore 10.0.4 | MIT | https://github.com/dotnet/efcore
-- Microsoft.EntityFrameworkCore.Abstractions 10.0.4 | MIT | https://github.com/dotnet/efcore
-- Microsoft.EntityFrameworkCore.Relational 10.0.4 | MIT | https://github.com/dotnet/efcore
+- Microsoft.Bcl.Cryptography 10.0.2 | MIT | https://github.com/dotnet/runtime
+- Microsoft.EntityFrameworkCore 10.0.11 | MIT | https://github.com/dotnet/efcore
+- Microsoft.EntityFrameworkCore.Abstractions 10.0.11 | MIT | https://github.com/dotnet/efcore
+- Microsoft.EntityFrameworkCore.Relational 10.0.11 | MIT | https://github.com/dotnet/efcore
+- Microsoft.IdentityModel.Abstractions 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+- Microsoft.IdentityModel.JsonWebTokens 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+- Microsoft.IdentityModel.Logging 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+- Microsoft.IdentityModel.Protocols 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+- Microsoft.IdentityModel.Tokens 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 - Microsoft.OpenApi 2.7.5 | MIT | https://github.com/microsoft/OpenAPI.NET
 - Npgsql 10.0.3 | PostgreSQL | https://github.com/npgsql/npgsql
 - Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 | PostgreSQL | https://github.com/npgsql/efcore.pg
+- OpenIddict.Abstractions 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Core 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.EntityFrameworkCore 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.EntityFrameworkCore.Models 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Server 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Server.AspNetCore 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Server.DataProtection 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Validation 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Validation.AspNetCore 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Validation.DataProtection 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
+- OpenIddict.Validation.ServerIntegration 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
 - OpenTelemetry 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
 - OpenTelemetry.Api 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
 - OpenTelemetry.Api.ProviderBuilderExtensions 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
@@ -99,6 +116,15 @@ Legivum also uses the following .NET 10.0.4 components licensed under MIT:
 - Microsoft.Extensions.Diagnostics.HealthChecks
 - Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions
 
+Legivum also uses the following Microsoft components licensed under MIT:
+
+- Microsoft.EntityFrameworkCore, Microsoft.EntityFrameworkCore.Abstractions
+  and Microsoft.EntityFrameworkCore.Relational 10.0.11
+- Microsoft.IdentityModel.Abstractions, Microsoft.IdentityModel.JsonWebTokens,
+  Microsoft.IdentityModel.Logging, Microsoft.IdentityModel.Protocols and
+  Microsoft.IdentityModel.Tokens 8.19.2
+- Microsoft.Bcl.Cryptography 10.0.2
+
 Copyright (c) Microsoft Corporation. All rights reserved.
 
 Legivum uses Microsoft.CodeAnalysis.CSharp 5.6.0 test tooling licensed under
@@ -110,6 +136,23 @@ The MIT license terms reproduced below also apply to these components.
 Legivum uses Playwright 1.62.0 test tooling licensed under Apache-2.0.
 Playwright contains code derived from the Puppeteer project, which is also
 available under Apache-2.0.
+
+Legivum uses OpenIddict 7.7.0 components licensed under Apache-2.0.
+OpenIddict is Copyright (c) Kévin Chalet. The upstream openiddict-core 7.7.0
+source distributes no NOTICE file; the Apache-2.0 terms are reproduced in
+LICENSES/Apache-2.0.txt:
+
+- OpenIddict.Abstractions
+- OpenIddict.Core
+- OpenIddict.EntityFrameworkCore
+- OpenIddict.EntityFrameworkCore.Models
+- OpenIddict.Server
+- OpenIddict.Server.AspNetCore
+- OpenIddict.Server.DataProtection
+- OpenIddict.Validation
+- OpenIddict.Validation.AspNetCore
+- OpenIddict.Validation.DataProtection
+- OpenIddict.Validation.ServerIntegration
 
 The OpenTelemetry .NET packages include the following third-party notices:
 

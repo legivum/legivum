@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
@@ -867,16 +868,9 @@ public static class LibrariesEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        try
+        if (!await ValidateCsrfAsync(context, antiforgery))
         {
-            await antiforgery.ValidateRequestAsync(context);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            return Problem(
-                StatusCodes.Status400BadRequest,
-                "The request could not be validated.",
-                "legivum.libraries.csrf_invalid");
+            return InvalidCsrfProblem();
         }
 
         if (libraryId == Guid.Empty ||
@@ -1494,16 +1488,9 @@ public static class LibrariesEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        try
+        if (!await ValidateCsrfAsync(context, antiforgery))
         {
-            await antiforgery.ValidateRequestAsync(context);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            return Problem(
-                StatusCodes.Status400BadRequest,
-                "The request could not be validated.",
-                "legivum.libraries.csrf_invalid");
+            return InvalidCsrfProblem();
         }
 
         if (!TryReadRequestId(context, idempotencyKey, out Guid requestId))
@@ -1604,6 +1591,16 @@ public static class LibrariesEndpointRouteBuilderExtensions
         HttpContext context,
         IAntiforgery antiforgery)
     {
+        // A bearer-authenticated request cannot be a cross-site forgery: the
+        // browser never attaches an Authorization header on its own, and the
+        // narrow CORS policy refuses the preflight from any other origin. The
+        // bearer token is the only credential such a request carries.
+        if (BearerCredentialPolicy.CarriesBearerCredential(
+            context.Request.Headers.Authorization))
+        {
+            return true;
+        }
+
         try
         {
             await antiforgery.ValidateRequestAsync(context);
