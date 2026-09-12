@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -33,6 +34,7 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
         endpoints.MapMethods(AuthorizationPath, [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync)
             .ExcludeFromDescription();
         endpoints.MapPost(TokenPath, ExchangeAsync)
+            .RequireRateLimiting(NativeTokenRateLimitPolicy.Name)
             .ExcludeFromDescription();
         // The revocation endpoint is not passthrough-enabled: OpenIddict
         // answers it entirely from the authentication middleware, and

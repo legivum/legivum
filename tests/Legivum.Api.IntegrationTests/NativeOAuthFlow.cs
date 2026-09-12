@@ -102,7 +102,10 @@ internal static class NativeOAuthFlow
             new("refresh_token", refreshToken),
         ]);
 
-    internal static HttpRequestMessage Revocation(string token, string clientId = ClientId)
+    internal static HttpRequestMessage Revocation(
+        string token,
+        string tokenTypeHint = "refresh_token",
+        string clientId = ClientId)
     {
         return new HttpRequestMessage(HttpMethod.Post, RevocationEndpoint)
         {
@@ -110,7 +113,7 @@ internal static class NativeOAuthFlow
             [
                 new KeyValuePair<string, string>("client_id", clientId),
                 new KeyValuePair<string, string>("token", token),
-                new KeyValuePair<string, string>("token_type_hint", "refresh_token"),
+                new KeyValuePair<string, string>("token_type_hint", tokenTypeHint),
             ]),
         };
     }

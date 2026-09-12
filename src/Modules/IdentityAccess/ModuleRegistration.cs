@@ -81,6 +81,7 @@ public static class ModuleRegistration
         services.AddScoped<NativeAuthorizationService>();
         services.AddScoped<NativeClientProvisioner>();
         services.AddScoped<TokenProtectionKeyStore>();
+        services.AddNativeTokenRateLimit();
 
         // The OAuth entity stores live in the single LegivumDbContext. They are
         // registered here rather than with the authorization server so the
@@ -142,6 +143,8 @@ public static class ModuleRegistration
 
                 // Revocation must also end the Legivum device session so an
                 // unexpired access token cannot outlive the logout.
+                options.AddEventHandler(
+                    RevokeReplayedRefreshTokenSessionHandler.Descriptor);
                 options.AddEventHandler(RevokeNativeGrantSessionHandler.Descriptor);
 
                 options.UseAspNetCore()

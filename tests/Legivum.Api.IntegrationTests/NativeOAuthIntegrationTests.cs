@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
 using Xunit;
@@ -290,6 +291,9 @@ public sealed class NativeOAuthIntegrationTests(
         string verifier = NativeOAuthFlow.CreateCodeVerifier();
         string code = await AuthorizeAsync(client, cookie, verifier, "state-reuse", timeout.Token);
         TokenResponse initial = await ExchangeAsync(client, code, verifier, timeout.Token);
+        Guid nativeSessionId = await FindLatestNativeSessionIdAsync(
+            factory.ConnectionString,
+            timeout.Token);
 
         using HttpRequestMessage rotate = NativeOAuthFlow.RefreshTokenExchange(initial.RefreshToken);
         using HttpResponseMessage rotateResponse = await client.SendAsync(rotate, timeout.Token);
@@ -306,6 +310,19 @@ public sealed class NativeOAuthIntegrationTests(
             "invalid_grant",
             await NativeOAuthFlow.ReadTokenErrorAsync(replayResponse, timeout.Token));
 
+        Assert.True(await IsNativeSessionRevokedAsync(
+            factory.ConnectionString,
+            nativeSessionId,
+            timeout.Token));
+        Assert.Equal(
+            1,
+            await CountAuditEventsAsync(
+                factory.ConnectionString,
+                nativeSessionId,
+                "OAuthTokenReuseDetected",
+                "RefreshTokenReuseDetected",
+                timeout.Token));
+
         // The whole family dies: the legitimate rotated refresh token is dead,
         // and so is every access token issued under the same authorization.
         using HttpRequestMessage afterReuse = NativeOAuthFlow.RefreshTokenExchange(rotated.RefreshToken);
@@ -318,6 +335,109 @@ public sealed class NativeOAuthIntegrationTests(
             rotated.AccessToken);
         using HttpResponseMessage bearerResponse = await client.SendAsync(bearer, timeout.Token);
         Assert.Equal(HttpStatusCode.Unauthorized, bearerResponse.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NativeTokens_WhenAccountIsDisabled_AreRejectedImmediately()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using HttpClient client = CreateClient();
+        string cookie = await SharedSessionAsync(client, timeout.Token);
+        string verifier = NativeOAuthFlow.CreateCodeVerifier();
+        string code = await AuthorizeAsync(
+            client,
+            cookie,
+            verifier,
+            "state-disabled",
+            timeout.Token);
+        TokenResponse tokens = await ExchangeAsync(client, code, verifier, timeout.Token);
+
+        await SetFirstAdministratorStatusAsync(
+            factory.ConnectionString,
+            "Disabled",
+            timeout.Token);
+        try
+        {
+            using HttpRequestMessage bearer = NativeOAuthFlow.BearerRequest(
+                HttpMethod.Get,
+                "/api/v1/libraries",
+                tokens.AccessToken);
+            using HttpResponseMessage bearerResponse = await client.SendAsync(bearer, timeout.Token);
+            Assert.Equal(HttpStatusCode.Unauthorized, bearerResponse.StatusCode);
+
+            using HttpRequestMessage refresh =
+                NativeOAuthFlow.RefreshTokenExchange(tokens.RefreshToken);
+            using HttpResponseMessage refreshResponse = await client.SendAsync(refresh, timeout.Token);
+            Assert.Equal(HttpStatusCode.BadRequest, refreshResponse.StatusCode);
+            Assert.Equal(
+                "invalid_grant",
+                await NativeOAuthFlow.ReadTokenErrorAsync(refreshResponse, timeout.Token));
+        }
+        finally
+        {
+            await SetFirstAdministratorStatusAsync(
+                factory.ConnectionString,
+                "Active",
+                CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NativeRevocation_UnknownAndAccessTokens_FollowRfc7009AndEndTheDeviceSession()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using HttpClient client = CreateClient();
+
+        using (HttpRequestMessage unknown = NativeOAuthFlow.Revocation("not-a-real-token"))
+        using (HttpResponseMessage unknownResponse = await client.SendAsync(unknown, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, unknownResponse.StatusCode);
+        }
+
+        string cookie = await SharedSessionAsync(client, timeout.Token);
+        string verifier = NativeOAuthFlow.CreateCodeVerifier();
+        string code = await AuthorizeAsync(
+            client,
+            cookie,
+            verifier,
+            "state-revoke-access",
+            timeout.Token);
+        TokenResponse tokens = await ExchangeAsync(client, code, verifier, timeout.Token);
+        Guid nativeSessionId = await FindLatestNativeSessionIdAsync(
+            factory.ConnectionString,
+            timeout.Token);
+
+        using HttpRequestMessage revoke = NativeOAuthFlow.Revocation(
+            tokens.AccessToken,
+            "access_token");
+        using HttpResponseMessage revoked = await client.SendAsync(revoke, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        Assert.True(await IsNativeSessionRevokedAsync(
+            factory.ConnectionString,
+            nativeSessionId,
+            timeout.Token));
+        Assert.Equal(
+            1,
+            await CountAuditEventsAsync(
+                factory.ConnectionString,
+                nativeSessionId,
+                "OAuthTokenRevoked",
+                "ClientRequested",
+                timeout.Token));
+
+        using HttpRequestMessage bearer = NativeOAuthFlow.BearerRequest(
+            HttpMethod.Get,
+            "/api/v1/libraries",
+            tokens.AccessToken);
+        using HttpResponseMessage bearerResponse = await client.SendAsync(bearer, timeout.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, bearerResponse.StatusCode);
+
+        using HttpRequestMessage refresh =
+            NativeOAuthFlow.RefreshTokenExchange(tokens.RefreshToken);
+        using HttpResponseMessage refreshResponse = await client.SendAsync(refresh, timeout.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, refreshResponse.StatusCode);
     }
 
     [Fact]
@@ -428,6 +548,41 @@ public sealed class NativeOAuthIntegrationTests(
         using HttpResponseMessage deviceCodeResponse =
             await client.SendAsync(deviceCode, timeout.Token);
         Assert.Equal(HttpStatusCode.BadRequest, deviceCodeResponse.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NativeTokenEndpoint_RateLimitsTheTransportPeerAndIgnoresSpoofedForwardingHeaders()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using WebApplicationFactory<Program> isolatedFactory =
+            factory.WithWebHostBuilder(static _ => { });
+        using HttpClient client = isolatedFactory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"),
+                HandleCookies = false,
+                AllowAutoRedirect = false,
+            });
+
+        for (var attempt = 0; attempt < NativeTokenRateLimitPolicy.PermitLimit; attempt++)
+        {
+            using HttpRequestMessage request =
+                NativeOAuthFlow.RefreshTokenExchange($"invalid-{attempt}");
+            request.Headers.TryAddWithoutValidation(
+                "X-Forwarded-For",
+                $"198.51.100.{attempt + 1}");
+            using HttpResponseMessage response = await client.SendAsync(request, timeout.Token);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        using HttpRequestMessage limited =
+            NativeOAuthFlow.RefreshTokenExchange("invalid-limited");
+        limited.Headers.TryAddWithoutValidation("X-Forwarded-For", "203.0.113.250");
+        using HttpResponseMessage limitedResponse = await client.SendAsync(limited, timeout.Token);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedResponse.StatusCode);
+        Assert.True(limitedResponse.Headers.CacheControl?.NoStore);
+        Assert.Equal(TimeSpan.FromSeconds(60), limitedResponse.Headers.RetryAfter?.Delta);
     }
 
     [Fact]
@@ -731,6 +886,81 @@ public sealed class NativeOAuthIntegrationTests(
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
         Assert.True(await command.ExecuteNonQueryAsync(cancellationToken) > 0);
+    }
+
+    private static async Task<Guid> FindLatestNativeSessionIdAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT id
+            FROM identity.web_sessions
+            WHERE token_version = 100
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1;
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        return Assert.IsType<Guid>(await command.ExecuteScalarAsync(cancellationToken));
+    }
+
+    private static async Task<bool> IsNativeSessionRevokedAsync(
+        string connectionString,
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT revoked_at IS NOT NULL
+            FROM identity.web_sessions
+            WHERE id = @session_id;
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("session_id", sessionId);
+        return Assert.IsType<bool>(await command.ExecuteScalarAsync(cancellationToken));
+    }
+
+    private static async Task<int> CountAuditEventsAsync(
+        string connectionString,
+        Guid sessionId,
+        string eventName,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT COUNT(*)::int
+            FROM identity.security_audit_events
+            WHERE session_id = @session_id
+              AND event = @event
+              AND reason = @reason;
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("session_id", sessionId);
+        command.Parameters.AddWithValue("event", eventName);
+        command.Parameters.AddWithValue("reason", reason);
+        return Assert.IsType<int>(await command.ExecuteScalarAsync(cancellationToken));
+    }
+
+    private static async Task SetFirstAdministratorStatusAsync(
+        string connectionString,
+        string status,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            UPDATE identity.accounts
+            SET status = @status,
+                updated_at = NOW()
+            WHERE normalized_username = 'FIRSTADMIN';
+            """;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("status", status);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
     }
 
     private static async Task AssertAuditEventsCarryNoSecretAsync(
