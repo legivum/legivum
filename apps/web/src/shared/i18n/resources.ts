@@ -7,6 +7,16 @@ export const resources = {
       },
       auth: {
         loading: "Checking your session…",
+        instance: {
+          title: "Connect your Legivum",
+          subtitle: "Enter the address of the Legivum server you want to use.",
+          urlLabel: "Instance address",
+          hint: "Use an HTTPS address. Localhost HTTP is available only in debug builds.",
+          submit: "Connect",
+          checking: "Checking…",
+          error: "That Legivum instance could not be reached or is not ready.",
+          change: "Use another instance",
+        },
         error: {
           title: "Something went wrong.",
           description:
@@ -43,6 +53,12 @@ export const resources = {
           invalid: "The username or password is incorrect.",
           rateLimited: "Too many attempts. Wait a minute and try again.",
           genericError: "Something went wrong. Please try again.",
+          nativeTitle: "Sign in to Legivum",
+          nativeSubtitle:
+            "Continue securely in your browser to sign in to {{instance}}.",
+          nativeSubmit: "Continue in browser",
+          nativeOpening: "Opening browser…",
+          nativeError: "Sign-in was cancelled or could not be completed.",
         },
         shell: {
           greeting: "Signed in as {{username}}",
@@ -826,6 +842,16 @@ export const resources = {
       },
       auth: {
         loading: "Oturumun denetleniyor…",
+        instance: {
+          title: "Legivum'una bağlan",
+          subtitle: "Kullanmak istediğin Legivum sunucusunun adresini gir.",
+          urlLabel: "Sunucu adresi",
+          hint: "HTTPS adresi kullan. Localhost HTTP yalnızca debug sürümlerinde kullanılabilir.",
+          submit: "Bağlan",
+          checking: "Kontrol ediliyor…",
+          error: "Bu Legivum sunucusuna ulaşılamadı veya sunucu hazır değil.",
+          change: "Başka bir sunucu kullan",
+        },
         error: {
           title: "Bir şeyler ters gitti.",
           description:
@@ -862,6 +888,12 @@ export const resources = {
           invalid: "Kullanıcı adı veya parola hatalı.",
           rateLimited: "Çok fazla deneme. Bir dakika bekleyip tekrar dene.",
           genericError: "Bir şeyler ters gitti. Lütfen tekrar dene.",
+          nativeTitle: "Legivum'a giriş yap",
+          nativeSubtitle:
+            "{{instance}} sunucusunda güvenle giriş yapmak için tarayıcıda devam et.",
+          nativeSubmit: "Tarayıcıda devam et",
+          nativeOpening: "Tarayıcı açılıyor…",
+          nativeError: "Giriş iptal edildi veya tamamlanamadı.",
         },
         shell: {
           greeting: "{{username}} olarak giriş yaptın",

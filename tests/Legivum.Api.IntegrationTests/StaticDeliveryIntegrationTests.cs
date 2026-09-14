@@ -120,6 +120,24 @@ public sealed class StaticDeliveryIntegrationTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task OAuthRoute_WhenRequested_DoesNotFallBackToShell()
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(
+            "/connect/authorize",
+            timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEqual(
+            "text/html",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(IndexMarker, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task ApiRoot_WhenRequested_KeepsJsonContract()
     {
         using var timeout = CreateTimeout();

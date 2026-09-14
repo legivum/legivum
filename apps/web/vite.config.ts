@@ -19,6 +19,12 @@ export default defineConfig({
         // of the startup bundle.
         manualChunks(id: string) {
           if (
+            id.includes("/node_modules/@capacitor/core/") ||
+            id.includes("/modules/identity-access/native/nativeAuthBridge")
+          ) {
+            return "native-auth";
+          }
+          if (
             id.includes("/node_modules/tesseract.js/") ||
             id.includes("/node_modules/tesseract.js-core/") ||
             id.includes("/modules/intake/ocr/tesseractRuntime")

@@ -34,12 +34,15 @@ internal static class HostApplication
     {
         var builder = WebApplication.CreateBuilder(args);
         Uri canonicalOrigin = CanonicalOriginPolicy.Resolve(builder.Configuration);
+        bool allowInsecureLoopbackOAuth = InsecureLoopbackOAuthPolicy.Resolve(
+            builder.Configuration,
+            canonicalOrigin);
         builder.Logging.AddLegivumLogging();
         builder.Services.AddLegivumPersistence(builder.Configuration);
         builder.Services.AddLegivumDataProtection();
         builder.Services.AddIdentityAccessModule(
             forceSecureCookies: canonicalOrigin.Scheme == Uri.UriSchemeHttps);
-        builder.Services.AddNativeAuthorizationServer();
+        builder.Services.AddNativeAuthorizationServer(allowInsecureLoopbackOAuth);
         builder.Services.AddNativeClientCors();
         builder.Services.AddCatalogModule();
         builder.Services.AddIntakeModule(builder.Configuration);

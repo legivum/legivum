@@ -18,7 +18,7 @@ export function AppShell() {
 
 function AuthenticatedAppShell() {
   const { t } = useTranslation();
-  const { account, status } = useAuth();
+  const { account, status, instanceOrigin } = useAuth();
   useDocumentLanguage();
 
   const scope = useMemo(
@@ -26,10 +26,10 @@ function AuthenticatedAppShell() {
       status === "authenticated" && account !== null
         ? {
             accountId: account.accountId,
-            instanceOrigin: window.location.origin,
+            instanceOrigin: instanceOrigin ?? window.location.origin,
           }
         : null,
-    [account, status],
+    [account, instanceOrigin, status],
   );
 
   return (

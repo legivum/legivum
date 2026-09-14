@@ -3,7 +3,12 @@ import { createContext, useContext } from "react";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 
 export type AuthStatus =
-  "loading" | "authenticated" | "unauthenticated" | "setup-required" | "error";
+  | "loading"
+  | "authenticated"
+  | "unauthenticated"
+  | "setup-required"
+  | "instance-required"
+  | "error";
 
 export type AuthAccount = Readonly<{
   accountId: string;
@@ -25,11 +30,18 @@ export interface AuthContextValue {
   readonly account: AuthAccount | null;
   readonly setupTokenPresent: boolean;
   readonly apiClient: LegivumApiClient;
+  readonly mode: "web" | "native";
+  readonly instanceOrigin: string | null;
   readonly retry: () => void;
   readonly signIn: (
     username: string,
     password: string,
   ) => Promise<LoginResultKind>;
+  readonly signInNative: () => Promise<LoginResultKind>;
+  readonly configureInstance: (
+    instanceUrl: string,
+  ) => Promise<"success" | "error">;
+  readonly disconnectInstance: () => Promise<void>;
   readonly completeSetup: (
     username: string,
     password: string,

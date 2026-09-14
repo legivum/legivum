@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 
 import { AuthPending } from "../components/AuthPending";
 import { AuthScreen } from "../components/AuthScreen";
 import { LoginForm } from "../components/LoginForm";
 import { useAuth } from "../auth/authContext";
+import { readAuthorizationReturnUrl } from "../auth/authorizationReturnUrl";
 
 export function LoginRoute() {
   const { status, signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | undefined>(
@@ -21,6 +23,14 @@ export function LoginRoute() {
     setErrorMessage(undefined);
     const kind = await signIn(username, password);
     if (kind === "authenticated") {
+      const returnUrl = readAuthorizationReturnUrl(
+        location.search,
+        window.location.origin,
+      );
+      if (returnUrl !== null) {
+        window.location.assign(returnUrl);
+        return;
+      }
       await navigate("/", { replace: true });
       return;
     }
@@ -43,7 +53,6 @@ export function LoginRoute() {
   if (status === "setup-required") {
     return <Navigate to="/setup" replace />;
   }
-
   return (
     <AuthScreen
       title={t("auth.login.title")}

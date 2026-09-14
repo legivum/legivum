@@ -98,7 +98,8 @@ public static class ModuleRegistration
     // composition: they need the ASP.NET Core request pipeline and the
     // persistent Data Protection key ring.
     public static IServiceCollection AddNativeAuthorizationServer(
-        this IServiceCollection services)
+        this IServiceCollection services,
+        bool allowInsecureTransport = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<
@@ -147,9 +148,13 @@ public static class ModuleRegistration
                     RevokeReplayedRefreshTokenSessionHandler.Descriptor);
                 options.AddEventHandler(RevokeNativeGrantSessionHandler.Descriptor);
 
-                options.UseAspNetCore()
+                var aspNetCore = options.UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
                     .EnableTokenEndpointPassthrough();
+                if (allowInsecureTransport)
+                {
+                    aspNetCore.DisableTransportSecurityRequirement();
+                }
             })
             .AddValidation(options =>
             {

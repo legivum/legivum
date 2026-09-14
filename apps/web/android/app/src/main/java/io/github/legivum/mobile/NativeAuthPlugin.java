@@ -1,0 +1,387 @@
+package io.github.legivum.mobile;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.net.Uri;
+
+import androidx.activity.result.ActivityResult;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import net.openid.appauth.AuthorizationException;
+import net.openid.appauth.AuthorizationRequest;
+import net.openid.appauth.AuthorizationResponse;
+import net.openid.appauth.AuthorizationService;
+import net.openid.appauth.AuthorizationServiceConfiguration;
+import net.openid.appauth.GrantTypeValues;
+import net.openid.appauth.ResponseTypeValues;
+import net.openid.appauth.TokenRequest;
+import net.openid.appauth.TokenResponse;
+
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "NativeAuth")
+public final class NativeAuthPlugin extends Plugin {
+    private static final String CLIENT_ID = "legivum-android";
+    private static final String REDIRECT_URI = "io.github.legivum.mobile:/oauth2redirect";
+    private static final String SCOPE = "legivum.api offline_access";
+    private static final String PREFERENCES = "legivum.native.configuration.v1";
+    private static final String INSTANCE_ORIGIN = "instance_origin";
+    private static final long EXPIRY_MARGIN_MS = 30_000L;
+
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final List<PluginCall> pendingTokenCalls = new ArrayList<>();
+    private AuthorizationService authorizationService;
+    private SecureRefreshTokenStore refreshTokenStore;
+    private SharedPreferences preferences;
+    private String accessToken;
+    private long accessTokenExpiryMillis;
+    private boolean refreshInProgress;
+
+    @Override
+    public void load() {
+        Context context = getContext();
+        authorizationService = new AuthorizationService(context);
+        refreshTokenStore = new SecureRefreshTokenStore(context);
+        preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        accessToken = null;
+        accessTokenExpiryMillis = 0;
+        authorizationService.dispose();
+        ioExecutor.shutdownNow();
+    }
+
+    @PluginMethod
+    public void getConfiguration(PluginCall call) {
+        String origin = preferences.getString(INSTANCE_ORIGIN, null);
+        JSObject result = new JSObject();
+        if (origin != null) {
+            result.put("instanceOrigin", origin);
+        }
+        result.put("hasRefreshToken", refreshTokenStore.hasToken());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void configureInstance(PluginCall call) {
+        String candidate = call.getString("instanceUrl");
+        final String origin;
+        try {
+            origin = normalizeInstanceOrigin(candidate, isDebuggable());
+        } catch (IllegalArgumentException exception) {
+            call.reject("Enter a valid HTTPS instance address.", "INVALID_INSTANCE");
+            return;
+        }
+
+        ioExecutor.execute(() -> {
+            if (!isReady(origin)) {
+                call.reject("The Legivum instance is not ready.", "INSTANCE_UNAVAILABLE");
+                return;
+            }
+
+            String previous = preferences.getString(INSTANCE_ORIGIN, null);
+            if (!origin.equals(previous)) {
+                clearTokens();
+            }
+            if (!preferences.edit().putString(INSTANCE_ORIGIN, origin).commit()) {
+                call.reject("The instance address could not be saved.", "STORAGE_ERROR");
+                return;
+            }
+            JSObject result = new JSObject();
+            result.put("instanceOrigin", origin);
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void disconnectInstance(PluginCall call) {
+        clearTokens();
+        preferences.edit().remove(INSTANCE_ORIGIN).commit();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void authorize(PluginCall call) {
+        String origin = preferences.getString(INSTANCE_ORIGIN, null);
+        if (origin == null) {
+            call.reject("Configure an instance before signing in.", "INSTANCE_REQUIRED");
+            return;
+        }
+
+        AuthorizationRequest request = new AuthorizationRequest.Builder(
+            serviceConfiguration(origin),
+            CLIENT_ID,
+            ResponseTypeValues.CODE,
+            Uri.parse(REDIRECT_URI))
+            .setScope(SCOPE)
+            .build();
+        Intent intent = authorizationService.getAuthorizationRequestIntent(request);
+        startActivityForResult(call, intent, "handleAuthorizationResult");
+    }
+
+    @ActivityCallback
+    private void handleAuthorizationResult(PluginCall call, ActivityResult activityResult) {
+        if (call == null || activityResult.getData() == null) {
+            if (call != null) {
+                call.reject("Sign-in was cancelled.", "AUTH_CANCELLED");
+            }
+            return;
+        }
+
+        Intent data = activityResult.getData();
+        AuthorizationResponse response = AuthorizationResponse.fromIntent(data);
+        AuthorizationException exception = AuthorizationException.fromIntent(data);
+        if (response == null || exception != null ||
+            !REDIRECT_URI.equals(response.request.redirectUri.toString())) {
+            call.reject("The authorization response was rejected.", "AUTH_REJECTED");
+            return;
+        }
+
+        authorizationService.performTokenRequest(
+            response.createTokenExchangeRequest(),
+            (tokenResponse, tokenException) -> completeTokenRequest(call, tokenResponse, tokenException));
+    }
+
+    @PluginMethod
+    public synchronized void getAccessToken(PluginCall call) {
+        if (hasFreshAccessToken()) {
+            call.resolve(accessTokenResult());
+            return;
+        }
+        if (!refreshTokenStore.hasToken()) {
+            call.resolve(unauthenticatedResult());
+            return;
+        }
+
+        pendingTokenCalls.add(call);
+        if (refreshInProgress) {
+            return;
+        }
+        refreshInProgress = true;
+
+        final String refreshToken;
+        try {
+            refreshToken = refreshTokenStore.read();
+        } catch (Exception exception) {
+            finishPendingRefresh(null, "Stored credentials could not be read.");
+            return;
+        }
+        String origin = preferences.getString(INSTANCE_ORIGIN, null);
+        if (refreshToken == null || origin == null) {
+            finishPendingRefresh(null, null);
+            return;
+        }
+
+        TokenRequest request = new TokenRequest.Builder(serviceConfiguration(origin), CLIENT_ID)
+            .setGrantType(GrantTypeValues.REFRESH_TOKEN)
+            .setRefreshToken(refreshToken)
+            .setScope(SCOPE)
+            .build();
+        authorizationService.performTokenRequest(
+            request,
+            (response, exception) -> finishPendingRefresh(response, exception == null ? null : "Session renewal failed."));
+    }
+
+    @PluginMethod
+    public void logout(PluginCall call) {
+        String origin = preferences.getString(INSTANCE_ORIGIN, null);
+        String refreshToken = null;
+        try {
+            refreshToken = refreshTokenStore.read();
+        } catch (Exception ignored) {
+            // Clearing local credentials remains mandatory even when decryption fails.
+        }
+        String tokenToRevoke = refreshToken;
+        clearTokens();
+
+        if (origin == null || tokenToRevoke == null) {
+            call.resolve();
+            return;
+        }
+        ioExecutor.execute(() -> {
+            revokeBestEffort(origin, tokenToRevoke);
+            call.resolve();
+        });
+    }
+
+    private synchronized void completeTokenRequest(
+        PluginCall call,
+        TokenResponse response,
+        AuthorizationException exception) {
+        if (response == null || exception != null || response.accessToken == null || response.refreshToken == null) {
+            call.reject("Sign-in could not be completed.", "TOKEN_EXCHANGE_FAILED");
+            return;
+        }
+        try {
+            refreshTokenStore.write(response.refreshToken);
+        } catch (Exception storageException) {
+            clearTokens();
+            call.reject("Credentials could not be stored securely.", "STORAGE_ERROR");
+            return;
+        }
+        rememberAccessToken(response);
+        call.resolve(accessTokenResult());
+    }
+
+    private synchronized void finishPendingRefresh(TokenResponse response, String error) {
+        List<PluginCall> calls = new ArrayList<>(pendingTokenCalls);
+        pendingTokenCalls.clear();
+        refreshInProgress = false;
+
+        if (response == null || response.accessToken == null) {
+            clearTokens();
+            for (PluginCall call : calls) {
+                if (error == null) {
+                    call.resolve(unauthenticatedResult());
+                } else {
+                    call.reject(error, "REFRESH_FAILED");
+                }
+            }
+            return;
+        }
+
+        if (response.refreshToken != null) {
+            try {
+                refreshTokenStore.write(response.refreshToken);
+            } catch (Exception exception) {
+                clearTokens();
+                for (PluginCall call : calls) {
+                    call.reject("Credentials could not be stored securely.", "STORAGE_ERROR");
+                }
+                return;
+            }
+        }
+        rememberAccessToken(response);
+        JSObject result = accessTokenResult();
+        for (PluginCall call : calls) {
+            call.resolve(result);
+        }
+    }
+
+    private void rememberAccessToken(TokenResponse response) {
+        accessToken = response.accessToken;
+        accessTokenExpiryMillis = response.accessTokenExpirationTime == null
+            ? System.currentTimeMillis() + 60_000L
+            : response.accessTokenExpirationTime;
+    }
+
+    private boolean hasFreshAccessToken() {
+        return accessToken != null && System.currentTimeMillis() + EXPIRY_MARGIN_MS < accessTokenExpiryMillis;
+    }
+
+    private JSObject accessTokenResult() {
+        JSObject result = new JSObject();
+        result.put("authenticated", true);
+        result.put("accessToken", accessToken);
+        result.put("expiresAtMillis", accessTokenExpiryMillis);
+        return result;
+    }
+
+    private static JSObject unauthenticatedResult() {
+        JSObject result = new JSObject();
+        result.put("authenticated", false);
+        return result;
+    }
+
+    private void clearTokens() {
+        synchronized (this) {
+            accessToken = null;
+            accessTokenExpiryMillis = 0;
+        }
+        refreshTokenStore.clear();
+    }
+
+    private static AuthorizationServiceConfiguration serviceConfiguration(String origin) {
+        return new AuthorizationServiceConfiguration(
+            Uri.parse(origin + "/connect/authorize"),
+            Uri.parse(origin + "/connect/token"),
+            null,
+            Uri.parse(origin + "/connect/revoke"));
+    }
+
+    private boolean isDebuggable() {
+        return (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    static String normalizeInstanceOrigin(String candidate, boolean isDebuggable) {
+        if (candidate == null) {
+            throw new IllegalArgumentException("missing");
+        }
+        try {
+            URI uri = URI.create(candidate.trim());
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            boolean debugLoopback = isDebuggable && "http".equalsIgnoreCase(scheme) &&
+                ("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host));
+            if (!("https".equalsIgnoreCase(scheme) || debugLoopback) || host == null ||
+                uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null ||
+                (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))) {
+                throw new IllegalArgumentException("invalid");
+            }
+            int port = uri.getPort();
+            String normalizedHost = host.contains(":") ? "[" + host + "]" : host.toLowerCase();
+            return scheme.toLowerCase() + "://" + normalizedHost + (port == -1 ? "" : ":" + port);
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("invalid", exception);
+        }
+    }
+
+    private static boolean isReady(String origin) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(origin + "/health/ready").openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(5_000);
+            connection.setInstanceFollowRedirects(false);
+            return connection.getResponseCode() == HttpURLConnection.HTTP_OK;
+        } catch (Exception exception) {
+            return false;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static void revokeBestEffort(String origin, String refreshToken) {
+        HttpURLConnection connection = null;
+        try {
+            byte[] body = ("token=" + Uri.encode(refreshToken) +
+                "&token_type_hint=refresh_token&client_id=" + CLIENT_ID)
+                .getBytes(StandardCharsets.UTF_8);
+            connection = (HttpURLConnection) new URL(origin + "/connect/revoke").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(5_000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            connection.getOutputStream().write(body);
+            connection.getResponseCode();
+        } catch (Exception ignored) {
+            // The local credential is already gone; server-side expiry/reuse detection remains active.
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+}

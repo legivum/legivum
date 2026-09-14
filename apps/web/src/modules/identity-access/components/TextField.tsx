@@ -15,7 +15,7 @@ export function TextField({
 }: {
   id: string;
   label: string;
-  type: "text" | "password";
+  type: "text" | "password" | "url";
   value: string;
   autoComplete: string;
   hint?: string;
