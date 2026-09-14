@@ -10,6 +10,15 @@ export default defineConfig({
     include: ["dexie"],
   },
   build: {
+    modulePreload: {
+      resolveDependencies: (_filename, dependencies) =>
+        dependencies.filter(
+          (dependency) =>
+            !/\/(?:native-auth|NativeAuthProvider|native-barcode)-/u.test(
+              dependency,
+            ),
+        ),
+    },
     rollupOptions: {
       output: {
         // Keep the Tesseract dependency tree and its lazy loader in a single,
@@ -18,6 +27,9 @@ export default defineConfig({
         // The chunk is only reachable through a dynamic import, so it stays out
         // of the startup bundle.
         manualChunks(id: string) {
+          if (id.includes("/node_modules/@capacitor-mlkit/barcode-scanning/")) {
+            return "native-barcode";
+          }
           if (
             id.includes("/node_modules/@capacitor/core/") ||
             id.includes("/modules/identity-access/native/nativeAuthBridge")

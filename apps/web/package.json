@@ -25,6 +25,7 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "8.2.1",
     "@capacitor/android": "8.5.1",
     "@capacitor/core": "8.5.1",
     "@zxing/browser": "0.2.1",

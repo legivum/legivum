@@ -6,6 +6,8 @@ import {
   OCR_ENGINE_CHUNK_PATTERN,
   NATIVE_AUTH_CHUNK_PATTERN,
   NATIVE_AUTH_GZIP_BUDGET_KIB,
+  NATIVE_BARCODE_CHUNK_PATTERN,
+  NATIVE_BARCODE_GZIP_BUDGET_KIB,
   OCR_RAW_TOTAL_BUDGET_MIB,
   REQUIRED_OCR_RUNTIME_FILES,
   STARTUP_JS_LARGEST_BUDGET_KIB,
@@ -73,6 +75,11 @@ function validProductionAssets(overrides = []) {
       rawBytes: 12000,
       gzipBytes: gzip(5),
     },
+    {
+      relativePath: "assets/native-barcode-Ef56Gh78.js",
+      rawBytes: 14000,
+      gzipBytes: gzip(6),
+    },
     { relativePath: "ocr/worker.min.js", rawBytes: 111307, gzipBytes: 40000 },
     {
       relativePath: "ocr/lang/tur.traineddata.gz",
@@ -139,6 +146,10 @@ test("classifyAsset separates OCR runtime, OCR engine, and startup assets", () =
   );
   assert.equal(classifyAsset("assets/ocr-engine-CfwjXjA4.js"), "ocr-engine");
   assert.equal(classifyAsset("assets/native-auth-Ab12Cd34.js"), "native-auth");
+  assert.equal(
+    classifyAsset("assets/native-barcode-Ef56Gh78.js"),
+    "native-barcode",
+  );
   assert.equal(classifyAsset("assets/index-CPWJcg_h.js"), "startup-js");
   assert.equal(classifyAsset("assets/index-COsKMUd1.css"), "startup-css");
   assert.equal(classifyAsset("index.html"), "other");
@@ -159,6 +170,26 @@ test("native auth stays lazy and within its isolated budget", () => {
     validProductionAssets(),
     new Set([...validEntry, "assets/native-auth-Ab12Cd34.js"]),
     /must not be eagerly loaded/iu,
+  );
+});
+
+test("native barcode stays lazy and within its isolated budget", () => {
+  assert.ok(
+    NATIVE_BARCODE_CHUNK_PATTERN.test("assets/native-barcode-Ef56Gh78.js"),
+  );
+  const oversized = validProductionAssets([
+    { remove: "assets/native-barcode-Ef56Gh78.js" },
+    {
+      relativePath: "assets/native-barcode-Zz99.js",
+      rawBytes: raw(0.1),
+      gzipBytes: gzip(NATIVE_BARCODE_GZIP_BUDGET_KIB + 1),
+    },
+  ]);
+  expectFailure(oversized, validEntry, /native barcode assets exceed/iu);
+  expectFailure(
+    validProductionAssets(),
+    new Set([...validEntry, "assets/native-barcode-Ef56Gh78.js"]),
+    /native barcode chunk must not be eagerly loaded/iu,
   );
 });
 

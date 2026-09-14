@@ -27,7 +27,7 @@ import {
 } from "./authContext";
 import { clearSetupToken, readSetupToken } from "./setupToken";
 import { createAuthenticatedApiClient } from "./authenticatedApiClient";
-import { isNativeAndroidApp } from "../native/nativePlatform";
+import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
 
 const NativeAuthProvider = lazy(async () => {
   const module = await import("./NativeAuthProvider");

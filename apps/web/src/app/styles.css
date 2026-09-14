@@ -23,6 +23,23 @@ body {
   margin: 0;
 }
 
+html.native-barcode-scanner-active,
+body.native-barcode-scanner-active {
+  background: transparent;
+}
+
+body.native-barcode-scanner-active {
+  visibility: hidden;
+}
+
+body.native-barcode-scanner-active #root {
+  background: transparent;
+}
+
+body.native-barcode-scanner-active .barcode-scanner-modal {
+  visibility: visible;
+}
+
 button,
 a,
 select {
