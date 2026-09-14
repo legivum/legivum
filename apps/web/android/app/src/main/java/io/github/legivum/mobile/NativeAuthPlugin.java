@@ -45,6 +45,7 @@ public final class NativeAuthPlugin extends Plugin {
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private final List<PluginCall> pendingTokenCalls = new ArrayList<>();
+    private final CredentialContextVersion credentialContextVersion = new CredentialContextVersion();
     private AuthorizationService authorizationService;
     private SecureRefreshTokenStore refreshTokenStore;
     private SharedPreferences preferences;
@@ -62,8 +63,11 @@ public final class NativeAuthPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        accessToken = null;
-        accessTokenExpiryMillis = 0;
+        synchronized (this) {
+            credentialContextVersion.invalidate();
+            accessToken = null;
+            accessTokenExpiryMillis = 0;
+        }
         authorizationService.dispose();
         ioExecutor.shutdownNow();
     }
@@ -118,7 +122,7 @@ public final class NativeAuthPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void authorize(PluginCall call) {
+    public synchronized void authorize(PluginCall call) {
         String origin = preferences.getString(INSTANCE_ORIGIN, null);
         if (origin == null) {
             call.reject("Configure an instance before signing in.", "INSTANCE_REQUIRED");
@@ -132,7 +136,10 @@ public final class NativeAuthPlugin extends Plugin {
             Uri.parse(REDIRECT_URI))
             .setScope(SCOPE)
             .build();
+        long contextVersion = credentialContextVersion.snapshot();
         Intent intent = authorizationService.getAuthorizationRequestIntent(request);
+        call.getData().put("credentialContextVersion", contextVersion);
+        call.getData().put("instanceOrigin", origin);
         startActivityForResult(call, intent, "handleAuthorizationResult");
     }
 
@@ -148,6 +155,8 @@ public final class NativeAuthPlugin extends Plugin {
         Intent data = activityResult.getData();
         AuthorizationResponse response = AuthorizationResponse.fromIntent(data);
         AuthorizationException exception = AuthorizationException.fromIntent(data);
+        long contextVersion = call.getData().optLong("credentialContextVersion", -1L);
+        String instanceOrigin = call.getData().optString("instanceOrigin", "");
         if (response == null || exception != null ||
             !REDIRECT_URI.equals(response.request.redirectUri.toString())) {
             call.reject("The authorization response was rejected.", "AUTH_REJECTED");
@@ -156,7 +165,12 @@ public final class NativeAuthPlugin extends Plugin {
 
         authorizationService.performTokenRequest(
             response.createTokenExchangeRequest(),
-            (tokenResponse, tokenException) -> completeTokenRequest(call, tokenResponse, tokenException));
+            (tokenResponse, tokenException) -> completeTokenRequest(
+                call,
+                tokenResponse,
+                tokenException,
+                contextVersion,
+                instanceOrigin));
     }
 
     @PluginMethod
@@ -175,17 +189,18 @@ public final class NativeAuthPlugin extends Plugin {
             return;
         }
         refreshInProgress = true;
+        long contextVersion = credentialContextVersion.snapshot();
 
         final String refreshToken;
         try {
             refreshToken = refreshTokenStore.read();
         } catch (Exception exception) {
-            finishPendingRefresh(null, "Stored credentials could not be read.");
+            finishPendingRefresh(null, "Stored credentials could not be read.", contextVersion, null);
             return;
         }
         String origin = preferences.getString(INSTANCE_ORIGIN, null);
         if (refreshToken == null || origin == null) {
-            finishPendingRefresh(null, null);
+            finishPendingRefresh(null, null, contextVersion, origin);
             return;
         }
 
@@ -196,7 +211,11 @@ public final class NativeAuthPlugin extends Plugin {
             .build();
         authorizationService.performTokenRequest(
             request,
-            (response, exception) -> finishPendingRefresh(response, exception == null ? null : "Session renewal failed."));
+            (response, exception) -> finishPendingRefresh(
+                response,
+                exception == null ? null : "Session renewal failed.",
+                contextVersion,
+                origin));
     }
 
     @PluginMethod
@@ -224,7 +243,13 @@ public final class NativeAuthPlugin extends Plugin {
     private synchronized void completeTokenRequest(
         PluginCall call,
         TokenResponse response,
-        AuthorizationException exception) {
+        AuthorizationException exception,
+        long contextVersion,
+        String instanceOrigin) {
+        if (!isCredentialContextCurrent(contextVersion, instanceOrigin)) {
+            call.reject("The authentication context changed.", "AUTH_CONTEXT_CHANGED");
+            return;
+        }
         if (response == null || exception != null || response.accessToken == null || response.refreshToken == null) {
             call.reject("Sign-in could not be completed.", "TOKEN_EXCHANGE_FAILED");
             return;
@@ -240,10 +265,22 @@ public final class NativeAuthPlugin extends Plugin {
         call.resolve(accessTokenResult());
     }
 
-    private synchronized void finishPendingRefresh(TokenResponse response, String error) {
+    private synchronized void finishPendingRefresh(
+        TokenResponse response,
+        String error,
+        long contextVersion,
+        String instanceOrigin) {
         List<PluginCall> calls = new ArrayList<>(pendingTokenCalls);
         pendingTokenCalls.clear();
         refreshInProgress = false;
+
+        if (!isCredentialContextCurrent(contextVersion, instanceOrigin)) {
+            JSObject result = unauthenticatedResult();
+            for (PluginCall call : calls) {
+                call.resolve(result);
+            }
+            return;
+        }
 
         if (response == null || response.accessToken == null) {
             clearTokens();
@@ -300,12 +337,17 @@ public final class NativeAuthPlugin extends Plugin {
         return result;
     }
 
-    private void clearTokens() {
-        synchronized (this) {
-            accessToken = null;
-            accessTokenExpiryMillis = 0;
-        }
+    private synchronized void clearTokens() {
+        credentialContextVersion.invalidate();
+        accessToken = null;
+        accessTokenExpiryMillis = 0;
         refreshTokenStore.clear();
+    }
+
+    private boolean isCredentialContextCurrent(long contextVersion, String instanceOrigin) {
+        return credentialContextVersion.isCurrent(contextVersion) &&
+            instanceOrigin != null &&
+            instanceOrigin.equals(preferences.getString(INSTANCE_ORIGIN, null));
     }
 
     private static AuthorizationServiceConfiguration serviceConfiguration(String origin) {

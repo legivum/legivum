@@ -34,4 +34,17 @@ public final class NativeAuthPluginTest {
             IllegalArgumentException.class,
             () -> NativeAuthPlugin.normalizeInstanceOrigin("http://192.168.1.20:8080", true));
     }
+
+    @Test
+    public void invalidatesCallbacksCapturedBeforeLogoutOrInstanceChange() {
+        CredentialContextVersion context = new CredentialContextVersion();
+        long captured = context.snapshot();
+
+        assertEquals(true, context.isCurrent(captured));
+
+        context.invalidate();
+
+        assertEquals(false, context.isCurrent(captured));
+        assertEquals(true, context.isCurrent(context.snapshot()));
+    }
 }
