@@ -190,15 +190,19 @@ public final class NativeAuthPlugin extends Plugin {
         }
         refreshInProgress = true;
         long contextVersion = credentialContextVersion.snapshot();
+        String origin = preferences.getString(INSTANCE_ORIGIN, null);
 
         final String refreshToken;
         try {
             refreshToken = refreshTokenStore.read();
         } catch (Exception exception) {
-            finishPendingRefresh(null, "Stored credentials could not be read.", contextVersion, null);
+            finishPendingRefresh(
+                null,
+                "Stored credentials could not be read.",
+                contextVersion,
+                origin);
             return;
         }
-        String origin = preferences.getString(INSTANCE_ORIGIN, null);
         if (refreshToken == null || origin == null) {
             finishPendingRefresh(null, null, contextVersion, origin);
             return;
