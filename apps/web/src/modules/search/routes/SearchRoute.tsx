@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import {
   listLibraries,
@@ -24,8 +25,7 @@ import {
 
 type SearchState = "idle" | "loading" | "ready" | "error";
 
-const inputClass =
-  "min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "field-control";
 
 export function SearchRoute() {
   const { status, apiClient } = useAuth();
@@ -163,23 +163,14 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   }
 
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
-      <div className="border-b border-line pb-7">
-        <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("search.eyebrow")}
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {t("search.title")}
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-muted">
-          {t("search.description")}
-        </p>
-      </div>
+    <section className="page-shell">
+      <PageHeader
+        context={t("search.eyebrow")}
+        title={t("search.title")}
+        description={t("search.description")}
+      />
 
-      <form
-        onSubmit={submit}
-        className="mt-8 rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6"
-      >
+      <form onSubmit={submit} className="search-workbench">
         <label htmlFor="book-search" className="text-sm font-semibold text-ink">
           {t("search.queryLabel")}
         </label>
@@ -196,10 +187,7 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
             placeholder={t("search.queryPlaceholder")}
             className={inputClass}
           />
-          <button
-            type="submit"
-            className="min-h-11 shrink-0 rounded-full bg-brand px-7 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-          >
+          <button type="submit" className="button-primary shrink-0">
             {t("search.submit")}
           </button>
         </div>
@@ -401,10 +389,7 @@ function readingLabel(
 function SearchPending() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      className="grid min-h-52 place-items-center rounded-2xl border border-line bg-paper/60 p-8 text-muted"
-    >
+    <div role="status" className="pending-state text-muted">
       {t("search.loading")}
     </div>
   );
@@ -422,12 +407,10 @@ function SearchMessage({
   return (
     <div
       {...(alert ? { role: "alert" as const } : {})}
-      className="rounded-2xl border border-dashed border-line bg-paper/50 p-8 text-center sm:p-12"
+      className={alert ? "error-state" : "empty-state"}
     >
-      <h2 className="font-display text-3xl font-semibold text-ink">{title}</h2>
-      <p className="mx-auto mt-3 max-w-lg leading-7 text-muted">
-        {description}
-      </p>
+      <h2>{title}</h2>
+      <p>{description}</p>
     </div>
   );
 }

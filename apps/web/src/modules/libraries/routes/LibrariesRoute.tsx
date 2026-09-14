@@ -9,6 +9,7 @@ import {
   useLocalDataStore,
 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import {
   createLibrary,
   listLibraries,
@@ -160,26 +161,17 @@ export function AuthenticatedLibraries({
   }, [load]);
 
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-10 sm:px-8 sm:py-14 lg:px-12">
-      <div className="flex flex-col gap-4 border-b border-line pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
-            {t("libraries.eyebrow")}
-          </p>
-          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-            {t("libraries.title")}
-          </h1>
-          <p className="mt-3 max-w-2xl leading-7 text-muted">
-            {t("libraries.description")}
-          </p>
-        </div>
-        <Link
-          to="/"
-          className="inline-flex min-h-11 w-fit items-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          {t("libraries.backHome")}
-        </Link>
-      </div>
+    <section className="page-shell">
+      <PageHeader
+        context={t("libraries.eyebrow")}
+        title={t("libraries.title")}
+        description={t("libraries.description")}
+        actions={
+          <Link to="/" className="button-secondary">
+            {t("libraries.backHome")}
+          </Link>
+        }
+      />
 
       <div
         className={`mt-8 grid gap-8 lg:items-start ${offline ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(18rem,24rem)_1fr]"}`}
@@ -322,7 +314,7 @@ function CreateLibraryForm({
         event.preventDefault();
         void submit();
       }}
-      className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm backdrop-blur-sm sm:p-6"
+      className="editor-panel"
     >
       <h2 className="font-display text-2xl font-semibold text-ink">
         {t("libraries.create.title")}
@@ -350,7 +342,7 @@ function CreateLibraryForm({
         aria-describedby={
           validationErrors.name === null ? undefined : "library-name-error"
         }
-        className="mt-2 min-h-12 w-full rounded-xl border border-line bg-canvas px-4 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
+        className="field-control mt-2"
       />
       {validationErrors.name === null ? null : (
         <p
@@ -384,7 +376,7 @@ function CreateLibraryForm({
             ? undefined
             : "library-description-error"
         }
-        className="mt-2 w-full resize-y rounded-xl border border-line bg-canvas px-4 py-3 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
+        className="field-control mt-2 resize-y"
       />
       {validationErrors.description === null ? null : (
         <p
@@ -403,7 +395,7 @@ function CreateLibraryForm({
         type="submit"
         disabled={pending}
         aria-busy={pending}
-        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70"
+        className="button-primary mt-6 w-full"
       >
         {pending
           ? t("libraries.create.submitting")

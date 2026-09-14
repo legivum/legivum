@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import {
   OfflineEmptyState,
   OfflineSavedNotice,
@@ -35,8 +36,7 @@ type ListState =
 type AddMode = "manual" | "shared";
 type RetryableCreate = Readonly<{ fingerprint: string; key: string }>;
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "field-control mt-2";
 
 export function LibraryBooksRoute() {
   const { status, account, apiClient } = useAuth();
@@ -183,7 +183,7 @@ export function AuthenticatedLibraryBooks({
   const refreshVisibleItems = useCallback(() => load(undefined, true), [load]);
 
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
+    <section className="page-shell">
       {editingCatalogEntryId === null ? null : (
         <BookMetadataEditor
           client={client}
@@ -195,32 +195,27 @@ export function AuthenticatedLibraryBooks({
           onUpdated={refreshVisibleItems}
         />
       )}
-      <div className="border-b border-line pb-7">
-        <Link
-          to="/libraries"
-          className="inline-flex min-h-11 items-center rounded-full text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-        >
-          {t("books.backToLibraries")}
-        </Link>
-        <p className="mt-4 text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("books.eyebrow")}
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {libraryName ?? t("books.title")}
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-muted">
-          {t("books.description")}
-        </p>
-        {!offline ? (
-          <Link
-            to={`/libraries/${libraryId}/intake`}
-            state={{ libraryName }}
-            className="mt-5 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-          >
-            {t("books.openIntake")}
-          </Link>
-        ) : null}
-      </div>
+      <PageHeader
+        context={t("books.eyebrow")}
+        title={libraryName ?? t("books.title")}
+        description={t("books.description")}
+        actions={
+          <>
+            <Link to="/libraries" className="button-secondary">
+              {t("books.backToLibraries")}
+            </Link>
+            {!offline ? (
+              <Link
+                to={`/libraries/${libraryId}/intake`}
+                state={{ libraryName }}
+                className="button-primary"
+              >
+                {t("books.openIntake")}
+              </Link>
+            ) : null}
+          </>
+        }
+      />
 
       <div
         className={`mt-8 grid gap-8 lg:items-start ${offline ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(19rem,25rem)_1fr]"}`}
@@ -237,7 +232,7 @@ export function AuthenticatedLibraryBooks({
             <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
           )}
           <div
-            className="mb-6 inline-flex rounded-full border border-line bg-paper p-1 shadow-sm"
+            className="collection-tabs"
             aria-label={t("books.filters.label")}
           >
             {(["Active", "Archived"] as const).map((value) => (
@@ -248,7 +243,7 @@ export function AuthenticatedLibraryBooks({
                 onClick={() => {
                   setCopyState(value);
                 }}
-                className="min-h-10 rounded-full px-4 text-sm font-semibold text-muted aria-pressed:bg-brand aria-pressed:text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 {value === "Active"
                   ? t("books.filters.active")
@@ -323,7 +318,7 @@ function AddBookPanel({
   const [mode, setMode] = useState<AddMode>("manual");
 
   return (
-    <div className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm backdrop-blur-sm sm:p-6">
+    <div className="editor-panel">
       <h2 className="font-display text-2xl font-semibold text-ink">
         {t("books.add.title")}
       </h2>
@@ -376,7 +371,7 @@ function AddModeOption({
   onSelect: (mode: AddMode) => void;
 }>) {
   return (
-    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-canvas px-4 text-sm font-semibold text-ink has-[:checked]:border-brand has-[:checked]:bg-brand-soft/40">
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-canvas px-4 text-sm font-semibold text-ink has-[:checked]:border-brand has-[:checked]:bg-brand-soft/40">
       <input
         type="radio"
         name="book-add-mode"
@@ -861,10 +856,7 @@ function OptionalInput({
 function BooksPending() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      className="grid min-h-52 place-items-center rounded-2xl border border-line bg-paper/60 p-8 text-muted"
-    >
+    <div role="status" className="pending-state text-muted">
       {t("books.loading")}
     </div>
   );
@@ -873,11 +865,11 @@ function BooksPending() {
 function EmptyBooks({ archived }: { archived: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-paper/50 p-8 text-center sm:p-12">
-      <h2 className="font-display text-3xl font-semibold">
+    <div className="empty-state">
+      <h2>
         {archived ? t("books.emptyArchivedTitle") : t("books.emptyTitle")}
       </h2>
-      <p className="mx-auto mt-3 max-w-lg leading-7 text-muted">
+      <p>
         {archived
           ? t("books.emptyArchivedDescription")
           : t("books.emptyDescription")}
@@ -889,16 +881,10 @@ function EmptyBooks({ archived }: { archived: boolean }) {
 function BooksError({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="rounded-2xl border border-line bg-paper p-8">
-      <h2 className="font-display text-2xl font-semibold">
-        {t("books.errorTitle")}
-      </h2>
-      <p className="mt-3 text-muted">{t("books.errorDescription")}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-6 min-h-11 rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-      >
+    <div role="alert" className="error-state">
+      <h2>{t("books.errorTitle")}</h2>
+      <p>{t("books.errorDescription")}</p>
+      <button type="button" onClick={onRetry} className="button-primary mt-6">
         {t("books.retry")}
       </button>
     </div>
@@ -908,11 +894,9 @@ function BooksError({ onRetry }: { onRetry: () => void }) {
 function BooksUnavailable() {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="rounded-2xl border border-line bg-paper p-8">
-      <h2 className="font-display text-2xl font-semibold">
-        {t("books.unavailableTitle")}
-      </h2>
-      <p className="mt-3 text-muted">{t("books.unavailableDescription")}</p>
+    <div role="alert" className="error-state">
+      <h2>{t("books.unavailableTitle")}</h2>
+      <p>{t("books.unavailableDescription")}</p>
     </div>
   );
 }

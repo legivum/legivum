@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import {
   listReadings,
@@ -61,24 +62,17 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   const current = items.filter((item) => item.currentAttempt !== null);
   const history = items.filter((item) => item.currentAttempt === null);
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
-      <header className="border-b border-line pb-7">
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-        >
-          {t("reading.backHome")}
-        </Link>
-        <p className="mt-4 text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("reading.eyebrow")}
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {t("reading.title")}
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-muted">
-          {t("reading.description")}
-        </p>
-      </header>
+    <section className="page-shell">
+      <PageHeader
+        context={t("reading.eyebrow")}
+        title={t("reading.title")}
+        description={t("reading.description")}
+        actions={
+          <Link to="/" className="button-secondary">
+            {t("reading.backHome")}
+          </Link>
+        }
+      />
 
       {state === "loading" ? (
         <div className="mt-8">
@@ -170,7 +164,7 @@ function ReadingCard({
 }>) {
   const { t } = useTranslation();
   return (
-    <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm">
+    <article className="reading-record">
       <div className={compact ? "" : "min-h-24"}>
         <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
           {item.currentAttempt === null
@@ -215,17 +209,10 @@ function formatDate(value: string, locale: string): string {
 function EmptyReading() {
   const { t } = useTranslation();
   return (
-    <div className="mt-8 rounded-2xl border border-dashed border-line bg-paper/50 p-8 text-center sm:p-12">
-      <h2 className="font-display text-3xl font-semibold">
-        {t("reading.empty.title")}
-      </h2>
-      <p className="mx-auto mt-3 max-w-lg leading-7 text-muted">
-        {t("reading.empty.description")}
-      </p>
-      <Link
-        to="/libraries"
-        className="mt-6 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast"
-      >
+    <div className="empty-state mt-8">
+      <h2>{t("reading.empty.title")}</h2>
+      <p>{t("reading.empty.description")}</p>
+      <Link to="/libraries" className="button-primary mt-6">
         {t("reading.empty.openLibraries")}
       </Link>
     </div>
@@ -235,10 +222,7 @@ function EmptyReading() {
 function ReadingPending() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      className="grid min-h-52 place-items-center rounded-2xl border border-line bg-paper/60 p-8 text-muted"
-    >
+    <div role="status" className="pending-state text-muted">
       {t("reading.loading")}
     </div>
   );
@@ -247,17 +231,11 @@ function ReadingPending() {
 function ReadingError({ onRetry }: { onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="rounded-2xl border border-line bg-paper p-8">
-      <h2 className="font-display text-2xl font-semibold">
-        {t("reading.error.title")}
-      </h2>
-      <p className="mt-3 text-muted">{t("reading.error.description")}</p>
+    <div role="alert" className="error-state">
+      <h2>{t("reading.error.title")}</h2>
+      <p>{t("reading.error.description")}</p>
       {onRetry === undefined ? null : (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-6 min-h-11 rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast"
-        >
+        <button type="button" onClick={onRetry} className="button-primary mt-6">
           {t("reading.retry")}
         </button>
       )}

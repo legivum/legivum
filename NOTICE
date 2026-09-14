@@ -50,6 +50,8 @@ Published .NET application packages:
 
 Resolved production frontend packages:
 
+- @fontsource/lato 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files/tree/main/fonts/google/lato
+- @fontsource-variable/newsreader 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files/tree/main/fonts/variable/newsreader
 - @babel/runtime 7.29.7 | MIT | https://github.com/babel/babel
 - @capacitor/android 8.5.1 | MIT | https://github.com/ionic-team/capacitor
 - @capacitor/core 8.5.1 | MIT | https://github.com/ionic-team/capacitor
@@ -97,6 +99,11 @@ Production CSS build output:
 The emitted CSS retains Tailwind CSS's `v4.3.3 | MIT License` banner.
 The emitted service worker contains Workbox 7.4.1 core, precaching, routing,
 and strategy modules licensed under MIT.
+
+Lato is Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic, with Reserved
+Font Name "Lato". Newsreader is Copyright 2020 The Newsreader Project Authors.
+Both font families are distributed under the SIL Open Font License 1.1; its
+terms are reproduced in LICENSES/OFL-1.1.txt.
 
 Npgsql 10.0.3 is Copyright (c) 2002-2025, Npgsql.
 Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 is Copyright (c) 2002-2021,

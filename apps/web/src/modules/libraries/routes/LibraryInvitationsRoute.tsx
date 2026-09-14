@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { LibraryMembersPanel } from "../components/LibraryMembersPanel";
 import {
@@ -155,25 +156,21 @@ export function AuthenticatedLibraryInvitations({
   };
 
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
-      <div className="border-b border-line pb-7">
-        <Link
-          to={`/libraries/${libraryId}/books`}
-          state={{ libraryName }}
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          {t("invitations.manage.back")}
-        </Link>
-        <p className="mt-4 text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("invitations.manage.eyebrow")}
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {libraryName ?? t("invitations.manage.title")}
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-muted">
-          {t("invitations.manage.description")}
-        </p>
-      </div>
+    <section className="page-shell page-shell--medium">
+      <PageHeader
+        context={t("invitations.manage.eyebrow")}
+        title={libraryName ?? t("invitations.manage.title")}
+        description={t("invitations.manage.description")}
+        actions={
+          <Link
+            to={`/libraries/${libraryId}/books`}
+            state={{ libraryName }}
+            className="button-secondary"
+          >
+            {t("invitations.manage.back")}
+          </Link>
+        }
+      />
 
       {state === "loading" ? (
         <InvitationPanelPending />
@@ -186,7 +183,7 @@ export function AuthenticatedLibraryInvitations({
               event.preventDefault();
               void create();
             }}
-            className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6"
+            className="editor-panel"
           >
             <h2 className="font-display text-2xl font-semibold text-ink">
               {t("invitations.manage.createTitle")}
@@ -205,7 +202,7 @@ export function AuthenticatedLibraryInvitations({
                 onChange={(event) => {
                   setRole(event.target.value as "Admin" | "Editor" | "Viewer");
                 }}
-                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink"
+                className="field-control mt-2"
               >
                 <option value="Admin">Admin</option>
                 <option value="Editor">Editor</option>
@@ -215,7 +212,7 @@ export function AuthenticatedLibraryInvitations({
             <button
               type="submit"
               disabled={pending}
-              className="mt-5 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+              className="button-primary mt-5"
             >
               {pending
                 ? t("invitations.manage.creating")

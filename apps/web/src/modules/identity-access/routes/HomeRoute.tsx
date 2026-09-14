@@ -70,62 +70,68 @@ function AuthenticatedHome() {
   };
 
   return (
-    <section className="mx-auto grid min-h-[calc(100dvh-5rem)] w-full max-w-3xl content-center gap-10 px-5 py-16 sm:px-8">
-      <div className="max-w-2xl">
-        <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("home.eyebrow")}
-        </p>
-        <h1 className="mt-4 text-balance font-display text-[clamp(2.5rem,8vw,5rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-ink">
-          {t("home.titleLead")}
-          <span className="block text-brand">{t("home.titleAccent")}</span>
-        </h1>
-        <p className="mt-6 max-w-xl text-pretty text-lg leading-8 text-muted">
-          {t("home.description")}
-        </p>
+    <section className="home-shell">
+      <div className="home-grid">
+        <div className="home-intro">
+          <p className="home-context">{t("home.eyebrow")}</p>
+          <h1 className="home-title">
+            <span>{t("home.titleLead")}</span>
+            <span>{t("home.titleAccent")}</span>
+          </h1>
+          <p className="home-description">{t("home.description")}</p>
+
+          <div className="home-actions">
+            <Link to="/libraries" className="button-primary">
+              {t("home.openLibraries")}
+            </Link>
+            <Link to="/reading" className="button-secondary">
+              {t("home.openReading")}
+            </Link>
+          </div>
+        </div>
+
+        <aside className="home-bookplate" aria-label={t("home.bookTitle")}>
+          <div className="home-bookplate__inner">
+            <span className="home-bookplate__mark" aria-hidden>
+              L
+            </span>
+            <p className="home-bookplate__title">{t("home.bookTitle")}</p>
+            <ul className="home-traits">
+              <li>{t("home.traits.private")}</li>
+              <li>{t("home.traits.selfHosted")}</li>
+              <li>{t("home.traits.openSource")}</li>
+            </ul>
+          </div>
+        </aside>
       </div>
 
-      <div className="rounded-2xl border border-line bg-paper/70 p-6 shadow-sm">
+      <div className="home-account">
         {errorMessage === undefined ? null : (
-          <div className="mb-4">
+          <div className="w-full">
             <AuthMessage>{errorMessage}</AuthMessage>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="min-w-0">
-            <p className="truncate font-medium text-ink">
-              {t("auth.shell.greeting", { username: account?.username ?? "" })}
+        <div className="min-w-0">
+          <p className="truncate font-bold text-ink">
+            {t("auth.shell.greeting", { username: account?.username ?? "" })}
+          </p>
+          {account?.isInstanceAdmin === true ? (
+            <p className="mt-1 text-sm text-muted">
+              {t("auth.shell.adminBadge")}
             </p>
-            {account?.isInstanceAdmin === true ? (
-              <p className="text-sm text-muted">{t("auth.shell.adminBadge")}</p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              void handleSignOut();
-            }}
-            disabled={pending}
-            aria-busy={pending}
-            className="ms-auto inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
-          >
-            {pending ? t("auth.shell.signingOut") : t("auth.shell.signOut")}
-          </button>
+          ) : null}
         </div>
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <Link
-          to="/libraries"
-          className="inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-brand px-7 text-sm font-semibold text-brand-contrast shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+        <button
+          type="button"
+          onClick={() => {
+            void handleSignOut();
+          }}
+          disabled={pending}
+          aria-busy={pending}
+          className="button-secondary ms-auto"
         >
-          {t("home.openLibraries")}
-        </Link>
-        <Link
-          to="/reading"
-          className="inline-flex min-h-12 w-fit items-center justify-center rounded-full border border-line bg-paper px-7 text-sm font-semibold text-ink shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-        >
-          {t("home.openReading")}
-        </Link>
+          {pending ? t("auth.shell.signingOut") : t("auth.shell.signOut")}
+        </button>
       </div>
     </section>
   );

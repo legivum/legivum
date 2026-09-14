@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 import { useAuth } from "../../identity-access";
 import { useLocalDataStore, type IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import { DraftReviewCard } from "../components/DraftReviewCard";
 import { ManualDraftForm } from "../components/ManualDraftForm";
 import { IsbnDraftForm } from "../components/IsbnDraftForm";
@@ -169,29 +170,25 @@ function AuthenticatedBookIntake({
   };
 
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
-      <div className="border-b border-line pb-7">
-        <Link
-          to={`/libraries/${libraryId}/books`}
-          state={{ libraryName }}
-          className="inline-flex min-h-11 items-center rounded-full text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-        >
-          {t("intake.backToBooks")}
-        </Link>
-        <p className="mt-4 text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("intake.eyebrow")}
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {t("intake.title")}
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-muted">
-          {t("intake.description", {
-            library: libraryName ?? t("books.title"),
-          })}
-        </p>
-      </div>
+    <section className="page-shell">
+      <PageHeader
+        context={t("intake.eyebrow")}
+        title={t("intake.title")}
+        description={t("intake.description", {
+          library: libraryName ?? t("books.title"),
+        })}
+        actions={
+          <Link
+            to={`/libraries/${libraryId}/books`}
+            state={{ libraryName }}
+            className="button-secondary"
+          >
+            {t("intake.backToBooks")}
+          </Link>
+        }
+      />
 
-      <fieldset className="mt-6 rounded-2xl border border-line bg-paper/80 p-5">
+      <fieldset className="editor-panel mt-6">
         <legend className="px-2 font-display text-xl font-semibold text-ink">
           {t("intake.defaults.title")}
         </legend>
@@ -213,7 +210,7 @@ function AuthenticatedBookIntake({
                   copyMedium: event.target.value as "Physical" | "Digital",
                 }));
               }}
-              className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink"
+              className="field-control mt-2"
             >
               <option value="Physical">{t("books.media.physical")}</option>
               <option value="Digital">{t("books.media.digital")}</option>
@@ -233,7 +230,7 @@ function AuthenticatedBookIntake({
                   hideFromPublic: event.target.value === "Private",
                 }));
               }}
-              className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink"
+              className="field-control mt-2"
             >
               <option value="Public">{t("intake.defaults.public")}</option>
               <option value="Private">{t("intake.defaults.private")}</option>

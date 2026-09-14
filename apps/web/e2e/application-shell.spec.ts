@@ -8,9 +8,9 @@ test("signed-in shell starts in English without horizontal overflow", async ({
   await expect(
     page.getByRole("heading", { name: /keep the books/i }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Skip to content" }),
-  ).toBeVisible();
+  const skipLink = page.getByRole("link", { name: "Skip to content" });
+  await skipLink.focus();
+  await expect(skipLink).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
   const hasHorizontalOverflow = await page.evaluate(
