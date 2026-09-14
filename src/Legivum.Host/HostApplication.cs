@@ -23,6 +23,9 @@ namespace Legivum.Host;
 
 internal static class HostApplication
 {
+    // ASP.NET Core's marker for "authentication middleware already placed".
+    private const string AuthenticationMiddlewareSetKey = "__AuthenticationMiddlewareSet";
+
     internal static WebApplication Build(
         string[] args,
         Action<WebApplicationBuilder>? configureForTests = null,
@@ -36,6 +39,8 @@ internal static class HostApplication
         builder.Services.AddLegivumDataProtection();
         builder.Services.AddIdentityAccessModule(
             forceSecureCookies: canonicalOrigin.Scheme == Uri.UriSchemeHttps);
+        builder.Services.AddNativeAuthorizationServer();
+        builder.Services.AddNativeClientCors();
         builder.Services.AddCatalogModule();
         builder.Services.AddIntakeModule(builder.Configuration);
         builder.Services.AddLibrariesModule();
@@ -73,11 +78,42 @@ internal static class HostApplication
         }
         app.UseExceptionHandler();
         app.UseLegivumHealthEndpoints();
+        app.UseRateLimiter();
+        // The cross-origin grant is confined to the bearer API surface; the
+        // OAuth protocol endpoints and the served web assets stay same-origin.
+        app.UseWhen(
+            static context => context.Request.Path.StartsWithSegments(
+                NativeClientCorsPolicy.ProtectedApiPrefix),
+            branch => branch.UseCors(NativeClientCorsPolicy.Name));
+        // OpenIddict is the only authentication scheme, and it is only needed
+        // where it answers or authenticates a request: the OAuth protocol
+        // endpoints, and API calls that present a bearer credential (its
+        // validation handler relies on the per-request transaction this
+        // middleware creates). Cookie requests, static delivery and the health
+        // endpoints never reach it, so they stay independent of the database.
+        // No endpoint carries an authorization policy, so the authorization
+        // middleware would add nothing.
+        app.UseWhen(
+            static context =>
+                context.Request.Path.StartsWithSegments(
+                    NativeAuthorizationEndpointRouteBuilderExtensions.EndpointPrefix) ||
+                BearerCredentialPolicy.CarriesBearerCredential(
+                    context.Request.Headers.Authorization),
+            branch => branch.UseAuthentication());
+        // WebApplication inserts UseAuthentication at the very front of the
+        // pipeline whenever an authentication scheme is registered and it has
+        // not seen the middleware on the outer builder. A branch writes that
+        // marker to its own copy of the properties, so without this line the
+        // framework would add a second, global authentication middleware ahead
+        // of the HTTPS projection, the exception handler and the health
+        // endpoints. The DB-less static delivery and liveness tests guard it.
+        ((IApplicationBuilder)app).Properties[AuthenticationMiddlewareSetKey] = true;
         app.UseLegivumStaticDelivery(app.Environment);
         app.MapLegivumSpaFallback(app.Environment);
         app.UseStatusCodePages();
         app.MapApiContract();
         app.MapIdentityAccessEndpoints();
+        app.MapNativeAuthorizationEndpoints();
         app.MapCatalogEndpoints();
         app.MapIntakeEndpoints();
         app.MapLibrariesEndpoints();

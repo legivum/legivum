@@ -111,6 +111,82 @@ internal sealed class SecurityAuditEvent
             sessionId,
             occurredAt);
 
+    // The native OAuth lifecycle is audited by event name and reason only. No
+    // authorization code, verifier, access token or refresh token value is ever
+    // written to an audit record. These are authentication events, so they use
+    // the critical security retention class.
+    internal static SecurityAuditEvent NativeAuthorizationGranted(
+        Guid accountId,
+        Guid sessionId,
+        DateTimeOffset occurredAt) =>
+        ForNativeGrant(
+            "OAuthAuthorizationGranted",
+            "Succeeded",
+            "NativeGrantIssued",
+            accountId,
+            sessionId,
+            occurredAt);
+
+    internal static SecurityAuditEvent NativeTokenIssued(
+        Guid accountId,
+        Guid sessionId,
+        string reason,
+        DateTimeOffset occurredAt)
+    {
+        if (reason is not ("AuthorizationCodeRedeemed" or "RefreshTokenRotated"))
+        {
+            throw new ArgumentException("Token audit metadata is invalid.", nameof(reason));
+        }
+
+        return ForNativeGrant(
+            "OAuthTokenIssued",
+            "Succeeded",
+            reason,
+            accountId,
+            sessionId,
+            occurredAt);
+    }
+
+    internal static SecurityAuditEvent NativeGrantRevoked(
+        Guid accountId,
+        Guid sessionId,
+        string reason,
+        DateTimeOffset occurredAt)
+    {
+        if (reason is not ("ClientRequested" or "RefreshTokenReuseDetected"))
+        {
+            throw new ArgumentException("Revocation audit metadata is invalid.", nameof(reason));
+        }
+
+        bool reuse = reason == "RefreshTokenReuseDetected";
+        return ForNativeGrant(
+            reuse ? "OAuthTokenReuseDetected" : "OAuthTokenRevoked",
+            reuse ? "Denied" : "Succeeded",
+            reason,
+            accountId,
+            sessionId,
+            occurredAt);
+    }
+
+    private static SecurityAuditEvent ForNativeGrant(
+        string eventName,
+        string outcome,
+        string reason,
+        Guid accountId,
+        Guid sessionId,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Native grant audit metadata is invalid.");
+        return Create(
+            eventName,
+            outcome,
+            reason,
+            AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt,
+            accountId,
+            sessionId);
+    }
+
     internal static SecurityAuditEvent LibraryCreatorOwnerAssigned(
         Guid accountId,
         Guid sessionId,

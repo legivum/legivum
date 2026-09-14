@@ -5,9 +5,16 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" />
+    <PackageReference Include="OpenIddict.Server.AspNetCore" />
+    <PackageReference Include="OpenIddict.Server.DataProtection" />
+    <PackageReference Include="OpenIddict.Validation.AspNetCore" />
+    <PackageReference Include="OpenIddict.Validation.DataProtection" />
+    <PackageReference Include="OpenIddict.Validation.ServerIntegration" />
     <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Legivum.Api.IntegrationTests" />
     <InternalsVisibleTo Include="Legivum.IdentityAccess.PerformanceTests" />
     <InternalsVisibleTo Include="Legivum.IdentityAccess.UnitTests" />
     <InternalsVisibleTo Include="Legivum.Persistence.IntegrationTests" />

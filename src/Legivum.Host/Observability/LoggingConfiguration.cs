@@ -18,6 +18,13 @@ internal static class LoggingConfiguration
     private const string EfConnectionCategory =
         "Microsoft.EntityFrameworkCore.Database.Connection";
 
+    // OpenIddict traces whole OAuth requests and responses at debug level,
+    // which would put authorization codes, PKCE verifiers and access and
+    // refresh tokens into the log pipeline. Legivum caps those categories so no
+    // operator log level can turn that on; the security audit trail records the
+    // same events without the credential values.
+    private const string OpenIddictCategory = "OpenIddict";
+
     internal static ILoggingBuilder AddLegivumLogging(
         this ILoggingBuilder logging)
     {
@@ -38,6 +45,7 @@ internal static class LoggingConfiguration
         logging.AddFilter(ExceptionHandlerCategory, LogLevel.None);
         logging.AddFilter(EndpointMiddlewareCategory, LogLevel.Warning);
         logging.AddFilter(EfConnectionCategory, LogLevel.None);
+        logging.AddFilter(OpenIddictCategory, LogLevel.Warning);
         logging.Services.Configure<LoggerFactoryOptions>(options =>
         {
             options.ActivityTrackingOptions =

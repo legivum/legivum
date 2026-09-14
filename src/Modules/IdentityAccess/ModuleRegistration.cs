@@ -7,6 +7,7 @@ using Legivum.Modules.IdentityAccess.Features.Auditing;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.InvitedAccounts;
+using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
 using Legivum.Modules.IdentityAccess.Features.SetupState;
@@ -15,6 +16,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using OpenIddict.Abstractions;
+using OpenIddict.Server;
 
 namespace Legivum.Modules.IdentityAccess;
 
@@ -73,7 +77,112 @@ public static class ModuleRegistration
         services.AddScoped<IWebSessionResponseWriter, WebSessionResponseWriter>();
         services.AddScoped<SecurityAuditCleanupService>();
         services.AddHostedService<SecurityAuditCleanupWorker>();
+        services.AddScoped<NativeGrantSessionStore>();
+        services.AddScoped<NativeAuthorizationService>();
+        services.AddScoped<NativeClientProvisioner>();
+        services.AddScoped<TokenProtectionKeyStore>();
+        services.AddNativeTokenRateLimit();
+
+        // The OAuth entity stores live in the single LegivumDbContext. They are
+        // registered here rather than with the authorization server so the
+        // one-shot migrator can provision the native client without composing a
+        // web request pipeline.
+        services.AddOpenIddict()
+            .AddCore(options => options
+                .UseEntityFrameworkCore()
+                .UseDbContext<LegivumDbContext>());
         return services;
+    }
+
+    // The authorization server and the bearer validation stack are host-only
+    // composition: they need the ASP.NET Core request pipeline and the
+    // persistent Data Protection key ring.
+    public static IServiceCollection AddNativeAuthorizationServer(
+        this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton<
+            IConfigureOptions<OpenIddictServerOptions>,
+            NativeAuthorizationServerKeys>();
+        services.AddOpenIddict()
+            .AddServer(options =>
+            {
+                options
+                    .SetAuthorizationEndpointUris(
+                        NativeAuthorizationEndpointRouteBuilderExtensions.AuthorizationPath)
+                    .SetTokenEndpointUris(
+                        NativeAuthorizationEndpointRouteBuilderExtensions.TokenPath)
+                    .SetRevocationEndpointUris(
+                        NativeAuthorizationEndpointRouteBuilderExtensions.RevocationPath);
+
+                // Only the two grants a native public client needs. Implicit,
+                // password, client-credentials and device flows stay closed at
+                // the server level as well as in the client allowlist.
+                options.AllowAuthorizationCodeFlow()
+                    .AllowRefreshTokenFlow();
+                options.RequireProofKeyForCodeExchange();
+                options.RegisterScopes(NativeClientRegistry.ApiScope);
+
+                options.SetAccessTokenLifetime(NativeClientRegistry.AccessTokenLifetime);
+                options.SetAuthorizationCodeLifetime(
+                    NativeClientRegistry.AuthorizationCodeLifetime);
+                options.SetRefreshTokenLifetime(NativeClientRegistry.RefreshTokenLifetime);
+
+                // Refresh tokens roll on every use (OpenIddict's default) and a
+                // rotated token is dead immediately: choosing the leeway
+                // explicitly makes a replay a compromise signal, never a
+                // tolerated retry.
+                options.SetRefreshTokenReuseLeeway(NativeClientRegistry.RefreshTokenReuseLeeway);
+
+                // Tokens are protected by the existing persistent ASP.NET Core
+                // Data Protection key ring. No ephemeral key and no development
+                // signing certificate is registered, so a production instance
+                // keeps issuing valid tokens across restarts.
+                options.DisableAccessTokenEncryption();
+                options.UseDataProtection();
+
+                // Revocation must also end the Legivum device session so an
+                // unexpired access token cannot outlive the logout.
+                options.AddEventHandler(
+                    RevokeReplayedRefreshTokenSessionHandler.Descriptor);
+                options.AddEventHandler(RevokeNativeGrantSessionHandler.Descriptor);
+
+                options.UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
+                    .EnableTokenEndpointPassthrough();
+            })
+            .AddValidation(options =>
+            {
+                options.UseLocalServer();
+                options.UseDataProtection();
+
+                // Consult the token and authorization entries on every request
+                // so a revoked grant stops working immediately instead of at
+                // access-token expiry.
+                options.EnableTokenEntryValidation();
+                options.EnableAuthorizationEntryValidation();
+
+                options.UseAspNetCore();
+            });
+        return services;
+    }
+
+    // Idempotent provisioning for the one-shot migrator: a fresh self-hosted
+    // deployment needs no extra administrative command to sign in from Android.
+    // The instance token protection key set is deliberately not created here —
+    // it belongs to the host, which owns the Data Protection key ring.
+    //
+    // Exposed as an extension on the provider so composition roots reach it
+    // through the module's public surface without naming a type that every
+    // module declares.
+    public static async Task EnsureNativeClientAsync(
+        this IServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        var provisioner = scope.ServiceProvider.GetRequiredService<NativeClientProvisioner>();
+        await provisioner.EnsureAsync(cancellationToken);
     }
 
     public static ILegivumModelConfiguration CreateModelConfiguration() =>

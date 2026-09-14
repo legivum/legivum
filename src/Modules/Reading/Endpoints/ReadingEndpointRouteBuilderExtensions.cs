@@ -1,3 +1,4 @@
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Reading.Contracts;
 using Legivum.Modules.Reading.Features;
@@ -451,14 +452,22 @@ public static class ReadingEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        try
+        // A bearer-authenticated request cannot be a cross-site forgery: the
+        // browser never attaches an Authorization header on its own, and the
+        // narrow CORS policy refuses the preflight from any other origin. The
+        // bearer token is the only credential such a request carries.
+        if (!BearerCredentialPolicy.CarriesBearerCredential(
+            context.Request.Headers.Authorization))
         {
-            await antiforgery.ValidateRequestAsync(context);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            return null;
+            try
+            {
+                await antiforgery.ValidateRequestAsync(context);
+            }
+            catch (AntiforgeryValidationException)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return null;
+            }
         }
 
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);

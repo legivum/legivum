@@ -24,4 +24,8 @@ await MigrationRunner.RunAsync(
     host.Services,
     lifetime.ApplicationStopping);
 
+// A fresh self-hosted deployment must be able to sign in from the Android app
+// straight after this one-shot run, with no extra administrative command.
+await host.Services.EnsureNativeClientAsync(lifetime.ApplicationStopping);
+
 await host.StopAsync(CancellationToken.None);
