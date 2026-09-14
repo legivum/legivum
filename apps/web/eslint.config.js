@@ -8,6 +8,7 @@ export default typescriptEslint.config(
   {
     ignores: [
       ".vitest-attachments",
+      "android",
       "coverage",
       "dist",
       "eslint.config.js",

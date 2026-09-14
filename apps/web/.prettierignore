@@ -1,4 +1,5 @@
 coverage/
+android/
 dist/
 .vitest-attachments/
 playwright-report/
