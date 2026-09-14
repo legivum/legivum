@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useNavigate } from "react-router";
 
@@ -17,21 +17,29 @@ export function LoginRoute() {
   const [errorMessage, setErrorMessage] = useState<string | undefined>(
     undefined,
   );
+  const authorizationReturnUrl = readAuthorizationReturnUrl(
+    location.search,
+    window.location.origin,
+  );
+
+  // A successful browser login updates the shared auth provider before the
+  // submit continuation necessarily resumes. Keep an OAuth authorization
+  // request on its protocol path instead of letting the authenticated route
+  // guard send it to the application home page.
+  useEffect(() => {
+    if (status === "authenticated" && authorizationReturnUrl !== null) {
+      window.location.replace(authorizationReturnUrl);
+    }
+  }, [authorizationReturnUrl, status]);
 
   const handleSubmit = async (username: string, password: string) => {
     setPending(true);
     setErrorMessage(undefined);
     const kind = await signIn(username, password);
     if (kind === "authenticated") {
-      const returnUrl = readAuthorizationReturnUrl(
-        location.search,
-        window.location.origin,
-      );
-      if (returnUrl !== null) {
-        window.location.assign(returnUrl);
-        return;
+      if (authorizationReturnUrl === null) {
+        await navigate("/", { replace: true });
       }
-      await navigate("/", { replace: true });
       return;
     }
     setErrorMessage(
@@ -48,6 +56,9 @@ export function LoginRoute() {
     return <AuthPending />;
   }
   if (status === "authenticated") {
+    if (authorizationReturnUrl !== null) {
+      return <AuthPending />;
+    }
     return <Navigate to="/" replace />;
   }
   if (status === "setup-required") {
