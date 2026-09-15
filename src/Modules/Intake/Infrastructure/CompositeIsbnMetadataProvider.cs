@@ -17,8 +17,34 @@ internal sealed class CompositeIsbnMetadataProvider(
             return IsbnMetadataProviderResult.Unavailable();
         }
 
+        var sawUnavailable = false;
+        foreach (IGrouping<int, IIsbnMetadataSource> tier in sources
+            .OrderBy(source => source.Priority)
+            .GroupBy(source => source.Priority))
+        {
+            IsbnMetadataProviderResult result = await LookupTierAsync(
+                tier,
+                canonicalIsbn,
+                cancellationToken);
+            if (result.Status == IsbnMetadataProviderStatus.Found)
+            {
+                return result;
+            }
+            sawUnavailable |= result.Status == IsbnMetadataProviderStatus.Unavailable;
+        }
+
+        return sawUnavailable
+            ? IsbnMetadataProviderResult.Unavailable()
+            : IsbnMetadataProviderResult.NotFound();
+    }
+
+    private static async Task<IsbnMetadataProviderResult> LookupTierAsync(
+        IEnumerable<IIsbnMetadataSource> tier,
+        string canonicalIsbn,
+        CancellationToken cancellationToken)
+    {
         using var remaining = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var pending = sources
+        var pending = tier
             .Select(source => LookupSafelyAsync(source, canonicalIsbn, remaining.Token, cancellationToken))
             .ToList();
         var sawUnavailable = false;

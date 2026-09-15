@@ -15,6 +15,7 @@ internal sealed partial class GoogleBooksGdataIsbnMetadataProvider(
     GoogleBooksGdataRequestGate requestGate) : IIsbnMetadataSource
 {
     internal const int MaximumResponseBytes = 128 * 1024;
+    public int Priority => 100;
 
     public async Task<IsbnMetadataProviderResult> LookupAsync(
         string canonicalIsbn,
