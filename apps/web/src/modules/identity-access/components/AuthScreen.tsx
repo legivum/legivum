@@ -10,16 +10,15 @@ export function AuthScreen({
   children: ReactNode;
 }) {
   return (
-    <section className="mx-auto grid min-h-[calc(100dvh-5rem)] w-full max-w-md content-center px-5 py-12 sm:px-8">
-      <div className="w-full">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-          {title}
-        </h1>
-        {subtitle === undefined ? null : (
-          <p className="mt-3 leading-7 text-muted">{subtitle}</p>
-        )}
-        <div className="mt-8">{children}</div>
+    <section className="auth-screen">
+      <div className="auth-screen__intro">
+        <span className="auth-screen__mark" aria-hidden>
+          L
+        </span>
+        <h1>{title}</h1>
+        {subtitle === undefined ? null : <p>{subtitle}</p>}
       </div>
+      <div className="auth-screen__body">{children}</div>
     </section>
   );
 }

@@ -49,7 +49,7 @@ export function TextField({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="min-h-11 w-full rounded-xl border border-line bg-paper px-4 text-ink shadow-sm outline-none focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+        className="field-control disabled:opacity-60"
       />
       {hint === undefined ? null : (
         <p id={hintId} className="text-sm text-muted">

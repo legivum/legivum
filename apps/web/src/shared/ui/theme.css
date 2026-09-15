@@ -11,43 +11,44 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --font-display: var(--font-display);
-  --tracking-eyebrow: 0.18em;
+  --font-sans: var(--font-body);
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.65rem;
+  --radius-3xl: 0.8rem;
+  --tracking-eyebrow: 0.04em;
   --shadow-book: var(--shadow-book);
 }
 
 :root {
-  --canvas: #f4f0e7;
-  --paper: #fffdf8;
-  --paper-warm: #e9dfcc;
-  --ink: #18211e;
-  --muted: #59635f;
-  --line: #d5cec0;
-  --brand: #285f50;
+  --canvas: #f2efe7;
+  --paper: #fbfaf5;
+  --paper-warm: #e6ddca;
+  --ink: #17211d;
+  --muted: #59615d;
+  --line: #d7d1c5;
+  --brand: #286653;
   --brand-contrast: #f7fbf8;
-  --brand-soft: #b9d7cd;
-  --accent: #c47b36;
-  --accent-soft: #edd3ad;
-  --font-body:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
-  --font-display:
-    "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --shadow-book: 0 2rem 5rem rgb(46 53 49 / 14%);
+  --brand-soft: #c7ddd4;
+  --accent: #b36a32;
+  --accent-soft: #ead2b6;
+  --font-body: "Lato", "Avenir Next", "Segoe UI", sans-serif;
+  --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --shadow-book: 0.75rem 1rem 2rem rgb(46 53 49 / 13%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --canvas: #111815;
-    --paper: #1b2521;
-    --paper-warm: #302c25;
-    --ink: #f3f0e9;
-    --muted: #aeb9b4;
-    --line: #38423e;
-    --brand: #85c8b3;
+    --paper: #19221e;
+    --paper-warm: #332e25;
+    --ink: #f1eee6;
+    --muted: #aeb8b2;
+    --line: #39423d;
+    --brand: #8bcbb6;
     --brand-contrast: #10201a;
-    --brand-soft: #20483c;
-    --accent: #e1a86f;
-    --accent-soft: #573b27;
-    --shadow-book: 0 2rem 5rem rgb(0 0 0 / 32%);
+    --brand-soft: #24493e;
+    --accent: #d99a61;
+    --accent-soft: #553a27;
+    --shadow-book: 0.75rem 1rem 2rem rgb(0 0 0 / 28%);
   }
 }

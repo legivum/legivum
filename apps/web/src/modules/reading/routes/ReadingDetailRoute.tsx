@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
 import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
@@ -108,21 +109,16 @@ function AuthenticatedReadingDetail({
     ) ?? null;
 
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-4xl px-5 py-8 sm:px-8 sm:py-12">
-      <Link
-        to="/reading"
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-      >
-        {t("reading.detail.back")}
-      </Link>
-      <header className="mt-4 border-b border-line pb-7">
-        <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("reading.detail.eyebrow")}
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {reading.title}
-        </h1>
-      </header>
+    <section className="page-shell page-shell--compact">
+      <PageHeader
+        context={t("reading.detail.eyebrow")}
+        title={reading.title}
+        actions={
+          <Link to="/reading" className="button-secondary">
+            {t("reading.detail.back")}
+          </Link>
+        }
+      />
       <div
         role="tablist"
         aria-label={t("reading.detail.sections")}
