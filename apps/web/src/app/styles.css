@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../";
 @import "../shared/ui/theme.css";
 
 @font-face {
