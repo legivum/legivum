@@ -104,11 +104,14 @@ public final class NativeAuthPlugin extends Plugin {
                 return;
             }
 
-            String previous = preferences.getString(INSTANCE_ORIGIN, null);
-            if (!origin.equals(previous)) {
-                clearTokens();
+            final boolean saved;
+            try {
+                saved = persistInstanceOrigin(preferences, origin, this::clearTokens);
+            } catch (IllegalStateException exception) {
+                call.reject("Stored credentials could not be cleared.", "STORAGE_ERROR");
+                return;
             }
-            if (!preferences.edit().putString(INSTANCE_ORIGIN, origin).commit()) {
+            if (!saved) {
                 call.reject("The instance address could not be saved.", "STORAGE_ERROR");
                 return;
             }
@@ -120,8 +123,16 @@ public final class NativeAuthPlugin extends Plugin {
 
     @PluginMethod
     public void disconnectInstance(PluginCall call) {
-        clearTokens();
-        preferences.edit().remove(INSTANCE_ORIGIN).commit();
+        try {
+            clearTokens();
+        } catch (IllegalStateException exception) {
+            call.reject("Stored credentials could not be cleared.", "STORAGE_ERROR");
+            return;
+        }
+        if (!preferences.edit().remove(INSTANCE_ORIGIN).commit()) {
+            call.reject("The instance address could not be removed.", "STORAGE_ERROR");
+            return;
+        }
         call.resolve();
     }
 
@@ -161,7 +172,9 @@ public final class NativeAuthPlugin extends Plugin {
         AuthorizationException exception = AuthorizationException.fromIntent(data);
         long contextVersion = call.getData().optLong("credentialContextVersion", -1L);
         String instanceOrigin = call.getData().optString("instanceOrigin", "");
-        if (response == null || exception != null ||
+        Uri actualCallback = data.getData();
+        if (response == null || exception != null || actualCallback == null ||
+            !isExpectedCallbackUri(actualCallback.toString()) ||
             !REDIRECT_URI.equals(response.request.redirectUri.toString())) {
             call.reject("The authorization response was rejected.", "AUTH_REJECTED");
             return;
@@ -203,12 +216,13 @@ public final class NativeAuthPlugin extends Plugin {
             finishPendingRefresh(
                 null,
                 "Stored credentials could not be read.",
+                false,
                 contextVersion,
                 origin);
             return;
         }
         if (refreshToken == null || origin == null) {
-            finishPendingRefresh(null, null, contextVersion, origin);
+            finishPendingRefresh(null, null, false, contextVersion, origin);
             return;
         }
 
@@ -222,6 +236,7 @@ public final class NativeAuthPlugin extends Plugin {
             (response, exception) -> finishPendingRefresh(
                 response,
                 exception == null ? null : "Session renewal failed.",
+                exception != null && isDefinitiveRefreshFailure(exception.type, exception.error),
                 contextVersion,
                 origin));
     }
@@ -236,7 +251,12 @@ public final class NativeAuthPlugin extends Plugin {
             // Clearing local credentials remains mandatory even when decryption fails.
         }
         String tokenToRevoke = refreshToken;
-        clearTokens();
+        try {
+            clearTokens();
+        } catch (IllegalStateException exception) {
+            call.reject("Stored credentials could not be cleared.", "STORAGE_ERROR");
+            return;
+        }
 
         if (origin == null || tokenToRevoke == null) {
             call.resolve();
@@ -265,7 +285,11 @@ public final class NativeAuthPlugin extends Plugin {
         try {
             refreshTokenStore.write(response.refreshToken);
         } catch (Exception storageException) {
-            clearTokens();
+            try {
+                clearTokens();
+            } catch (IllegalStateException ignored) {
+                // Do not claim secure deletion on a failed storage commit.
+            }
             call.reject("Credentials could not be stored securely.", "STORAGE_ERROR");
             return;
         }
@@ -276,6 +300,7 @@ public final class NativeAuthPlugin extends Plugin {
     private synchronized void finishPendingRefresh(
         TokenResponse response,
         String error,
+        boolean definitiveFailure,
         long contextVersion,
         String instanceOrigin) {
         List<PluginCall> calls = new ArrayList<>(pendingTokenCalls);
@@ -291,7 +316,16 @@ public final class NativeAuthPlugin extends Plugin {
         }
 
         if (response == null || response.accessToken == null) {
-            clearTokens();
+            if (definitiveFailure) {
+                try {
+                    clearTokens();
+                } catch (IllegalStateException exception) {
+                    for (PluginCall call : calls) {
+                        call.reject("Stored credentials could not be cleared.", "STORAGE_ERROR");
+                    }
+                    return;
+                }
+            }
             for (PluginCall call : calls) {
                 if (error == null) {
                     call.resolve(unauthenticatedResult());
@@ -306,7 +340,11 @@ public final class NativeAuthPlugin extends Plugin {
             try {
                 refreshTokenStore.write(response.refreshToken);
             } catch (Exception exception) {
-                clearTokens();
+                try {
+                    clearTokens();
+                } catch (IllegalStateException ignored) {
+                    // The caller receives STORAGE_ERROR; credentials are not assumed deleted.
+                }
                 for (PluginCall call : calls) {
                     call.reject("Credentials could not be stored securely.", "STORAGE_ERROR");
                 }
@@ -350,6 +388,37 @@ public final class NativeAuthPlugin extends Plugin {
         accessToken = null;
         accessTokenExpiryMillis = 0;
         refreshTokenStore.clear();
+    }
+
+    static boolean isExpectedCallbackUri(String candidate) {
+        if (candidate == null) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(candidate);
+            return "io.github.legivum.mobile".equals(uri.getScheme()) &&
+                uri.getRawAuthority() == null &&
+                "/oauth2redirect".equals(uri.getRawPath()) &&
+                uri.getRawFragment() == null;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    static boolean isDefinitiveRefreshFailure(int type, String error) {
+        return type == AuthorizationException.TYPE_OAUTH_TOKEN_ERROR &&
+            "invalid_grant".equals(error);
+    }
+
+    static boolean persistInstanceOrigin(
+        SharedPreferences preferences,
+        String origin,
+        Runnable clearCredentials) {
+        String previous = preferences.getString(INSTANCE_ORIGIN, null);
+        if (!origin.equals(previous)) {
+            clearCredentials.run();
+        }
+        return preferences.edit().putString(INSTANCE_ORIGIN, origin).commit();
     }
 
     private boolean isCredentialContextCurrent(long contextVersion, String instanceOrigin) {

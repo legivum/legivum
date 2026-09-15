@@ -17,9 +17,20 @@ public sealed class IntakeModuleRegistrationTests
 
         Assert.True(provider.GetRequiredService<IOptions<OpenLibraryOptions>>().Value.Enabled);
         Assert.True(provider.GetRequiredService<IOptions<KygmCatalogOptions>>().Value.Enabled);
-        Assert.True(provider.GetRequiredService<IOptions<GoogleBooksGdataOptions>>().Value.Enabled);
+        Assert.Equal(2, provider.GetServices<IIsbnMetadataSource>().Count());
         Assert.IsType<CompositeIsbnMetadataProvider>(
             provider.GetRequiredService<Legivum.Modules.Intake.Contracts.IIsbnMetadataProvider>());
+    }
+
+    [Fact]
+    public void Registration_DoesNotReEnableLegacyFeedFromConfiguration()
+    {
+        using ServiceProvider provider = CreateProvider(new Dictionary<string, string?>
+        {
+            ["Intake:GoogleBooksGdata:Enabled"] = "true",
+        });
+
+        Assert.Equal(2, provider.GetServices<IIsbnMetadataSource>().Count());
     }
 
     [Fact]

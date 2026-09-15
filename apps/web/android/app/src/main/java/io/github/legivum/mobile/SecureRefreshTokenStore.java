@@ -24,7 +24,11 @@ final class SecureRefreshTokenStore {
     private final SharedPreferences preferences;
 
     SecureRefreshTokenStore(Context context) {
-        preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+        this(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE));
+    }
+
+    SecureRefreshTokenStore(SharedPreferences preferences) {
+        this.preferences = preferences;
     }
 
     synchronized boolean hasToken() {
@@ -61,7 +65,9 @@ final class SecureRefreshTokenStore {
     }
 
     synchronized void clear() {
-        preferences.edit().remove(CIPHERTEXT).remove(IV).commit();
+        if (!preferences.edit().remove(CIPHERTEXT).remove(IV).commit()) {
+            throw new IllegalStateException("Encrypted credential deletion failed.");
+        }
     }
 
     private SecretKey getOrCreateKey() throws Exception {

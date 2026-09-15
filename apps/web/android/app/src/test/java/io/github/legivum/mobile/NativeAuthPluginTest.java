@@ -1,7 +1,14 @@
 package io.github.legivum.mobile;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import android.content.SharedPreferences;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -46,5 +53,39 @@ public final class NativeAuthPluginTest {
 
         assertEquals(false, context.isCurrent(captured));
         assertEquals(true, context.isCurrent(context.snapshot()));
+    }
+
+    @Test
+    public void acceptsOnlyTheActualPrivateUseCallbackPath() {
+        assertTrue(NativeAuthPlugin.isExpectedCallbackUri(
+            "io.github.legivum.mobile:/oauth2redirect?code=abc&state=def"));
+        assertFalse(NativeAuthPlugin.isExpectedCallbackUri(
+            "io.github.legivum.mobile:/wrong?code=abc"));
+        assertFalse(NativeAuthPlugin.isExpectedCallbackUri(
+            "io.github.legivum.mobile://attacker/oauth2redirect?code=abc"));
+        assertFalse(NativeAuthPlugin.isExpectedCallbackUri(
+            "https://attacker.example/oauth2redirect?code=abc"));
+    }
+
+    @Test
+    public void clearsRefreshOnlyForDefinitiveInvalidGrant() {
+        assertTrue(NativeAuthPlugin.isDefinitiveRefreshFailure(2, "invalid_grant"));
+        assertFalse(NativeAuthPlugin.isDefinitiveRefreshFailure(1, null));
+        assertFalse(NativeAuthPlugin.isDefinitiveRefreshFailure(2, "temporarily_unavailable"));
+        assertFalse(NativeAuthPlugin.isDefinitiveRefreshFailure(2, null));
+    }
+
+    @Test
+    public void failedCredentialDeletionNeverPersistsAChangedInstance() {
+        Map<String, String> stored = new HashMap<>();
+        stored.put("instance_origin", "https://old.example");
+        SharedPreferences preferences = SecureRefreshTokenStoreTest.fakePreferences(stored, true);
+
+        assertThrows(IllegalStateException.class, () ->
+            NativeAuthPlugin.persistInstanceOrigin(
+                preferences,
+                "https://new.example",
+                () -> { throw new IllegalStateException("failed commit"); }));
+        assertEquals("https://old.example", stored.get("instance_origin"));
     }
 }
