@@ -1,9 +1,3 @@
-# Roadmap
-
-This roadmap communicates direction, not dates or release guarantees. Detailed
-planning and unfinished design discussion are intentionally not published in
-the application repository.
-
 ## Now
 
 - Establish the .NET and TypeScript monorepo foundation.
