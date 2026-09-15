@@ -17,6 +17,7 @@ public sealed class IntakeModuleRegistrationTests
 
         Assert.True(provider.GetRequiredService<IOptions<OpenLibraryOptions>>().Value.Enabled);
         Assert.True(provider.GetRequiredService<IOptions<KygmCatalogOptions>>().Value.Enabled);
+        Assert.True(provider.GetRequiredService<IOptions<GoogleBooksGdataOptions>>().Value.Enabled);
         Assert.IsType<CompositeIsbnMetadataProvider>(
             provider.GetRequiredService<Legivum.Modules.Intake.Contracts.IIsbnMetadataProvider>());
     }

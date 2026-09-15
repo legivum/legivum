@@ -128,3 +128,23 @@ internal sealed class KygmCatalogRequestGate : MetadataSourceRequestGate
     internal static KygmCatalogRequestGate UnthrottledForTests() =>
         new(TimeSpan.Zero, TimeSpan.FromMilliseconds(250), maximumConcurrentLookups: 16);
 }
+
+internal sealed class GoogleBooksGdataRequestGate : MetadataSourceRequestGate
+{
+    private GoogleBooksGdataRequestGate(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups)
+        : base(minimumInterval, totalLookupTimeout, maximumConcurrentLookups)
+    {
+    }
+
+    internal static GoogleBooksGdataRequestGate OneRequestPerSecond() =>
+        new(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(15),
+            maximumConcurrentLookups: 4);
+
+    internal static GoogleBooksGdataRequestGate UnthrottledForTests() =>
+        new(TimeSpan.Zero, TimeSpan.FromMilliseconds(250), maximumConcurrentLookups: 16);
+}

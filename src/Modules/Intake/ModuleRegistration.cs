@@ -22,8 +22,11 @@ public static class ModuleRegistration
             .ValidateOnStart();
         services.AddOptions<KygmCatalogOptions>()
             .Bind(configuration.GetSection(KygmCatalogOptions.SectionName));
+        services.AddOptions<GoogleBooksGdataOptions>()
+            .Bind(configuration.GetSection(GoogleBooksGdataOptions.SectionName));
         services.AddSingleton(OpenLibraryRequestGate.OneRequestPerSecond());
         services.AddSingleton(KygmCatalogRequestGate.OneRequestPerSecond());
+        services.AddSingleton(GoogleBooksGdataRequestGate.OneRequestPerSecond());
         services.AddScoped<IsbnIntakeLookupService>();
         services.AddScoped<IIsbnMetadataProvider, CompositeIsbnMetadataProvider>();
         services.AddHttpClient<OpenLibraryIsbnMetadataProvider>(client =>
@@ -56,6 +59,21 @@ public static class ModuleRegistration
             });
         services.AddTransient<IIsbnMetadataSource>(provider =>
             provider.GetRequiredService<KygmIsbnMetadataProvider>());
+        services.AddHttpClient<GoogleBooksGdataIsbnMetadataProvider>(client =>
+            {
+                client.BaseAddress = new Uri("https://books.google.com/");
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.GZip |
+                    System.Net.DecompressionMethods.Deflate,
+                ConnectTimeout = TimeSpan.FromSeconds(12),
+            });
+        services.AddTransient<IIsbnMetadataSource>(provider =>
+            provider.GetRequiredService<GoogleBooksGdataIsbnMetadataProvider>());
         return services;
     }
 }
