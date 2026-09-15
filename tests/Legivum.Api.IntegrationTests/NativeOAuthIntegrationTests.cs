@@ -24,6 +24,56 @@ public sealed class NativeOAuthIntegrationTests(
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task CurrentAccount_WithNativeBearer_ReturnsAccountWithoutBrowserCredentials()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using HttpClient client = CreateClient();
+        string cookie = await SharedSessionAsync(client, timeout.Token);
+        string verifier = NativeOAuthFlow.CreateCodeVerifier();
+        string code = await AuthorizeAsync(client, cookie, verifier, "native-me", timeout.Token);
+        TokenResponse tokens = await ExchangeAsync(client, code, verifier, timeout.Token);
+
+        using HttpRequestMessage me = NativeOAuthFlow.BearerRequest(
+            HttpMethod.Get, "/api/v1/auth/me", tokens.AccessToken);
+        using HttpResponseMessage response = await client.SendAsync(me, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        using JsonDocument body = Assert.IsType<JsonDocument>(
+            await response.Content.ReadFromJsonAsync<JsonDocument>(timeout.Token));
+        Assert.NotEqual(Guid.Empty, body.RootElement.GetProperty("accountId").GetGuid());
+        Assert.Equal("FirstAdmin", body.RootElement.GetProperty("username").GetString());
+        Assert.True(body.RootElement.GetProperty("isInstanceAdmin").GetBoolean());
+        Assert.Equal(string.Empty, body.RootElement.GetProperty("csrfToken").GetString());
+
+        using HttpRequestMessage revoke = NativeOAuthFlow.Revocation(tokens.RefreshToken);
+        using HttpResponseMessage revoked = await client.SendAsync(revoke, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        using HttpRequestMessage afterRevocation = NativeOAuthFlow.BearerRequest(
+            HttpMethod.Get, "/api/v1/auth/me", tokens.AccessToken);
+        afterRevocation.Headers.TryAddWithoutValidation("Cookie", cookie);
+        using HttpResponseMessage rejected = await client.SendAsync(afterRevocation, timeout.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+        Assert.False(rejected.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task CurrentAccount_WithInvalidBearer_DoesNotFallBackToValidBrowserCookie()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using HttpClient client = CreateClient();
+        string cookie = await SharedSessionAsync(client, timeout.Token);
+        using HttpRequestMessage me = NativeOAuthFlow.BearerRequest(
+            HttpMethod.Get, "/api/v1/auth/me", "invalid-bearer");
+        me.Headers.TryAddWithoutValidation("Cookie", cookie);
+        using HttpResponseMessage response = await client.SendAsync(me, timeout.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task NativeAuthorizationCodeFlow_WithExactPublicClientAndPkce_IssuesRollingTokensThatAuthorizeTheApi()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));

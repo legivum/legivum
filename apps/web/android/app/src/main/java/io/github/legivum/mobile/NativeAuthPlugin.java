@@ -15,6 +15,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import net.openid.appauth.AppAuthConfiguration;
 import net.openid.appauth.AuthorizationException;
 import net.openid.appauth.AuthorizationRequest;
 import net.openid.appauth.AuthorizationResponse;
@@ -56,7 +57,10 @@ public final class NativeAuthPlugin extends Plugin {
     @Override
     public void load() {
         Context context = getContext();
-        authorizationService = new AuthorizationService(context);
+        AppAuthConfiguration configuration = new AppAuthConfiguration.Builder()
+            .setConnectionBuilder(new NativeAuthConnectionBuilder(isDebuggable()))
+            .build();
+        authorizationService = new AuthorizationService(context, configuration);
         refreshTokenStore = new SecureRefreshTokenStore(context);
         preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
     }

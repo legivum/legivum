@@ -46,7 +46,8 @@ internal sealed class NativeGrantSessionStore(
             select new NativeGrantSession(
                 account.Id,
                 session.Id,
-                account.IsInstanceAdmin))
+                account.IsInstanceAdmin,
+                account.Username))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -84,4 +85,5 @@ internal sealed class NativeGrantSessionStore(
 internal sealed record NativeGrantSession(
     Guid AccountId,
     Guid SessionId,
-    bool IsInstanceAdmin);
+    bool IsInstanceAdmin,
+    string Username);

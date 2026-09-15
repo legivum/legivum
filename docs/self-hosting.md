@@ -245,6 +245,12 @@ restarts retain the named volume.
 
 ## Data Protection key ring
 
+`GET /api/v1/auth/me` accepts either a browser session cookie or a native
+Bearer access token. Browser requests receive antiforgery material as before.
+Bearer requests return the current account with an empty `csrfToken` and do
+not issue browser cookies. An invalid or revoked Bearer credential returns
+`401` even when the request also carries a valid browser cookie.
+
 The application persists its ASP.NET Core Data Protection key ring on the
 `data-protection-keys` named volume, mounted only into the `app` service at
 `/var/lib/legivum/data-protection-keys`. The image pre-creates that directory

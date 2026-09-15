@@ -63,9 +63,9 @@ public static class ModuleRegistration
         services.AddScoped<SetupCompletionService>();
         services.AddScoped<LoginService>();
         services.AddScoped<SessionService>();
-        services.AddScoped<
-            IAuthenticatedRequestActorAccessor,
-            HttpContextAuthenticatedRequestActorAccessor>();
+        services.AddScoped<HttpContextAuthenticatedRequestActorAccessor>();
+        services.AddScoped<IAuthenticatedRequestActorAccessor>(
+            provider => provider.GetRequiredService<HttpContextAuthenticatedRequestActorAccessor>());
         services.AddScoped<
             ILibraryMembershipAuditRecorder,
             LibraryMembershipAuditRecorder>();
