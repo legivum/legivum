@@ -225,6 +225,18 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "https://github.com/capawesome-team/capacitor-mlkit",
   ),
   dependency(
+    "@fontsource/lato",
+    "5.3.0",
+    "OFL-1.1",
+    "https://github.com/fontsource/font-files/tree/main/fonts/google/lato",
+  ),
+  dependency(
+    "@fontsource-variable/newsreader",
+    "5.3.0",
+    "OFL-1.1",
+    "https://github.com/fontsource/font-files/tree/main/fonts/variable/newsreader",
+  ),
+  dependency(
     "@zxing/browser",
     "0.2.1",
     "MIT",

@@ -52,6 +52,8 @@ const expectedFrontend = [
   ["@capacitor/android", "8.5.1", "MIT"],
   ["@capacitor/core", "8.5.1", "MIT"],
   ["@capacitor-mlkit/barcode-scanning", "8.2.1", "Apache-2.0"],
+  ["@fontsource/lato", "5.3.0", "OFL-1.1"],
+  ["@fontsource-variable/newsreader", "5.3.0", "OFL-1.1"],
   ["@zxing/browser", "0.2.1", "MIT"],
   ["@zxing/library", "0.23.0", "Apache-2.0"],
   ["@zxing/text-encoding", "0.9.0", "MIT"],
