@@ -174,7 +174,8 @@ public final class NativeAuthPlugin extends Plugin {
         String instanceOrigin = call.getData().optString("instanceOrigin", "");
         Uri actualCallback = data.getData();
         if (response == null || exception != null || actualCallback == null ||
-            !isExpectedCallbackUri(actualCallback.toString()) ||
+            !isAcceptableAuthorizationCallback(
+                actualCallback.toString(), response.authorizationCode) ||
             !REDIRECT_URI.equals(response.request.redirectUri.toString())) {
             call.reject("The authorization response was rejected.", "AUTH_REJECTED");
             return;
@@ -403,6 +404,11 @@ public final class NativeAuthPlugin extends Plugin {
         } catch (IllegalArgumentException exception) {
             return false;
         }
+    }
+
+    static boolean isAcceptableAuthorizationCallback(String candidate, String authorizationCode) {
+        return isExpectedCallbackUri(candidate) &&
+            authorizationCode != null && !authorizationCode.isBlank();
     }
 
     static boolean isDefinitiveRefreshFailure(int type, String error) {

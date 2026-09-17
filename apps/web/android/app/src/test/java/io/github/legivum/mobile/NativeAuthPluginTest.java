@@ -68,6 +68,15 @@ public final class NativeAuthPluginTest {
     }
 
     @Test
+    public void rejectsSamePathCallbackWithoutAnAuthorizationCode() {
+        String callback = "io.github.legivum.mobile:/oauth2redirect?state=valid";
+        assertFalse(NativeAuthPlugin.isAcceptableAuthorizationCallback(callback, null));
+        assertFalse(NativeAuthPlugin.isAcceptableAuthorizationCallback(callback, "  "));
+        assertTrue(NativeAuthPlugin.isAcceptableAuthorizationCallback(
+            callback + "&code=abc", "abc"));
+    }
+
+    @Test
     public void clearsRefreshOnlyForDefinitiveInvalidGrant() {
         assertTrue(NativeAuthPlugin.isDefinitiveRefreshFailure(2, "invalid_grant"));
         assertFalse(NativeAuthPlugin.isDefinitiveRefreshFailure(1, null));
