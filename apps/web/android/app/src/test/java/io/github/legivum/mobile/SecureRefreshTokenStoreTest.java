@@ -40,6 +40,8 @@ public final class SecureRefreshTokenStoreTest {
 
     static SharedPreferences fakePreferences(Map<String, String> stored, boolean commitSucceeds) {
         Map<String, String> changes = new HashMap<>();
+        Map<String, Boolean> storedBooleans = new HashMap<>();
+        Map<String, Boolean> booleanChanges = new HashMap<>();
         SharedPreferences.Editor editor = (SharedPreferences.Editor) Proxy.newProxyInstance(
             SharedPreferences.Editor.class.getClassLoader(),
             new Class<?>[] { SharedPreferences.Editor.class },
@@ -52,6 +54,10 @@ public final class SecureRefreshTokenStoreTest {
                     changes.put((String) arguments[0], (String) arguments[1]);
                     return proxy;
                 }
+                if ("putBoolean".equals(method.getName())) {
+                    booleanChanges.put((String) arguments[0], (Boolean) arguments[1]);
+                    return proxy;
+                }
                 if ("commit".equals(method.getName())) {
                     if (commitSucceeds) {
                         for (Map.Entry<String, String> change : changes.entrySet()) {
@@ -61,8 +67,10 @@ public final class SecureRefreshTokenStoreTest {
                                 stored.put(change.getKey(), change.getValue());
                             }
                         }
+                        storedBooleans.putAll(booleanChanges);
                     }
                     changes.clear();
+                    booleanChanges.clear();
                     return commitSucceeds;
                 }
                 throw new UnsupportedOperationException(method.getName());
@@ -76,6 +84,9 @@ public final class SecureRefreshTokenStoreTest {
                 }
                 if ("getString".equals(method.getName())) {
                     return stored.getOrDefault(arguments[0], (String) arguments[1]);
+                }
+                if ("getBoolean".equals(method.getName())) {
+                    return storedBooleans.getOrDefault(arguments[0], (Boolean) arguments[1]);
                 }
                 if ("edit".equals(method.getName())) {
                     return editor;

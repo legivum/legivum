@@ -43,6 +43,19 @@ public final class NativeAuthPluginTest {
     }
 
     @Test
+    public void privateLanHttpRequiresExplicitConsentInEveryBuild() {
+        assertEquals(
+            "http://192.168.1.29:8080",
+            NativeAuthPlugin.normalizeInstanceOrigin("http://192.168.1.29:8080", false, true));
+        assertThrows(IllegalArgumentException.class, () ->
+            NativeAuthPlugin.normalizeInstanceOrigin("http://192.168.1.29:8080", true, false));
+        assertThrows(IllegalArgumentException.class, () ->
+            NativeAuthPlugin.normalizeInstanceOrigin("http://8.8.8.8:8080", true, true));
+        assertThrows(IllegalArgumentException.class, () ->
+            NativeAuthPlugin.normalizeInstanceOrigin("http://books.example:8080", true, true));
+    }
+
+    @Test
     public void invalidatesCallbacksCapturedBeforeLogoutOrInstanceChange() {
         CredentialContextVersion context = new CredentialContextVersion();
         long captured = context.snapshot();
@@ -96,5 +109,22 @@ public final class NativeAuthPluginTest {
                 "https://new.example",
                 () -> { throw new IllegalStateException("failed commit"); }));
         assertEquals("https://old.example", stored.get("instance_origin"));
+    }
+
+    @Test
+    public void persistsPrivateLanConsentTogetherWithTheOrigin() {
+        Map<String, String> stored = new HashMap<>();
+        SharedPreferences preferences = SecureRefreshTokenStoreTest.fakePreferences(stored, true);
+        int[] clearCount = { 0 };
+
+        assertTrue(NativeAuthPlugin.persistInstanceOrigin(
+            preferences,
+            "http://192.168.1.29:8080",
+            true,
+            () -> clearCount[0]++));
+
+        assertEquals("http://192.168.1.29:8080", stored.get("instance_origin"));
+        assertTrue(preferences.getBoolean("allow_insecure_http", false));
+        assertEquals(1, clearCount[0]);
     }
 }

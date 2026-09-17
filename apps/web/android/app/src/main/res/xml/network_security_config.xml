@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- NativeAuth still defaults to HTTPS. Cleartext reaches this platform
+         layer only after explicit in-app consent and private-IPv4 validation. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

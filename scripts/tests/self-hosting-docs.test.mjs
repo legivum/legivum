@@ -143,7 +143,7 @@ test("M0-OPS manifest requires the complete gate set without skips", async () =>
   });
 });
 
-test("public self-host documentation keeps the M0 safety boundary explicit", async () => {
+test("public self-host documentation keeps network exposure opt-in and bounded", async () => {
   const guide = await readRepositoryFile("docs/self-hosting.md");
 
   for (const requiredText of [
@@ -168,14 +168,17 @@ test("public self-host documentation keeps the M0 safety boundary explicit", asy
     "Data Protection",
     "data-protection-keys",
     "/var/lib/legivum/data-protection-keys",
+    "compose.insecure-http.yaml",
+    "LEGIVUM_INSECURE_HTTP_BIND",
+    "disabled by default",
+    "without encryption",
   ]) {
     assert.match(guide, phrasePattern(requiredText));
   }
 
-  assert.match(
-    guide,
-    /does\s+not\s+support\s+LAN\s+or\s+public\s+Internet\s+exposure/iu,
-  );
+  assert.match(guide, /literal\s+RFC\s+1918\s+IPv4/iu);
+  assert.match(guide, /never\s+bind\s+it\s+to\s+`0\.0\.0\.0`/iu);
+  assert.match(guide, /never\s+use[^.]*public[^.]*networks/iu);
   assert.match(guide, /TLS[^.]*reverse\s+proxy|reverse\s+proxy[^.]*TLS/iu);
   assert.match(guide, /permanently\s+deletes[^.]*database/iu);
   assert.match(guide, /version-specific\s+PostgreSQL\s+`18\.4-alpine`/iu);

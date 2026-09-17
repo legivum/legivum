@@ -129,19 +129,25 @@ export function NativeAuthProvider({ children }: { children: ReactNode }) {
     };
   }, [reloadKey, resolveAccount]);
 
-  const configureInstance = useCallback(async (instanceUrl: string) => {
-    try {
-      const result = await NativeAuth.configureInstance({ instanceUrl });
-      setState({
-        status: "unauthenticated",
-        account: null,
-        instanceOrigin: result.instanceOrigin,
-      });
-      return "success" as const;
-    } catch {
-      return "error" as const;
-    }
-  }, []);
+  const configureInstance = useCallback(
+    async (instanceUrl: string, allowInsecureHttp = false) => {
+      try {
+        const result = await NativeAuth.configureInstance({
+          instanceUrl,
+          allowInsecureHttp,
+        });
+        setState({
+          status: "unauthenticated",
+          account: null,
+          instanceOrigin: result.instanceOrigin,
+        });
+        return "success" as const;
+      } catch {
+        return "error" as const;
+      }
+    },
+    [],
+  );
 
   const disconnectInstance = useCallback(async () => {
     await NativeAuth.disconnectInstance();
@@ -220,12 +226,16 @@ export function NativeAuthProvider({ children }: { children: ReactNode }) {
 function NativeInstanceScreen({
   configureInstance,
 }: {
-  configureInstance: (instanceUrl: string) => Promise<"success" | "error">;
+  configureInstance: (
+    instanceUrl: string,
+    allowInsecureHttp?: boolean,
+  ) => Promise<"success" | "error">;
 }) {
   const { t } = useTranslation();
   const [instanceUrl, setInstanceUrl] = useState("http://127.0.0.1:8080");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [allowInsecureHttp, setAllowInsecureHttp] = useState(false);
 
   return (
     <AuthScreen
@@ -238,12 +248,14 @@ function NativeInstanceScreen({
           event.preventDefault();
           setPending(true);
           setFailed(false);
-          void configureInstance(instanceUrl).then((result) => {
-            if (result === "error") {
-              setFailed(true);
-              setPending(false);
-            }
-          });
+          void configureInstance(instanceUrl, allowInsecureHttp).then(
+            (result) => {
+              if (result === "error") {
+                setFailed(true);
+                setPending(false);
+              }
+            },
+          );
         }}
       >
         {failed ? <AuthMessage>{t("auth.instance.error")}</AuthMessage> : null}
@@ -259,6 +271,25 @@ function NativeInstanceScreen({
         <p className="text-sm leading-6 text-muted">
           {t("auth.instance.hint")}
         </p>
+        <label className="flex items-start gap-3 rounded-lg border border-line bg-paper/70 p-4 text-sm leading-6 text-ink">
+          <input
+            className="mt-1 size-4 accent-brand"
+            type="checkbox"
+            checked={allowInsecureHttp}
+            disabled={pending}
+            onChange={(event) => {
+              setAllowInsecureHttp(event.target.checked);
+            }}
+          />
+          <span>
+            <strong className="block">
+              {t("auth.instance.insecureLabel")}
+            </strong>
+            <span className="text-muted">
+              {t("auth.instance.insecureWarning")}
+            </span>
+          </span>
+        </label>
         <SubmitButton
           pending={pending}
           idle={t("auth.instance.submit")}

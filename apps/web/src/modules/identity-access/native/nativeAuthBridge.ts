@@ -17,6 +17,7 @@ interface NativeAuthPlugin {
   getConfiguration(): Promise<NativeConfiguration>;
   configureInstance(options: {
     instanceUrl: string;
+    allowInsecureHttp: boolean;
   }): Promise<{ instanceOrigin: string }>;
   disconnectInstance(): Promise<void>;
   authorize(): Promise<NativeAccessToken>;
