@@ -18,6 +18,7 @@ public sealed class IntakeModuleRegistrationTests
         Assert.True(provider.GetRequiredService<IOptions<OpenLibraryOptions>>().Value.Enabled);
         Assert.True(provider.GetRequiredService<IOptions<KygmCatalogOptions>>().Value.Enabled);
         Assert.Equal(2, provider.GetServices<IIsbnMetadataSource>().Count());
+        Assert.False(provider.GetRequiredService<IOptions<GoogleBooksOptions>>().Value.Enabled);
         Assert.IsType<CompositeIsbnMetadataProvider>(
             provider.GetRequiredService<Legivum.Modules.Intake.Contracts.IIsbnMetadataProvider>());
     }
@@ -31,6 +32,30 @@ public sealed class IntakeModuleRegistrationTests
         });
 
         Assert.Equal(2, provider.GetServices<IIsbnMetadataSource>().Count());
+    }
+
+    [Fact]
+    public void Registration_WhenModernGoogleBooksIsEnabled_AddsFallbackSource()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "test-google-books-key");
+            using ServiceProvider provider = CreateProvider(new Dictionary<string, string?>
+            {
+                ["Intake:GoogleBooks:Enabled"] = "true",
+                ["Intake:GoogleBooks:ApiKeyFile"] = path,
+            });
+
+            Assert.Equal(3, provider.GetServices<IIsbnMetadataSource>().Count());
+            Assert.Contains(
+                provider.GetServices<IIsbnMetadataSource>(),
+                source => source is GoogleBooksIsbnMetadataProvider);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
