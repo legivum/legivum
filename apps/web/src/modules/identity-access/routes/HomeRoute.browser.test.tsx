@@ -22,12 +22,12 @@ it("offers local instance recovery when the native server is unreachable", async
     mode: "native",
     instanceOrigin: "http://192.168.1.29:8080",
     retry: vi.fn(),
-    signIn: async () => "error",
-    signInNative: async () => "error",
-    configureInstance: async () => "error",
+    signIn: () => Promise.resolve("error" as const),
+    signInNative: () => Promise.resolve("error" as const),
+    configureInstance: () => Promise.resolve("error" as const),
     disconnectInstance,
-    completeSetup: async () => "error",
-    signOut: async () => "error",
+    completeSetup: () => Promise.resolve("error" as const),
+    signOut: () => Promise.resolve("error" as const),
     adoptSession: vi.fn(),
   };
   const i18n = await createAppI18n({ storage: window.localStorage });

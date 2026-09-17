@@ -46,7 +46,7 @@ function AuthErrorPanel() {
         >
           {t("auth.error.retry")}
         </button>
-        {mode === "native" && disconnectInstance !== undefined ? (
+        {mode === "native" ? (
           <button
             type="button"
             disabled={changingInstance}
@@ -55,8 +55,12 @@ function AuthErrorPanel() {
               setChangingInstance(true);
               setChangeFailed(false);
               void disconnectInstance()
-                .catch(() => setChangeFailed(true))
-                .finally(() => setChangingInstance(false));
+                .catch(() => {
+                  setChangeFailed(true);
+                })
+                .finally(() => {
+                  setChangingInstance(false);
+                });
             }}
           >
             {t("auth.instance.change")}
