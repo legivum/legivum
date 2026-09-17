@@ -109,6 +109,59 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
     }
 
     [Fact]
+    public async Task Lookup_WhenEditionEndpointMisses_UsesExactIsbnSearchFallback()
+    {
+        var handler = new StubHandler(request => request.RequestUri?.AbsolutePath switch
+        {
+            "/api/books" => Response("{}"),
+            "/isbn/9786052954140.json" => new HttpResponseMessage(HttpStatusCode.NotFound),
+            "/search.json" => Response("""
+                {"docs":[{"title":"Usta ve Margarita","author_name":["Mihail Bulgakov"],"publisher":["Türkiye İş Bankası Kültür Yayınları"],"first_publish_year":2018,"number_of_pages_median":520,"isbn":["9786052954140"],"language":["tur"]}]}
+                """),
+            _ => throw new InvalidOperationException("Unexpected catalog request."),
+        });
+        var provider = CreateProvider(handler);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9786052954140",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Found, result.Status);
+        Assert.Equal("Usta ve Margarita", result.Candidate?.Title);
+        Assert.Equal(["Mihail Bulgakov"], result.Candidate?.Authors);
+        Assert.Equal("Türkiye İş Bankası Kültür Yayınları", result.Candidate?.Publisher);
+        Assert.Equal(2018, result.Candidate?.PublicationYear);
+        Assert.Equal(520, result.Candidate?.PageCount);
+        Assert.Equal("tur", result.Candidate?.Language);
+        Assert.Contains("isbn=9786052954140", handler.LastRequestUri?.Query, StringComparison.Ordinal);
+        Assert.Contains("limit=10", handler.LastRequestUri?.Query, StringComparison.Ordinal);
+        Assert.Equal(3, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenSearchFallbackHasNoExactIsbn_DoesNotSuggestWrongBook()
+    {
+        var handler = new StubHandler(request => request.RequestUri?.AbsolutePath switch
+        {
+            "/api/books" => Response("{}"),
+            "/isbn/9786052954140.json" => new HttpResponseMessage(HttpStatusCode.NotFound),
+            "/search.json" => Response("""
+                {"docs":[{"title":"Wrong edition","isbn":["9780140449143"]}]}
+                """),
+            _ => throw new InvalidOperationException("Unexpected catalog request."),
+        });
+        var provider = CreateProvider(handler);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9786052954140",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.NotFound, result.Status);
+        Assert.Null(result.Candidate);
+        Assert.Equal(3, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task Lookup_WhenIsbnRedirectLeavesOpenLibrary_DoesNotFollow()
     {
         var handler = new StubHandler(request => request.RequestUri?.AbsolutePath switch
@@ -143,6 +196,7 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
             "/books/OL35374812M.json" => Response("""
                 {"title":"Wrong edition","isbn_13":["9780140449143"]}
                 """),
+            "/search.json" => Response("{\"docs\":[]}"),
             _ => throw new InvalidOperationException("Unexpected catalog request."),
         });
         var provider = CreateProvider(handler);
@@ -284,7 +338,7 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
             stopwatch.Elapsed,
             TimeSpan.FromMilliseconds(75),
             TimeSpan.FromSeconds(2));
-        Assert.Equal(2, handler.RequestCount);
+        Assert.Equal(3, handler.RequestCount);
     }
 
     [Fact]
