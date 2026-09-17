@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M2-NAT-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-integration",
+    "test-architecture",
+    "test-contract",
+    "test-migration",
+    "test-e2e",
+    "test-security",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

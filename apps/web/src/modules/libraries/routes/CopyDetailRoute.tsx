@@ -16,8 +16,7 @@ import {
 
 type ViewState = "loading" | "ready" | "unavailable" | "error";
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60";
+const inputClass = "field-control mt-2 disabled:opacity-60";
 
 export function CopyDetailRoute() {
   const { status, apiClient } = useAuth();
@@ -164,11 +163,8 @@ export function AuthenticatedCopyDetail({
       ? copy.authors.join(", ")
       : t("books.unknownAuthor");
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
-      <Link
-        to={`/libraries/${libraryId}/books`}
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-      >
+    <section className="page-shell page-shell--medium">
+      <Link to={`/libraries/${libraryId}/books`} className="text-link">
         {t("copy.back")}
       </Link>
       <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(12rem,17rem)_1fr]">
@@ -193,9 +189,7 @@ export function AuthenticatedCopyDetail({
         </aside>
 
         <div className="min-w-0">
-          <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
-            {t("copy.eyebrow")}
-          </p>
+          <p className="page-context">{t("copy.eyebrow")}</p>
           <h2 className="mt-2 font-display text-4xl font-semibold text-ink">
             {t("copy.details")}
           </h2>
@@ -204,7 +198,7 @@ export function AuthenticatedCopyDetail({
               onSubmit={(event) => {
                 void save(event);
               }}
-              className="mt-7 rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-7"
+              className="editor-panel mt-7"
             >
               <div className="grid gap-5 sm:grid-cols-2">
                 <label

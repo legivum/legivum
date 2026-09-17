@@ -32,6 +32,9 @@ services:
       # Shared with the admin one-shot. The Host uses this authoritative origin
       # for cookie security when TLS terminates at the operator's reverse proxy.
       LEGIVUM_ORIGIN: ${LEGIVUM_ORIGIN:-http://127.0.0.1:8080}
+      # Explicit local-development seam for USB/ADB loopback testing. The Host
+      # fails fast if this is enabled with any non-loopback or HTTPS origin.
+      LEGIVUM_ALLOW_INSECURE_LOOPBACK_OAUTH: ${LEGIVUM_ALLOW_INSECURE_LOOPBACK_OAUTH:-false}
     secrets:
       - database_connection
     ports:

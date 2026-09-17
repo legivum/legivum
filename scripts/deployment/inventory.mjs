@@ -207,6 +207,36 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "https://github.com/babel/babel",
   ),
   dependency(
+    "@capacitor/android",
+    "8.5.1",
+    "MIT",
+    "https://github.com/ionic-team/capacitor",
+  ),
+  dependency(
+    "@capacitor/core",
+    "8.5.1",
+    "MIT",
+    "https://github.com/ionic-team/capacitor",
+  ),
+  dependency(
+    "@capacitor-mlkit/barcode-scanning",
+    "8.2.1",
+    "Apache-2.0",
+    "https://github.com/capawesome-team/capacitor-mlkit",
+  ),
+  dependency(
+    "@fontsource/lato",
+    "5.3.0",
+    "OFL-1.1",
+    "https://github.com/fontsource/font-files/tree/main/fonts/google/lato",
+  ),
+  dependency(
+    "@fontsource-variable/newsreader",
+    "5.3.0",
+    "OFL-1.1",
+    "https://github.com/fontsource/font-files/tree/main/fonts/variable/newsreader",
+  ),
+  dependency(
     "@zxing/browser",
     "0.2.1",
     "MIT",
@@ -310,6 +340,7 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "MIT",
     "https://github.com/adriengibrat/ts-custom-error",
   ),
+  dependency("tslib", "2.8.1", "0BSD", "https://github.com/microsoft/tslib"),
   dependency(
     "typescript",
     "6.0.3",

@@ -1,3 +1,4 @@
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
@@ -149,21 +150,19 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
     private static async Task<Results<Ok<AuthenticatedAccountResponse>, ProblemHttpResult>> GetCurrentAccountAsync(
         HttpContext context,
         [FromServices] IAntiforgery antiforgery,
-        [FromServices] SessionService service,
+        [FromServices] HttpContextAuthenticatedRequestActorAccessor actorAccessor,
         CancellationToken cancellationToken)
     {
         SetNoStore(context);
-        AuthenticatedSession? session = await AuthenticateAsync(
-            context,
-            service,
-            touch: true,
-            cancellationToken);
+        AuthenticatedSession? session = await actorAccessor.GetCurrentSessionAsync(cancellationToken);
         if (session is null)
         {
             return UnauthorizedProblem();
         }
 
-        string csrfToken = IssueCsrfToken(context, antiforgery);
+        string csrfToken = BearerCredentialPolicy.CarriesBearerCredential(context.Request.Headers.Authorization)
+            ? string.Empty
+            : IssueCsrfToken(context, antiforgery);
         return TypedResults.Ok(new AuthenticatedAccountResponse(
             session.AccountId,
             session.Username,

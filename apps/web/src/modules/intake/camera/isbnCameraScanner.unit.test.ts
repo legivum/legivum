@@ -7,6 +7,26 @@ import {
 } from "./isbnCameraScanner";
 
 describe("ISBN camera scanner", () => {
+  it("selects the native capability without loading the web decoder", async () => {
+    const start = vi.fn(() =>
+      Promise.resolve({
+        kind: "started" as const,
+        previewMode: "native" as const,
+        stop: vi.fn(),
+      }),
+    );
+    const loadDecoder = vi.fn<() => Promise<CameraDecoder>>();
+    const result = await createIsbnCameraScanner({
+      isNativeAndroid: () => true,
+      loadDecoder,
+      loadNativeScanner: () => Promise.resolve({ start }),
+    }).start({ preview: preview(), onDetected: vi.fn() });
+
+    expect(result).toMatchObject({ kind: "started", previewMode: "native" });
+    expect(start).toHaveBeenCalledOnce();
+    expect(loadDecoder).not.toHaveBeenCalled();
+  });
+
   it("does not load the decoder when camera capture is unsupported", async () => {
     const loadDecoder = vi.fn<() => Promise<CameraDecoder>>();
     const result = await createIsbnCameraScanner({

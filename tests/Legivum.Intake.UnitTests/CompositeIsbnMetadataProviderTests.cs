@@ -63,6 +63,45 @@ public sealed class CompositeIsbnMetadataProviderTests
         Assert.Same(exact, result.Candidate);
     }
 
+    [Fact]
+    public async Task Lookup_PrefersAFoundPrimarySourceWithoutCallingFallbacks()
+    {
+        IsbnMetadataProviderCandidate primaryCandidate = Candidate("Primary");
+        IsbnMetadataProviderCandidate fallbackCandidate = Candidate("Fallback");
+        var primary = new StubSource(IsbnMetadataProviderResult.Found(primaryCandidate));
+        var fallback = new StubSource(
+            IsbnMetadataProviderResult.Found(fallbackCandidate),
+            priority: 100);
+        var provider = new CompositeIsbnMetadataProvider([fallback, primary]);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            primaryCandidate.Isbn,
+            TestContext.Current.CancellationToken);
+
+        Assert.Same(primaryCandidate, result.Candidate);
+        Assert.Equal(1, primary.RequestCount);
+        Assert.Equal(0, fallback.RequestCount);
+    }
+
+    [Fact]
+    public async Task Lookup_UsesFallbackTierWhenPrimarySourcesDoNotFindTheIsbn()
+    {
+        IsbnMetadataProviderCandidate fallbackCandidate = Candidate("Fallback");
+        var primary = new StubSource(IsbnMetadataProviderResult.NotFound());
+        var fallback = new StubSource(
+            IsbnMetadataProviderResult.Found(fallbackCandidate),
+            priority: 100);
+        var provider = new CompositeIsbnMetadataProvider([fallback, primary]);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            fallbackCandidate.Isbn,
+            TestContext.Current.CancellationToken);
+
+        Assert.Same(fallbackCandidate, result.Candidate);
+        Assert.Equal(1, primary.RequestCount);
+        Assert.Equal(1, fallback.RequestCount);
+    }
+
     private static IsbnMetadataProviderCandidate Candidate(string provider) => new(
         "9786253841423",
         "Tanrısal öngörü üzerine",
@@ -76,11 +115,20 @@ public sealed class CompositeIsbnMetadataProviderTests
         provider,
         ["C. Cengiz Çevik"]);
 
-    private sealed class StubSource(IsbnMetadataProviderResult result) : IIsbnMetadataSource
+    private sealed class StubSource(
+        IsbnMetadataProviderResult result,
+        int priority = 0) : IIsbnMetadataSource
     {
+        public int Priority { get; } = priority;
+        internal int RequestCount { get; private set; }
+
         public Task<IsbnMetadataProviderResult> LookupAsync(
             string canonicalIsbn,
-            CancellationToken cancellationToken) => Task.FromResult(result);
+            CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            return Task.FromResult(result);
+        }
     }
 
     private sealed class CancellableSource : IIsbnMetadataSource

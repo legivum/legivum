@@ -1,0 +1,76 @@
+import {
+  createLegivumApiClient,
+  type LegivumApiClient,
+} from "../../../shared/api/apiClient";
+import type { NativeAccessToken } from "../native/nativeAuthBridge";
+
+export type NativeAuthenticatedApiClientOptions = Readonly<{
+  baseUrl: string;
+  getAccessToken: () => Promise<NativeAccessToken>;
+  onUnauthorized: () => void;
+  fetch?: typeof globalThis.fetch;
+}>;
+
+export function createNativeAuthenticatedApiClient({
+  baseUrl,
+  getAccessToken,
+  onUnauthorized,
+  fetch = globalThis.fetch,
+}: NativeAuthenticatedApiClientOptions): LegivumApiClient {
+  return createLegivumApiClient({
+    baseUrl: new URL(baseUrl).origin,
+    fetch: createNativeAuthenticatedApiFetch({
+      baseUrl,
+      getAccessToken,
+      onUnauthorized,
+      fetch,
+    }),
+  });
+}
+
+export function createNativeAuthenticatedApiFetch({
+  baseUrl,
+  getAccessToken,
+  onUnauthorized,
+  fetch = globalThis.fetch,
+}: NativeAuthenticatedApiClientOptions): typeof globalThis.fetch {
+  const origin = new URL(baseUrl).origin;
+  const bearerFetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (
+      url.origin !== origin ||
+      (url.pathname !== "/api/v1" && !url.pathname.startsWith("/api/v1/"))
+    ) {
+      throw new Error(
+        "Authenticated API requests must stay on the configured instance.",
+      );
+    }
+
+    const token = await getAccessToken();
+    if (!token.authenticated) {
+      onUnauthorized();
+      throw new Error("Native authentication is required.");
+    }
+
+    const headers = new Headers(request.headers);
+    headers.set("Authorization", `Bearer ${token.accessToken}`);
+    headers.delete("X-CSRF-Token");
+    const response = await fetch(
+      new Request(request, {
+        credentials: "omit",
+        headers,
+        redirect: "error",
+      }),
+    );
+    if (response.redirected) {
+      throw new Error("Authenticated API redirects are not allowed.");
+    }
+    if (response.status === 401) {
+      onUnauthorized();
+    }
+    return response;
+  };
+
+  return bearerFetch;
+}

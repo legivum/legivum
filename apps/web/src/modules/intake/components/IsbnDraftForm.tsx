@@ -163,6 +163,19 @@ function ScopedIsbnDraftForm({
     if (result === "full") setState({ kind: "queue-full" });
   };
 
+  const cameraFeedback =
+    state.kind === "loading"
+      ? t("intake.isbn.loading")
+      : state.kind === "queued"
+        ? t("intake.isbn.camera.queued", { title: state.title })
+        : state.kind === "queue-full"
+          ? t("intake.isbn.camera.queueFull")
+          : state.kind === "not-found" ||
+              state.kind === "unavailable" ||
+              state.kind === "network"
+            ? t(messageKey(state.kind))
+            : null;
+
   return (
     <section className="rounded-2xl border border-brand/30 bg-brand-soft/30 p-5 shadow-sm">
       <h2 className="font-display text-2xl font-semibold text-ink">
@@ -216,6 +229,10 @@ function ScopedIsbnDraftForm({
         {cameraOpen ? (
           <IsbnCameraPanel
             createScanner={createCameraScanner}
+            feedback={cameraFeedback}
+            onClose={() => {
+              setCameraOpen(false);
+            }}
             onDetected={(detectedIsbn) => {
               queueCameraDetection(detectedIsbn);
             }}
@@ -294,9 +311,13 @@ function ScopedIsbnDraftForm({
 
 function IsbnCameraPanel({
   createScanner,
+  feedback,
+  onClose,
   onDetected,
 }: Readonly<{
   createScanner: typeof createIsbnCameraScanner;
+  feedback: string | null;
+  onClose: () => void;
   onDetected: (isbn: string) => void;
 }>) {
   const { t } = useTranslation();
@@ -305,6 +326,7 @@ function IsbnCameraPanel({
   const [state, setState] = useState<
     "starting" | "active" | "unsupported" | "permission-denied" | "unavailable"
   >("starting");
+  const [previewMode, setPreviewMode] = useState<"native" | "web">("web");
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
@@ -326,6 +348,9 @@ function IsbnCameraPanel({
         onDetected: (isbn) => {
           if (mounted) onDetectedRef.current(isbn);
         },
+        onError: (kind) => {
+          if (mounted) setState(kind);
+        },
       })
       .then((result) => {
         if (!mounted) {
@@ -334,6 +359,7 @@ function IsbnCameraPanel({
         }
         if (result.kind === "started") {
           stopSession = result.stop;
+          setPreviewMode(result.previewMode ?? "web");
           setState("active");
         } else {
           setState(result.kind);
@@ -358,13 +384,20 @@ function IsbnCameraPanel({
             : t("intake.isbn.camera.unavailable");
 
   return (
-    <div className="mt-3 overflow-hidden rounded-xl border border-line bg-ink p-3 text-paper">
+    <div
+      className={`barcode-scanner-modal overflow-hidden border border-line text-paper ${
+        previewMode === "native"
+          ? "fixed inset-0 z-50 flex flex-col justify-end bg-transparent p-5"
+          : "mt-3 rounded-xl bg-ink p-3"
+      }`}
+    >
       <video
         ref={preview}
         muted
         playsInline
         aria-label={t("intake.isbn.camera.preview")}
         className={
+          previewMode === "native" ||
           state === "unsupported" ||
           state === "permission-denied" ||
           state === "unavailable"
@@ -372,9 +405,30 @@ function IsbnCameraPanel({
             : "aspect-[3/4] w-full rounded-lg bg-black object-cover sm:aspect-video"
         }
       />
-      <p role="status" className="mt-2 text-sm font-semibold">
+      <p
+        role="status"
+        className={
+          previewMode === "native"
+            ? "rounded-xl bg-black/70 p-4 text-center text-sm font-semibold text-white"
+            : "mt-2 text-sm font-semibold"
+        }
+      >
         {message}
       </p>
+      {previewMode === "native" && feedback !== null ? (
+        <p className="mt-2 rounded-xl bg-black/70 p-3 text-center text-sm text-white">
+          {feedback}
+        </p>
+      ) : null}
+      {previewMode === "native" ? (
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3 min-h-12 rounded-full bg-paper px-5 text-sm font-semibold text-ink"
+        >
+          {t("intake.isbn.camera.close")}
+        </button>
+      ) : null}
     </div>
   );
 }

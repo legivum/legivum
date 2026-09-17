@@ -1,8 +1,10 @@
 import {
   useCallback,
   useEffect,
+  lazy,
   useMemo,
   useState,
+  Suspense,
   type ReactNode,
 } from "react";
 
@@ -25,6 +27,12 @@ import {
 } from "./authContext";
 import { clearSetupToken, readSetupToken } from "./setupToken";
 import { createAuthenticatedApiClient } from "./authenticatedApiClient";
+import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
+
+const NativeAuthProvider = lazy(async () => {
+  const module = await import("./NativeAuthProvider");
+  return { default: module.NativeAuthProvider };
+});
 
 interface AuthState {
   readonly status: AuthStatus;
@@ -50,6 +58,17 @@ class PrivateCsrfToken {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  if (isNativeAndroidApp()) {
+    return (
+      <Suspense fallback={null}>
+        <NativeAuthProvider>{children}</NativeAuthProvider>
+      </Suspense>
+    );
+  }
+  return <WebAuthProvider>{children}</WebAuthProvider>;
+}
+
+function WebAuthProvider({ children }: { children: ReactNode }) {
   const [csrfToken] = useState(() => new PrivateCsrfToken());
 
   // Parsed once during the first render; the fragment is cleared immediately
@@ -188,8 +207,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       account: state.account,
       setupTokenPresent,
       apiClient,
+      mode: "web",
+      instanceOrigin: window.location.origin,
       retry,
       signIn,
+      signInNative: () => Promise.resolve("error"),
+      configureInstance: () => Promise.resolve("error"),
+      disconnectInstance: () => Promise.resolve(),
       completeSetup,
       signOut,
       adoptSession: applyAuthenticated,

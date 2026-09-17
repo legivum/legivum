@@ -52,6 +52,7 @@ if (unsafePrecacheUrls.length > 0) {
 
 const requiredDenylistFragments = [
   "api",
+  "connect",
   "auth",
   "login",
   "setup",

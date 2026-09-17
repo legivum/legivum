@@ -63,9 +63,9 @@ public static class ModuleRegistration
         services.AddScoped<SetupCompletionService>();
         services.AddScoped<LoginService>();
         services.AddScoped<SessionService>();
-        services.AddScoped<
-            IAuthenticatedRequestActorAccessor,
-            HttpContextAuthenticatedRequestActorAccessor>();
+        services.AddScoped<HttpContextAuthenticatedRequestActorAccessor>();
+        services.AddScoped<IAuthenticatedRequestActorAccessor>(
+            provider => provider.GetRequiredService<HttpContextAuthenticatedRequestActorAccessor>());
         services.AddScoped<
             ILibraryMembershipAuditRecorder,
             LibraryMembershipAuditRecorder>();
@@ -98,7 +98,8 @@ public static class ModuleRegistration
     // composition: they need the ASP.NET Core request pipeline and the
     // persistent Data Protection key ring.
     public static IServiceCollection AddNativeAuthorizationServer(
-        this IServiceCollection services)
+        this IServiceCollection services,
+        bool allowInsecureTransport = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<
@@ -147,9 +148,13 @@ public static class ModuleRegistration
                     RevokeReplayedRefreshTokenSessionHandler.Descriptor);
                 options.AddEventHandler(RevokeNativeGrantSessionHandler.Descriptor);
 
-                options.UseAspNetCore()
+                var aspNetCore = options.UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
                     .EnableTokenEndpointPassthrough();
+                if (allowInsecureTransport)
+                {
+                    aspNetCore.DisableTransportSecurityRequirement();
+                }
             })
             .AddValidation(options =>
             {

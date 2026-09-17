@@ -11,8 +11,13 @@ const MEBIBYTE = 1024 * 1024;
 // is a lazy chunk that is still counted here, while the per-asset ceiling keeps
 // any single dependency from being folded into one monolith.
 export const CSS_TOTAL_BUDGET_KIB = 30;
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 330;
+// Native onboarding introduces a few shared-module wrappers in Rollup's web
+// output. The bounded 6 KiB allowance keeps the original per-asset ceiling and
+// gives the native-only code its own stricter budget below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 336;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
+export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
+export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;
 
 // The Tesseract runtime is downloaded on demand and self-hosted from the same
 // origin. Its combined raw footprint (lazy engine chunk plus the copied worker,
@@ -24,6 +29,10 @@ export const OCR_RAW_TOTAL_BUDGET_MIB = 45;
 // named heavy chunk cannot masquerade as the OCR engine.
 export const OCR_ENGINE_CHUNK_PATTERN =
   /^assets\/ocr-engine-[A-Za-z0-9_-]+\.js$/u;
+export const NATIVE_AUTH_CHUNK_PATTERN =
+  /^assets\/(?:native-auth|NativeAuthProvider)-[A-Za-z0-9_-]+\.js$/u;
+export const NATIVE_BARCODE_CHUNK_PATTERN =
+  /^assets\/native-barcode-[A-Za-z0-9_-]+\.js$/u;
 
 // The same-origin OCR runtime the worker requires at recognition time. Missing
 // any of these means the production image cannot run OCR without a third party.
@@ -43,6 +52,12 @@ export function classifyAsset(relativePath) {
   }
   if (OCR_ENGINE_CHUNK_PATTERN.test(normalized)) {
     return "ocr-engine";
+  }
+  if (NATIVE_AUTH_CHUNK_PATTERN.test(normalized)) {
+    return "native-auth";
+  }
+  if (NATIVE_BARCODE_CHUNK_PATTERN.test(normalized)) {
+    return "native-barcode";
   }
   const extension = path.extname(normalized);
   if (extension === ".js") {
@@ -78,6 +93,8 @@ export function evaluateBundle(assets, initialEntryFiles) {
     "startup-js": [],
     "startup-css": [],
     "ocr-engine": [],
+    "native-auth": [],
+    "native-barcode": [],
     "ocr-runtime": [],
     other: [],
   };
@@ -143,6 +160,54 @@ export function evaluateBundle(assets, initialEntryFiles) {
       `The OCR engine chunk is eagerly loaded from the initial entry (${eagerOcrChunks
         .map((asset) => asset.relativePath)
         .join(", ")}); it must stay behind a dynamic import.`,
+    );
+  }
+
+  const nativeAuthChunks = groups["native-auth"];
+  if (nativeAuthChunks.length === 0) {
+    failures.push("The deterministic native auth chunk is missing.");
+  } else {
+    const nativeAuthKib =
+      sumBytes(nativeAuthChunks, (asset) => asset.gzipBytes) / KIBIBYTE;
+    report.push(
+      `Native auth gzip total: ${nativeAuthKib.toFixed(1)} KiB / ${NATIVE_AUTH_GZIP_BUDGET_KIB} KiB`,
+    );
+    if (nativeAuthKib > NATIVE_AUTH_GZIP_BUDGET_KIB) {
+      failures.push(
+        `Native auth assets exceed the gzip budget by ${(nativeAuthKib - NATIVE_AUTH_GZIP_BUDGET_KIB).toFixed(1)} KiB.`,
+      );
+    }
+  }
+  const eagerNativeAuthChunks = nativeAuthChunks.filter((asset) =>
+    entrySet.has(asset.relativePath),
+  );
+  if (eagerNativeAuthChunks.length > 0) {
+    failures.push(
+      "The native auth chunk must not be eagerly loaded by the web entry.",
+    );
+  }
+
+  const nativeBarcodeChunks = groups["native-barcode"];
+  if (nativeBarcodeChunks.length === 0) {
+    failures.push("The deterministic native barcode chunk is missing.");
+  } else {
+    const nativeBarcodeKib =
+      sumBytes(nativeBarcodeChunks, (asset) => asset.gzipBytes) / KIBIBYTE;
+    report.push(
+      `Native barcode gzip total: ${nativeBarcodeKib.toFixed(1)} KiB / ${NATIVE_BARCODE_GZIP_BUDGET_KIB} KiB`,
+    );
+    if (nativeBarcodeKib > NATIVE_BARCODE_GZIP_BUDGET_KIB) {
+      failures.push(
+        `Native barcode assets exceed the gzip budget by ${(nativeBarcodeKib - NATIVE_BARCODE_GZIP_BUDGET_KIB).toFixed(1)} KiB.`,
+      );
+    }
+  }
+  const eagerNativeBarcodeChunks = nativeBarcodeChunks.filter((asset) =>
+    entrySet.has(asset.relativePath),
+  );
+  if (eagerNativeBarcodeChunks.length > 0) {
+    failures.push(
+      "The native barcode chunk must not be eagerly loaded by the web entry.",
     );
   }
 

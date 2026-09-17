@@ -4,6 +4,7 @@
 # whole project.
 **/bin/
 **/obj/
+**/build/
 **/dist/
 **/node_modules/
 **/.pnpm-store/
@@ -16,6 +17,7 @@ playwright-report/
 storybook-static/
 **/__screenshots__/
 **/__traces__/
+apps/web/android/
 
 .git/
 .github/

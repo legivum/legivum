@@ -22,6 +22,18 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
     public async ValueTask<AuthenticatedRequestActor?> GetCurrentAsync(
         CancellationToken cancellationToken)
     {
+        AuthenticatedSession? session = await GetCurrentSessionAsync(cancellationToken);
+        return session is null
+            ? null
+            : new AuthenticatedRequestActor(
+                session.AccountId,
+                session.SessionId,
+                session.IsInstanceAdmin);
+    }
+
+    internal async ValueTask<AuthenticatedSession?> GetCurrentSessionAsync(
+        CancellationToken cancellationToken)
+    {
         HttpContext? context = httpContextAccessor.HttpContext;
         if (context is null)
         {
@@ -36,19 +48,13 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
         context.Request.Cookies.TryGetValue(
             IdentityAccessDefaults.SessionCookieName,
             out string? token);
-        AuthenticatedSession? session = await sessionService.AuthenticateAsync(
+        return await sessionService.AuthenticateAsync(
             token,
             touch: true,
             cancellationToken);
-        return session is null
-            ? null
-            : new AuthenticatedRequestActor(
-                session.AccountId,
-                session.SessionId,
-                session.IsInstanceAdmin);
     }
 
-    private async ValueTask<AuthenticatedRequestActor?> AuthenticateBearerAsync(
+    private async ValueTask<AuthenticatedSession?> AuthenticateBearerAsync(
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -74,10 +80,11 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
             cancellationToken);
         return session is null || session.AccountId != accountId.Value
             ? null
-            : new AuthenticatedRequestActor(
+            : new AuthenticatedSession(
                 session.AccountId,
-                session.SessionId,
-                session.IsInstanceAdmin);
+                session.Username,
+                session.IsInstanceAdmin,
+                session.SessionId);
     }
 
     private static bool HasApiScope(ClaimsPrincipal principal) =>

@@ -4,6 +4,10 @@ import test from "node:test";
 import {
   CSS_TOTAL_BUDGET_KIB,
   OCR_ENGINE_CHUNK_PATTERN,
+  NATIVE_AUTH_CHUNK_PATTERN,
+  NATIVE_AUTH_GZIP_BUDGET_KIB,
+  NATIVE_BARCODE_CHUNK_PATTERN,
+  NATIVE_BARCODE_GZIP_BUDGET_KIB,
   OCR_RAW_TOTAL_BUDGET_MIB,
   REQUIRED_OCR_RUNTIME_FILES,
   STARTUP_JS_LARGEST_BUDGET_KIB,
@@ -66,6 +70,16 @@ function validProductionAssets(overrides = []) {
       rawBytes: raw(0.017),
       gzipBytes: gzip(7.4),
     },
+    {
+      relativePath: "assets/native-auth-Ab12Cd34.js",
+      rawBytes: 12000,
+      gzipBytes: gzip(5),
+    },
+    {
+      relativePath: "assets/native-barcode-Ef56Gh78.js",
+      rawBytes: 14000,
+      gzipBytes: gzip(6),
+    },
     { relativePath: "ocr/worker.min.js", rawBytes: 111307, gzipBytes: 40000 },
     {
       relativePath: "ocr/lang/tur.traineddata.gz",
@@ -108,6 +122,14 @@ function applyOverrides(assets, overrides) {
   return next;
 }
 
+function expectFailure(assets, entryFiles, pattern) {
+  const { failures } = evaluateBundle(assets, entryFiles);
+  assert.ok(
+    failures.some((failure) => pattern.test(failure)),
+    `expected failure ${pattern}, got: ${failures.join(" | ")}`,
+  );
+}
+
 const validEntry = parseInitialEntryFiles(
   [
     '<script type="module" crossorigin src="/assets/index-CPWJcg_h.js"></script>',
@@ -123,9 +145,52 @@ test("classifyAsset separates OCR runtime, OCR engine, and startup assets", () =
     "ocr-runtime",
   );
   assert.equal(classifyAsset("assets/ocr-engine-CfwjXjA4.js"), "ocr-engine");
+  assert.equal(classifyAsset("assets/native-auth-Ab12Cd34.js"), "native-auth");
+  assert.equal(
+    classifyAsset("assets/native-barcode-Ef56Gh78.js"),
+    "native-barcode",
+  );
   assert.equal(classifyAsset("assets/index-CPWJcg_h.js"), "startup-js");
   assert.equal(classifyAsset("assets/index-COsKMUd1.css"), "startup-css");
   assert.equal(classifyAsset("index.html"), "other");
+});
+
+test("native auth stays lazy and within its isolated budget", () => {
+  assert.ok(NATIVE_AUTH_CHUNK_PATTERN.test("assets/native-auth-Ab12Cd34.js"));
+  const oversized = validProductionAssets([
+    { remove: "assets/native-auth-Ab12Cd34.js" },
+    {
+      relativePath: "assets/native-auth-Zz99.js",
+      rawBytes: raw(0.1),
+      gzipBytes: gzip(NATIVE_AUTH_GZIP_BUDGET_KIB + 1),
+    },
+  ]);
+  expectFailure(oversized, validEntry, /native auth assets exceed/iu);
+  expectFailure(
+    validProductionAssets(),
+    new Set([...validEntry, "assets/native-auth-Ab12Cd34.js"]),
+    /must not be eagerly loaded/iu,
+  );
+});
+
+test("native barcode stays lazy and within its isolated budget", () => {
+  assert.ok(
+    NATIVE_BARCODE_CHUNK_PATTERN.test("assets/native-barcode-Ef56Gh78.js"),
+  );
+  const oversized = validProductionAssets([
+    { remove: "assets/native-barcode-Ef56Gh78.js" },
+    {
+      relativePath: "assets/native-barcode-Zz99.js",
+      rawBytes: raw(0.1),
+      gzipBytes: gzip(NATIVE_BARCODE_GZIP_BUDGET_KIB + 1),
+    },
+  ]);
+  expectFailure(oversized, validEntry, /native barcode assets exceed/iu);
+  expectFailure(
+    validProductionAssets(),
+    new Set([...validEntry, "assets/native-barcode-Ef56Gh78.js"]),
+    /native barcode chunk must not be eagerly loaded/iu,
+  );
 });
 
 test("parseInitialEntryFiles collects entry scripts and module preloads", () => {
@@ -255,7 +320,7 @@ test("the startup largest-asset budget is enforced independently of the total", 
 
 test("budget constants match the documented performance envelope", () => {
   assert.equal(CSS_TOTAL_BUDGET_KIB, 30);
-  assert.equal(STARTUP_JS_TOTAL_BUDGET_KIB, 330);
+  assert.equal(STARTUP_JS_TOTAL_BUDGET_KIB, 336);
   assert.equal(STARTUP_JS_LARGEST_BUDGET_KIB, 170);
   assert.equal(OCR_RAW_TOTAL_BUDGET_MIB, 45);
 });

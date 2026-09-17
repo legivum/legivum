@@ -1,8 +1,18 @@
+import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
+
 export const DEFAULT_DUPLICATE_WINDOW_MS = 1_500;
 
 export type IsbnCameraStartResult =
-  | { readonly kind: "started"; readonly stop: () => void }
+  | {
+      readonly kind: "started";
+      readonly previewMode?: "native" | "web";
+      readonly stop: () => void;
+    }
   | { readonly kind: "unsupported" | "permission-denied" | "unavailable" };
+
+export interface IsbnBarcodeScanner {
+  start(options: IsbnCameraStartOptions): Promise<IsbnCameraStartResult>;
+}
 
 type DecodeControls = Readonly<{ stop: () => void }>;
 
@@ -20,11 +30,14 @@ export interface IsbnCameraScannerOptions {
   readonly isPortrait?: () => boolean;
   readonly now?: () => number;
   readonly duplicateWindowMs?: number;
+  readonly isNativeAndroid?: () => boolean;
+  readonly loadNativeScanner?: () => Promise<IsbnBarcodeScanner>;
 }
 
 export interface IsbnCameraStartOptions {
   readonly preview: HTMLVideoElement;
   readonly onDetected: (isbn: string) => void;
+  readonly onError?: (kind: "permission-denied" | "unavailable") => void;
   readonly signal?: AbortSignal;
 }
 
@@ -37,13 +50,31 @@ export function createIsbnCameraScanner(
   const now = options.now ?? Date.now;
   const duplicateWindowMs =
     options.duplicateWindowMs ?? DEFAULT_DUPLICATE_WINDOW_MS;
+  const isNativeAndroid = options.isNativeAndroid ?? isNativeAndroidApp;
+  const loadNativeScanner =
+    options.loadNativeScanner ??
+    (() =>
+      import("./nativeIsbnBarcodeScanner").then(
+        ({ createNativeIsbnBarcodeScanner }) =>
+          createNativeIsbnBarcodeScanner({ duplicateWindowMs, now }),
+      ));
 
   return {
     async start({
       preview,
       onDetected,
+      onError,
       signal,
     }: IsbnCameraStartOptions): Promise<IsbnCameraStartResult> {
+      if (isNativeAndroid()) {
+        const scanner = await loadNativeScanner();
+        return scanner.start({
+          preview,
+          onDetected,
+          ...(onError === undefined ? {} : { onError }),
+          ...(signal === undefined ? {} : { signal }),
+        });
+      }
       if (!isSupported()) return { kind: "unsupported" };
       if (isAborted(signal)) return { kind: "unavailable" };
 
