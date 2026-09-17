@@ -40,7 +40,7 @@ export function ReadingProgressSyncProvider({
   const [appliedVersions, setAppliedVersions] = useState<
     Readonly<Record<string, number>>
   >({});
-  const workerId = useRef(`web-${crypto.randomUUID()}`);
+  const [workerId] = useState(() => `web-${createUuidV7()}`);
   const drainingRef = useRef(false);
   const activeRequest = useRef<AbortController | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
@@ -81,7 +81,7 @@ export function ReadingProgressSyncProvider({
         signal: controller.signal,
         store,
         transport,
-        workerId: workerId.current,
+        workerId,
       });
       await refresh();
       if (result.appliedReadingAttemptIds.length > 0) {
@@ -104,7 +104,7 @@ export function ReadingProgressSyncProvider({
         window.setTimeout(() => void drain(), 0);
       }
     }
-  }, [announceChange, available, refresh, store, transport]);
+  }, [announceChange, available, refresh, store, transport, workerId]);
 
   useEffect(() => {
     if (!available || store === null) {
