@@ -148,7 +148,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             return IsbnMetadataProviderResult.Unavailable();
         }
 
-        return IsbnMetadataProviderResult.Found(new IsbnMetadataProviderCandidate(
+        var editionCandidate = new IsbnMetadataProviderCandidate(
             canonicalIsbn,
             title,
             Clean(edition.Subtitle, 500),
@@ -161,7 +161,29 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             null,
             $"https://openlibrary.org/isbn/{canonicalIsbn}",
             "OpenLibrary",
-            []));
+            []);
+
+        // The exact-edition endpoint commonly contains only author keys. The
+        // bounded Search API exposes display names for the same exact ISBN, so
+        // use it as enrichment without making a Search outage discard valid
+        // edition metadata.
+        IsbnMetadataProviderResult enrichment =
+            await LookupSearchAsync(canonicalIsbn, cancellationToken);
+        if (enrichment is
+            {
+                Status: IsbnMetadataProviderStatus.Found,
+                Candidate: { } searchCandidate,
+            })
+        {
+            editionCandidate = editionCandidate with
+            {
+                Authors = searchCandidate.Authors,
+                Language = searchCandidate.Language,
+                Subtitle = editionCandidate.Subtitle ?? searchCandidate.Subtitle,
+            };
+        }
+
+        return IsbnMetadataProviderResult.Found(editionCandidate);
     }
 
     private async Task<IsbnMetadataProviderResult> LookupSearchAsync(

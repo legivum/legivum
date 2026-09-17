@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
@@ -31,6 +31,14 @@ const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 const secondLibraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de8";
 const path = `/libraries/${libraryId}/intake`;
 
+beforeEach(() => {
+  apiWorker.use(
+    http.get("/api/v1/search/books", () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+  );
+});
+
 afterEach(async () => {
   cleanup();
   const databaseName = await deriveLocalPartitionName({
@@ -50,6 +58,57 @@ afterEach(async () => {
 });
 
 describe("book intake", () => {
+  it("suggests contributors already present in accessible libraries", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/search/books", ({ request }) => {
+        const query = new URL(request.url).searchParams.get("query");
+        return HttpResponse.json({
+          items:
+            query === "Imm"
+              ? [
+                  {
+                    copyId: crypto.randomUUID(),
+                    catalogEntryId: crypto.randomUUID(),
+                    editionId: crypto.randomUUID(),
+                    workId: crypto.randomUUID(),
+                    title: "Critique of Pure Reason",
+                    subtitle: null,
+                    isbn: null,
+                    format: "Print",
+                    medium: "Physical",
+                    copyState: "Active",
+                    hideFromPublic: false,
+                    libraryId,
+                    libraryName: "Philosophy",
+                    locationId: null,
+                    locationName: null,
+                    authors: ["Immanuel Kant"],
+                    translators: [],
+                    readingId: null,
+                    readingStatus: null,
+                    hasCompleted: false,
+                    createdAt: "2026-09-17T10:00:00Z",
+                  },
+                ]
+              : [],
+          nextCursor: null,
+        });
+      }),
+    );
+
+    await renderApplication();
+    const authors = await screen.findByLabelText("Authors (optional)", {
+      selector: "input",
+    });
+    await userEvent.type(authors, "Imm");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Immanuel Kant" }),
+    );
+
+    expect(authors).toHaveValue("Immanuel Kant");
+  });
+
   it("restores a manual draft after reload and keeps it after an API error", async () => {
     let attempts = 0;
     const idempotencyKeys: string[] = [];

@@ -92,6 +92,9 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
             "/books/OL35374812M.json" => Response("""
                 {"title":"Usta ve Margarita","publishers":["Türkiye Is Bankasi Kültür Yayinlari"],"publish_date":"Oct 28, 2018","number_of_pages":520,"isbn_13":["9786052954140"]}
                 """),
+            "/search.json" => Response("""
+                {"docs":[{"title":"Usta ve Margarita","author_name":["Mihail Bulgakov"],"isbn":["9786052954140"],"language":["tur"]}]}
+                """),
             _ => throw new InvalidOperationException("Unexpected catalog request."),
         });
         var provider = CreateProvider(handler);
@@ -103,8 +106,34 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
         Assert.Equal(IsbnMetadataProviderStatus.Found, result.Status);
         Assert.Equal("Usta ve Margarita", result.Candidate?.Title);
         Assert.Equal("Türkiye Is Bankasi Kültür Yayinlari", result.Candidate?.Publisher);
+        Assert.Equal(["Mihail Bulgakov"], result.Candidate?.Authors);
+        Assert.Equal("tur", result.Candidate?.Language);
         Assert.Equal(2018, result.Candidate?.PublicationYear);
         Assert.Equal(520, result.Candidate?.PageCount);
+        Assert.Equal(4, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task Lookup_WhenEditionIsValidButSearchEnrichmentFails_PreservesEdition()
+    {
+        var handler = new StubHandler(request => request.RequestUri?.AbsolutePath switch
+        {
+            "/api/books" => Response("{}"),
+            "/isbn/9786052954140.json" => Response("""
+                {"title":"Usta ve Margarita","publishers":["Türkiye Is Bankasi Kültür Yayinlari"],"isbn_13":["9786052954140"]}
+                """),
+            "/search.json" => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+            _ => throw new InvalidOperationException("Unexpected catalog request."),
+        });
+        var provider = CreateProvider(handler);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            "9786052954140",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(IsbnMetadataProviderStatus.Found, result.Status);
+        Assert.Equal("Usta ve Margarita", result.Candidate?.Title);
+        Assert.Empty(result.Candidate?.Authors ?? []);
         Assert.Equal(3, handler.RequestCount);
     }
 

@@ -291,6 +291,7 @@ function AuthenticatedBookIntake({
           />
           <ManualDraftForm
             key={`manual-${String(manualSeed?.requestId ?? 0)}`}
+            client={client}
             defaults={defaults}
             disabled={store === null}
             libraryId={libraryId}

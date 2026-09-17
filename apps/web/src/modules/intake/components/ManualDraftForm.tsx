@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
   locationForMedium,
   type IntakeSessionDefaults,
@@ -11,17 +12,20 @@ import {
   parseAuthors,
   validManualFields,
 } from "../intakeDrafts";
+import { ContributorAutocomplete } from "./ContributorAutocomplete";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 export function ManualDraftForm({
+  client,
   disabled,
   defaults,
   libraryId,
   onSave,
   seed,
 }: Readonly<{
+  client: LegivumApiClient;
   disabled: boolean;
   defaults: IntakeSessionDefaults;
   libraryId: string;
@@ -133,22 +137,20 @@ export function ManualDraftForm({
         required
         className={inputClass}
       />
-      <label
-        className="mt-4 block text-sm font-semibold"
-        htmlFor="intake-authors"
-      >
-        {t("books.add.authorsLabel")}
-      </label>
-      <input
-        id="intake-authors"
-        value={authors}
-        onChange={(event) => {
-          setAuthors(event.target.value);
-          setValidationError(false);
-        }}
-        autoComplete="off"
-        className={inputClass}
-      />
+      <div className="mt-4">
+        <ContributorAutocomplete
+          client={client}
+          id="intake-authors"
+          value={authors}
+          kind="authors"
+          label={t("books.add.authorsLabel")}
+          disabled={disabled}
+          onChange={(value) => {
+            setAuthors(value);
+            setValidationError(false);
+          }}
+        />
+      </div>
       <label className="mt-4 block text-sm font-semibold" htmlFor="intake-isbn">
         {t("books.add.isbnLabel")}
       </label>
