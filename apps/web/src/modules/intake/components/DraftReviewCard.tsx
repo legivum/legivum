@@ -238,17 +238,17 @@ export function DraftReviewCard({
         ) : null}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">
-          {t("books.add.publisherLabel")}
-          <input
-            value={fields.publisher}
-            disabled={disabled || draft.status === "Added"}
-            onChange={(event) => {
-              update("publisher", event.target.value);
-            }}
-            className={inputClass}
-          />
-        </label>
+        <ContributorAutocomplete
+          client={client}
+          id={`draft-publisher-${draft.id}`}
+          value={fields.publisher}
+          disabled={disabled || draft.status === "Added"}
+          kind="publishers"
+          label={t("books.add.publisherLabel")}
+          onChange={(value) => {
+            update("publisher", value);
+          }}
+        />
         <label className="text-sm font-semibold">
           {t("books.add.yearLabel")}
           <input

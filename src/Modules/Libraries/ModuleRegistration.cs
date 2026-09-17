@@ -39,6 +39,7 @@ public static class ModuleRegistration
         services.AddScoped<LocationService>();
         services.AddScoped<CopyManagementService>();
         services.AddScoped<AccessibleBookSearchService>();
+        services.AddScoped<MetadataSuggestionService>();
         services.AddScoped<LibraryMemberManagementService>();
         return services;
     }

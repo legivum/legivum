@@ -32,7 +32,8 @@ export function ContributorAutocomplete({
   const [result, setResult] = useState<
     Readonly<{ query: string; items: readonly string[] }>
   >({ query: "", items: [] });
-  const segment = activeContributorSegment(value);
+  const segment =
+    kind === "publishers" ? value.trim() : activeContributorSegment(value);
   const suggestions = !disabled && result.query === segment ? result.items : [];
 
   useEffect(() => {
@@ -77,7 +78,11 @@ export function ContributorAutocomplete({
               <button
                 type="button"
                 onClick={() => {
-                  onChange(applyContributorSuggestion(value, suggestion));
+                  onChange(
+                    kind === "publishers"
+                      ? suggestion
+                      : applyContributorSuggestion(value, suggestion),
+                  );
                   setResult({ query: "", items: [] });
                 }}
                 className="min-h-11 w-full px-3 text-left text-sm text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand"

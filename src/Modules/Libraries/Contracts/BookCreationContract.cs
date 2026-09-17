@@ -64,3 +64,5 @@ public sealed record BookListItemResponse(
 public sealed record BookListResponse(
     IReadOnlyList<BookListItemResponse> Items,
     string? NextCursor);
+
+public sealed record MetadataSuggestionResponse(IReadOnlyList<string> Items);

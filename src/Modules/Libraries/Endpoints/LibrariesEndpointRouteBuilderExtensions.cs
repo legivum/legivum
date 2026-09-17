@@ -64,6 +64,15 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<BookSearchResponse>()
             .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapGet("/api/v1/search/metadata-suggestions", SuggestMetadataAsync)
+            .WithName("suggestAccessibleBookMetadata")
+            .WithSummary("Suggest metadata from accessible libraries")
+            .WithDescription(
+                "Returns bounded author, translator or publisher suggestions from active copies in libraries visible to the account.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<MetadataSuggestionResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
         endpoints.MapPost(
                 "/api/v1/libraries/{libraryId:guid}/invitations",
                 CreateInvitationAsync)
@@ -853,6 +862,34 @@ public static class LibrariesEndpointRouteBuilderExtensions
         return TypedResults.Ok(await service.SearchAsync(
             actor.AccountId,
             search!,
+            cancellationToken));
+    }
+
+    private static async Task<IResult> SuggestMetadataAsync(
+        [FromQuery] string? kind,
+        [FromQuery] string? query,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] MetadataSuggestionService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        if (!MetadataSuggestionQuery.TryCreate(kind, query, out MetadataSuggestionQuery? suggestion))
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The metadata suggestion query is invalid.",
+                "legivum.search.metadata_suggestion_invalid");
+        }
+
+        return TypedResults.Ok(await service.FindAsync(
+            actor.AccountId,
+            suggestion!,
             cancellationToken));
     }
 

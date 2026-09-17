@@ -35,6 +35,7 @@ export function ManualDraftForm({
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
+  const [publisher, setPublisher] = useState("");
   const [isbn, setIsbn] = useState(seed?.isbn ?? "");
   const [editionNumber, setEditionNumber] = useState("");
   const [editionStatement, setEditionStatement] = useState("");
@@ -54,11 +55,14 @@ export function ManualDraftForm({
   const submit = async () => {
     const canonicalTitle = title.trim();
     const canonicalAuthors = parseAuthors(authors);
+    const canonicalPublisher = publisher.trim();
     const canonicalIsbn = isbn.trim();
     const canonicalEditionStatement = editionStatement.trim();
     const canonicalEditionNumber = parseEditionNumber(editionNumber);
     if (
       !validManualFields(canonicalTitle, canonicalAuthors, canonicalIsbn) ||
+      Array.from(canonicalPublisher).length > 300 ||
+      /[\0\r\n]/u.test(canonicalPublisher) ||
       canonicalEditionNumber === undefined ||
       Array.from(canonicalEditionStatement).length > 120 ||
       /[\0\r\n]/u.test(canonicalEditionStatement)
@@ -81,6 +85,7 @@ export function ManualDraftForm({
       book: {
         title: canonicalTitle,
         authors: canonicalAuthors,
+        publisher: canonicalPublisher || null,
         isbn: canonicalIsbn || null,
         editionNumber: canonicalEditionNumber,
         editionStatement: canonicalEditionStatement || null,
@@ -96,6 +101,7 @@ export function ManualDraftForm({
     if (saved) {
       setTitle("");
       setAuthors("");
+      setPublisher("");
       setIsbn("");
       setEditionNumber("");
       setEditionStatement("");
@@ -147,6 +153,20 @@ export function ManualDraftForm({
           disabled={disabled}
           onChange={(value) => {
             setAuthors(value);
+            setValidationError(false);
+          }}
+        />
+      </div>
+      <div className="mt-4">
+        <ContributorAutocomplete
+          client={client}
+          id="intake-publisher"
+          value={publisher}
+          kind="publishers"
+          label={t("books.add.publisherLabel")}
+          disabled={disabled}
+          onChange={(value) => {
+            setPublisher(value);
             setValidationError(false);
           }}
         />

@@ -37,7 +37,8 @@ public sealed class AccessibleBookSearchIntegrationTests(
             "9780306406157",
             ["Plato"],
             ["Robin Waterfield"],
-            timeout.Token);
+            timeout.Token,
+            "Penguin Books");
         Guid republicOffice = await AddBookAsync(
             client,
             office,
@@ -57,7 +58,7 @@ public sealed class AccessibleBookSearchIntegrationTests(
             "Archived Republic",
             null,
             null,
-            ["Plato"],
+            ["Archive Only"],
             [],
             timeout.Token);
         Guid secret = await AddBookAsync(
@@ -170,6 +171,34 @@ public sealed class AccessibleBookSearchIntegrationTests(
             timeout.Token);
         Assert.Empty(ReadIds(await SearchAsync(client, cookie, "query=%25%25", timeout.Token)));
         Assert.Empty(ReadIds(await SearchAsync(client, cookie, "query=__", timeout.Token)));
+
+        Assert.Equal(
+            ["Plato"],
+            await SuggestAsync(client, cookie, "kind=authors&query=Pl", timeout.Token));
+        Assert.Equal(
+            ["Robin Waterfield"],
+            await SuggestAsync(client, cookie, "kind=translators&query=Rob", timeout.Token));
+        Assert.Equal(
+            ["Penguin Books"],
+            await SuggestAsync(client, cookie, "kind=publishers&query=Pen", timeout.Token));
+        Assert.Empty(await SuggestAsync(client, cookie, "kind=authors&query=Hidden", timeout.Token));
+        Assert.Empty(await SuggestAsync(client, cookie, "kind=authors&query=Archive", timeout.Token));
+        Assert.Empty(await SuggestAsync(client, cookie, "kind=authors&query=%25%25", timeout.Token));
+        await AssertProblemAsync(
+            await GetAsync(client, "/api/v1/search/metadata-suggestions?kind=publishers&query=p", cookie, timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.metadata_suggestion_invalid",
+            timeout.Token);
+        await AssertProblemAsync(
+            await GetAsync(client, "/api/v1/search/metadata-suggestions?kind=books&query=Pen", cookie, timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.metadata_suggestion_invalid",
+            timeout.Token);
+        await AssertProblemAsync(
+            await GetAsync(client, "/api/v1/search/metadata-suggestions?kind=publishers&query=Pen", string.Empty, timeout.Token),
+            HttpStatusCode.Unauthorized,
+            "legivum.identity.unauthorized",
+            timeout.Token);
         await AssertProblemAsync(
             await GetAsync(client, "/api/v1/search/books?query=repub", string.Empty, timeout.Token),
             HttpStatusCode.Unauthorized,
@@ -244,7 +273,8 @@ public sealed class AccessibleBookSearchIntegrationTests(
         string? isbn,
         string[] authors,
         string[] translators,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? publisher = null)
     {
         using var request = Mutation(
             HttpMethod.Post,
@@ -258,6 +288,7 @@ public sealed class AccessibleBookSearchIntegrationTests(
                 isbn,
                 authors,
                 translators,
+                publisher,
                 format = "Print",
                 copyMedium = "Physical",
             });
@@ -349,6 +380,24 @@ public sealed class AccessibleBookSearchIntegrationTests(
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
         return await ReadJsonAsync(response, cancellationToken);
+    }
+
+    private static async Task<string[]> SuggestAsync(
+        HttpClient client,
+        string cookie,
+        string query,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await GetAsync(
+            client,
+            $"/api/v1/search/metadata-suggestions?{query}",
+            cookie,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        using JsonDocument body = await ReadJsonAsync(response, cancellationToken);
+        return [.. body.RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetString()!)];
     }
 
     private static Task<HttpResponseMessage> GetAsync(

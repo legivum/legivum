@@ -199,6 +199,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/search/metadata-suggestions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Suggest metadata from accessible libraries
+     * @description Returns bounded author, translator or publisher suggestions from active copies in libraries visible to the account.
+     */
+    get: operations["suggestAccessibleBookMetadata"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/invitations": {
     parameters: {
       query?: never;
@@ -1220,6 +1240,9 @@ export interface components {
       username: string;
       password: string;
     };
+    MetadataSuggestionResponse: {
+      items: string[];
+    };
     ReadingAttemptResponse: {
       /** Format: uuid */
       id: string;
@@ -1871,6 +1894,47 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BookSearchResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  suggestAccessibleBookMetadata: {
+    parameters: {
+      query?: {
+        kind?: string;
+        query?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MetadataSuggestionResponse"];
         };
       };
       /** @description Bad Request */

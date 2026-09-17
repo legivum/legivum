@@ -33,8 +33,8 @@ const path = `/libraries/${libraryId}/intake`;
 
 beforeEach(() => {
   apiWorker.use(
-    http.get("/api/v1/search/books", () =>
-      HttpResponse.json({ items: [], nextCursor: null }),
+    http.get("/api/v1/search/metadata-suggestions", () =>
+      HttpResponse.json({ items: [] }),
     ),
   );
 });
@@ -61,38 +61,14 @@ describe("book intake", () => {
   it("suggests contributors already present in accessible libraries", async () => {
     apiWorker.use(
       authenticatedMe(),
-      http.get("/api/v1/search/books", ({ request }) => {
-        const query = new URL(request.url).searchParams.get("query");
+      http.get("/api/v1/search/metadata-suggestions", ({ request }) => {
+        const { searchParams } = new URL(request.url);
         return HttpResponse.json({
           items:
-            query === "Imm"
-              ? [
-                  {
-                    copyId: crypto.randomUUID(),
-                    catalogEntryId: crypto.randomUUID(),
-                    editionId: crypto.randomUUID(),
-                    workId: crypto.randomUUID(),
-                    title: "Critique of Pure Reason",
-                    subtitle: null,
-                    isbn: null,
-                    format: "Print",
-                    medium: "Physical",
-                    copyState: "Active",
-                    hideFromPublic: false,
-                    libraryId,
-                    libraryName: "Philosophy",
-                    locationId: null,
-                    locationName: null,
-                    authors: ["Immanuel Kant"],
-                    translators: [],
-                    readingId: null,
-                    readingStatus: null,
-                    hasCompleted: false,
-                    createdAt: "2026-09-17T10:00:00Z",
-                  },
-                ]
+            searchParams.get("kind") === "authors" &&
+            searchParams.get("query") === "Imm"
+              ? ["Immanuel Kant"]
               : [],
-          nextCursor: null,
         });
       }),
     );
@@ -107,6 +83,40 @@ describe("book intake", () => {
     );
 
     expect(authors).toHaveValue("Immanuel Kant");
+  });
+
+  it("suggests existing publishers in quick manual entry", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/search/metadata-suggestions", ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        return HttpResponse.json({
+          items:
+            searchParams.get("kind") === "publishers" &&
+            searchParams.get("query") === "Pen"
+              ? ["Penguin Books"]
+              : [],
+        });
+      }),
+    );
+
+    await renderApplication();
+    const publisher = await screen.findByLabelText("Publisher (optional)", {
+      selector: "input",
+    });
+    await userEvent.type(publisher, "Pen");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Penguin Books" }),
+    );
+    expect(publisher).toHaveValue("Penguin Books");
+    await userEvent.type(screen.getByLabelText("Title"), "A test book");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+    const draft = await screen.findByRole("article", { name: "A test book" });
+    expect(within(draft).getByLabelText("Publisher (optional)")).toHaveValue(
+      "Penguin Books",
+    );
   });
 
   it("restores a manual draft after reload and keeps it after an API error", async () => {
