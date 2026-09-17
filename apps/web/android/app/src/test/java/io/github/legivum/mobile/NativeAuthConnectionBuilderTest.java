@@ -35,13 +35,18 @@ public final class NativeAuthConnectionBuilderTest {
     }
 
     @Test
-    public void debugDoesNotAllowLanRemoteOrLookalikeLoopbackOrigins() throws Exception {
+    public void explicitConsentAllowsPrivateLanButRejectsPublicRemoteOrHostnames() throws Exception {
+        HttpURLConnection local = new NativeAuthConnectionBuilder(false, () -> true)
+            .openConnection(new URL("http://192.168.1.29:8080/connect/token"));
+        assertFalse(local.getInstanceFollowRedirects());
+        local.disconnect();
         for (String authority : new String[] {
-            "192.168.1.20", "books.example", "localhost.example", "127.0.0.1.example",
+            "8.8.8.8", "books.example", "localhost.example", "127.0.0.1.example",
             "localhost@books.example", "user@localhost", "127.1", "[::1]"
         }) {
             URL url = new URL("http://" + authority + "/connect/token");
-            assertThrows(IOException.class, () -> new NativeAuthConnectionBuilder(true).openConnection(url));
+            assertThrows(IOException.class, () ->
+                new NativeAuthConnectionBuilder(true, () -> true).openConnection(url));
         }
     }
 

@@ -34,7 +34,7 @@ public sealed class InsecureLoopbackOAuthPolicyTests
             InsecureLoopbackOAuthPolicy.Resolve(configuration, new Uri(origin)));
 
         Assert.Equal(
-            "Insecure OAuth transport can only be enabled for a loopback HTTP origin.",
+            "Insecure OAuth transport is inconsistent with the canonical origin.",
             exception.Message);
     }
 
@@ -44,6 +44,27 @@ public sealed class InsecureLoopbackOAuthPolicyTests
         Assert.False(InsecureLoopbackOAuthPolicy.Resolve(
             Configuration(false),
             new Uri("http://127.0.0.1:8080")));
+    }
+
+    [Fact]
+    public void GivenExplicitHttpOptIn_WhenOriginIsLan_ThenAllowsTransport()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LEGIVUM_ALLOW_INSECURE_HTTP"] = "true",
+            })
+            .Build();
+
+        Assert.True(InsecureLoopbackOAuthPolicy.Resolve(
+            configuration,
+            new Uri("http://192.168.1.29:8080")));
+        Assert.Throws<InvalidOperationException>(() => InsecureLoopbackOAuthPolicy.Resolve(
+            configuration,
+            new Uri("https://books.example")));
+        Assert.Throws<InvalidOperationException>(() => InsecureLoopbackOAuthPolicy.Resolve(
+            configuration,
+            new Uri("http://8.8.8.8:8080")));
     }
 
     private static IConfiguration Configuration(bool enabled) =>

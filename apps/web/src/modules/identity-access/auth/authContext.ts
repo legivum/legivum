@@ -40,6 +40,7 @@ export interface AuthContextValue {
   readonly signInNative: () => Promise<LoginResultKind>;
   readonly configureInstance: (
     instanceUrl: string,
+    allowInsecureHttp?: boolean,
   ) => Promise<"success" | "error">;
   readonly disconnectInstance: () => Promise<void>;
   readonly completeSetup: (

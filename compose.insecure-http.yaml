@@ -1,0 +1,18 @@
+# Explicit opt-in for trusted private-network HTTP access.
+#
+# Use together with compose.yaml. The base topology remains loopback-only.
+# Both values are required and must identify the same private IPv4 endpoint.
+# Credentials and all library traffic are unencrypted on this connection.
+services:
+  app:
+    environment:
+      LEGIVUM_ORIGIN: ${LEGIVUM_ORIGIN:?set LEGIVUM_ORIGIN to the private-network HTTP origin}
+      LEGIVUM_ALLOW_INSECURE_HTTP: "true"
+      LEGIVUM_ALLOW_INSECURE_LOOPBACK_OAUTH: "false"
+    ports:
+      - "${LEGIVUM_INSECURE_HTTP_BIND:?set LEGIVUM_INSECURE_HTTP_BIND to a private IPv4 address}:${LEGIVUM_APP_PORT:-8080}:8080"
+
+  admin:
+    environment:
+      LEGIVUM_ORIGIN: ${LEGIVUM_ORIGIN:?set LEGIVUM_ORIGIN to the private-network HTTP origin}
+      LEGIVUM_ALLOW_INSECURE_HTTP: "true"

@@ -11,7 +11,10 @@ export const resources = {
           title: "Connect your Legivum",
           subtitle: "Enter the address of the Legivum server you want to use.",
           urlLabel: "Instance address",
-          hint: "Use an HTTPS address. Localhost HTTP is available only in debug builds.",
+          hint: "Use HTTPS whenever possible.",
+          insecureLabel: "Allow insecure HTTP on a private network",
+          insecureWarning:
+            "Your password and library traffic will not be encrypted. Enable this only for a server you trust on your private network.",
           submit: "Connect",
           checking: "Checking…",
           error: "That Legivum instance could not be reached or is not ready.",
@@ -846,7 +849,10 @@ export const resources = {
           title: "Legivum'una bağlan",
           subtitle: "Kullanmak istediğin Legivum sunucusunun adresini gir.",
           urlLabel: "Sunucu adresi",
-          hint: "HTTPS adresi kullan. Localhost HTTP yalnızca debug sürümlerinde kullanılabilir.",
+          hint: "Mümkün olduğunda HTTPS adresi kullan.",
+          insecureLabel: "Özel ağda güvensiz HTTP'ye izin ver",
+          insecureWarning:
+            "Parolan ve kütüphane trafiğin şifrelenmez. Bunu yalnızca özel ağındaki güvendiğin bir sunucu için aç.",
           submit: "Bağlan",
           checking: "Kontrol ediliyor…",
           error: "Bu Legivum sunucusuna ulaşılamadı veya sunucu hazır değil.",

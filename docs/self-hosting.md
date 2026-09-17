@@ -7,11 +7,28 @@ secure web session and a verified PostgreSQL backup/restore-check workflow now
 exist and are described below. A first-class TLS deployment profile does not
 exist yet.
 
-The supplied Compose topology publishes Legivum only at `127.0.0.1`. It does
-not support LAN or public Internet exposure. Do not change that bind to
-`0.0.0.0`. Private-network access requires an operator-managed, correctly
-configured TLS reverse proxy and additional security review; that is not a
-first-class M0 deployment profile.
+The supplied Compose topology publishes Legivum only at `127.0.0.1` by
+default. HTTPS through an operator-managed reverse proxy remains the
+recommended network deployment. An explicit insecure-HTTP override is also
+available for a trusted private network; it is disabled by default, accepts
+only a literal RFC 1918 IPv4 address, and never exposes PostgreSQL. HTTP sends
+passwords, tokens, and library traffic without encryption. Never use this
+override on public, shared, hotel, or café networks and never bind it to
+`0.0.0.0`.
+
+To opt in, set both values to the computer's private IPv4 address and start
+Compose with the override:
+
+```bash
+export LEGIVUM_INSECURE_HTTP_BIND=192.168.1.20
+export LEGIVUM_ORIGIN=http://192.168.1.20:8080
+docker compose -f compose.yaml -f compose.insecure-http.yaml up --detach --wait
+```
+
+The Android app separately defaults to HTTPS. On its instance screen, enter
+the same URL and enable **Allow insecure HTTP on a private network**. This
+double opt-in prevents either an operator typo or a client typo from silently
+downgrading transport security.
 
 ## Requirements
 

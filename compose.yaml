@@ -2,8 +2,9 @@
 #
 # This is the default bundled-database topology: a PostgreSQL database, a
 # one-shot migrator, and the application. The application is
-# published on loopback (127.0.0.1) only; there is no LAN or public bind
-# option. PostgreSQL is never exposed to the host. Real credentials are
+# published on loopback (127.0.0.1) by default. Explicit trusted-LAN HTTP
+# access is available only through compose.insecure-http.yaml. PostgreSQL is
+# never exposed to the host. Real credentials are
 # supplied through mounted secret files, never embedded here.
 #
 # Required environment (no defaults are baked in):

@@ -118,6 +118,33 @@ public sealed class HostApplicationTests
     }
 
     [Fact]
+    public void CanonicalOrigin_AllowsExplicitInsecureHttpWithoutWeakeningUrlValidation()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [CanonicalOriginPolicy.ConfigurationKey] = "http://192.168.1.29:8080",
+                [CanonicalOriginPolicy.InsecureHttpConfigurationKey] = "true",
+            })
+            .Build();
+
+        Assert.Equal("http://192.168.1.29:8080/", CanonicalOriginPolicy.Resolve(configuration).AbsoluteUri);
+
+        foreach (string origin in new[]
+        {
+            "http://user@192.168.1.29:8080",
+            "http://192.168.1.29:8080/subpath",
+            "http://192.168.1.29:8080/?token=value",
+            "http://8.8.8.8:8080/",
+            "http://books.example:8080/",
+        })
+        {
+            configuration[CanonicalOriginPolicy.ConfigurationKey] = origin;
+            Assert.Throws<InvalidOperationException>(() => CanonicalOriginPolicy.Resolve(configuration));
+        }
+    }
+
+    [Fact]
     public void HostApplication_WithInvalidCanonicalOrigin_FailsBeforeStartup()
     {
         var exception = Assert.Throws<InvalidOperationException>(

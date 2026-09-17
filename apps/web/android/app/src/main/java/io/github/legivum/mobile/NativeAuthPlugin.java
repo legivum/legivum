@@ -42,6 +42,7 @@ public final class NativeAuthPlugin extends Plugin {
     private static final String SCOPE = "legivum.api offline_access";
     private static final String PREFERENCES = "legivum.native.configuration.v1";
     private static final String INSTANCE_ORIGIN = "instance_origin";
+    private static final String ALLOW_INSECURE_HTTP = "allow_insecure_http";
     private static final long EXPIRY_MARGIN_MS = 30_000L;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
@@ -57,12 +58,14 @@ public final class NativeAuthPlugin extends Plugin {
     @Override
     public void load() {
         Context context = getContext();
+        preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
         AppAuthConfiguration configuration = new AppAuthConfiguration.Builder()
-            .setConnectionBuilder(new NativeAuthConnectionBuilder(isDebuggable()))
+            .setConnectionBuilder(new NativeAuthConnectionBuilder(
+                isDebuggable(),
+                () -> preferences.getBoolean(ALLOW_INSECURE_HTTP, false)))
             .build();
         authorizationService = new AuthorizationService(context, configuration);
         refreshTokenStore = new SecureRefreshTokenStore(context);
-        preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
     }
 
     @Override
@@ -90,11 +93,14 @@ public final class NativeAuthPlugin extends Plugin {
     @PluginMethod
     public void configureInstance(PluginCall call) {
         String candidate = call.getString("instanceUrl");
+        boolean allowInsecureHttp = call.getData().optBoolean("allowInsecureHttp", false);
         final String origin;
         try {
-            origin = normalizeInstanceOrigin(candidate, isDebuggable());
+            origin = normalizeInstanceOrigin(candidate, isDebuggable(), allowInsecureHttp);
         } catch (IllegalArgumentException exception) {
-            call.reject("Enter a valid HTTPS instance address.", "INVALID_INSTANCE");
+            call.reject(
+                "Enter HTTPS, or explicitly allow HTTP for a private IPv4 address.",
+                "INVALID_INSTANCE");
             return;
         }
 
@@ -106,7 +112,11 @@ public final class NativeAuthPlugin extends Plugin {
 
             final boolean saved;
             try {
-                saved = persistInstanceOrigin(preferences, origin, this::clearTokens);
+                saved = persistInstanceOrigin(
+                    preferences,
+                    origin,
+                    allowInsecureHttp,
+                    this::clearTokens);
             } catch (IllegalStateException exception) {
                 call.reject("Stored credentials could not be cleared.", "STORAGE_ERROR");
                 return;
@@ -129,7 +139,10 @@ public final class NativeAuthPlugin extends Plugin {
             call.reject("Stored credentials could not be cleared.", "STORAGE_ERROR");
             return;
         }
-        if (!preferences.edit().remove(INSTANCE_ORIGIN).commit()) {
+        if (!preferences.edit()
+            .remove(INSTANCE_ORIGIN)
+            .remove(ALLOW_INSECURE_HTTP)
+            .commit()) {
             call.reject("The instance address could not be removed.", "STORAGE_ERROR");
             return;
         }
@@ -427,6 +440,22 @@ public final class NativeAuthPlugin extends Plugin {
         return preferences.edit().putString(INSTANCE_ORIGIN, origin).commit();
     }
 
+    static boolean persistInstanceOrigin(
+        SharedPreferences preferences,
+        String origin,
+        boolean allowInsecureHttp,
+        Runnable clearCredentials) {
+        String previous = preferences.getString(INSTANCE_ORIGIN, null);
+        boolean previousInsecureHttp = preferences.getBoolean(ALLOW_INSECURE_HTTP, false);
+        if (!origin.equals(previous) || allowInsecureHttp != previousInsecureHttp) {
+            clearCredentials.run();
+        }
+        return preferences.edit()
+            .putString(INSTANCE_ORIGIN, origin)
+            .putBoolean(ALLOW_INSECURE_HTTP, allowInsecureHttp)
+            .commit();
+    }
+
     private boolean isCredentialContextCurrent(long contextVersion, String instanceOrigin) {
         return credentialContextVersion.isCurrent(contextVersion) &&
             instanceOrigin != null &&
@@ -446,6 +475,13 @@ public final class NativeAuthPlugin extends Plugin {
     }
 
     static String normalizeInstanceOrigin(String candidate, boolean isDebuggable) {
+        return normalizeInstanceOrigin(candidate, isDebuggable, false);
+    }
+
+    static String normalizeInstanceOrigin(
+        String candidate,
+        boolean isDebuggable,
+        boolean allowInsecureHttp) {
         if (candidate == null) {
             throw new IllegalArgumentException("missing");
         }
@@ -455,7 +491,11 @@ public final class NativeAuthPlugin extends Plugin {
             String host = uri.getHost();
             boolean debugLoopback = isDebuggable && "http".equalsIgnoreCase(scheme) &&
                 ("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host));
-            if (!("https".equalsIgnoreCase(scheme) || debugLoopback) || host == null ||
+            boolean explicitPrivateLan = allowInsecureHttp &&
+                "http".equalsIgnoreCase(scheme) &&
+                NativeAuthConnectionBuilder.isPrivateIpv4(host);
+            if (!("https".equalsIgnoreCase(scheme) || debugLoopback || explicitPrivateLan) ||
+                host == null ||
                 uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null ||
                 (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))) {
                 throw new IllegalArgumentException("invalid");
