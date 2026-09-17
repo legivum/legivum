@@ -33,7 +33,8 @@ type LookupState =
         | "queued";
       readonly title?: string;
     }
-  | { readonly kind: "found"; readonly candidate: IsbnIntakeCandidate };
+  | { readonly kind: "found"; readonly candidate: IsbnIntakeCandidate }
+  | { readonly kind: "storage"; readonly candidate?: IsbnIntakeCandidate };
 
 type IsbnDraftFormProps = Readonly<{
   client: LegivumApiClient;
@@ -69,7 +70,7 @@ function ScopedIsbnDraftForm({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraDetectionQueue] = useState(() =>
     createIsbnDetectionQueue(undefined, () => {
-      setState({ kind: "network" });
+      setState({ kind: "storage" });
     }),
   );
   const requestVersion = useRef(0);
@@ -117,17 +118,25 @@ function ScopedIsbnDraftForm({
   const queue = async (candidate: IsbnIntakeCandidate) => {
     const generation = scopeGeneration.current;
     setQueuePending(true);
-    const saved = await onSave(
-      candidateToDraft(candidate, libraryId, defaults),
-    );
+    const saved = await saveCandidate(candidate);
     if (generation !== scopeGeneration.current) return;
     if (saved) {
       const canonical = canonicalizeIsbn(candidate.isbn);
       if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
       setIsbn("");
       setState({ kind: "idle" });
+    } else {
+      setState({ kind: "storage", candidate });
     }
     setQueuePending(false);
+  };
+
+  const saveCandidate = async (candidate: IsbnIntakeCandidate) => {
+    try {
+      return await onSave(candidateToDraft(candidate, libraryId, defaults));
+    } catch {
+      return false;
+    }
   };
 
   const processCameraDetection = async (detectedIsbn: string) => {
@@ -141,16 +150,14 @@ function ScopedIsbnDraftForm({
     } else if (isDuplicate(outcome.candidate.isbn)) {
       setState(outcome);
     } else {
-      const saved = await onSave(
-        candidateToDraft(outcome.candidate, libraryId, defaults),
-      );
+      const saved = await saveCandidate(outcome.candidate);
       if (generation !== scopeGeneration.current) return;
       if (saved) {
         const canonical = canonicalizeIsbn(outcome.candidate.isbn);
         if (canonical !== null) optimisticQueuedIsbns.current.add(canonical);
         setState({ kind: "queued", title: outcome.candidate.title });
       } else {
-        setState({ kind: "network" });
+        setState({ kind: "storage", candidate: outcome.candidate });
       }
     }
   };
@@ -172,7 +179,8 @@ function ScopedIsbnDraftForm({
           ? t("intake.isbn.camera.queueFull")
           : state.kind === "not-found" ||
               state.kind === "unavailable" ||
-              state.kind === "network"
+              state.kind === "network" ||
+              state.kind === "storage"
             ? t(messageKey(state.kind))
             : null;
 
@@ -217,6 +225,7 @@ function ScopedIsbnDraftForm({
         </p>
         <button
           type="button"
+          disabled={disabled}
           onClick={() => {
             setCameraOpen((open) => !open);
           }}
@@ -249,7 +258,23 @@ function ScopedIsbnDraftForm({
         </button>
       </form>
       <div aria-live="polite" aria-atomic="true" className="mt-4">
-        {state.kind === "found" ? (
+        {state.kind === "storage" ? (
+          <>
+            <p role="alert">{t("intake.isbn.storage")}</p>
+            {state.candidate === undefined ? null : (
+              <CandidatePreview
+                candidate={state.candidate}
+                disabled={disabled || queuePending}
+                duplicate={hasQueuedIsbn(drafts, state.candidate.isbn)}
+                onQueue={() =>
+                  state.candidate === undefined
+                    ? Promise.resolve()
+                    : queue(state.candidate)
+                }
+              />
+            )}
+          </>
+        ) : state.kind === "found" ? (
           <CandidatePreview
             candidate={state.candidate}
             disabled={disabled || queuePending}
@@ -507,12 +532,19 @@ function numberText(value: number | string | null): string | null {
 }
 
 function messageKey(
-  kind: "invalid" | "not-found" | "unavailable" | "network" | "queue-full",
+  kind:
+    | "invalid"
+    | "not-found"
+    | "unavailable"
+    | "network"
+    | "storage"
+    | "queue-full",
 ):
   | "intake.isbn.invalid"
   | "intake.isbn.not-found"
   | "intake.isbn.unavailable"
   | "intake.isbn.network"
+  | "intake.isbn.storage"
   | "intake.isbn.camera.queueFull" {
   switch (kind) {
     case "invalid":
@@ -523,6 +555,8 @@ function messageKey(
       return "intake.isbn.unavailable";
     case "network":
       return "intake.isbn.network";
+    case "storage":
+      return "intake.isbn.storage";
     case "queue-full":
       return "intake.isbn.camera.queueFull";
   }

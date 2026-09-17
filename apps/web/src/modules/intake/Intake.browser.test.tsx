@@ -613,6 +613,59 @@ describe("book intake", () => {
     expect(screen.queryByText(/Added:/u)).not.toBeInTheDocument();
   });
 
+  it.each(["false", "throw"])(
+    "preserves a found camera book when local save returns %s",
+    async (failure) => {
+      const isbn = "9780140449143";
+      let detect: ((value: string) => void) | undefined;
+      apiWorker.use(
+        http.get("/api/v1/intake/isbn/:isbn", () =>
+          HttpResponse.json({
+            status: "Found",
+            candidate: isbnCandidate(isbn, "Found camera book"),
+          }),
+        ),
+      );
+      const onSave = vi.fn<(draft: IntakeDraftV1) => Promise<boolean>>();
+      if (failure === "throw")
+        onSave.mockRejectedValueOnce(new Error("Storage unavailable"));
+      else onSave.mockResolvedValueOnce(false);
+      onSave.mockResolvedValue(true);
+      await renderScopedIsbnForm(libraryId, onSave, () => ({
+        start: ({ onDetected }: { onDetected: (value: string) => void }) => {
+          detect = onDetected;
+          return Promise.resolve({ kind: "started" as const, stop: vi.fn() });
+        },
+      }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Scan barcode" }),
+      );
+      await waitFor(() => {
+        expect(detect).toBeDefined();
+      });
+      act(() => detect?.(isbn));
+      expect(
+        await screen.findByText(
+          /could not save the book to your review queue/i,
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(/lookup could not connect/i)).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close camera" }),
+      );
+      expect(screen.getByText("Found camera book")).toBeVisible();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Add to review" }),
+      );
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/could not save the book/i)).toBeNull();
+      });
+    },
+  );
+
   it("drops a late camera lookup when library scope changes", async () => {
     const isbn = "9780140449143";
     const lookupStarted = deferred<unknown>();

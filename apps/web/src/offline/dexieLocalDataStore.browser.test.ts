@@ -104,6 +104,10 @@ describe("Dexie LocalDataStore contract", () => {
 
   it.each([
     "http://library.example",
+    "http://8.8.8.8",
+    "http://172.15.0.1",
+    "http://172.32.0.1",
+    "http://192.168.1.29.evil.example",
     "https://library.example/path",
     "https://user:secret@library.example",
     "not-an-origin",
@@ -112,6 +116,40 @@ describe("Dexie LocalDataStore contract", () => {
       deriveLocalPartitionName({ accountId: accountA, instanceOrigin }),
     ).rejects.toThrow("Invalid local data scope");
   });
+
+  it.each([
+    "http://192.168.1.29:8080",
+    "http://10.0.0.2:8080",
+    "http://172.16.0.2:8080",
+    "http://172.31.255.254:8080",
+  ])(
+    "persists intake drafts for a configured LAN instance %s",
+    async (instanceOrigin) => {
+      const scope = { accountId: accountA, instanceOrigin };
+      const draft = intakeDraft("01989d56-e1db-7d8f-8f38-4f4b5ec04de7");
+      const store = await openDexieLocalDataStore(scope);
+      openedStores.push(store);
+      await store.putIntakeDraft(draft);
+      store.close();
+      openedStores.splice(openedStores.indexOf(store), 1);
+      const reopened = await openDexieLocalDataStore(scope);
+      openedStores.push(reopened);
+      await expect(reopened.listIntakeDrafts(draft.libraryId)).resolves.toEqual(
+        [draft],
+      );
+      const otherAccount = await deriveLocalPartitionName({
+        ...scope,
+        accountId: accountB,
+      });
+      const otherPort = await deriveLocalPartitionName({
+        ...scope,
+        instanceOrigin: instanceOrigin.replace(":8080", ":8081"),
+      });
+      const name = await deriveLocalPartitionName(scope);
+      expect(otherAccount).not.toBe(name);
+      expect(otherPort).not.toBe(name);
+    },
+  );
 
   it("commits and reads bounded library and book pages in stable order", async () => {
     const store = await openStore(accountA);
