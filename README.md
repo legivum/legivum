@@ -7,12 +7,14 @@ making the collection easy to search and use.
 
 ## Status
 
-Legivum is in private foundation development. There is no installable release,
+Legivum is in private development. There is no versioned installable release,
 hosted service, stable API, or supported upgrade path yet. The repository will
 remain private until a separate public-readiness review is complete.
 
-The current work establishes a clean, testable monorepo before product
-features are added. Planned capabilities are summarized in the
+The repository now includes a usable self-hosted Base: accounts, shared
+libraries, book copies, reading records, backup/restore, and responsive web
+intake. An Android debug APK, barcode/OCR intake, and limited offline behavior
+are under active development. Planned capabilities are summarized in the
 [public roadmap](ROADMAP.md); it is intentionally not a release commitment.
 
 ## Project principles
@@ -50,11 +52,11 @@ The Legivum name and marks are governed separately by
 Public project material is maintained in English. The product UI will be
 localized, including English and Turkish.
 
-## Development foundation
+## Development
 
-The repository contains the pinned monorepo foundation and the first
-production-image and local deployment skeleton. Product capabilities are added
-through later, independently verifiable changes.
+The repository contains the pinned monorepo toolchain, product modules, and a
+source-built container deployment. This is still a development checkout, not a
+versioned production release or supported upgrade channel.
 
 Required toolchain:
 
@@ -87,8 +89,10 @@ a result, so a failed, skipped, or cancelled gate cannot merge silently;
 
 ## Local self-host evaluation
 
-The current Compose topology is available for source-based, loopback-only
-evaluation. It is not a public-network production profile or a stable release.
+The current Compose topology is available for source-based local evaluation.
+It binds to loopback by default; an explicit, insecure trusted-private-LAN
+override is available for local Android testing. It is not a public-network
+production profile or a stable release.
 Follow the [self-hosting guide](docs/self-hosting.md) for its exact requirements,
 security boundary, secret-file setup, and lifecycle commands.
 
