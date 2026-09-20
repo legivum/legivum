@@ -77,6 +77,9 @@ describe("book intake", () => {
     const authors = await screen.findByLabelText("Authors (optional)", {
       selector: "input",
     });
+    await waitFor(() => {
+      expect(authors).toBeEnabled();
+    });
     await userEvent.type(authors, "Imm");
     await userEvent.click(
       await screen.findByRole("button", { name: "Immanuel Kant" }),
@@ -103,6 +106,9 @@ describe("book intake", () => {
     await renderApplication();
     const publisher = await screen.findByLabelText("Publisher (optional)", {
       selector: "input",
+    });
+    await waitFor(() => {
+      expect(publisher).toBeEnabled();
     });
     await userEvent.type(publisher, "Pen");
     await userEvent.click(

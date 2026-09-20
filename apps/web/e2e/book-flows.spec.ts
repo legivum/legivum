@@ -136,6 +136,9 @@ test("promote a local edition and reuse it as an independent copy elsewhere", as
   await page.getByLabel("Library name").fill("Ankara");
   await page.getByRole("button", { name: "Create library" }).click();
   await expect(page.getByRole("heading", { name: "Ankara" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Create library" }),
+  ).toBeEnabled();
   expect(libraries.items).toHaveLength(2);
 
   const [source, target] = libraries.items;
