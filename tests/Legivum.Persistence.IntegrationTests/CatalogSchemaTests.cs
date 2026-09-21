@@ -58,6 +58,7 @@ public sealed class CatalogSchemaTests
         "ix_edition_promotions_shared_scope",
         "ix_edition_promotions_work_promotion",
         "ix_editions_owner_library_id",
+        "ix_editions_publisher_prefix",
         "ix_editions_search_title_trgm",
         "ix_editions_shared_search_title",
         "ix_editions_work_scope",

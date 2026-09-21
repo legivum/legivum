@@ -5,6 +5,8 @@ using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Reading;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -16,7 +18,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 16;
+    private const int ExpectedMigrationCount = 17;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -32,24 +34,7 @@ public sealed class MigrationRunnerTests
 
         await database.StartAsync(timeout.Token);
 
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:Database"] =
-                        database.GetConnectionString(),
-                })
-            .Build();
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddLegivumPersistence(configuration);
-        services.AddIdentityAccessModule();
-        services.AddCatalogModule();
-        services.AddLibrariesModule();
-        services.AddReadingModule();
-        services.AddSyncModule();
-
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = BuildProvider(database.GetConnectionString());
         await AssertDatabaseIsReachableAsync(provider, timeout.Token);
         Assert.False(
             await OperationsSchemaExistsAsync(
@@ -75,6 +60,90 @@ public sealed class MigrationRunnerTests
             await MigrationHistoryCountAsync(
                 database.GetConnectionString(),
                 timeout.Token));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PublisherIndex_UpgradesExistingCatalogWithoutChangingRows()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using var provider = BuildProvider(connectionString);
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
+        var migrator = context.Database.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("20260909095655_NativeOAuthAuthorizationServer", timeout.Token);
+
+        const string seed = """
+            INSERT INTO catalog.works
+                (id, scope, owner_library_id, scope_key, provenance, created_at, updated_at)
+            VALUES ('90000000-0000-0000-0000-000000000001', 'Shared', NULL,
+                    '00000000-0000-0000-0000-000000000000', 'Manual', NOW(), NOW());
+            INSERT INTO catalog.editions
+                (id, work_id, scope, owner_library_id, scope_key, provenance,
+                 printed_title, publisher, format, created_at, updated_at)
+            VALUES ('90000000-0000-0000-0000-000000000002',
+                    '90000000-0000-0000-0000-000000000001', 'Shared', NULL,
+                    '00000000-0000-0000-0000-000000000000', 'Manual',
+                    'Existing Book', 'Existing Publisher', 'Print', NOW(), NOW());
+            """;
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync(timeout.Token);
+            await using var command = new NpgsqlCommand(seed, connection);
+            await command.ExecuteNonQueryAsync(timeout.Token);
+        }
+
+        Assert.False(await PublisherIndexIsValidAsync(connectionString, timeout.Token));
+        await migrator.MigrateAsync(cancellationToken: timeout.Token);
+        Assert.True(await PublisherIndexIsValidAsync(connectionString, timeout.Token));
+        Assert.Equal("Existing Publisher", await ExecuteScalarAsync(
+            connectionString,
+            "SELECT publisher FROM catalog.editions WHERE id = '90000000-0000-0000-0000-000000000002';",
+            timeout.Token));
+    }
+
+    private static ServiceProvider BuildProvider(string connectionString)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Database"] =
+                        connectionString,
+                })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLegivumPersistence(configuration);
+        services.AddIdentityAccessModule();
+        services.AddCatalogModule();
+        services.AddLibrariesModule();
+        services.AddReadingModule();
+        services.AddSyncModule();
+
+        return services.BuildServiceProvider();
+    }
+
+    private static async Task<bool> PublisherIndexIsValidAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT COALESCE((
+                SELECT index_state.indisvalid
+                FROM pg_index index_state
+                WHERE index_state.indexrelid =
+                    to_regclass('catalog.ix_editions_publisher_prefix')
+            ), FALSE);
+            """;
+        return Assert.IsType<bool>(await ExecuteScalarAsync(connectionString, sql, cancellationToken));
     }
 
     private static async Task AssertDatabaseIsReachableAsync(

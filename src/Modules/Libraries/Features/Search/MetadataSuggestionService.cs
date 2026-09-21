@@ -55,21 +55,22 @@ internal sealed class MetadataSuggestionService(LegivumDbContext database)
             SELECT edition.publisher,
                    lower(edition.publisher)
             FROM catalog.editions edition
-            WHERE @kind = 'Publishers'
+            JOIN (
+                SELECT DISTINCT binding.edition_id, binding.edition_scope_key
+                FROM libraries.library_memberships membership
+                JOIN libraries.copies copy
+                  ON copy.library_id = membership.library_id
+                 AND copy.state = 'Active'
+                JOIN catalog.library_editions binding
+                  ON binding.id = copy.catalog_entry_id
+                 AND binding.library_id = copy.library_id
+                WHERE membership.account_id = @account_id
+                  AND @kind = 'Publishers'
+            ) accessible
+              ON accessible.edition_id = edition.id
+             AND accessible.edition_scope_key = edition.scope_key
+            WHERE edition.publisher IS NOT NULL
               AND lower(edition.publisher) LIKE @pattern ESCAPE E'\\'
-              AND EXISTS (
-                  SELECT 1
-                  FROM catalog.library_editions binding
-                  JOIN libraries.copies copy
-                    ON copy.catalog_entry_id = binding.id
-                   AND copy.library_id = binding.library_id
-                   AND copy.state = 'Active'
-                  JOIN libraries.library_memberships membership
-                    ON membership.library_id = copy.library_id
-                   AND membership.account_id = @account_id
-                  WHERE binding.edition_id = edition.id
-                    AND binding.edition_scope_key = edition.scope_key
-              )
         )
         SELECT value
         FROM candidates

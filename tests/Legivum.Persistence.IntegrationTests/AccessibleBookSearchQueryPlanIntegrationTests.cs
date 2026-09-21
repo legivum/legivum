@@ -73,6 +73,7 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         Assert.True(MetadataSuggestionQuery.TryCreate("Authors", "Author 09999", out MetadataSuggestionQuery? selective));
         Assert.True(MetadataSuggestionQuery.TryCreate("Translators", "Tr", out MetadataSuggestionQuery? translators));
         Assert.True(MetadataSuggestionQuery.TryCreate("Publishers", "Pu", out MetadataSuggestionQuery? publishers));
+        Assert.True(MetadataSuggestionQuery.TryCreate("Publishers", "Zz", out MetadataSuggestionQuery? absentPublishers));
         var commonResponse = await suggestions.FindAsync(AccountId, common!, timeout.Token);
         var absentResponse = await suggestions.FindAsync(AccountId, absent!, timeout.Token);
         Assert.Equal(MetadataSuggestionQuery.Limit, commonResponse.Items.Count);
@@ -82,9 +83,10 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
             (await suggestions.FindAsync(AccountId, translators!, timeout.Token)).Items.Count);
         Assert.Equal(MetadataSuggestionQuery.Limit,
             (await suggestions.FindAsync(AccountId, publishers!, timeout.Token)).Items.Count);
+        Assert.Empty((await suggestions.FindAsync(AccountId, absentPublishers!, timeout.Token)).Items);
 
         foreach (MetadataSuggestionQuery suggestion in new[]
-            { common!, absent!, selective!, translators!, publishers! })
+            { common!, absent!, selective!, translators!, publishers!, absentPublishers! })
         {
             string suggestionPlanJson = await ExplainSuggestionAsync(connectionString, suggestion, timeout.Token);
             using JsonDocument suggestionPlan = JsonDocument.Parse(suggestionPlanJson);
@@ -92,6 +94,18 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
             JsonElement[] suggestionNodes = Traverse(root.GetProperty("Plan")).ToArray();
             Assert.DoesNotContain(suggestionNodes, node =>
                 node.GetProperty("Node Type").GetString() == "CTE Scan");
+            if (suggestion == publishers)
+            {
+                Assert.Contains(suggestionNodes, node =>
+                    node.TryGetProperty("Index Name", out JsonElement index) &&
+                    index.GetString() == "ix_editions_publisher_prefix");
+                JsonElement planRoot = root.GetProperty("Plan");
+                Assert.InRange(
+                    planRoot.GetProperty("Shared Hit Blocks").GetInt32() +
+                    planRoot.GetProperty("Shared Read Blocks").GetInt32(),
+                    0,
+                    5_000);
+            }
             output.WriteLine(
                 "Metadata suggestions {0}/{1}: execution {2:F3} ms, shared hits {3}",
                 suggestion.Kind,
