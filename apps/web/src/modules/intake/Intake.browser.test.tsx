@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
@@ -31,6 +31,14 @@ const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 const secondLibraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de8";
 const path = `/libraries/${libraryId}/intake`;
 
+beforeEach(() => {
+  apiWorker.use(
+    http.get("/api/v1/search/metadata-suggestions", () =>
+      HttpResponse.json({ items: [] }),
+    ),
+  );
+});
+
 afterEach(async () => {
   cleanup();
   const databaseName = await deriveLocalPartitionName({
@@ -50,6 +58,73 @@ afterEach(async () => {
 });
 
 describe("book intake", () => {
+  it("suggests contributors already present in accessible libraries", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/search/metadata-suggestions", ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        return HttpResponse.json({
+          items:
+            searchParams.get("kind") === "authors" &&
+            searchParams.get("query") === "Imm"
+              ? ["Immanuel Kant"]
+              : [],
+        });
+      }),
+    );
+
+    await renderApplication();
+    const authors = await screen.findByLabelText("Authors (optional)", {
+      selector: "input",
+    });
+    await waitFor(() => {
+      expect(authors).toBeEnabled();
+    });
+    await userEvent.type(authors, "Imm");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Immanuel Kant" }),
+    );
+
+    expect(authors).toHaveValue("Immanuel Kant");
+  });
+
+  it("suggests existing publishers in quick manual entry", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/search/metadata-suggestions", ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        return HttpResponse.json({
+          items:
+            searchParams.get("kind") === "publishers" &&
+            searchParams.get("query") === "Pen"
+              ? ["Penguin Books"]
+              : [],
+        });
+      }),
+    );
+
+    await renderApplication();
+    const publisher = await screen.findByLabelText("Publisher (optional)", {
+      selector: "input",
+    });
+    await waitFor(() => {
+      expect(publisher).toBeEnabled();
+    });
+    await userEvent.type(publisher, "Pen");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Penguin Books" }),
+    );
+    expect(publisher).toHaveValue("Penguin Books");
+    await userEvent.type(screen.getByLabelText("Title"), "A test book");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to review" }),
+    );
+    const draft = await screen.findByRole("article", { name: "A test book" });
+    expect(within(draft).getByLabelText("Publisher (optional)")).toHaveValue(
+      "Penguin Books",
+    );
+  });
+
   it("restores a manual draft after reload and keeps it after an API error", async () => {
     let attempts = 0;
     const idempotencyKeys: string[] = [];
@@ -612,6 +687,59 @@ describe("book intake", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/Added:/u)).not.toBeInTheDocument();
   });
+
+  it.each(["false", "throw"])(
+    "preserves a found camera book when local save returns %s",
+    async (failure) => {
+      const isbn = "9780140449143";
+      let detect: ((value: string) => void) | undefined;
+      apiWorker.use(
+        http.get("/api/v1/intake/isbn/:isbn", () =>
+          HttpResponse.json({
+            status: "Found",
+            candidate: isbnCandidate(isbn, "Found camera book"),
+          }),
+        ),
+      );
+      const onSave = vi.fn<(draft: IntakeDraftV1) => Promise<boolean>>();
+      if (failure === "throw")
+        onSave.mockRejectedValueOnce(new Error("Storage unavailable"));
+      else onSave.mockResolvedValueOnce(false);
+      onSave.mockResolvedValue(true);
+      await renderScopedIsbnForm(libraryId, onSave, () => ({
+        start: ({ onDetected }: { onDetected: (value: string) => void }) => {
+          detect = onDetected;
+          return Promise.resolve({ kind: "started" as const, stop: vi.fn() });
+        },
+      }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Scan barcode" }),
+      );
+      await waitFor(() => {
+        expect(detect).toBeDefined();
+      });
+      act(() => detect?.(isbn));
+      expect(
+        await screen.findByText(
+          /could not save the book to your review queue/i,
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(/lookup could not connect/i)).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close camera" }),
+      );
+      expect(screen.getByText("Found camera book")).toBeVisible();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Add to review" }),
+      );
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/could not save the book/i)).toBeNull();
+      });
+    },
+  );
 
   it("drops a late camera lookup when library scope changes", async () => {
     const isbn = "9780140449143";

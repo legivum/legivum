@@ -14,6 +14,18 @@ import org.junit.Test;
 
 public final class NativeAuthPluginTest {
     @Test
+    public void webViewHttpRequiresConsentAndAnExactPrivateOrigin() {
+        assertTrue(NativeAuthPlugin.permitsPrivateLanWebViewHttp("http://192.168.1.29:8080", true));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp("http://192.168.1.29:8080", false));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp(null, true));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp("https://books.example", true));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp("http://8.8.8.8", true));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp("http://books.example", true));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp("http://user@192.168.1.29", true));
+        assertFalse(NativeAuthPlugin.permitsPrivateLanWebViewHttp("http://192.168.1.29/path", true));
+    }
+
+    @Test
     public void normalizesHttpsOriginWithoutPathsOrCredentials() {
         assertEquals(
             "https://books.example:8443",

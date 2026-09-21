@@ -14,6 +14,7 @@ import {
 } from "../intakeDrafts";
 import { LocationPicker } from "./LocationPicker";
 import type { LibraryLocationsState } from "../locations/useLibraryLocations";
+import { ContributorAutocomplete } from "./ContributorAutocomplete";
 
 const inputClass =
   "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -131,36 +132,32 @@ export function DraftReviewCard({
         }}
         className={inputClass}
       />
-      <label
-        className="mt-3 block text-sm font-semibold"
-        htmlFor={`draft-authors-${draft.id}`}
-      >
-        {t("books.add.authorsLabel")}
-      </label>
-      <input
-        id={`draft-authors-${draft.id}`}
-        value={fields.authors}
-        disabled={disabled || draft.status === "Added"}
-        onChange={(event) => {
-          update("authors", event.target.value);
-        }}
-        className={inputClass}
-      />
-      <label
-        className="mt-3 block text-sm font-semibold"
-        htmlFor={`draft-translators-${draft.id}`}
-      >
-        {t("books.add.translatorsLabel")}
-      </label>
-      <input
-        id={`draft-translators-${draft.id}`}
-        value={fields.translators}
-        disabled={disabled || draft.status === "Added"}
-        onChange={(event) => {
-          update("translators", event.target.value);
-        }}
-        className={inputClass}
-      />
+      <div className="mt-3">
+        <ContributorAutocomplete
+          client={client}
+          id={`draft-authors-${draft.id}`}
+          value={fields.authors}
+          disabled={disabled || draft.status === "Added"}
+          kind="authors"
+          label={t("books.add.authorsLabel")}
+          onChange={(value) => {
+            update("authors", value);
+          }}
+        />
+      </div>
+      <div className="mt-3">
+        <ContributorAutocomplete
+          client={client}
+          id={`draft-translators-${draft.id}`}
+          value={fields.translators}
+          disabled={disabled || draft.status === "Added"}
+          kind="translators"
+          label={t("books.add.translatorsLabel")}
+          onChange={(value) => {
+            update("translators", value);
+          }}
+        />
+      </div>
       <label
         className="mt-3 block text-sm font-semibold"
         htmlFor={`draft-isbn-${draft.id}`}
@@ -241,17 +238,17 @@ export function DraftReviewCard({
         ) : null}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">
-          {t("books.add.publisherLabel")}
-          <input
-            value={fields.publisher}
-            disabled={disabled || draft.status === "Added"}
-            onChange={(event) => {
-              update("publisher", event.target.value);
-            }}
-            className={inputClass}
-          />
-        </label>
+        <ContributorAutocomplete
+          client={client}
+          id={`draft-publisher-${draft.id}`}
+          value={fields.publisher}
+          disabled={disabled || draft.status === "Added"}
+          kind="publishers"
+          label={t("books.add.publisherLabel")}
+          onChange={(value) => {
+            update("publisher", value);
+          }}
+        />
         <label className="text-sm font-semibold">
           {t("books.add.yearLabel")}
           <input

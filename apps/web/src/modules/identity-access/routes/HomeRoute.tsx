@@ -25,8 +25,10 @@ export function HomeRoute() {
 }
 
 function AuthErrorPanel() {
-  const { retry } = useAuth();
+  const { retry, mode, disconnectInstance } = useAuth();
   const { t } = useTranslation();
+  const [changingInstance, setChangingInstance] = useState(false);
+  const [changeFailed, setChangeFailed] = useState(false);
 
   return (
     <section className="mx-auto grid min-h-[calc(100dvh-5rem)] w-full max-w-md content-center px-5 py-12 text-center">
@@ -44,6 +46,29 @@ function AuthErrorPanel() {
         >
           {t("auth.error.retry")}
         </button>
+        {mode === "native" ? (
+          <button
+            type="button"
+            disabled={changingInstance}
+            className="button-secondary mt-4 w-full"
+            onClick={() => {
+              setChangingInstance(true);
+              setChangeFailed(false);
+              void disconnectInstance()
+                .catch(() => {
+                  setChangeFailed(true);
+                })
+                .finally(() => {
+                  setChangingInstance(false);
+                });
+            }}
+          >
+            {t("auth.instance.change")}
+          </button>
+        ) : null}
+        {changeFailed ? (
+          <AuthMessage>{t("auth.instance.error")}</AuthMessage>
+        ) : null}
       </div>
     </section>
   );

@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
+import android.webkit.WebSettings;
 
 import androidx.activity.result.ActivityResult;
 
@@ -87,7 +88,7 @@ public final class NativeAuthPlugin extends Plugin {
             result.put("instanceOrigin", origin);
         }
         result.put("hasRefreshToken", refreshTokenStore.hasToken());
-        call.resolve(result);
+        applyWebViewTransportPolicy(() -> call.resolve(result));
     }
 
     @PluginMethod
@@ -127,7 +128,7 @@ public final class NativeAuthPlugin extends Plugin {
             }
             JSObject result = new JSObject();
             result.put("instanceOrigin", origin);
-            call.resolve(result);
+            applyWebViewTransportPolicy(() -> call.resolve(result));
         });
     }
 
@@ -146,7 +147,30 @@ public final class NativeAuthPlugin extends Plugin {
             call.reject("The instance address could not be removed.", "STORAGE_ERROR");
             return;
         }
-        call.resolve();
+        applyWebViewTransportPolicy(call::resolve);
+    }
+
+    private void applyWebViewTransportPolicy(Runnable completed) {
+        getActivity().runOnUiThread(() -> {
+            boolean allowed = permitsPrivateLanWebViewHttp(
+                preferences.getString(INSTANCE_ORIGIN, null),
+                preferences.getBoolean(ALLOW_INSECURE_HTTP, false));
+            getBridge().getWebView().getSettings().setMixedContentMode(
+                allowed ? WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    : WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            completed.run();
+        });
+    }
+
+    static boolean permitsPrivateLanWebViewHttp(String origin, boolean consent) {
+        if (!consent || origin == null) return false;
+        try {
+            URI uri = URI.create(origin);
+            return "http".equals(uri.getScheme())
+                && origin.equals(normalizeInstanceOrigin(origin, false, true));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     @PluginMethod

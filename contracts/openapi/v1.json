@@ -620,6 +620,62 @@
         }
       }
     },
+    "/api/v1/search/metadata-suggestions": {
+      "get": {
+        "tags": ["Libraries", "Catalog"],
+        "summary": "Suggest metadata from accessible libraries",
+        "description": "Returns bounded author, translator or publisher suggestions from active copies in libraries visible to the account.",
+        "operationId": "suggestAccessibleBookMetadata",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataSuggestionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{libraryId}/invitations": {
       "post": {
         "tags": ["Libraries"],
@@ -5420,6 +5476,18 @@
             "maxLength": 128,
             "minLength": 1,
             "type": "string"
+          }
+        }
+      },
+      "MetadataSuggestionResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

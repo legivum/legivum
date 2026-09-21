@@ -851,13 +851,16 @@ function validateOptionalPositiveInteger(
 function normalizeScope(scope: LocalDataScope): LocalDataScope {
   try {
     const url = new URL(scope.instanceOrigin);
-    const loopbackHttp =
+    // This is a storage partition identity, not transport authorization. Native
+    // onboarding separately requires consent before configuring LAN HTTP.
+    const localHttp =
       url.protocol === "http:" &&
       (url.hostname === "localhost" ||
         url.hostname === "127.0.0.1" ||
-        url.hostname === "[::1]");
+        url.hostname === "[::1]" ||
+        isPrivateIpv4(url.hostname));
     if (
-      (url.protocol !== "https:" && !loopbackHttp) ||
+      (url.protocol !== "https:" && !localHttp) ||
       url.pathname !== "/" ||
       url.search.length > 0 ||
       url.hash.length > 0 ||
@@ -874,6 +877,18 @@ function normalizeScope(scope: LocalDataScope): LocalDataScope {
   } catch {
     throw new Error("Invalid local data scope.");
   }
+}
+
+function isPrivateIpv4(hostname: string): boolean {
+  if (!/^\d+\.\d+\.\d+\.\d+$/u.test(hostname)) return false;
+  const octets = hostname.split(".").map(Number);
+  if (octets.some((octet) => octet > 255)) return false;
+  const [first, second] = octets;
+  return (
+    first === 10 ||
+    (first === 172 && second !== undefined && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168)
+  );
 }
 
 function validatePage(page: {

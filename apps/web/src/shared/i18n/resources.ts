@@ -493,6 +493,8 @@ export const resources = {
             "The book provider is unavailable. Try again or use manual entry.",
           network:
             "The lookup could not connect. Check your connection or use manual entry.",
+          storage:
+            "Could not save the book to your review queue on this device. Close the camera and retry adding it to review.",
           continueManually: "Continue with this ISBN",
           continueWithPhotos: "Continue with photos",
           localCatalog: "Your shared catalog",
@@ -1329,6 +1331,8 @@ export const resources = {
             "Kitap sağlayıcısı şu anda kullanılamıyor. Tekrar dene veya elle giriş yap.",
           network:
             "Arama bağlantı kuramadı. Bağlantını kontrol et veya elle giriş yap.",
+          storage:
+            "Kitap bu cihazdaki inceleme kuyruğuna kaydedilemedi. Kamerayı kapatıp incelemeye eklemeyi tekrar dene.",
           continueManually: "Bu ISBN ile elle devam et",
           continueWithPhotos: "Fotoğraflarla devam et",
           localCatalog: "Ortak kataloğun",

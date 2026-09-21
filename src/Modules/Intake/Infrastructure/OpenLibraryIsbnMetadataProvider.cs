@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Intake.Contracts;
 using Microsoft.Extensions.Options;
 
@@ -12,6 +13,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
     OpenLibraryRequestGate requestGate) : IIsbnMetadataSource
 {
     internal const int MaximumResponseBytes = 64 * 1024;
+    private const int MaximumEditionResponseBytes = 64 * 1024;
+    private const int MaximumSearchResponseBytes = 128 * 1024;
     public async Task<IsbnMetadataProviderResult> LookupAsync(
         string canonicalIsbn,
         CancellationToken cancellationToken)
@@ -43,7 +46,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 deadline.Token);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                return IsbnMetadataProviderResult.NotFound();
+                return await LookupEditionAsync(canonicalIsbn, deadline.Token);
             }
             if (!response.IsSuccessStatusCode)
             {
@@ -61,7 +64,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             if (books is null ||
                 !books.TryGetValue($"ISBN:{canonicalIsbn}", out OpenLibraryBook? book))
             {
-                return IsbnMetadataProviderResult.NotFound();
+                return await LookupEditionAsync(canonicalIsbn, deadline.Token);
             }
 
             IsbnMetadataProviderCandidate? candidate = Map(book, canonicalIsbn);
@@ -80,6 +83,190 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             return IsbnMetadataProviderResult.Unavailable();
         }
     }
+
+    private async Task<IsbnMetadataProviderResult> LookupEditionAsync(
+        string canonicalIsbn,
+        CancellationToken cancellationToken)
+    {
+        using var isbnRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"isbn/{Uri.EscapeDataString(canonicalIsbn)}.json");
+        isbnRequest.Headers.UserAgent.ParseAdd(BuildUserAgent(options.Value.Contact));
+        using HttpResponseMessage isbnResponse = await httpClient.SendAsync(
+            isbnRequest,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+        if (isbnResponse.StatusCode == HttpStatusCode.NotFound)
+        {
+            return await LookupSearchAsync(canonicalIsbn, cancellationToken);
+        }
+
+        byte[] payload;
+        if (isbnResponse.StatusCode == HttpStatusCode.Redirect)
+        {
+            Uri? target = isbnResponse.Headers.Location;
+            if (!IsSafeEditionUrl(target))
+            {
+                return IsbnMetadataProviderResult.Unavailable();
+            }
+
+            using var editionRequest = new HttpRequestMessage(HttpMethod.Get, target);
+            editionRequest.Headers.UserAgent.ParseAdd(BuildUserAgent(options.Value.Contact));
+            using HttpResponseMessage editionResponse = await httpClient.SendAsync(
+                editionRequest,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            if (!editionResponse.IsSuccessStatusCode)
+            {
+                return IsbnMetadataProviderResult.Unavailable();
+            }
+            payload = await BoundedHttpContentReader.ReadAsync(
+                editionResponse.Content,
+                MaximumEditionResponseBytes,
+                cancellationToken);
+        }
+        else if (isbnResponse.IsSuccessStatusCode)
+        {
+            payload = await BoundedHttpContentReader.ReadAsync(
+                isbnResponse.Content,
+                MaximumEditionResponseBytes,
+                cancellationToken);
+        }
+        else
+        {
+            return IsbnMetadataProviderResult.Unavailable();
+        }
+
+        OpenLibraryEdition? edition = JsonSerializer.Deserialize<OpenLibraryEdition>(payload);
+        if (edition is null || !HasExactIsbn(edition, canonicalIsbn))
+        {
+            return await LookupSearchAsync(canonicalIsbn, cancellationToken);
+        }
+        string? title = Clean(edition.Title, 500);
+        if (title is null)
+        {
+            return IsbnMetadataProviderResult.Unavailable();
+        }
+
+        var editionCandidate = new IsbnMetadataProviderCandidate(
+            canonicalIsbn,
+            title,
+            Clean(edition.Subtitle, 500),
+            [],
+            Clean(edition.Publishers is { Count: > 0 } publishers
+                ? publishers[0]
+                : null, 300),
+            ParsePublicationYear(edition.PublishDate),
+            edition.PageCount is >= 1 and <= 10_000_000 ? edition.PageCount : null,
+            null,
+            $"https://openlibrary.org/isbn/{canonicalIsbn}",
+            "OpenLibrary",
+            []);
+
+        // The exact-edition endpoint commonly contains only author keys. The
+        // bounded Search API exposes display names for the same exact ISBN, so
+        // use it as enrichment without making a Search outage discard valid
+        // edition metadata.
+        IsbnMetadataProviderResult enrichment =
+            await LookupSearchAsync(canonicalIsbn, cancellationToken);
+        if (enrichment is
+            {
+                Status: IsbnMetadataProviderStatus.Found,
+                Candidate: { } searchCandidate,
+            })
+        {
+            editionCandidate = editionCandidate with
+            {
+                Authors = searchCandidate.Authors,
+                Language = searchCandidate.Language,
+                Subtitle = editionCandidate.Subtitle ?? searchCandidate.Subtitle,
+            };
+        }
+
+        return IsbnMetadataProviderResult.Found(editionCandidate);
+    }
+
+    private async Task<IsbnMetadataProviderResult> LookupSearchAsync(
+        string canonicalIsbn,
+        CancellationToken cancellationToken)
+    {
+        const string fields =
+            "title,subtitle,author_name,publisher,first_publish_year," +
+            "number_of_pages_median,isbn,language";
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"search.json?isbn={Uri.EscapeDataString(canonicalIsbn)}" +
+            $"&fields={fields}&limit=10");
+        request.Headers.UserAgent.ParseAdd(BuildUserAgent(options.Value.Contact));
+        using HttpResponseMessage response = await httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return response.StatusCode == HttpStatusCode.NotFound
+                ? IsbnMetadataProviderResult.NotFound()
+                : IsbnMetadataProviderResult.Unavailable();
+        }
+
+        byte[] payload = await BoundedHttpContentReader.ReadAsync(
+            response.Content,
+            MaximumSearchResponseBytes,
+            cancellationToken);
+        OpenLibrarySearchResponse? search =
+            JsonSerializer.Deserialize<OpenLibrarySearchResponse>(payload);
+        OpenLibrarySearchDocument? document = search?.Documents?
+            .Take(10)
+            .FirstOrDefault(candidate => HasExactIsbn(candidate.Isbns, canonicalIsbn));
+        if (document is null)
+        {
+            return IsbnMetadataProviderResult.NotFound();
+        }
+
+        string? title = Clean(document.Title, 500);
+        if (title is null)
+        {
+            return IsbnMetadataProviderResult.Unavailable();
+        }
+
+        return IsbnMetadataProviderResult.Found(new IsbnMetadataProviderCandidate(
+            canonicalIsbn,
+            title,
+            Clean(document.Subtitle, 500),
+            CleanStrings(document.Authors, 16, 300),
+            Clean(FirstOrNull(document.Publishers), 300),
+            document.FirstPublishYear is >= 1 and <= 9999
+                ? document.FirstPublishYear
+                : null,
+            document.PageCount is >= 1 and <= 10_000_000
+                ? document.PageCount
+                : null,
+            Clean(FirstOrNull(document.Languages), 30),
+            $"https://openlibrary.org/isbn/{canonicalIsbn}",
+            "OpenLibrary",
+            []));
+    }
+
+    private static bool IsSafeEditionUrl(Uri? target) =>
+        target is { IsAbsoluteUri: true } &&
+        target.Scheme == Uri.UriSchemeHttps &&
+        target.Host == "openlibrary.org" &&
+        target.IsDefaultPort &&
+        target.UserInfo.Length == 0 &&
+        target.Query.Length == 0 &&
+        target.Fragment.Length == 0 &&
+        System.Text.RegularExpressions.Regex.IsMatch(
+            target.AbsolutePath,
+            @"^/books/OL[0-9]+M\.json$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static bool HasExactIsbn(OpenLibraryEdition edition, string canonicalIsbn) =>
+        HasExactIsbn((edition.Isbn13 ?? []).Concat(edition.Isbn10 ?? []), canonicalIsbn);
+
+    private static bool HasExactIsbn(IEnumerable<string>? isbns, string canonicalIsbn) =>
+        (isbns ?? [])
+            .Any(isbn => CatalogIsbnValidator.TryCanonicalize(isbn, out string parsed) &&
+                string.Equals(parsed, canonicalIsbn, StringComparison.Ordinal));
 
     private static IsbnMetadataProviderCandidate? Map(
         OpenLibraryBook book,
@@ -119,6 +306,20 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 .Select(value => Clean(value.Name, maximumLength))
                 .Where(value => value is not null)
                 .Select(value => value!)];
+
+    private static IReadOnlyList<string> CleanStrings(
+        IReadOnlyList<string>? values,
+        int maximumCount,
+        int maximumLength) =>
+        values is null
+            ? []
+            : [.. values.Take(maximumCount)
+                .Select(value => Clean(value, maximumLength))
+                .Where(value => value is not null)
+                .Select(value => value!)];
+
+    private static string? FirstOrNull(IReadOnlyList<string>? values) =>
+        values is { Count: > 0 } ? values[0] : null;
 
     private static int? ParsePublicationYear(string? value)
     {
@@ -172,6 +373,29 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         [property: JsonPropertyName("publishers")] IReadOnlyList<OpenLibraryNamedValue>? Publishers,
         [property: JsonPropertyName("publish_date")] string? PublishDate,
         [property: JsonPropertyName("number_of_pages")] int? PageCount);
+
+    private sealed record OpenLibraryEdition(
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("subtitle")] string? Subtitle,
+        [property: JsonPropertyName("publishers")] IReadOnlyList<string>? Publishers,
+        [property: JsonPropertyName("publish_date")] string? PublishDate,
+        [property: JsonPropertyName("number_of_pages")] int? PageCount,
+        [property: JsonPropertyName("isbn_13")] IReadOnlyList<string>? Isbn13,
+        [property: JsonPropertyName("isbn_10")] IReadOnlyList<string>? Isbn10);
+
+    private sealed record OpenLibrarySearchResponse(
+        [property: JsonPropertyName("docs")]
+        IReadOnlyList<OpenLibrarySearchDocument>? Documents);
+
+    private sealed record OpenLibrarySearchDocument(
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("subtitle")] string? Subtitle,
+        [property: JsonPropertyName("author_name")] IReadOnlyList<string>? Authors,
+        [property: JsonPropertyName("publisher")] IReadOnlyList<string>? Publishers,
+        [property: JsonPropertyName("first_publish_year")] int? FirstPublishYear,
+        [property: JsonPropertyName("number_of_pages_median")] int? PageCount,
+        [property: JsonPropertyName("isbn")] IReadOnlyList<string>? Isbns,
+        [property: JsonPropertyName("language")] IReadOnlyList<string>? Languages);
 
     private sealed record OpenLibraryNamedValue(
         [property: JsonPropertyName("name")] string? Name);

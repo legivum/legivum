@@ -71,14 +71,19 @@ async function deleteReadingPartition(): Promise<void> {
   });
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
+    let blockedTimeout: number | undefined;
     request.onsuccess = () => {
+      window.clearTimeout(blockedTimeout);
       resolve();
     };
     request.onerror = () => {
+      window.clearTimeout(blockedTimeout);
       reject(request.error ?? new Error("Could not delete reading test data."));
     };
     request.onblocked = () => {
-      reject(new Error("Reading test data deletion was blocked."));
+      blockedTimeout ??= window.setTimeout(() => {
+        reject(new Error("Reading test data deletion was blocked."));
+      }, 3_000);
     };
   });
 }

@@ -1,11 +1,11 @@
 # Self-hosting
 
-This guide describes source-based local evaluation of the current Legivum
-foundation. It is not an installable release or a supported production upgrade
-path. First-administrator setup, local username/password authentication, and a
-secure web session and a verified PostgreSQL backup/restore-check workflow now
-exist and are described below. A first-class TLS deployment profile does not
-exist yet.
+This guide describes source-based local evaluation of Legivum's current
+application. It is not an installable release or a supported production upgrade
+path. First-administrator setup, local username/password authentication,
+libraries and book intake, secure web sessions, and a verified PostgreSQL
+backup/restore-check workflow exist. A first-class TLS deployment profile does
+not exist yet.
 
 The supplied Compose topology publishes Legivum only at `127.0.0.1` by
 default. HTTPS through an operator-managed reverse proxy remains the
@@ -70,9 +70,10 @@ The example selects the local image, loopback port `8080`, the canonical origin
 non-secret backup directory/host UID/GID. It contains no credential. Change
 `LEGIVUM_RECOVERY_UID` and `LEGIVUM_RECOVERY_GID` when `id -u` or `id -g` is not
 `1000`; the non-root backup process uses these IDs to write host-owned
-artifacts. `LEGIVUM_ORIGIN` must be an absolute root URL; loopback
-HTTP and any HTTPS origin are accepted, and it should match how the browser
-reaches the application. Keep real secrets out of `.env`, command-line
+artifacts. `LEGIVUM_ORIGIN` must be an absolute root URL; loopback HTTP and
+HTTPS origins are accepted by default. Private-LAN HTTP requires the explicit
+override described above, and the origin must match how the browser reaches
+the application. Keep real secrets out of `.env`, command-line
 arguments, shell history, and source control.
 
 The same canonical origin is supplied to both the long-running application and
@@ -80,8 +81,8 @@ the one-shot admin service. When it is HTTPS, Legivum marks the session and
 antiforgery cookies `Secure` even though the container itself receives HTTP
 behind a TLS-terminating reverse proxy. The application does not trust incoming
 `Forwarded` or `X-Forwarded-*` headers to make this decision. An invalid,
-non-loopback HTTP, credential-bearing, or non-root origin stops startup; the
-loopback HTTP default remains available for the documented local-only setup.
+unapproved non-loopback HTTP, credential-bearing, or non-root origin stops
+startup; the loopback HTTP default remains available for local-only setup.
 
 Create the secret directory and two single-line UTF-8 files. The password below
 is generated as hexadecimal so it can be placed safely in an Npgsql connection

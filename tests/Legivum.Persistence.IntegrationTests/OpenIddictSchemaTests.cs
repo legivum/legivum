@@ -55,10 +55,11 @@ public sealed class OpenIddictSchemaTests
         string connectionString = database.GetConnectionString();
 
         await using ServiceProvider provider = BuildProvider(connectionString);
+        const string previousRelease = "20260829080817_SyncOperationReceipts";
+        const string currentRelease = "20260909095655_NativeOAuthAuthorizationServer";
         IReadOnlyList<string> migrations = ReadMigrations(provider);
-        Assert.True(migrations.Count >= 2, "The migration chain is too short to test an upgrade.");
-        string previousRelease = migrations[^2];
-        string currentRelease = migrations[^1];
+        Assert.Contains(previousRelease, migrations);
+        Assert.Contains(currentRelease, migrations);
 
         // Bring the database to the previously shipped migration, populate it,
         // and then upgrade in place.
@@ -69,7 +70,7 @@ public sealed class OpenIddictSchemaTests
 
         Guid accountId = await SeedAccountAsync(connectionString, timeout.Token);
 
-        await MigrateAsync(provider, targetMigration: null, timeout.Token);
+        await MigrateAsync(provider, currentRelease, timeout.Token);
 
         string[] afterUpgrade = await ReadTablesAsync(connectionString, "identity", timeout.Token);
         Assert.Contains("oauth_tokens", afterUpgrade);

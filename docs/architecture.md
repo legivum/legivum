@@ -5,9 +5,9 @@ while business capabilities own explicit module boundaries. Clean Architecture
 is applied inside each module; it is not represented by solution-wide
 `Domain`, `Application`, `Infrastructure`, and `Api` projects.
 
-No product module exists during the M0 foundation milestone. Empty module
-projects and speculative domain types are intentionally not created. The
-architecture checks discover modules when real vertical slices add them.
+Product modules now include identity, catalog, libraries, intake, reading, and
+sync. Empty modules and speculative domain types are still not created; the
+architecture checks discover real modules as vertical slices are added.
 
 ## Backend layout
 
@@ -57,9 +57,9 @@ Comments and string literals are not treated as dependencies. Architecture
 exceptions are not suppressed in source: they require an explicit architecture
 decision and a reviewed policy change.
 
-The first real module will establish its PostgreSQL schema naming convention.
-At that point its work item must extend the EF ownership check to enforce that
-concrete convention; M0 does not invent an unused schema constant.
+Each current module owns its PostgreSQL schema through one application
+`DbContext` and one ordered migration chain. New modules must preserve that
+ownership boundary and extend the architecture checks when needed.
 
 ## Frontend layout
 
@@ -95,8 +95,8 @@ skip. The command writes the normal verification summary with separate
 `dotnet-test-architecture` and `frontend-test-architecture` steps.
 
 Every policy family has a negative fixture that proves a representative
-violation is rejected even before a production module exists. New boundaries
-must add a passing example and a negative canary in the same change.
+violation is rejected. New boundaries must add a passing example and a
+negative canary in the same change.
 
 Architecture checks complement domain, integration, authorization, migration,
 and performance tests; they do not replace them.
