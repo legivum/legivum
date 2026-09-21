@@ -10,45 +10,69 @@ namespace Legivum.Modules.Libraries.Features.Search;
 internal sealed class MetadataSuggestionService(LegivumDbContext database)
 {
     internal const string SuggestionSql = """
-        WITH accessible_editions AS MATERIALIZED (
-            SELECT DISTINCT edition.id, edition.scope_key, edition.work_id, edition.publisher
-            FROM libraries.copies copy
-            JOIN libraries.library_memberships membership
-              ON membership.library_id = copy.library_id
-             AND membership.account_id = @account_id
-            JOIN catalog.library_editions binding
-              ON binding.id = copy.catalog_entry_id
-             AND binding.library_id = copy.library_id
-            JOIN catalog.editions edition
-              ON edition.id = binding.edition_id
-             AND edition.scope_key = binding.edition_scope_key
-            WHERE copy.state = 'Active'
-        ),
-        candidates AS (
+        WITH candidates AS (
             SELECT contribution.credited_as AS value,
                    contribution.search_credited_as AS search_value
-            FROM accessible_editions edition
-            JOIN catalog.work_contributions contribution
-              ON contribution.work_id = edition.work_id
-             AND contribution.scope_key = edition.scope_key
+            FROM catalog.work_contributions contribution
             WHERE @kind = 'Authors'
+              AND contribution.search_credited_as LIKE @pattern ESCAPE E'\\'
+              AND EXISTS (
+                  SELECT 1
+                  FROM catalog.editions edition
+                  JOIN catalog.library_editions binding
+                    ON binding.edition_id = edition.id
+                   AND binding.edition_scope_key = edition.scope_key
+                  JOIN libraries.copies copy
+                    ON copy.catalog_entry_id = binding.id
+                   AND copy.library_id = binding.library_id
+                   AND copy.state = 'Active'
+                  JOIN libraries.library_memberships membership
+                    ON membership.library_id = copy.library_id
+                   AND membership.account_id = @account_id
+                  WHERE edition.work_id = contribution.work_id
+                    AND edition.scope_key = contribution.scope_key
+              )
             UNION ALL
             SELECT contribution.credited_as,
                    contribution.search_credited_as
-            FROM accessible_editions edition
-            JOIN catalog.edition_contributions contribution
-              ON contribution.edition_id = edition.id
-             AND contribution.scope_key = edition.scope_key
+            FROM catalog.edition_contributions contribution
             WHERE @kind = 'Translators'
+              AND contribution.search_credited_as LIKE @pattern ESCAPE E'\\'
+              AND EXISTS (
+                  SELECT 1
+                  FROM catalog.library_editions binding
+                  JOIN libraries.copies copy
+                    ON copy.catalog_entry_id = binding.id
+                   AND copy.library_id = binding.library_id
+                   AND copy.state = 'Active'
+                  JOIN libraries.library_memberships membership
+                    ON membership.library_id = copy.library_id
+                   AND membership.account_id = @account_id
+                  WHERE binding.edition_id = contribution.edition_id
+                    AND binding.edition_scope_key = contribution.scope_key
+              )
             UNION ALL
             SELECT edition.publisher,
                    lower(edition.publisher)
-            FROM accessible_editions edition
-            WHERE @kind = 'Publishers' AND edition.publisher IS NOT NULL
+            FROM catalog.editions edition
+            WHERE @kind = 'Publishers'
+              AND lower(edition.publisher) LIKE @pattern ESCAPE E'\\'
+              AND EXISTS (
+                  SELECT 1
+                  FROM catalog.library_editions binding
+                  JOIN libraries.copies copy
+                    ON copy.catalog_entry_id = binding.id
+                   AND copy.library_id = binding.library_id
+                   AND copy.state = 'Active'
+                  JOIN libraries.library_memberships membership
+                    ON membership.library_id = copy.library_id
+                   AND membership.account_id = @account_id
+                  WHERE binding.edition_id = edition.id
+                    AND binding.edition_scope_key = edition.scope_key
+              )
         )
         SELECT value
         FROM candidates
-        WHERE search_value LIKE @pattern ESCAPE E'\\'
         GROUP BY value
         ORDER BY min(search_value), value
         LIMIT @take;

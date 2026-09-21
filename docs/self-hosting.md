@@ -115,33 +115,6 @@ NUL and embedded line breaks, and removes only one terminal newline. The
 generated connection string deliberately has no terminal newline. The
 PostgreSQL password file may have the newline produced by `openssl`.
 
-### Optional Google Books metadata fallback
-
-Google Books can be enabled as a lower-priority ISBN metadata fallback. Create
-a Google Cloud API key restricted to the Books API, then place only the key
-string in a secret file:
-
-```bash
-install -m 0644 /dev/null secrets/google-books-api-key
-read -rsp 'Google Books API key: ' google_books_api_key
-printf '%s' "$google_books_api_key" > secrets/google-books-api-key
-unset google_books_api_key
-export LEGIVUM_GOOGLE_BOOKS_API_KEY_FILE=./secrets/google-books-api-key
-```
-
-Start Compose with the opt-in overlay:
-
-```bash
-docker compose -f compose.yaml -f compose.google-books.yaml up --detach --wait
-```
-
-For private-LAN HTTP testing, include `compose.insecure-http.yaml` before the
-Google Books overlay. The key is mounted only into the application container;
-it is not stored in `.env`, the image, a request URL, or application data.
-Without this overlay the provider remains disabled. Restrict the key to the
-Books API and, when the deployment has a stable public egress address, to that
-server IP as well.
-
 ## Start and inspect
 
 Start the database, run the one-shot migrator, and wait for the application

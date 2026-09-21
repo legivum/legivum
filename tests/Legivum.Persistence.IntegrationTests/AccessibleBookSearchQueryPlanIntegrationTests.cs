@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Legivum.Persistence.IntegrationTests;
 
-public sealed class AccessibleBookSearchQueryPlanIntegrationTests
+public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHelper output)
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
     private static readonly Guid AccountId = Guid.Parse("85000000-0000-0000-0000-000000000001");
@@ -23,7 +23,7 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task ProductionSearch_UsesTrigramIndexAndReturnsABoundedAuthorizedPage()
+    public async Task ProductionSearchAndSuggestions_UseBoundedAuthorizedQueries()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         await using PostgreSqlContainer container = new PostgreSqlBuilder(PostgreSqlImage)
@@ -65,6 +65,40 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests
             node.GetProperty("Node Type").GetString() == "Seq Scan" &&
             node.TryGetProperty("Relation Name", out JsonElement relation) &&
             relation.GetString() == "editions");
+
+        MetadataSuggestionService suggestions = scope.ServiceProvider
+            .GetRequiredService<MetadataSuggestionService>();
+        Assert.True(MetadataSuggestionQuery.TryCreate("Authors", "Au", out MetadataSuggestionQuery? common));
+        Assert.True(MetadataSuggestionQuery.TryCreate("Authors", "Zz", out MetadataSuggestionQuery? absent));
+        Assert.True(MetadataSuggestionQuery.TryCreate("Authors", "Author 09999", out MetadataSuggestionQuery? selective));
+        Assert.True(MetadataSuggestionQuery.TryCreate("Translators", "Tr", out MetadataSuggestionQuery? translators));
+        Assert.True(MetadataSuggestionQuery.TryCreate("Publishers", "Pu", out MetadataSuggestionQuery? publishers));
+        var commonResponse = await suggestions.FindAsync(AccountId, common!, timeout.Token);
+        var absentResponse = await suggestions.FindAsync(AccountId, absent!, timeout.Token);
+        Assert.Equal(MetadataSuggestionQuery.Limit, commonResponse.Items.Count);
+        Assert.Empty(absentResponse.Items);
+        Assert.Single((await suggestions.FindAsync(AccountId, selective!, timeout.Token)).Items);
+        Assert.Equal(MetadataSuggestionQuery.Limit,
+            (await suggestions.FindAsync(AccountId, translators!, timeout.Token)).Items.Count);
+        Assert.Equal(MetadataSuggestionQuery.Limit,
+            (await suggestions.FindAsync(AccountId, publishers!, timeout.Token)).Items.Count);
+
+        foreach (MetadataSuggestionQuery suggestion in new[]
+            { common!, absent!, selective!, translators!, publishers! })
+        {
+            string suggestionPlanJson = await ExplainSuggestionAsync(connectionString, suggestion, timeout.Token);
+            using JsonDocument suggestionPlan = JsonDocument.Parse(suggestionPlanJson);
+            JsonElement root = suggestionPlan.RootElement[0];
+            JsonElement[] suggestionNodes = Traverse(root.GetProperty("Plan")).ToArray();
+            Assert.DoesNotContain(suggestionNodes, node =>
+                node.GetProperty("Node Type").GetString() == "CTE Scan");
+            output.WriteLine(
+                "Metadata suggestions {0}/{1}: execution {2:F3} ms, shared hits {3}",
+                suggestion.Kind,
+                suggestion.Value,
+                root.GetProperty("Execution Time").GetDouble(),
+                root.GetProperty("Plan").GetProperty("Shared Hit Blocks").GetInt32());
+        }
     }
 
     private static ServiceProvider BuildServices(string connectionString)
@@ -116,13 +150,13 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests
             FROM generate_series(1, 10000) value;
             INSERT INTO catalog.editions
                 (id, work_id, scope, owner_library_id, scope_key, provenance,
-                 printed_title, format, created_at, updated_at)
+                 printed_title, publisher, format, created_at, updated_at)
             SELECT md5('search-edition-' || value)::uuid,
                    md5('search-work-' || value)::uuid, 'Library', @library, @library,
                    'Manual',
                    CASE WHEN value = 9999 THEN 'The Needle 09999 Volume'
                         ELSE 'Inventory book ' || lpad(value::text, 5, '0') END,
-                   'Print', NOW(), NOW()
+                   'Publisher ' || lpad(value::text, 5, '0'), 'Print', NOW(), NOW()
             FROM generate_series(1, 10000) value;
             INSERT INTO catalog.library_editions
                 (id, library_id, edition_id, edition_scope_key, edition_format,
@@ -141,7 +175,27 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests
                    NOW() - make_interval(secs => value),
                    NOW() - make_interval(secs => value)
             FROM generate_series(1, 10000) value;
+            INSERT INTO catalog.contributors
+                (id, scope, owner_library_id, scope_key, provenance, created_at, updated_at)
+            VALUES (md5('search-contributor')::uuid, 'Library', @library, @library,
+                    'Manual', NOW(), NOW());
+            INSERT INTO catalog.contributor_names
+                (id, contributor_id, scope_key, display_name, is_preferred, position)
+            VALUES (md5('search-contributor-name')::uuid, md5('search-contributor')::uuid,
+                    @library, 'Author', TRUE, 0);
+            INSERT INTO catalog.work_contributions
+                (work_id, contributor_id, scope_key, role, credited_as, position)
+            SELECT md5('search-work-' || value)::uuid, md5('search-contributor')::uuid,
+                   @library, 'Author', 'Author ' || lpad(value::text, 5, '0'), 0
+            FROM generate_series(1, 10000) value;
+            INSERT INTO catalog.edition_contributions
+                (edition_id, contributor_id, scope_key, role, credited_as, position)
+            SELECT md5('search-edition-' || value)::uuid, md5('search-contributor')::uuid,
+                   @library, 'Translator', 'Translator ' || lpad(value::text, 5, '0'), 0
+            FROM generate_series(1, 10000) value;
             ANALYZE catalog.editions;
+            ANALYZE catalog.work_contributions;
+            ANALYZE catalog.edition_contributions;
             ANALYZE catalog.work_titles;
             ANALYZE catalog.library_editions;
             ANALYZE libraries.copies;
@@ -178,6 +232,23 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests
         Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);
         Add(command, "pattern", query.Pattern, NpgsqlDbType.Text);
         Add(command, "take", query.Limit + 1, NpgsqlDbType.Integer);
+        return Assert.IsType<string>(await command.ExecuteScalarAsync(cancellationToken));
+    }
+
+    private static async Task<string> ExplainSuggestionAsync(
+        string connectionString,
+        MetadataSuggestionQuery query,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n{MetadataSuggestionService.SuggestionSql}",
+            connection);
+        Add(command, "account_id", AccountId, NpgsqlDbType.Uuid);
+        Add(command, "kind", query.Kind.ToString(), NpgsqlDbType.Text);
+        Add(command, "pattern", query.Pattern, NpgsqlDbType.Text);
+        Add(command, "take", MetadataSuggestionQuery.Limit, NpgsqlDbType.Integer);
         return Assert.IsType<string>(await command.ExecuteScalarAsync(cancellationToken));
     }
 
