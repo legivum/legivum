@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmod,
   cp,
@@ -26,6 +27,9 @@ const verifyScript = path.join(
   repositoryRoot,
   "scripts/recovery/verify-artifact.sh",
 );
+const objectName = "cccccccccccc7ccc8ccccccccccccccc.jpg";
+const objectBytes = Buffer.from("Legivum test cover", "utf8");
+const objectHash = createHash("sha256").update(objectBytes).digest("hex");
 
 async function executable(filePath, source) {
   await writeFile(filePath, source, { mode: 0o755 });
@@ -36,8 +40,10 @@ async function createFixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "legivum-recovery-test-"));
   const tools = path.join(root, "tools");
   const backups = path.join(root, "backups");
+  const media = path.join(root, "media");
   const secret = path.join(root, "database-password");
-  await Promise.all([mkdir(tools), mkdir(backups)]);
+  await Promise.all([mkdir(tools), mkdir(backups), mkdir(media)]);
+  await writeFile(path.join(media, objectName), objectBytes);
   await writeFile(secret, "canary-database-password\n", { mode: 0o600 });
 
   await executable(
@@ -53,11 +59,20 @@ printf '%s\\n' "\${FAKE_UID:-1000}"
     `#!/usr/bin/env sh
 set -eu
 case "$*" in
-  *server_version_num*) printf '180004\\n' ;;
-  *count*) printf '13\\n' ;;
-  *MigrationId*) printf '20260824161059_AccessibleBookSearchIndexes\\n' ;;
-  *) exit 71 ;;
+  *server_version_num*) printf '180004\\n'; exit ;;
+  *MigrationId*) printf '20260824161059_AccessibleBookSearchIndexes\\n'; exit ;;
+  *cover_objects*) printf '${objectName} ${objectHash} ${objectBytes.length}\\n'; exit ;;
+  *count*) printf '13\\n'; exit ;;
 esac
+while IFS= read -r statement; do
+  case "$statement" in
+    *LOCKED:*) printf 'LOCKED:1234\\n' ;;
+    *ALIVE:*) printf 'ALIVE:1234:%s\\n' "\${FAKE_LOCK_HELD:-1}" ;;
+    *UNLOCKED*) printf 'UNLOCKED\\n' ;;
+    *'\\q'*) exit 0 ;;
+    *) exit 71 ;;
+  esac
+done
 `,
   );
   await executable(
@@ -99,6 +114,7 @@ printf 'archive-list\\n'
       ...process.env,
       PATH: `${tools}:${process.env.PATH}`,
       LEGIVUM_BACKUP_ROOT: backups,
+      LEGIVUM_MEDIA_ROOT: media,
       LEGIVUM_POSTGRES_PASSWORD_FILE: secret,
       LEGIVUM_IMAGE_REFERENCE:
         "ghcr.io/legivum/legivum:0.1.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -158,6 +174,8 @@ test("backup creates only the verified versioned artifact contract", async (t) =
     "SHA256SUMS",
     "database.dump",
     "manifest.txt",
+    "objects",
+    "objects.txt",
   ]);
   assert.equal((await lstat(artifact)).mode & 0o777, 0o700);
   assert.equal(
@@ -166,7 +184,7 @@ test("backup creates only the verified versioned artifact contract", async (t) =
   );
 
   const manifest = await readFile(path.join(artifact, "manifest.txt"), "utf8");
-  assert.match(manifest, /^format=legivum-postgresql-custom-v1$/mu);
+  assert.match(manifest, /^format=legivum-postgresql-media-v2$/mu);
   assert.match(manifest, /^postgres_server_version_num=180004$/mu);
   assert.match(manifest, /^postgres_dump_major=18$/mu);
   assert.match(manifest, /^migration_count=13$/mu);
@@ -176,6 +194,12 @@ test("backup creates only the verified versioned artifact contract", async (t) =
   );
   assert.doesNotMatch(manifest, /canary-database-password/u);
   assert.doesNotMatch(manifest, new RegExp(fixture.root, "u"));
+  assert.match(manifest, /^object_count=1$/mu);
+  assert.match(
+    manifest,
+    new RegExp(`^object_bytes=${objectBytes.length}$`, "mu"),
+  );
+  assert.deepEqual(await readdir(path.join(artifact, "objects")), [objectName]);
 
   const verified = await runScript(verifyScript, fixture.environment, artifact);
   assert.equal(verified.exitCode, 0, verified.stderr);
@@ -290,4 +314,83 @@ test("verification rejects extra entries and symlinks", async (t) => {
   const linked = await runScript(verifyScript, fixture.environment, copy);
   assert.notEqual(linked.exitCode, 0);
   assert.equal(linked.stderr, "Backup artifact is invalid.\n");
+});
+
+test("verification rejects missing, corrupted, extra, and linked cover objects", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const created = await runScript(backupScript, fixture.environment);
+  assert.equal(created.exitCode, 0, created.stderr);
+  const name = /Backup completed: ([^\n]+)/u.exec(created.stdout)?.[1];
+  assert.ok(name);
+  const original = path.join(fixture.backups, name);
+
+  for (const mutation of ["missing", "corrupt", "extra", "symlink"]) {
+    const artifact = path.join(fixture.root, `artifact-${mutation}`);
+    await cp(original, artifact, { recursive: true });
+    const object = path.join(artifact, "objects", objectName);
+    if (mutation === "missing" || mutation === "symlink") {
+      await rm(object);
+    }
+    if (mutation === "corrupt") {
+      await writeFile(object, "CORRUPTED");
+    }
+    if (mutation === "extra") {
+      await writeFile(path.join(artifact, "objects", "unexpected"), "x");
+    }
+    if (mutation === "symlink") {
+      await symlink(path.join(original, "objects", objectName), object);
+    }
+    const result = await runScript(verifyScript, fixture.environment, artifact);
+    assert.notEqual(result.exitCode, 0, mutation);
+    assert.equal(result.stderr, "Backup artifact is invalid.\n", mutation);
+  }
+});
+
+test("backup rejects unavailable media and leaves no artifact", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  await rm(path.join(fixture.environment.LEGIVUM_MEDIA_ROOT, objectName));
+  const result = await runScript(backupScript, fixture.environment);
+  assert.notEqual(result.exitCode, 0);
+  assert.deepEqual(await readdir(fixture.backups), []);
+});
+
+test("backup rejects a lost snapshot lock before artifact publication", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const result = await runScript(backupScript, {
+    ...fixture.environment,
+    FAKE_LOCK_HELD: "0",
+  });
+  assert.notEqual(result.exitCode, 0);
+  assert.deepEqual(await readdir(fixture.backups), []);
+});
+
+test("historical database-only v1 artifacts remain verifiable", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const created = await runScript(backupScript, fixture.environment);
+  assert.equal(created.exitCode, 0, created.stderr);
+  const name = /Backup completed: ([^\n]+)/u.exec(created.stdout)?.[1];
+  assert.ok(name);
+  const source = path.join(fixture.backups, name);
+  const legacy = path.join(fixture.root, "legacy-v1");
+  await mkdir(legacy);
+  const dump = await readFile(path.join(source, "database.dump"));
+  const sourceManifest = await readFile(
+    path.join(source, "manifest.txt"),
+    "utf8",
+  );
+  const lines = sourceManifest.trimEnd().split("\n").slice(0, 7);
+  lines[0] = "format=legivum-postgresql-custom-v1";
+  const manifest = `${lines.join("\n")}\n`;
+  await writeFile(path.join(legacy, "database.dump"), dump);
+  await writeFile(path.join(legacy, "manifest.txt"), manifest);
+  await writeFile(
+    path.join(legacy, "SHA256SUMS"),
+    `${createHash("sha256").update(dump).digest("hex")}  database.dump\n${createHash("sha256").update(manifest).digest("hex")}  manifest.txt\n`,
+  );
+  const verified = await runScript(verifyScript, fixture.environment, legacy);
+  assert.equal(verified.exitCode, 0, verified.stderr);
 });

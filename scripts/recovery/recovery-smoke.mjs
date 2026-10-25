@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,10 @@ const repositoryRoot = path.resolve(
 );
 const PROCESS_TIMEOUT_MS = 3 * 60 * 1000;
 const BUILD_TIMEOUT_MS = 15 * 60 * 1000;
+const coverObjectId = "cccccccc-cccc-7ccc-8ccc-cccccccccccc";
+const coverObjectName = `${coverObjectId.replaceAll("-", "")}.jpg`;
+const coverBytes = Buffer.from("Legivum recovery cover fixture", "utf8");
+const coverHash = createHash("sha256").update(coverBytes).digest("hex");
 
 const fixtureSql = `
 INSERT INTO identity.accounts
@@ -85,6 +89,13 @@ INSERT INTO reading.sessions
 VALUES ('bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb', '11111111-1111-7111-8111-111111111111',
   '88888888-8888-7888-8888-888888888888', '2026-08-26T10:10:00Z', '2026-08-26T10:40:00Z',
   'UTC', 0, 'Recovery session', 'Web', 1, '2026-08-26T10:10:00Z', '2026-08-26T10:40:00Z');
+INSERT INTO media.cover_objects
+  (id, sha256, bytes, input_bytes, width, height, state, created_at)
+VALUES ('${coverObjectId}', '${coverHash}', ${coverBytes.length}, ${coverBytes.length},
+  1, 1, 'Ready', '2026-08-26T10:41:00Z');
+INSERT INTO media.book_covers (library_id, catalog_entry_id, revision, object_id)
+VALUES ('33333333-3333-7333-8333-333333333333',
+  '66666666-6666-7666-8666-666666666666', 1, '${coverObjectId}');
 `;
 
 const fingerprintSql = `
@@ -99,7 +110,9 @@ SELECT concat_ws('|',
   (SELECT string_agg(title_snapshot, ',' ORDER BY id) FROM reading.readings),
   (SELECT string_agg(status || ':' || progress_sequence, ',' ORDER BY id) FROM reading.attempts),
   (SELECT string_agg(unit || ':' || value, ',' ORDER BY id) FROM reading.progress_observations),
-  (SELECT string_agg(time_zone_id || ':' || extract(epoch from (ended_at - started_at))::bigint || ':' || coalesce(note, ''), ',' ORDER BY id) FROM reading.sessions)
+  (SELECT string_agg(time_zone_id || ':' || extract(epoch from (ended_at - started_at))::bigint || ':' || coalesce(note, ''), ',' ORDER BY id) FROM reading.sessions),
+  (SELECT string_agg(id::text || ':' || sha256 || ':' || state, ',' ORDER BY id) FROM media.cover_objects),
+  (SELECT string_agg(library_id::text || ':' || catalog_entry_id::text || ':' || revision, ',' ORDER BY catalog_entry_id) FROM media.book_covers)
 );
 `;
 
@@ -184,6 +197,16 @@ async function runScenario(directory) {
     imageBuilt = true;
     await compose(project, env, ["up", "--detach", "--wait", "database"]);
     await compose(project, env, ["run", "--rm", "migrate"]);
+    await compose(project, env, [
+      "run",
+      "--rm",
+      "--no-deps",
+      "--entrypoint",
+      "sh",
+      "app",
+      "-c",
+      `printf '%s' '${coverBytes.toString("utf8").trimEnd()}' > /var/lib/legivum/media/covers/${coverObjectName}`,
+    ]);
     await compose(project, env, [
       "exec",
       "--no-TTY",

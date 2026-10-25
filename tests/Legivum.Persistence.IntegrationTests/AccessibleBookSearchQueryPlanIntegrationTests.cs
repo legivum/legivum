@@ -131,6 +131,7 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
         return services.BuildServiceProvider();
     }
 

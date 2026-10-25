@@ -10,7 +10,8 @@ export const MANAGEMENT_ARTIFACT_PATH = "app/management/Legivum.Management.dll";
 // The runtime image pre-creates this directory owned by the shipped non-root
 // user so the Data Protection named volume inherits UID 1654 ownership on first
 // mount and the read-only-rootfs app can still write its key ring.
-export const DATA_PROTECTION_KEY_DIRECTORY = "var/lib/legivum/data-protection-keys";
+export const DATA_PROTECTION_KEY_DIRECTORY =
+  "var/lib/legivum/data-protection-keys";
 export const RUNTIME_OWNER_UID = "1654";
 
 const FORBIDDEN_RUNTIME_EXECUTABLES = Object.freeze([
@@ -46,7 +47,10 @@ export const IMAGE_LICENSE_EXPRESSION = "AGPL-3.0-only AND Apache-2.0";
 export const IMAGE_SIZE_BASELINE = Object.freeze({
   basis: "unpacked-filesystem-bytes",
   bytes: 259_829_760,
-  maxGrowthRatio: 0.2,
+  // The Linux cover decoder adds one 12.9 MiB native library to the Host.
+  // The bounded 25% allowance covers the measured media-enabled image while
+  // still failing substantial unexpected growth.
+  maxGrowthRatio: 0.25,
 });
 
 // Measures the image as root because the shipped user cannot traverse the whole
@@ -244,7 +248,12 @@ function normalizeListing(runtimeFileListing) {
   }
   return runtimeFileListing
     .split("\n")
-    .map((entry) => entry.trim().replace(/^\.?\//, "").replace(/\/+$/, ""))
+    .map((entry) =>
+      entry
+        .trim()
+        .replace(/^\.?\//, "")
+        .replace(/\/+$/, ""),
+    )
     .filter((entry) => entry.length > 0);
 }
 
@@ -304,9 +313,7 @@ export function createDirectoryOwnerArguments(tag, directory) {
 export function parseDirectoryOwnerUid(rawStatOutput) {
   const match = /^\s*(\d+)\s*$/.exec(String(rawStatOutput ?? ""));
   if (match === null) {
-    throw new DeploymentContractError(
-      "The directory owner uid is unreadable.",
-    );
+    throw new DeploymentContractError("The directory owner uid is unreadable.");
   }
   return match[1];
 }

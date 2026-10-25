@@ -15,6 +15,17 @@ const handlers = [
   http.get("/api/v1/libraries/:libraryId/locations", () =>
     HttpResponse.json({ items: [], isTruncated: false }),
   ),
+  http.get(
+    "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId/cover",
+    () =>
+      HttpResponse.json({
+        revision: 0,
+        present: false,
+        canEdit: true,
+        width: null,
+        height: null,
+      }),
+  ),
 ];
 
 export const apiWorker = setupWorker(...handlers);

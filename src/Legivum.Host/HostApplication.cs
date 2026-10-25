@@ -12,6 +12,8 @@ using Legivum.Modules.Intake;
 using Legivum.Modules.Intake.Endpoints;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Endpoints;
+using Legivum.Modules.Media;
+using Legivum.Modules.Media.Endpoints;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Reading.Endpoints;
 using Legivum.Modules.Sync;
@@ -47,6 +49,8 @@ internal static class HostApplication
         builder.Services.AddCatalogModule();
         builder.Services.AddIntakeModule(builder.Configuration);
         builder.Services.AddLibrariesModule();
+        builder.Services.AddMediaModule(builder.Configuration);
+        builder.Services.AddMediaCleanupWorker();
         builder.Services.AddReadingModule();
         builder.Services.AddSyncModule();
         builder.Services.AddLegivumObservability(
@@ -120,6 +124,7 @@ internal static class HostApplication
         app.MapCatalogEndpoints();
         app.MapIntakeEndpoints();
         app.MapLibrariesEndpoints();
+        app.MapMediaEndpoints();
         app.MapReadingEndpoints();
         app.MapSyncEndpoints();
         return app;

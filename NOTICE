@@ -47,6 +47,8 @@ Published .NET application packages:
 - OpenTelemetry.Exporter.OpenTelemetryProtocol 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
 - OpenTelemetry.Extensions.Hosting 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
 - OpenTelemetry.Instrumentation.AspNetCore 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
+- SkiaSharp 4.152.1 | MIT | https://github.com/mono/SkiaSharp
+- SkiaSharp.NativeAssets.Linux.NoDependencies 4.152.1 | MIT | https://github.com/mono/SkiaSharp
 
 Resolved production frontend packages:
 

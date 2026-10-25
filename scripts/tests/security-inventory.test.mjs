@@ -45,6 +45,8 @@ const expectedNuget = [
   ["OpenTelemetry.Exporter.OpenTelemetryProtocol", "1.17.0", "Apache-2.0"],
   ["OpenTelemetry.Extensions.Hosting", "1.17.0", "Apache-2.0"],
   ["OpenTelemetry.Instrumentation.AspNetCore", "1.17.0", "Apache-2.0"],
+  ["SkiaSharp", "4.152.1", "MIT"],
+  ["SkiaSharp.NativeAssets.Linux.NoDependencies", "4.152.1", "MIT"],
 ];
 
 const expectedFrontend = [

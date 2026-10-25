@@ -1634,6 +1634,152 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Media.Domain.BookCover", b =>
+                {
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<Guid>("CatalogEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_entry_id");
+
+                    b.Property<Guid?>("ObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("object_id");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.HasKey("LibraryId", "CatalogEntryId")
+                        .HasName("pk_book_covers");
+
+                    b.HasIndex("ObjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_book_covers_object_id");
+
+                    b.HasIndex("CatalogEntryId", "LibraryId");
+
+                    b.ToTable("book_covers", "media", t =>
+                        {
+                            t.HasCheckConstraint("ck_book_covers_revision", "revision > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Media.Domain.CoverObject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Bytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("bytes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<int>("InputBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("input_bytes");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cover_objects");
+
+                    b.HasIndex("State", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_cover_objects_cleanup");
+
+                    b.ToTable("cover_objects", "media", t =>
+                        {
+                            t.HasCheckConstraint("ck_cover_objects_bytes", "bytes BETWEEN 1 AND 1048576 AND input_bytes BETWEEN 1 AND 8388608");
+
+                            t.HasCheckConstraint("ck_cover_objects_dimensions", "width BETWEEN 1 AND 1600 AND height BETWEEN 1 AND 1600");
+
+                            t.HasCheckConstraint("ck_cover_objects_identity", "id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_cover_objects_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_cover_objects_state", "state IN ('Ready', 'PendingDelete')");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Media.Domain.CoverOperation", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("CatalogEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_entry_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<bool>("ResultPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("result_present");
+
+                    b.Property<long>("ResultRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("result_revision");
+
+                    b.HasKey("AccountId", "OperationId")
+                        .HasName("pk_cover_operations");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_cover_operations_retention");
+
+                    b.HasIndex("LibraryId", "CatalogEntryId");
+
+                    b.ToTable("cover_operations", "media", t =>
+                        {
+                            t.HasCheckConstraint("ck_cover_operations_fingerprint", "fingerprint ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_cover_operations_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_cover_operations_revision", "result_revision > 0");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2580,6 +2726,33 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasPrincipalKey("Id", "LibraryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_locations_parent_library");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Media.Domain.BookCover", b =>
+                {
+                    b.HasOne("Legivum.Modules.Media.Domain.CoverObject", null)
+                        .WithMany()
+                        .HasForeignKey("ObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_book_covers_cover_objects_object_id");
+
+                    b.HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogEntryId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_covers_library_editions_entry_library");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Media.Domain.CoverOperation", b =>
+                {
+                    b.HasOne("Legivum.Modules.Media.Domain.BookCover", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId", "CatalogEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cover_operations_book_covers_resource");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>

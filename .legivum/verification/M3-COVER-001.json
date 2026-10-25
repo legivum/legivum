@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M3-COVER-001",
+  "requiredCommands": [
+    "bootstrap",
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-integration",
+    "test-architecture",
+    "test-contract",
+    "test-migration",
+    "test-security",
+    "test-deployment",
+    "test-recovery",
+    "test-e2e",
+    "test-performance-smoke",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

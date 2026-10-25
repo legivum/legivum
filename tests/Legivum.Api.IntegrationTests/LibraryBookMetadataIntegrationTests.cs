@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
+using SkiaSharp;
 using Xunit;
 
 namespace Legivum.Api.IntegrationTests;
@@ -12,6 +13,97 @@ public sealed class LibraryBookMetadataIntegrationTests(
     : IClassFixture<IdentityAccessWebApplicationFactory>
 {
     private static readonly string[] InitialAuthors = ["Initial Author"];
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PrivateCover_PreservesLibraryBoundaryRoleAndRevision()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var ownFactory = new IdentityAccessWebApplicationFactory();
+        await ownFactory.InitializeAsync();
+        using HttpClient client = ownFactory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+        (Guid accountId, string cookie, string csrf) = await CompleteSetupAsync(client, ownFactory, timeout.Token);
+        Guid libraryId = await CreateLibraryAsync(client, cookie, csrf, "Cover owner", timeout.Token);
+        Guid otherLibraryId = await CreateLibraryAsync(client, cookie, csrf, "Other cover", timeout.Token);
+        Guid entryId = await AddBookAsync(client, libraryId, cookie, csrf, timeout.Token);
+        byte[] input;
+        using (var bitmap = new SKBitmap(50, 80))
+        {
+            using var canvas = new SKCanvas(bitmap);
+            canvas.Clear(SKColors.Red);
+            using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 90);
+            input = encoded.ToArray();
+        }
+        string path = $"/api/v1/libraries/{libraryId:D}/catalog-entries/{entryId:D}/cover";
+        using (HttpResponseMessage initial = await GetCoverAsync(client, path, cookie, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(initial, timeout.Token);
+            Assert.Equal(0, body.RootElement.GetProperty("revision").GetInt64());
+            Assert.False(body.RootElement.GetProperty("present").GetBoolean());
+        }
+        Guid operationId = Guid.NewGuid();
+        using (HttpResponseMessage upload = await PutCoverAsync(client, path, cookie, csrf, 0, operationId, input, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(upload, timeout.Token);
+            Assert.Equal(1, body.RootElement.GetProperty("revision").GetInt64());
+        }
+        using (HttpResponseMessage replay = await PutCoverAsync(client, path, cookie, csrf, 0, operationId, input, timeout.Token))
+            Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        using (HttpResponseMessage stale = await PutCoverAsync(client, path, cookie, csrf, 0, Guid.NewGuid(), input, timeout.Token))
+            await AssertProblemAsync(stale, HttpStatusCode.Conflict, "legivum.media.cover_revision_conflict", timeout.Token);
+        using (HttpResponseMessage content = await GetCoverAsync(client, path + "/content", cookie, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+            Assert.True(content.Headers.CacheControl?.NoStore);
+            Assert.Equal("image/jpeg", content.Content.Headers.ContentType?.MediaType);
+            byte[] jpeg = await content.Content.ReadAsByteArrayAsync(timeout.Token);
+            Assert.Equal(0xff, jpeg[0]);
+        }
+        string wrongLibraryPath = $"/api/v1/libraries/{otherLibraryId:D}/catalog-entries/{entryId:D}/cover";
+        using (HttpResponseMessage wrongLibrary = await GetCoverAsync(client, wrongLibraryPath, cookie, timeout.Token))
+            await AssertProblemAsync(wrongLibrary, HttpStatusCode.NotFound, "legivum.media.cover_not_found", timeout.Token);
+        await SetRoleAsync(ownFactory.ConnectionString, libraryId, accountId, "Viewer", timeout.Token);
+        using (HttpResponseMessage viewerRead = await GetCoverAsync(client, path + "/content", cookie, timeout.Token))
+            Assert.Equal(HttpStatusCode.OK, viewerRead.StatusCode);
+        using (HttpResponseMessage viewerWrite = await PutCoverAsync(client, path, cookie, csrf, 1, Guid.NewGuid(), input, timeout.Token))
+            await AssertProblemAsync(viewerWrite, HttpStatusCode.Forbidden, "legivum.media.cover_edit_forbidden", timeout.Token);
+        await SetRoleAsync(ownFactory.ConnectionString, libraryId, accountId, "Owner", timeout.Token);
+        using (HttpResponseMessage csrfRejected = await PutCoverAsync(client, path, cookie, null, 1, Guid.NewGuid(), input, timeout.Token))
+            await AssertProblemAsync(csrfRejected, HttpStatusCode.BadRequest, "legivum.media.cover_csrf_invalid", timeout.Token);
+        using (var request = new HttpRequestMessage(HttpMethod.Delete, path + "?expectedRevision=1"))
+        {
+            AddMutationHeaders(request, cookie, csrf, Guid.NewGuid());
+            using HttpResponseMessage removed = await client.SendAsync(request, timeout.Token);
+            Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        }
+        using (HttpResponseMessage afterRemoval = await GetCoverAsync(client, path + "/content", cookie, timeout.Token))
+            await AssertProblemAsync(afterRemoval, HttpStatusCode.NotFound, "legivum.media.cover_not_found", timeout.Token);
+    }
+
+    private static Task<HttpResponseMessage> GetCoverAsync(HttpClient client, string path, string cookie, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static Task<HttpResponseMessage> PutCoverAsync(HttpClient client, string path, string cookie,
+        string? csrf, long revision, Guid operationId, byte[] input, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, path + $"?expectedRevision={revision}")
+        {
+            Content = new ByteArrayContent(input),
+        };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        AddMutationHeaders(request, cookie, csrf, operationId);
+        return client.SendAsync(request, cancellationToken);
+    }
 
     [Fact]
     [Trait("Category", "Integration")]

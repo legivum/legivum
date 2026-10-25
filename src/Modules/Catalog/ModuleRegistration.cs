@@ -25,6 +25,7 @@ public static class ModuleRegistration
         services.AddScoped<ICatalogBookProjectionReader, CatalogBookProjectionReader>();
         services.AddScoped<ICatalogLocalMetadataStore, CatalogLocalMetadataStore>();
         services.AddScoped<ICatalogReadingTargetReader, CatalogReadingTargetReader>();
+        services.AddScoped<ICatalogBindingReader, CatalogBindingReader>();
         return services;
     }
 

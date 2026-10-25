@@ -197,6 +197,18 @@ export const DISTRIBUTED_NUGET_PACKAGES = Object.freeze([
     "Apache-2.0",
     "https://github.com/open-telemetry/opentelemetry-dotnet",
   ),
+  dependency(
+    "SkiaSharp",
+    "4.152.1",
+    "MIT",
+    "https://github.com/mono/SkiaSharp",
+  ),
+  dependency(
+    "SkiaSharp.NativeAssets.Linux.NoDependencies",
+    "4.152.1",
+    "MIT",
+    "https://github.com/mono/SkiaSharp",
+  ),
 ]);
 
 export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([

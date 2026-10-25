@@ -69,7 +69,7 @@ The example selects the local image, loopback port `8080`, the canonical origin
 `LEGIVUM_ORIGIN` used to build the setup link, two secret-file paths, and the
 non-secret backup directory/host UID/GID. It contains no credential. Change
 `LEGIVUM_RECOVERY_UID` and `LEGIVUM_RECOVERY_GID` when `id -u` or `id -g` is not
-`1000`; the non-root backup process uses these IDs to write host-owned
+`1000`; the non-root recovery process uses these IDs to write host-owned
 artifacts. `LEGIVUM_ORIGIN` must be an absolute root URL; loopback HTTP and
 HTTPS origins are accepted by default. Private-LAN HTTP requires the explicit
 override described above, and the origin must match how the browser reaches
@@ -195,12 +195,12 @@ Remove the containers and network while retaining the named volume:
 docker compose down
 ```
 
-Running `docker compose down --volumes` permanently deletes the database volume
-and all Legivum data in it. Use that destructive command only when intentionally
+Running `docker compose down --volumes` permanently deletes the database and
+private cover volumes and all Legivum data in them. Use that destructive command only when intentionally
 discarding this local evaluation instance, and only after checking an off-host
 backup where the data matters.
 
-## Back up and restore-check the database
+## Back up and restore-check the database and private covers
 
 Create the ignored, owner-only artifact directory once:
 
@@ -217,9 +217,11 @@ docker compose run --rm backup
 
 The final line reports an artifact name such as
 `legivum-backup-20260826T120000Z-0123456789ab`. Each artifact is an owner-only
-directory containing exactly `database.dump`, `manifest.txt`, and
-`SHA256SUMS`. The dump uses PostgreSQL custom format; the manifest records only
-version and migration compatibility metadata. A partial or structurally
+directory containing exactly `database.dump`, `manifest.txt`, `SHA256SUMS`,
+`objects.txt`, and `objects/`. The dump uses PostgreSQL custom format. The
+inventory and checksums cover every currently referenced private cover file.
+The backup holds a short-lived application write barrier across the database
+snapshot and file copy. A partial or structurally
 invalid dump is removed instead of being reported as successful.
 
 Treat the complete artifact as sensitive user data. Copy it to encrypted,
@@ -245,11 +247,13 @@ fresh `restore-database` service, which has no published port and stores its
 entire cluster in bounded tmpfs. It rejects a non-empty target, restores with
 `--no-owner --no-privileges --exit-on-error`, then verifies migration history,
 validated constraints, and valid indexes. It never overwrites the running
-`database` service. A successful check proves that this artifact restored now;
+`database` service. Private cover bytes are checked against restored database
+rows and copied only to an isolated temporary directory. A successful check proves that this artifact restored now;
 schedule and monitor repeated checks according to the value of your data.
 
-This database artifact does not contain the `data-protection-keys` volume or
-future attachment storage. Those require separate backup and restore handling.
+Historical v1 database-only artifacts remain readable if they contain no cover
+objects. The v2 artifact includes private covers but does not contain the
+`data-protection-keys` volume; back up that volume separately.
 Losing the key ring has the browser/session consequences described below even
 when the PostgreSQL restore succeeds.
 

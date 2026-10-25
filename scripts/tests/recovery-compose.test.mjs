@@ -23,13 +23,14 @@ function recoveryConfig({ external = false } = {}) {
       profiles: ["recovery"],
       entrypoint: ["/opt/legivum/recovery/backup.sh"],
       restart: "no",
-      user: "1000:1000",
+      user: "1000:1654",
       read_only: true,
       cap_drop: ["ALL"],
       security_opt: ["no-new-privileges:true"],
       tmpfs: ["/tmp:size=16m,mode=1777"],
       environment: {
         LEGIVUM_BACKUP_ROOT: "/backups",
+        LEGIVUM_MEDIA_ROOT: "/media/covers",
         LEGIVUM_IMAGE_REFERENCE: "legivum:0.0.0",
         LEGIVUM_POSTGRES_PASSWORD_FILE: PASSWORD_TARGET,
         PGDATABASE: "legivum",
@@ -51,6 +52,12 @@ function recoveryConfig({ external = false } = {}) {
           target: "/opt/legivum/recovery",
           read_only: true,
           bind: { create_host_path: false },
+        },
+        {
+          type: "volume",
+          source: "media-data",
+          target: "/media",
+          read_only: true,
         },
       ],
       ...(external
@@ -87,9 +94,13 @@ function recoveryConfig({ external = false } = {}) {
       read_only: true,
       cap_drop: ["ALL"],
       security_opt: ["no-new-privileges:true"],
-      tmpfs: ["/tmp:size=16m,mode=1777"],
+      tmpfs: [
+        "/tmp:size=16m,mode=1777",
+        "/restored-media:size=1100m,uid=1000,gid=1000,mode=0700",
+      ],
       environment: {
         LEGIVUM_POSTGRES_PASSWORD_FILE: PASSWORD_TARGET,
+        LEGIVUM_RESTORE_MEDIA_ROOT: "/restored-media",
         PGHOST: "restore-database",
         PGPORT: "5432",
         PGDATABASE: "legivum_restore",
@@ -124,8 +135,18 @@ function recoveryConfig({ external = false } = {}) {
   if (!external) {
     services.database = { image: "postgres:18.4-alpine" };
   }
+  services.app = {
+    volumes: [
+      {
+        type: "volume",
+        source: "media-data",
+        target: "/var/lib/legivum/media",
+      },
+    ],
+  };
   return {
     services,
+    volumes: { "media-data": {} },
     networks: { "recovery-internal": { internal: true } },
     secrets: {
       [PASSWORD_SECRET]: { file: "/srv/legivum/secrets/postgres-password" },

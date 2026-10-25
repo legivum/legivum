@@ -26,27 +26,36 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.100@sha256:c7445f141c04f1a6b454181bd098dc
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1
 WORKDIR /src
+ARG TARGETARCH
 COPY .editorconfig global.json Directory.Build.props Directory.Packages.props Legivum.slnx ./
 COPY src src
-RUN dotnet restore src/Legivum.Host/Legivum.Host.csproj \
-    && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj \
-    && dotnet restore src/Legivum.Management/Legivum.Management.csproj
+RUN case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux-arm64 ;; *) exit 1 ;; esac \
+    && dotnet restore src/Legivum.Host/Legivum.Host.csproj -r "$target_rid" \
+    && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj -r "$target_rid" \
+    && dotnet restore src/Legivum.Management/Legivum.Management.csproj -r "$target_rid"
 
 # The Host serves the frontend from its web root; place the built bundle there
 # before publish so the static assets travel inside the published output.
 COPY --from=web-build /src/apps/web/dist src/Legivum.Host/wwwroot
-RUN dotnet publish src/Legivum.Host/Legivum.Host.csproj \
+# The migrator models Media rows but never decodes an image, so its published
+# output can omit the native decoder. The Host retains its own copy.
+RUN case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux-arm64 ;; *) exit 1 ;; esac \
+    && dotnet publish src/Legivum.Host/Legivum.Host.csproj \
         --configuration Release \
         --no-restore \
+        --runtime "$target_rid" --self-contained false \
         --output /publish/app \
     && dotnet publish src/Legivum.Migrator/Legivum.Migrator.csproj \
         --configuration Release \
         --no-restore \
+        --runtime "$target_rid" --self-contained false \
         --output /publish/migrator \
     && dotnet publish src/Legivum.Management/Legivum.Management.csproj \
         --configuration Release \
         --no-restore \
-        --output /publish/management
+        --runtime "$target_rid" --self-contained false \
+        --output /publish/management \
+    && rm /publish/migrator/libSkiaSharp.so
 
 # ---------------------------------------------------------------------------
 # Stage 3: the minimal runtime image. Default command starts the Host.
@@ -71,8 +80,9 @@ COPY LICENSES /licenses/legivum/LICENSES
 # rootfs makes this the mount point for a persistent named volume, so pre-create
 # it owned by the shipped non-root user (UID 1654): a fresh named volume inherits
 # this ownership on first mount and the app can write its keys without root.
-RUN mkdir -p /var/lib/legivum/data-protection-keys \
-    && chown -R $APP_UID:$APP_UID /var/lib/legivum
+RUN mkdir -p /var/lib/legivum/data-protection-keys /var/lib/legivum/media/covers \
+    && chown -R $APP_UID:$APP_UID /var/lib/legivum \
+    && chmod 0750 /var/lib/legivum/media /var/lib/legivum/media/covers
 
 # Run as the non-root user shipped by the .NET runtime image.
 USER $APP_UID

@@ -4,6 +4,34 @@ namespace Legivum.Architecture.Tests;
 
 public sealed class ArchitecturePolicyTests
 {
+    [Theory]
+    [InlineData("CatalogEntryId", "LibraryId", false)]
+    [InlineData("CatalogEntryId", "OtherLibraryId", true)]
+    [InlineData("EditionId", "LibraryId", true)]
+    public void MediaBridge_AllowsOnlyTheReviewedBindingRelationship(string entryKey, string libraryKey, bool rejected)
+    {
+        SourceFile source = SourceFile.CSharp(
+            "src/Modules/Media/Infrastructure/RelationalModelBridgeConfiguration.cs",
+            $$"""
+            using Microsoft.EntityFrameworkCore;
+            namespace Legivum.Modules.Media.Infrastructure;
+            internal static class RelationalModelBridgeConfiguration
+            {
+                internal static void Configure(ModelBuilder modelBuilder)
+                {
+                    ArgumentNullException.ThrowIfNull(modelBuilder);
+                    modelBuilder.Entity("Legivum.Modules.Media.Domain.BookCover")
+                        .HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
+                        .WithMany(null).HasForeignKey("{{entryKey}}", "{{libraryKey}}")
+                        .HasPrincipalKey("Id", "LibraryId").OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_book_covers_library_editions_entry_library");
+                }
+            }
+            """);
+        IReadOnlyList<ArchitectureViolation> violations = CSharpArchitecturePolicy.Evaluate([source]);
+        Assert.Equal(rejected, violations.Any(violation => violation.RuleId == RuleIds.CrossModuleRelationalBridge));
+    }
+
     [Fact]
     public void Repository_WhenEvaluated_HasNoArchitectureViolations()
     {

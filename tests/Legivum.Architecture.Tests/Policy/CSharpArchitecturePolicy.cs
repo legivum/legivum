@@ -8,6 +8,12 @@ public static class CSharpArchitecturePolicy
 {
     private const string CatalogCopyBridgePath =
         "src/Modules/Libraries/Infrastructure/RelationalModelBridgeConfiguration.cs";
+    private const string MediaCoverBridgePath =
+        "src/Modules/Media/Infrastructure/RelationalModelBridgeConfiguration.cs";
+    private static readonly BridgeRelationship[] ApprovedMediaBridges =
+    [
+        new("Legivum.Modules.Media.Domain.BookCover", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId"], ["Id", "LibraryId"], "fk_book_covers_library_editions_entry_library"),
+    ];
     private static readonly BridgeRelationship[] ApprovedRelationalBridges =
     [
         new("Legivum.Modules.Catalog.Domain.Work", "Legivum.Modules.Libraries.Domain.Library", ["OwnerLibraryId"], [], "fk_works_libraries_owner_library_id"),
@@ -310,7 +316,13 @@ public static class CSharpArchitecturePolicy
     {
         var approvedStatements = new HashSet<ExpressionStatementSyntax>();
         var matchedRelationships = new List<BridgeRelationship>();
-        bool isExactBridgePath = string.Equals(source.Path, CatalogCopyBridgePath, StringComparison.Ordinal);
+        BridgeRelationship[] approvedRelationships = source.Path switch
+        {
+            CatalogCopyBridgePath => ApprovedRelationalBridges,
+            MediaCoverBridgePath => ApprovedMediaBridges,
+            _ => [],
+        };
+        bool isExactBridgePath = approvedRelationships.Length > 0;
         foreach (InvocationExpressionSyntax invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
             if (GetInvokedMethodName(invocation) is not ("Entity" or "HasOne"))
@@ -350,9 +362,9 @@ public static class CSharpArchitecturePolicy
             }
 
             BridgeRelationship? relationship = null;
-            bool approved = string.Equals(source.Path, CatalogCopyBridgePath, StringComparison.Ordinal) &&
+            bool approved = isExactBridgePath &&
                 TryReadBridgeRelationship(statement, out relationship) &&
-                ApprovedRelationalBridges.Any(candidate => BridgeRelationshipsEqual(candidate, relationship));
+                approvedRelationships.Any(candidate => BridgeRelationshipsEqual(candidate, relationship));
             if (approved)
             {
                 approvedStatements.Add(statement);
@@ -405,8 +417,8 @@ public static class CSharpArchitecturePolicy
 
         if (isExactBridgePath)
         {
-            bool exactRelationshipSet = matchedRelationships.Count == ApprovedRelationalBridges.Length &&
-                ApprovedRelationalBridges.All(expected =>
+            bool exactRelationshipSet = matchedRelationships.Count == approvedRelationships.Length &&
+                approvedRelationships.All(expected =>
                     matchedRelationships.Count(actual => BridgeRelationshipsEqual(expected, actual)) == 1);
             MethodDeclarationSyntax[] methods = root.DescendantNodes().OfType<MethodDeclarationSyntax>().ToArray();
             bool exactMethod = methods.Length == 1 &&

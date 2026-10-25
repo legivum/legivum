@@ -169,6 +169,7 @@ public sealed class SetupLinkManagementProcessTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
         return services.BuildServiceProvider();
     }
 

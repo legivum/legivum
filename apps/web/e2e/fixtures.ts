@@ -112,6 +112,7 @@ export interface CatalogController {
     csrf: string | null;
     body: UpdateBookMetadataBody;
   }[];
+  covers: Record<string, { revision: number; bytes: Buffer | null }>;
 }
 
 const compatibleMedia: Record<string, readonly string[]> = {
@@ -345,6 +346,7 @@ export const test = base.extend<{
         promotions: [],
         reuses: [],
         metadataUpdates: [],
+        covers: {},
       };
 
       await page.route("**/api/v1/catalog/editions**", (route) => {
@@ -426,6 +428,79 @@ export const test = base.extend<{
             authors: item.authors,
             translators: item.translators,
           });
+        },
+      );
+
+      await page.route(
+        "**/api/v1/libraries/*/catalog-entries/*/cover**",
+        async (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          const match =
+            /^\/api\/v1\/libraries\/([^/]+)\/catalog-entries\/([^/]+)\/cover(\/content)?$/.exec(
+              url.pathname,
+            );
+          if (match === null) return route.fallback();
+          const [, libraryId, catalogEntryId, content] = match;
+          const item = (books.itemsByLibrary[libraryId] ?? []).find(
+            (candidate) => candidate.catalogEntryId === catalogEntryId,
+          );
+          if (item === undefined)
+            return problem(route, 404, "legivum.media.cover_not_found");
+          const key = `${libraryId}/${catalogEntryId}`;
+          const cover = controller.covers[key] ?? { revision: 0, bytes: null };
+          const canEdit = libraries.items.some(
+            (library) =>
+              library.id === libraryId &&
+              ["Owner", "Admin", "Editor"].includes(library.role),
+          );
+          if (request.method() === "GET") {
+            if (content === undefined) {
+              return json(route, 200, {
+                revision: cover.revision,
+                present: cover.bytes !== null,
+                canEdit,
+                width: cover.bytes === null ? null : 1,
+                height: cover.bytes === null ? null : 1,
+              });
+            }
+            return cover.bytes === null
+              ? problem(route, 404, "legivum.media.cover_not_found")
+              : route.fulfill({
+                  status: 200,
+                  contentType: "image/jpeg",
+                  headers: { "cache-control": "no-store" },
+                  body: cover.bytes,
+                });
+          }
+          if (!canEdit)
+            return problem(route, 403, "legivum.media.cover_forbidden");
+          if (
+            Number(url.searchParams.get("expectedRevision")) !== cover.revision
+          ) {
+            return problem(route, 409, "legivum.media.cover_conflict");
+          }
+          if (request.method() === "PUT" && content === undefined) {
+            const bytes = request.postDataBuffer();
+            if (bytes === null)
+              return problem(route, 422, "legivum.media.cover_invalid");
+            controller.covers[key] = { revision: cover.revision + 1, bytes };
+            return json(route, 200, {
+              revision: cover.revision + 1,
+              present: true,
+            });
+          }
+          if (request.method() === "DELETE" && content === undefined) {
+            controller.covers[key] = {
+              revision: cover.revision + 1,
+              bytes: null,
+            };
+            return json(route, 200, {
+              revision: cover.revision + 1,
+              present: false,
+            });
+          }
+          return problem(route, 405, "legivum.method_not_allowed");
         },
       );
 

@@ -57,6 +57,10 @@ internal static class OpenApiContractPolicy
                 "listLibraryBooks" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
+                "getLibraryBookCover" or
+                "getLibraryBookCoverContent" or
+                "uploadLibraryBookCover" or
+                "removeLibraryBookCover" or
                 "createLibraryLocation" or
                 "listLibraryLocations" or
                 "getLibraryCopy" or
@@ -100,6 +104,8 @@ internal static class OpenApiContractPolicy
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "updateLibraryBookMetadata" or
+                "uploadLibraryBookCover" or
+                "removeLibraryBookCover" or
                 "createLibraryLocation" or
                 "updateLibraryCopy" or
                 "archiveLibraryCopy" or
@@ -125,7 +131,9 @@ internal static class OpenApiContractPolicy
                 "createLibrary" or
                 "createLibraryInvitation" or
                 "addLibraryBook" or
-                "createLibraryLocation")
+                "createLibraryLocation" or
+                "uploadLibraryBookCover" or
+                "removeLibraryBookCover")
             {
                 OpenApiParameter idempotencyKey = operation.Parameters?
                     .OfType<OpenApiParameter>()
