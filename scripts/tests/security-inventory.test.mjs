@@ -737,7 +737,7 @@ test("a moved base image is caught through the shared framework version", () => 
     ...result,
     Target: result.Target.replace(
       `/${RUNTIME_FRAMEWORK_VERSION}/`,
-      "/10.0.12/",
+      "/10.0.14/",
     ),
   }));
 

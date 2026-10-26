@@ -698,7 +698,7 @@ function assertExpectedDependencies(results, expected, targetPredicate, label) {
 // only visible signal that the digest-pinned `aspnet:10.0` reference moved, so
 // it is asserted rather than merely counted: the inventory total itself is not
 // stable across environments and gates nothing.
-export const RUNTIME_FRAMEWORK_VERSION = "10.0.11";
+export const RUNTIME_FRAMEWORK_VERSION = "10.0.13";
 
 const RUNTIME_FRAMEWORK_TARGET =
   /^usr\/share\/dotnet\/shared\/(?:Microsoft\.AspNetCore\.App|Microsoft\.NETCore\.App)\/(\d+\.\d+\.\d+)\//;
