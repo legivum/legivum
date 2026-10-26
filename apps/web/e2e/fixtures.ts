@@ -441,7 +441,8 @@ export const test = base.extend<{
               url.pathname,
             );
           if (match === null) return route.fallback();
-          const [, libraryId, catalogEntryId, content] = match;
+          const [, libraryId, catalogEntryId] = match;
+          const isContent = url.pathname.endsWith("/content");
           const item = (books.itemsByLibrary[libraryId] ?? []).find(
             (candidate) => candidate.catalogEntryId === catalogEntryId,
           );
@@ -455,7 +456,7 @@ export const test = base.extend<{
               ["Owner", "Admin", "Editor"].includes(library.role),
           );
           if (request.method() === "GET") {
-            if (content === undefined) {
+            if (!isContent) {
               return json(route, 200, {
                 revision: cover.revision,
                 present: cover.bytes !== null,
@@ -480,7 +481,7 @@ export const test = base.extend<{
           ) {
             return problem(route, 409, "legivum.media.cover_conflict");
           }
-          if (request.method() === "PUT" && content === undefined) {
+          if (request.method() === "PUT" && !isContent) {
             const bytes = request.postDataBuffer();
             if (bytes === null)
               return problem(route, 422, "legivum.media.cover_invalid");
@@ -490,7 +491,7 @@ export const test = base.extend<{
               present: true,
             });
           }
-          if (request.method() === "DELETE" && content === undefined) {
+          if (request.method() === "DELETE" && !isContent) {
             controller.covers[key] = {
               revision: cover.revision + 1,
               bytes: null,

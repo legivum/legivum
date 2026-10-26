@@ -56,7 +56,7 @@ test("an editor adds and removes a private cover through the authenticated book 
     if (context === null) throw new Error("Canvas is unavailable.");
     context.fillStyle = "#546b51";
     context.fillRect(0, 0, 2, 2);
-    return canvas.toDataURL("image/png").split(",")[1];
+    return canvas.toDataURL("image/png").split(",").at(1);
   });
   if (encoded === undefined) throw new Error("PNG encoding failed.");
   const pixels = Buffer.from(encoded, "base64");
@@ -69,7 +69,9 @@ test("an editor adds and removes a private cover through the authenticated book 
   await page.getByRole("button", { name: "Save cover" }).click();
   await expect(page.getByText("Cover saved.")).toBeVisible();
   await expect(page.locator("[data-book-cover] img")).toBeVisible();
-  expect(catalog.covers[`${libraryId}/${catalogEntryId}`]?.revision).toBe(1);
+  expect(catalog.covers[`${libraryId}/${catalogEntryId}`]).toMatchObject({
+    revision: 1,
+  });
 
   await page.getByRole("button", { name: "Remove cover" }).click();
   await expect(page.getByText("Cover removed.")).toBeVisible();
