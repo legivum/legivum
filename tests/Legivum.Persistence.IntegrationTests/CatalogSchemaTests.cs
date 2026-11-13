@@ -211,7 +211,7 @@ public sealed class CatalogSchemaTests
             ExpectedNewIndexes,
             await ReadStringsAsync(
                 connectionString,
-                "SELECT indexname FROM pg_indexes WHERE schemaname IN ('catalog', 'libraries') AND (indexname LIKE 'ix_%' OR indexname LIKE 'ux_%') AND indexname NOT IN ('ix_library_memberships_account_cursor', 'ux_libraries_creator_request', 'ux_library_memberships_owner') ORDER BY indexname;",
+                "SELECT indexname FROM pg_indexes WHERE schemaname IN ('catalog', 'libraries') AND (indexname LIKE 'ix_%' OR indexname LIKE 'ux_%') AND indexname NOT IN ('ix_library_memberships_account_cursor', 'ux_libraries_creator_request', 'ux_library_memberships_owner', 'ux_library_change_journal_account_version') ORDER BY indexname;",
                 timeout.Token));
         Assert.Equal(
             ExpectedNewConstraints,

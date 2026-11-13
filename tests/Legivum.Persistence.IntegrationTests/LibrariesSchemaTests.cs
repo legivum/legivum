@@ -38,9 +38,11 @@ public sealed class LibrariesSchemaTests
         string[] tables = await ReadLibraryTablesAsync(connectionString, timeout.Token);
         Assert.Equal(
             [
+                "account_library_sync_states",
                 "copies",
                 "copy_location_history",
                 "libraries",
+                "library_change_journal",
                 "library_invitations",
                 "library_memberships",
                 "locations",
