@@ -47,6 +47,18 @@ async function createFixture() {
   await writeFile(secret, "canary-database-password\n", { mode: 0o600 });
 
   await executable(
+    path.join(tools, "cp"),
+    `#!/usr/bin/env sh
+set -eu
+if [ "\${FAIL_COPY:-0}" = 1 ]; then
+  printf 'interrupted-copy' > "$3"
+  exit 73
+fi
+command -p cp "$@"
+`,
+  );
+
+  await executable(
     path.join(tools, "id"),
     `#!/usr/bin/env sh
 set -eu
@@ -362,6 +374,17 @@ test("backup rejects a lost snapshot lock before artifact publication", async (t
   const result = await runScript(backupScript, {
     ...fixture.environment,
     FAKE_LOCK_HELD: "0",
+  });
+  assert.notEqual(result.exitCode, 0);
+  assert.deepEqual(await readdir(fixture.backups), []);
+});
+
+test("an interrupted media copy publishes no final or partial backup", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const result = await runScript(backupScript, {
+    ...fixture.environment,
+    FAIL_COPY: "1",
   });
   assert.notEqual(result.exitCode, 0);
   assert.deepEqual(await readdir(fixture.backups), []);
