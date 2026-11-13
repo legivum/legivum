@@ -45,6 +45,7 @@ public sealed class LibrariesSchemaTests
                 "library_change_journal",
                 "library_invitations",
                 "library_memberships",
+                "library_sync_stream",
                 "locations",
             ],
             tables);
@@ -338,7 +339,7 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("id", preservedAccountId)));
         Assert.Equal(
-            8,
+            9,
             (await ReadLibraryTablesAsync(connectionString, timeout.Token)).Length);
         Assert.Equal(
             4,

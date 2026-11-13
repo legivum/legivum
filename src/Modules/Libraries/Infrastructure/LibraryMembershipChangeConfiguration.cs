@@ -12,10 +12,12 @@ internal sealed class AccountLibrarySyncStateConfiguration : IEntityTypeConfigur
         {
             table.HasCheckConstraint("ck_account_library_sync_states_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
             table.HasCheckConstraint("ck_account_library_sync_states_version", "current_version > 0");
+            table.HasCheckConstraint("ck_account_library_sync_states_floor", "purged_through_version >= 0 AND purged_through_version <= current_version");
         });
         builder.HasKey(state => state.AccountId).HasName("pk_account_library_sync_states");
         builder.Property(state => state.AccountId).HasColumnName("account_id").ValueGeneratedNever();
         builder.Property(state => state.CurrentVersion).HasColumnName("current_version");
+        builder.Property(state => state.PurgedThroughVersion).HasColumnName("purged_through_version").HasDefaultValue(0L);
     }
 }
 
@@ -37,6 +39,8 @@ internal sealed class LibraryMembershipChangeConfiguration : IEntityTypeConfigur
         builder.Property(change => change.OccurredAt).HasColumnName("occurred_at");
         builder.HasIndex(change => new { change.AccountId, change.Version })
             .IsUnique().HasDatabaseName("ux_library_change_journal_account_version");
+        builder.HasIndex(change => new { change.AccountId, change.OccurredAt, change.LibraryId })
+            .HasFilter("state = 'Removed'").HasDatabaseName("ix_library_change_journal_expired_removed");
         // No library FK: a removed signal must survive the source row's deletion.
     }
 }

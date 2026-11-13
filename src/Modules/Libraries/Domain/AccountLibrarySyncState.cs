@@ -6,4 +6,6 @@ internal sealed class AccountLibrarySyncState
     internal Guid AccountId { get; private set; }
 
     internal long CurrentVersion { get; private set; }
+
+    internal long PurgedThroughVersion { get; private set; }
 }

@@ -267,6 +267,12 @@ restarts retain the named volume.
 
 ## Data Protection key ring
 
+Library sync retention defaults to a thirty-day cursor lifetime and at least
+thirty-five days of removal retention. Self-hosted instances can configure
+these periods; see [library sync storage and retention](library-sync.md).
+The restore-check workflow also retires the restored library stream identity
+before application traffic resumes, preserving account counters and purge floors.
+
 `GET /api/v1/auth/me` accepts either a browser session cookie or a native
 Bearer access token. Browser requests receive antiforgery material as before.
 Bearer requests return the current account with an empty `csrfToken` and do

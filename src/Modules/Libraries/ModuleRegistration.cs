@@ -8,18 +8,32 @@ using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
 using Legivum.Modules.Libraries.Features.Members;
 using Legivum.Modules.Libraries.Features.Search;
+using Legivum.Modules.Libraries.Features.Sync;
 using Legivum.Modules.Libraries.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Legivum.Modules.Libraries;
 
 public static class ModuleRegistration
 {
     public static IServiceCollection AddLibrariesModule(
-        this IServiceCollection services)
+        this IServiceCollection services,
+        IConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<LibrarySyncOptions>().ValidateOnStart();
+        if (configuration is not null)
+            services.Configure<LibrarySyncOptions>(configuration.GetSection("LibrarySync"));
+        services.TryAddSingleton<IValidateOptions<LibrarySyncOptions>, LibrarySyncOptionsValidator>();
+        services.TryAddSingleton(provider =>
+        {
+            LibrarySyncOptions options = provider.GetRequiredService<IOptions<LibrarySyncOptions>>().Value;
+            return new LibrarySyncPolicy(options.AccessLeaseDays, options.CursorLifetimeDays, options.RemovedRetentionDays);
+        });
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<
                 ILegivumModelConfiguration,
@@ -42,9 +56,17 @@ public static class ModuleRegistration
         services.AddScoped<AccessibleBookSearchService>();
         services.AddScoped<MetadataSuggestionService>();
         services.AddScoped<LibraryMemberManagementService>();
+        services.AddScoped<LibrarySyncRetention>();
         return services;
     }
 
     public static ILegivumModelConfiguration CreateModelConfiguration() =>
         new LibrariesModelConfiguration();
+
+    public static IServiceCollection AddLibrarySyncCleanupWorker(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddHostedService<LibrarySyncCleanupWorker>();
+        return services;
+    }
 }

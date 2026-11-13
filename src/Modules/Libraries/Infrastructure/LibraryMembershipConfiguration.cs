@@ -33,6 +33,8 @@ internal sealed class LibraryMembershipConfiguration : IEntityTypeConfiguration<
             .IsRequired();
         builder.Property(membership => membership.JoinedAt)
             .HasColumnName("joined_at");
+        builder.HasIndex(membership => new { membership.AccountId, membership.LibraryId })
+            .HasDatabaseName("ix_library_memberships_account_library");
         builder.HasOne<Library>()
             .WithMany()
             .HasForeignKey(membership => membership.LibraryId)

@@ -106,6 +106,8 @@ SELECT concat_ws('|',
   (SELECT string_agg(username || ':' || status, ',' ORDER BY username) FROM identity.accounts WHERE username LIKE 'Recovery%'),
   (SELECT string_agg(name || ':' || coalesce(description, '') || ':' || is_visible_on_profile, ',' ORDER BY id) FROM libraries.libraries),
   (SELECT string_agg(role, ',' ORDER BY role) FROM libraries.library_memberships),
+  (SELECT md5(coalesce(string_agg(account_id::text || ':' || current_version || ':' || purged_through_version, ',' ORDER BY account_id), '')) FROM libraries.account_library_sync_states),
+  (SELECT md5(coalesce(string_agg(account_id::text || ':' || library_id::text || ':' || version || ':' || state || ':' || occurred_at::text, ',' ORDER BY account_id, library_id), '')) FROM libraries.library_change_journal),
   (SELECT string_agg(value, ',' ORDER BY id) FROM catalog.work_titles),
   (SELECT string_agg(printed_title || ':' || format || ':' || page_count, ',' ORDER BY id) FROM catalog.editions),
   (SELECT string_agg(medium || ':' || state || ':' || coalesce(note, '') || ':' || hide_from_public, ',' ORDER BY id) FROM libraries.copies),
@@ -370,6 +372,9 @@ async function runScenario(directory) {
         ])
       ).stdout.trim();
     const snapshot = { project, env, cwd: repositoryRoot, compose, query };
+    const sourceSyncIncarnation = await query(
+      "SELECT incarnation FROM libraries.library_sync_stream WHERE singleton",
+    );
     const backupResult = await backupWithContention({
       ...snapshot,
       assertWriteBlocked: () => assertCoverWriteBlocked(sourceOrigin, cover),
@@ -479,6 +484,18 @@ async function runScenario(directory) {
           `--command=${sql}`,
         ])
       ).stdout.trim();
+    const restoredSyncIncarnation = await queryRestored(
+      "SELECT incarnation FROM libraries.library_sync_stream WHERE singleton",
+    );
+    if (
+      !/^[0-9a-f-]{36}$/.test(sourceSyncIncarnation) ||
+      !/^[0-9a-f-]{36}$/.test(restoredSyncIncarnation) ||
+      restoredSyncIncarnation === sourceSyncIncarnation
+    ) {
+      throw new DeploymentContractError(
+        "Restore did not retire the previous library sync stream.",
+      );
+    }
     await assertRestoreGuards({
       project,
       env: restoreEnv,
