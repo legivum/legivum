@@ -1069,14 +1069,39 @@ async function executeLeafCommand(command) {
           "package-test-deployment",
         ),
       ];
-    case "test-performance-smoke":
-      return [
-        await runOptionalPackageScript(
+    case "test-performance-smoke": {
+      const steps = [
+        await runRequiredPackageScript(
           packageManifest,
           "test:performance:smoke",
           "package-test-performance-smoke",
         ),
       ];
+      // Keep the two PostgreSQL probes serial: concurrent fixture setup or
+      // hashing would contaminate the latency samples on the same runner.
+      if (solutionHasProjects) {
+        for (const [name, testClass] of [
+          ["no-cover-list", "*NoCoverBookListPerformanceTests"],
+          ["private-cover-api", "*BookCoverIntegrationTests"],
+        ]) {
+          steps.push(
+            await runProcessStep(`dotnet-performance-${name}`, "dotnet", [
+              "test",
+              "--project",
+              "tests/Legivum.Api.IntegrationTests/Legivum.Api.IntegrationTests.csproj",
+              "--configuration",
+              "Release",
+              "--",
+              "--filter-trait",
+              "Category=Performance",
+              "--filter-class",
+              testClass,
+            ]),
+          );
+        }
+      }
+      return steps;
+    }
 
     case "test-recovery":
       return [

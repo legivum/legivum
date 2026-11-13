@@ -19,12 +19,12 @@ All routes use `/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}`.
 Authentication is the existing first-party session cookie or Android bearer
 token. Cookie mutations require the existing CSRF token.
 
-| Method and suffix | Behavior |
-| --- | --- |
-| `GET /cover` | Return `{ revision, present, canEdit, width, height }`; a binding without a cover has revision `0`. |
-| `GET /cover/content` | Return the current `image/jpeg` bytes to an authorized member. |
-| `PUT /cover?expectedRevision=N` | Send raw `image/jpeg` or `image/png` bytes, with an `Idempotency-Key` UUID. Replace only revision `N`. |
-| `DELETE /cover?expectedRevision=N` | Remove the cover with an `Idempotency-Key` UUID and advance its revision. |
+| Method and suffix                  | Behavior                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /cover`                       | Return `{ revision, present, canEdit, width, height }`; a binding without a cover has revision `0`.    |
+| `GET /cover/content`               | Return the current `image/jpeg` bytes to an authorized member.                                         |
+| `PUT /cover?expectedRevision=N`    | Send raw `image/jpeg` or `image/png` bytes, with an `Idempotency-Key` UUID. Replace only revision `N`. |
+| `DELETE /cover?expectedRevision=N` | Remove the cover with an `Idempotency-Key` UUID and advance its revision.                              |
 
 Successful mutations return the resulting revision and presence. A stale
 revision or a reused operation key with different input returns `409`; retry a
@@ -60,6 +60,16 @@ This measures the decoder process; HTTP/database/storage latency and total Host
 memory require separate measurements. It does not claim a hard interruption
 deadline for synchronous native code.
 
+The same command serially runs two disposable PostgreSQL API probes with 1000
+books: a no-cover list probe, then metadata/binary reads with 1000 covers created
+through the authenticated API. They record 20 warmups and 200 samples per round,
+the one authorization/binding projection plus one indexed Media projection,
+and bounded filesystem inventory/copy timing. These use the in-process HTTP
+pipeline and exclude TCP latency. The no-cover probe is portable to the
+pre-feature baseline; compare its median of three p95 rounds on the same runner
+against the current revision, with at most 20% regression. Reports live beside
+the decoder report. Fixture data and identifiers are never included.
+
 ## Self-host storage and recovery
 
 The Linux Host writes generated JPEGs to
@@ -78,3 +88,11 @@ barrier while it dumps and copies. `restore-check` verifies inventory, hashes,
 database rows, and copied bytes using disposable PostgreSQL and media storage.
 Keep the complete artifact together. The ASP.NET Data Protection key volume is
 separate and needs its own backup; see [self-hosting](self-hosting.md).
+
+Reads share a nonblocking advisory lease, allowing multiple book cards to load
+concurrently. Mutations, cleanup and backup acquire an exclusive lease. Backup
+database commands, dump, copy, checksum and validation share one remaining
+600-second budget, with a five-second forced termination grace for a blocked
+command. `LEGIVUM_BACKUP_TIMEOUT_SECONDS` may shorten that budget to a canonical
+integer from 1 through 600; the Compose default remains 600 seconds. A timed-out
+backup releases its lock and does not publish an artifact.
