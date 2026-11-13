@@ -57,6 +57,7 @@ public static class ModuleRegistration
         services.AddScoped<MetadataSuggestionService>();
         services.AddScoped<LibraryMemberManagementService>();
         services.AddScoped<LibrarySyncRetention>();
+        services.AddScoped<ILibraryPullReader, LibraryPullReader>();
         return services;
     }
 
