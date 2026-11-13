@@ -60,7 +60,7 @@ RUN case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux
 # ---------------------------------------------------------------------------
 # Stage 3: the minimal runtime image. Default command starts the Host.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.13@sha256:8af87eba5e7cdafb1514d7388be287365da97c132509e84dfe252ffd552398ca AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS runtime
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_URLS=http://+:8080 \
     DOTNET_NOLOGO=1
