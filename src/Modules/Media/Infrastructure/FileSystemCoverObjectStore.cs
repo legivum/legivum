@@ -27,7 +27,7 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
             throw new IOException("The cover object size is invalid.");
         }
         using SafeFileHandle directory = OpenDirectory();
-        CheckStorageBudget(bytes.Length);
+        CheckStorageBudget(directory, bytes.Length);
         using SafeFileHandle handle = OpenFile(directory, id, WriteOnly | Create | Exclusive, 0x1a0); // 0640
         await using var stream = new FileStream(handle, FileAccess.Write, 64 * 1024, isAsync: false);
         await stream.WriteAsync(bytes, cancellationToken);
@@ -62,14 +62,10 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
     {
         using SafeFileHandle directory = OpenDirectory();
         string name = Name(id);
-        // Never follow an operator-corrupted entry. Missing retired files are
-        // expected after a crash between unlink and cleanup-intent completion.
-        var file = new FileInfo(Path.Combine(options.Value.RootPath, name));
-        if (file.LinkTarget is not null)
-        {
-            throw new IOException("The cover storage entry is invalid.");
-        }
-        if (NativeUnlinkAt(directory, name, 0) != 0 && Marshal.GetLastPInvokeError() != 2)
+        // Missing retired files are expected after a crash between unlink and
+        // cleanup-intent completion. Unexpected entries must never be removed.
+        if (AssertRegularFile(directory, name, 0x100, allowMissing: true) &&
+            NativeUnlinkAt(directory, name, 0) != 0 && Marshal.GetLastPInvokeError() != 2)
         {
             throw new IOException("The cover object could not be removed.");
         }
@@ -83,10 +79,9 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
         using SafeFileHandle directory = OpenDirectory();
         var candidates = new List<StoredCoverFile>();
         int visited = 0;
-        foreach (FileInfo file in new DirectoryInfo(options.Value.RootPath).EnumerateFiles())
+        foreach (FileInfo file in EnumerateFiles(directory))
         {
             if (++visited > 100_000) throw new IOException("The cover storage inventory is too large.");
-            ValidateFile(file);
             if (visited <= offset) continue;
             if (file.LastWriteTimeUtc >= before.UtcDateTime) continue;
             candidates.Add(new StoredCoverFile(Guid.ParseExact(file.Name[..32], "N"), file.Length, file.LastWriteTimeUtc));
@@ -118,20 +113,30 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
         return new SafeFileHandle((IntPtr)descriptor, ownsHandle: true);
     }
 
-    private void CheckStorageBudget(int additionalBytes)
+    private void CheckStorageBudget(SafeFileHandle directory, int additionalBytes)
     {
         long maximumBytes = options.Value.MaximumStoredBytes;
         if (maximumBytes == 0) return;
         long total = additionalBytes;
         int count = 0;
-        foreach (FileInfo file in new DirectoryInfo(options.Value.RootPath).EnumerateFiles())
+        foreach (FileInfo file in EnumerateFiles(directory))
         {
             if (++count > 100_000) throw new IOException("The cover storage inventory is too large.");
-            ValidateFile(file);
             total = checked(total + file.Length);
             if (total > maximumBytes) throw new IOException("The cover storage budget is exhausted.");
         }
         if (total > maximumBytes) throw new IOException("The cover storage budget is exhausted.");
+    }
+
+    private IEnumerable<FileInfo> EnumerateFiles(SafeFileHandle directory)
+    {
+        foreach (FileSystemInfo entry in new DirectoryInfo(options.Value.RootPath).EnumerateFileSystemInfos())
+        {
+            if (entry is not FileInfo file) throw new IOException("The cover storage inventory is invalid.");
+            ValidateFile(file);
+            AssertRegularFile(directory, file.Name, 0x100); // AT_SYMLINK_NOFOLLOW
+            yield return file;
+        }
     }
 
     private static void ValidateFile(FileInfo file)
@@ -153,7 +158,38 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
     {
         int descriptor = NativeOpenAt(directory, Name(id), flags | NoFollow | CloseOnExec, mode);
         if (descriptor < 0) throw new IOException("The cover object is unavailable.");
-        return new SafeFileHandle((IntPtr)descriptor, ownsHandle: true);
+        var handle = new SafeFileHandle((IntPtr)descriptor, ownsHandle: true);
+        try
+        {
+            AssertRegularFile(handle, "", 0x1000); // AT_EMPTY_PATH validates the opened descriptor.
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static bool AssertRegularFile(SafeFileHandle directory, string name, int flags, bool allowMissing = false)
+    {
+        // statx has a stable Linux ABI across supported 64-bit architectures.
+        // FileInfo alone treats FIFO/socket/device entries as zero-byte files.
+        if (NativeStatx(directory, name, flags, 1, out FileStatus status) != 0)
+        {
+            if (allowMissing && Marshal.GetLastPInvokeError() == 2) return false;
+            throw new IOException("The cover storage entry is unavailable.");
+        }
+        if ((status.Mask & 1) == 0 || (status.Mode & 0xf000) != 0x8000)
+            throw new IOException("The cover storage entry is not a regular file.");
+        return true;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct FileStatus
+    {
+        [FieldOffset(0)] public uint Mask;
+        [FieldOffset(28)] public ushort Mode;
     }
 
     private static void FlushDirectory(SafeFileHandle directory)
@@ -168,6 +204,10 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
     [LibraryImport("libc", EntryPoint = "openat", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     private static partial int NativeOpenAt(SafeFileHandle directory, string name, int flags, int mode);
+
+    [LibraryImport("libc", EntryPoint = "statx", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static partial int NativeStatx(SafeFileHandle directory, string name, int flags, uint mask, out FileStatus status);
 
     [LibraryImport("libc", EntryPoint = "unlinkat", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
