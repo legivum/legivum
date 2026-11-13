@@ -36,21 +36,25 @@ internal sealed class LibrarySyncRetention(LegivumDbContext database, LibrarySyn
 
     // The dependency chain locks the account before its journal rows. Delete and
     // floor advancement are one statement, including when there is no caller transaction.
+    // Tuple locations are used only while their row locks are held in this statement;
+    // they bound the delete without persisting physical identities or rescanning the table.
     internal const string PurgeAccountSql = """
         WITH locked_account AS MATERIALIZED (
             SELECT account_id FROM libraries.account_library_sync_states
             WHERE account_id = @account FOR UPDATE SKIP LOCKED
         ), victims AS MATERIALIZED (
-            SELECT journal.library_id, journal.version
+            SELECT journal.ctid AS row_id, journal.library_id, journal.version
             FROM libraries.library_change_journal journal
             JOIN locked_account USING (account_id)
-            WHERE journal.state = 'Removed' AND journal.occurred_at < @cutoff
+            WHERE journal.account_id = @account
+              AND journal.state = 'Removed' AND journal.occurred_at < @cutoff
             ORDER BY journal.occurred_at, journal.library_id
             LIMIT 500 FOR UPDATE OF journal SKIP LOCKED
         ), deleted AS (
-            DELETE FROM libraries.library_change_journal journal USING victims
-            WHERE journal.account_id = @account AND journal.library_id = victims.library_id
-              AND journal.version = victims.version
+            DELETE FROM libraries.library_change_journal journal
+            WHERE journal.ctid = ANY(ARRAY(SELECT row_id FROM victims))
+              AND journal.account_id = @account
+              AND (journal.library_id, journal.version) IN (SELECT library_id, version FROM victims)
               AND journal.state = 'Removed' AND journal.occurred_at < @cutoff
             RETURNING journal.version
         ), advanced AS (

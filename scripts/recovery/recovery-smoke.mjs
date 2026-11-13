@@ -11,7 +11,11 @@ import {
   summarizeProcessResult,
   withTemporaryDirectory,
 } from "../deployment/contract.mjs";
-import { parseSetupLink } from "../deployment/lifecycle.mjs";
+import {
+  decodeJsonBody,
+  parseSetupLink,
+  sendHttp,
+} from "../deployment/lifecycle.mjs";
 import { createSecretRegistry } from "../deployment/secrets.mjs";
 import {
   assertCoverWriteBlocked,
@@ -31,6 +35,68 @@ const repositoryRoot = path.resolve(
 );
 const PROCESS_TIMEOUT_MS = 3 * 60 * 1000;
 const BUILD_TIMEOUT_MS = 15 * 60 * 1000;
+
+async function pullLibraries(origin, cookie, cursor, expectedStatus = 200) {
+  const response = await sendHttp({
+    url: `${origin}/api/v1/sync/libraries${cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`}`,
+    headers: { Cookie: cookie },
+    timeoutMs: 15_000,
+  });
+  if (response.status !== expectedStatus)
+    throw new DeploymentContractError(
+      "The recovery library pull returned an unexpected status.",
+    );
+  return decodeJsonBody(response.text);
+}
+
+function registerPullCursor(body, registry, label) {
+  if (
+    typeof body.nextCursor !== "string" ||
+    body.nextCursor.length === 0 ||
+    body.nextCursor.length > 2048
+  )
+    throw new DeploymentContractError(
+      "The recovery library pull returned no bounded cursor.",
+    );
+  registry.register(label, body.nextCursor);
+  return body.nextCursor;
+}
+
+async function readyPull(origin, cookie, registry, label, expected) {
+  const baseline = await pullLibraries(origin, cookie);
+  const baselineCursor = registerPullCursor(
+    baseline,
+    registry,
+    `${label}-baseline`,
+  );
+  if (
+    baseline.phase !== "Baseline" ||
+    baseline.hasMore !== true ||
+    baseline.offlineAccessExpiresAt !== null
+  )
+    throw new DeploymentContractError(
+      "The recovery baseline omitted mandatory catch-up.",
+    );
+  if (
+    expected !== undefined &&
+    (baseline.items.length !== 1 ||
+      baseline.items[0].version !== expected.version ||
+      baseline.items[0].library?.role !== expected.role)
+  )
+    throw new DeploymentContractError(
+      "The restored library baseline differs from the reused version fixture.",
+    );
+  const changes = await pullLibraries(origin, cookie, baselineCursor);
+  if (
+    changes.phase !== "Changes" ||
+    changes.hasMore !== false ||
+    typeof changes.offlineAccessExpiresAt !== "string"
+  )
+    throw new DeploymentContractError(
+      "The recovery library pull did not finish catch-up.",
+    );
+  return registerPullCursor(changes, registry, `${label}-ready`);
+}
 
 const fixtureSql = `
 INSERT INTO identity.accounts
@@ -375,10 +441,45 @@ async function runScenario(directory) {
     const sourceSyncIncarnation = await query(
       "SELECT incarnation FROM libraries.library_sync_stream WHERE singleton",
     );
+    const sourceCursor = await readyPull(
+      sourceOrigin,
+      cover.cookie,
+      registry,
+      "source-pull",
+    );
     const backupResult = await backupWithContention({
       ...snapshot,
       assertWriteBlocked: () => assertCoverWriteBlocked(sourceOrigin, cover),
     });
+    const libraryMatch = /^\/api\/v1\/libraries\/([0-9a-f-]{36})\//.exec(
+      cover.coverPath,
+    );
+    if (libraryMatch === null)
+      throw new DeploymentContractError(
+        "The recovery library fixture is invalid.",
+      );
+    const fixtureLibrary = libraryMatch[1];
+    await query(
+      `UPDATE libraries.library_memberships SET role='Editor' WHERE library_id='${fixtureLibrary}'::uuid`,
+    );
+    const postBackupPage = await pullLibraries(
+      sourceOrigin,
+      cover.cookie,
+      sourceCursor,
+    );
+    const postBackupCursor = registerPullCursor(
+      postBackupPage,
+      registry,
+      "post-backup-pull",
+    );
+    if (
+      postBackupPage.items.length !== 1 ||
+      postBackupPage.items[0].version !== "2" ||
+      postBackupPage.hasMore
+    )
+      throw new DeploymentContractError(
+        "The post-backup source cursor did not advance.",
+      );
     await assertLostBackupLock({ ...snapshot, backups });
     await assertBackupDeadline({ ...snapshot, backups });
     await assertLostBackupLock({
@@ -496,6 +597,40 @@ async function runScenario(directory) {
         "Restore did not retire the previous library sync stream.",
       );
     }
+    // Reuse the source cursor's version for a different restored membership.
+    // The shared key ring still authenticates the old envelope: only the
+    // retired stream incarnation can reject this otherwise plausible range.
+    await queryRestored(
+      `UPDATE libraries.library_memberships SET role='Viewer' WHERE library_id='${fixtureLibrary}'::uuid`,
+    );
+    const restoredOrigin = await mappedOrigin(
+      project,
+      restoreEnv,
+      "restored-app",
+    );
+    const stalePull = await pullLibraries(
+      restoredOrigin,
+      cover.cookie,
+      postBackupCursor,
+      410,
+    );
+    if (stalePull.code !== "legivum.sync.cursor_stale")
+      throw new DeploymentContractError(
+        "The restored application did not reject the retired cursor.",
+      );
+    await readyPull(restoredOrigin, cover.cookie, registry, "restored-pull", {
+      version: "2",
+      role: "Viewer",
+    });
+    const finalDisclosure = await compose(project, restoreEnv, [
+      "logs",
+      "--no-color",
+      "--no-log-prefix",
+    ]);
+    registry.assertNotDisclosed(
+      finalDisclosure.stdout + finalDisclosure.stderr,
+      "recovery-pull-logs",
+    );
     await assertRestoreGuards({
       project,
       env: restoreEnv,

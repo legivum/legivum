@@ -759,6 +759,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/sync/libraries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read an account-scoped library baseline or change page */
+    get: operations["pullSyncLibraries"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/sync/operations/{operationId}/reading-progress": {
     parameters: {
       query?: never;
@@ -1257,6 +1274,23 @@ export interface components {
     LibraryMemberListResponse: {
       items: components["schemas"]["LibraryMemberListItemResponse"][];
       nextCursor: null | string;
+    };
+    LibraryPullItemResponse: {
+      /** Format: uuid */
+      libraryId: string;
+      version: string;
+      /** @enum {string} */
+      state: "Upserted" | "Removed";
+      library?: null | components["schemas"]["LibraryListItemResponse"];
+    };
+    LibraryPullResponse: {
+      /** @enum {string} */
+      phase: "Baseline" | "Changes";
+      items: components["schemas"]["LibraryPullItemResponse"][];
+      nextCursor: string;
+      hasMore: boolean;
+      /** Format: date-time */
+      offlineAccessExpiresAt: null | string;
     };
     LibraryResponse: {
       /** Format: uuid */
@@ -4663,6 +4697,58 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  pullSyncLibraries: {
+    parameters: {
+      query?: {
+        /** @description Opaque account-bound continuation. Omit for a new baseline; 410 requires a full resync. */
+        cursor?: string;
+        /** @description Page size between 1 and 500. Defaults to 100. */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryPullResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+      /** @description Gone */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SyncProblemDetails"];
         };
       };
     };
