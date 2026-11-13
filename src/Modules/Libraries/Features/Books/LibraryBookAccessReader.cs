@@ -1,53 +1,43 @@
 using Legivum.BuildingBlocks.Persistence;
-using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Libraries.Contracts;
-using Legivum.Modules.Libraries.Domain;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Legivum.Modules.Libraries.Features.Books;
 
-internal sealed class LibraryBookAccessReader(
-    LegivumDbContext database,
-    ICatalogBindingReader bindings) : ILibraryBookAccessReader
+// Authorization-aware read projection, following the Libraries search read
+// model: Catalog still owns all binding entities, writes and domain behavior.
+internal sealed class LibraryBookAccessReader(LegivumDbContext database) : ILibraryBookAccessReader
 {
-    public async Task<LibraryBookAccess> ReadAsync(
-        Guid accountId,
-        Guid libraryId,
-        Guid catalogEntryId,
-        bool acquireWriteLease,
-        CancellationToken cancellationToken)
+    private const string AccessSql = """
+        SELECT membership.role AS "Value"
+        FROM libraries.library_memberships membership
+        JOIN catalog.library_editions binding
+          ON binding.library_id = membership.library_id AND binding.id = @catalog_entry_id
+        WHERE membership.library_id = @library_id AND membership.account_id = @account_id
+        """;
+
+    public async Task<LibraryBookAccess> ReadAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
+        bool acquireWriteLease, CancellationToken cancellationToken)
     {
         if (accountId == Guid.Empty || libraryId == Guid.Empty || catalogEntryId == Guid.Empty)
-        {
             return LibraryBookAccess.NotFound;
-        }
-        IQueryable<LibraryMembership> memberships;
         if (acquireWriteLease)
         {
             if (database.Database.CurrentTransaction is null)
-            {
                 throw new InvalidOperationException("A book write lease requires a transaction.");
-            }
-            // Bound a contended membership lease too; do not hold a media barrier
-            // indefinitely while member management owns this row.
             await database.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", cancellationToken);
-            memberships = database.Set<LibraryMembership>().FromSqlInterpolated($"""
-                SELECT * FROM libraries.library_memberships
-                WHERE library_id = {libraryId} AND account_id = {accountId}
-                FOR SHARE
-                """);
         }
-        else
+        string sql = acquireWriteLease ? AccessSql + " FOR SHARE OF membership" : AccessSql;
+        string? role = await database.Database.SqlQueryRaw<string>(sql,
+            new NpgsqlParameter("account_id", accountId),
+            new NpgsqlParameter("library_id", libraryId),
+            new NpgsqlParameter("catalog_entry_id", catalogEntryId)).SingleOrDefaultAsync(cancellationToken);
+        return role switch
         {
-            memberships = database.Set<LibraryMembership>()
-                .Where(membership => membership.LibraryId == libraryId && membership.AccountId == accountId);
-        }
-        LibraryMembership? membership = await memberships.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        if (membership is null || !LibraryBookAccessPolicy.CanList(membership.Role) ||
-            !await bindings.ExistsAsync(libraryId, catalogEntryId, cancellationToken))
-        {
-            return LibraryBookAccess.NotFound;
-        }
-        return LibraryBookAccessPolicy.CanAdd(membership.Role) ? LibraryBookAccess.Edit : LibraryBookAccess.Read;
+            "Owner" or "Admin" or "Editor" => LibraryBookAccess.Edit,
+            "Viewer" => LibraryBookAccess.Read,
+            _ => LibraryBookAccess.NotFound,
+        };
     }
 }

@@ -24,25 +24,25 @@ internal sealed class BookCoverService(
     internal async Task<BookCoverReadResult> ReadAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
         bool includeContent, CancellationToken cancellationToken)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (!await CoverStorageBarrier.TryAcquireReadAsync(database, cancellationToken)) return new(BookCoverStatus.Unavailable);
         LibraryBookAccess access = await accessReader.ReadAsync(accountId, libraryId, catalogEntryId, false, cancellationToken);
         if (access == LibraryBookAccess.NotFound) return new(BookCoverStatus.NotFound);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (!await CoverStorageBarrier.TryAcquireAsync(database, cancellationToken)) return new(BookCoverStatus.Unavailable);
-        // Re-read under the barrier, after any queued removal/revocation.
-        access = await accessReader.ReadAsync(accountId, libraryId, catalogEntryId, false, cancellationToken);
-        if (access == LibraryBookAccess.NotFound) return new(BookCoverStatus.NotFound);
-        BookCover? cover = await FindCover(libraryId, catalogEntryId).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        CoverObject? current = cover?.ObjectId is Guid objectId
-            ? await database.Set<CoverObject>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == objectId, cancellationToken)
-            : null;
-        var metadata = new BookCoverResponse(cover?.Revision ?? 0, current is not null,
+        CoverSnapshot? current = await (
+            from cover in FindCover(libraryId, catalogEntryId).AsNoTracking()
+            join item in database.Set<CoverObject>().AsNoTracking() on cover.ObjectId equals item.Id into matches
+            from item in matches.DefaultIfEmpty()
+            select new CoverSnapshot(cover.Revision, (Guid?)item.Id, (CoverObjectState?)item.State,
+                (int?)item.Bytes, item.Sha256, (int?)item.Width, (int?)item.Height))
+            .SingleOrDefaultAsync(cancellationToken);
+        var metadata = new BookCoverResponse(current?.Revision ?? 0, current?.ObjectId is not null,
             access == LibraryBookAccess.Edit, current?.Width, current?.Height);
         if (!includeContent) return new(BookCoverStatus.Ok, metadata);
-        if (current is null) return new(BookCoverStatus.NotFound);
+        if (current?.ObjectId is not Guid objectId) return new(BookCoverStatus.NotFound);
         if (current.State != CoverObjectState.Ready) return new(BookCoverStatus.Unavailable);
         try
         {
-            byte[] content = await objects.ReadAsync(current.Id, current.Bytes, current.Sha256, cancellationToken);
+            byte[] content = await objects.ReadAsync(objectId, current.Bytes.GetValueOrDefault(), current.Sha256 ?? string.Empty, cancellationToken);
             return new(BookCoverStatus.Ok, metadata, content);
         }
         catch (IOException)
@@ -50,6 +50,9 @@ internal sealed class BookCoverService(
             return new(BookCoverStatus.Unavailable);
         }
     }
+
+    private sealed record CoverSnapshot(long Revision, Guid? ObjectId, CoverObjectState? State,
+        int? Bytes, string? Sha256, int? Width, int? Height);
 
     internal async Task<BookCoverMutationResult> UploadAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
         long expectedRevision, Guid operationId, Stream input, CancellationToken cancellationToken)

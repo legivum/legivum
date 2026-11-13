@@ -276,10 +276,13 @@ public sealed partial class BookCoverIntegrationTests
 
     private sealed class FaultInjectingCoverStore(ICoverObjectStore inner) : ICoverObjectStore
     {
+        private int readCount;
         internal bool FailAfterWrite { get; set; }
         internal bool FailAfterDeleteOnce { get; set; }
         internal bool PauseWrite { get; init; }
+        internal bool PauseRead { get; init; }
         internal TaskCompletionSource Written { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async Task WriteAsync(Guid id, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
@@ -290,8 +293,13 @@ public sealed partial class BookCoverIntegrationTests
             if (FailAfterWrite) throw new IOException("Simulated failure after durable publication.");
         }
 
-        public Task<byte[]> ReadAsync(Guid id, int expectedBytes, string expectedSha256, CancellationToken cancellationToken) =>
-            inner.ReadAsync(id, expectedBytes, expectedSha256, cancellationToken);
+        public async Task<byte[]> ReadAsync(Guid id, int expectedBytes, string expectedSha256, CancellationToken cancellationToken)
+        {
+            ReadStarted.TrySetResult();
+            if (PauseRead && Interlocked.Increment(ref readCount) == 1)
+                await Continue.Task.WaitAsync(cancellationToken);
+            return await inner.ReadAsync(id, expectedBytes, expectedSha256, cancellationToken);
+        }
 
         public void Delete(Guid id)
         {
