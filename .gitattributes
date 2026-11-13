@@ -1,0 +1,4 @@
+# Preserve pinned third-party redistribution notices byte for byte, including
+# upstream line endings and whitespace. Other source files keep normal checks.
+LICENSES/SkiaSharp/LICENSE.txt -text whitespace=-trailing-space
+LICENSES/SkiaSharp/THIRD-PARTY-NOTICES.txt -text whitespace=-trailing-space

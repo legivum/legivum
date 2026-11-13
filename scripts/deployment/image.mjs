@@ -27,6 +27,8 @@ const REQUIRED_LICENSE_FILES = Object.freeze([
   "licenses/legivum/LICENSES/AGPL-3.0-only.txt",
   "licenses/legivum/LICENSES/Apache-2.0.txt",
   "licenses/legivum/LICENSES/PostgreSQL.txt",
+  "licenses/legivum/LICENSES/SkiaSharp/LICENSE.txt",
+  "licenses/legivum/LICENSES/SkiaSharp/THIRD-PARTY-NOTICES.txt",
 ]);
 
 export const IMAGE_LICENSE_EXPRESSION = "AGPL-3.0-only AND Apache-2.0";

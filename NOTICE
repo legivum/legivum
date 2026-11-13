@@ -217,3 +217,7 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+SkiaSharp 4.152.1 and its Linux native assets redistribute notices preserved
+verbatim from the pinned native package under LICENSES/SkiaSharp/LICENSE.txt
+and LICENSES/SkiaSharp/THIRD-PARTY-NOTICES.txt (Skia and bundled dependencies).

@@ -209,6 +209,8 @@ test("runtime image carries the canonical Legivum license bundle", () => {
         "/licenses/legivum/LICENSES/AGPL-3.0-only.txt",
         "/licenses/legivum/LICENSES/Apache-2.0.txt",
         "/licenses/legivum/LICENSES/PostgreSQL.txt",
+        "/licenses/legivum/LICENSES/SkiaSharp/LICENSE.txt",
+        "/licenses/legivum/LICENSES/SkiaSharp/THIRD-PARTY-NOTICES.txt",
       ].join("\n"),
     ),
     true,
