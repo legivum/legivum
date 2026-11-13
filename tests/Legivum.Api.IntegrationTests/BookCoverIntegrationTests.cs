@@ -9,10 +9,14 @@ using Xunit;
 
 namespace Legivum.Api.IntegrationTests;
 
-public sealed class BookCoverIntegrationTests(IdentityAccessWebApplicationFactory factory)
-    : IClassFixture<IdentityAccessWebApplicationFactory>
+public sealed partial class BookCoverIntegrationTests : IAsyncLifetime
 {
+    private readonly IdentityAccessWebApplicationFactory factory = new();
     private static readonly string[] CoverAuthors = ["Cover Author"];
+
+    public ValueTask InitializeAsync() => factory.InitializeAsync();
+
+    public ValueTask DisposeAsync() => factory.DisposeAsync();
 
     [Fact]
     [Trait("Category", "Integration")]
