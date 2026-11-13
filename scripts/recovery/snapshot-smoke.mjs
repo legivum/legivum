@@ -10,7 +10,11 @@ const barrierSql =
 
 // A real PostgreSQL table lock pauses pg_dump while backup.sh owns the media
 // barrier. No production sleep, hook or scanner exception is introduced.
-async function holdCoverTable(project, env, cwd) {
+async function holdCoverTable(project, env, cwd, target = "covers") {
+  const table =
+    target === "migrations"
+      ? 'operations."__EFMigrationsHistory"'
+      : "media.book_covers";
   const child = spawn(
     "docker",
     [
@@ -57,7 +61,7 @@ async function holdCoverTable(project, env, cwd) {
   child.stderr.on("data", () => {});
   child.stdin.on("error", () => {});
   child.stdin.write(
-    "BEGIN; LOCK TABLE media.book_covers IN ACCESS EXCLUSIVE MODE; SELECT 'TABLE_LOCKED';\n",
+    `BEGIN; LOCK TABLE ${table} IN ACCESS EXCLUSIVE MODE; SELECT 'TABLE_LOCKED';\n`,
   );
   const release = async () => {
     if (!closed) child.stdin.end("COMMIT;\n\\q\n");
@@ -91,6 +95,56 @@ async function holdCoverTable(project, env, cwd) {
   } catch (error) {
     await release();
     throw error;
+  }
+}
+
+export async function assertBackupDeadline({
+  project,
+  env,
+  cwd,
+  compose,
+  query,
+  backups,
+}) {
+  const before = (await readdir(backups)).sort();
+  // This SELECT occurs before pg_dump; PGCONNECT_TIMEOUT cannot bound a query
+  // waiting behind DDL. Keep the real table lock until backup has exited.
+  const release = await holdCoverTable(project, env, cwd, "migrations");
+  const started = Date.now();
+  const backup = compose(project, env, [
+    "run",
+    "--rm",
+    "--env",
+    "LEGIVUM_BACKUP_TIMEOUT_SECONDS=3",
+    "backup",
+  ]).then(
+    () => true,
+    () => false,
+  );
+  try {
+    await waitForBarrier(query);
+    if (await backup)
+      throw new DeploymentContractError(
+        "Backup published despite its blocked-query deadline.",
+      );
+    if (Date.now() - started > 12_000)
+      throw new DeploymentContractError(
+        "Backup exceeded its bounded cleanup grace.",
+      );
+    await pollWithDeadline({
+      deadline: Deadline.after(3000),
+      intervalMs: 50,
+      sleep,
+      attempt: async () => ({ done: (await query(barrierSql)) === "" }),
+    });
+    if (
+      JSON.stringify((await readdir(backups)).sort()) !== JSON.stringify(before)
+    )
+      throw new DeploymentContractError(
+        "Timed-out backup left an artifact behind.",
+      );
+  } finally {
+    await release();
   }
 }
 

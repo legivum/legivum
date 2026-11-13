@@ -76,14 +76,12 @@ recovery_validate_artifact() {
 
   [ "$(wc -c < "$recovery_artifact_directory/SHA256SUMS")" -le 512 ] ||
     recovery_fail "$recovery_failure_message"
-  [ "$(wc -l < "$recovery_artifact_directory/SHA256SUMS")" -eq 2 ] ||
-    recovery_fail "$recovery_failure_message"
-  sed -n '1p' "$recovery_artifact_directory/SHA256SUMS" |
-    grep -Eq '^[0-9a-f]{64}  database[.]dump$' ||
-    recovery_fail "$recovery_failure_message"
-  sed -n '2p' "$recovery_artifact_directory/SHA256SUMS" |
-    grep -Eq '^[0-9a-f]{64}  manifest[.]txt$' ||
-    recovery_fail "$recovery_failure_message"
+  awk '
+    NR == 1 { valid = $0 ~ /^[0-9a-f]{64}  database[.]dump$/; next }
+    NR == 2 { valid = valid && $0 ~ /^[0-9a-f]{64}  manifest[.]txt$/; next }
+    { valid = 0 }
+    END { exit !(NR == 2 && valid) }
+  ' "$recovery_artifact_directory/SHA256SUMS" || recovery_fail "$recovery_failure_message"
 
   (
     cd -- "$recovery_artifact_directory"
@@ -132,10 +130,15 @@ recovery_validate_media_artifact() {
     END { exit !(NR == 9 && valid) }
   ' "$media_artifact/manifest.txt" || recovery_fail "$media_error"
   [ "$(wc -c < "$media_artifact/SHA256SUMS")" -le 768 ] || recovery_fail "$media_error"
-  [ "$(wc -l < "$media_artifact/SHA256SUMS")" -eq 3 ] || recovery_fail "$media_error"
-  sed -n '1p' "$media_artifact/SHA256SUMS" | grep -Eq '^[0-9a-f]{64}  database[.]dump$' || recovery_fail "$media_error"
-  sed -n '2p' "$media_artifact/SHA256SUMS" | grep -Eq '^[0-9a-f]{64}  manifest[.]txt$' || recovery_fail "$media_error"
-  sed -n '3p' "$media_artifact/SHA256SUMS" | grep -Eq '^[0-9a-f]{64}  objects[.]txt$' || recovery_fail "$media_error"
+  # Count actual records, including an unterminated final row. Never hand an
+  # unapproved filename (for example /dev/zero) to the checksum process.
+  awk '
+    NR == 1 { valid = $0 ~ /^[0-9a-f]{64}  database[.]dump$/; next }
+    NR == 2 { valid = valid && $0 ~ /^[0-9a-f]{64}  manifest[.]txt$/; next }
+    NR == 3 { valid = valid && $0 ~ /^[0-9a-f]{64}  objects[.]txt$/; next }
+    { valid = 0 }
+    END { exit !(NR == 3 && valid) }
+  ' "$media_artifact/SHA256SUMS" || recovery_fail "$media_error"
   ( cd -- "$media_artifact" && sha256sum -c SHA256SUMS ) >/dev/null 2>&1 || recovery_fail "$media_error"
   pg_restore --list "$media_artifact/database.dump" >/dev/null 2>&1 || recovery_fail "$media_error"
 

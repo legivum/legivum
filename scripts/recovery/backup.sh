@@ -12,6 +12,11 @@ backup_root=${LEGIVUM_BACKUP_ROOT:-}
 media_root=${LEGIVUM_MEDIA_ROOT:-}
 password_file=${LEGIVUM_POSTGRES_PASSWORD_FILE:-}
 image_reference=${LEGIVUM_IMAGE_REFERENCE:-}
+backup_budget=${LEGIVUM_BACKUP_TIMEOUT_SECONDS:-600}
+case "$backup_budget" in
+  ''|*[!0-9]*) recovery_fail "$CONFIGURATION_ERROR" ;;
+esac
+[ "$backup_budget" -ge 1 ] && [ "$backup_budget" -le 600 ] || recovery_fail "$CONFIGURATION_ERROR"
 
 recovery_is_absolute_path "$backup_root" || recovery_fail "$CONFIGURATION_ERROR"
 [ -d "$backup_root" ] || recovery_fail "$CONFIGURATION_ERROR"
@@ -62,7 +67,7 @@ lock_pid=
 cleanup_backup() {
   exit_code=$?
   if [ -n "$lock_pid" ]; then
-    kill "$lock_pid" >/dev/null 2>&1 || true
+    kill -KILL "$lock_pid" >/dev/null 2>&1 || true
     wait "$lock_pid" >/dev/null 2>&1 || true
   fi
   unset PGPASSWORD database_password
@@ -95,11 +100,22 @@ umask 077
 export LC_ALL=C
 mkdir -- "$partial_directory" || recovery_fail "$BACKUP_ERROR"
 chmod 700 "$partial_directory" || recovery_fail "$BACKUP_ERROR"
-backup_deadline=$(($(date +%s) + 600)) || recovery_fail "$BACKUP_ERROR"
+backup_deadline=$(($(date +%s) + backup_budget)) || recovery_fail "$BACKUP_ERROR"
 backup_time_left() {
   seconds_left=$((backup_deadline - $(date +%s)))
   [ "$seconds_left" -gt 0 ] || recovery_fail "$BACKUP_ERROR"
   printf '%s\n' "$seconds_left"
+}
+
+# BusyBox and GNU timeout both support -s/-k. Every potentially blocking
+# database, copy and validation command consumes the SAME remaining budget.
+backup_run() {
+  timeout -s TERM -k 5 "$(backup_time_left)" "$@"
+}
+backup_ack() {
+  ack_budget=$(backup_time_left)
+  [ "$ack_budget" -le 15 ] || ack_budget=15
+  timeout -s TERM -k 5 "$ack_budget" sh -c 'IFS= read -r line <&4 && printf "%s" "$line"'
 }
 
 # Keep one database backend alive while a separate pg_dump and all immutable
@@ -112,16 +128,16 @@ lock_pid=$!
 exec 3> "$partial_directory/lock.in"
 exec 4< "$partial_directory/lock.out"
 printf '%s\n' "SELECT 'LOCKED:' || pg_backend_pid() FROM (SELECT pg_advisory_lock(1280724273, 1)) AS barrier;" >&3 || recovery_fail "$BACKUP_ERROR"
-lock_ack=$(timeout 15 sh -c 'IFS= read -r line <&4 && printf "%s" "$line"') || recovery_fail "$BACKUP_ERROR"
+lock_ack=$(backup_ack) || recovery_fail "$BACKUP_ERROR"
 printf '%s\n' "$lock_ack" | grep -Eq '^LOCKED:[1-9][0-9]{0,9}$' || recovery_fail "$BACKUP_ERROR"
 lock_backend=${lock_ack#LOCKED:}
 
-server_version=$(psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+server_version=$(backup_run psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
   --command='show server_version_num') || recovery_fail "$BACKUP_ERROR"
-migration_count=$(psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+migration_count=$(backup_run psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
   --command='select count(*) from operations."__EFMigrationsHistory"') ||
   recovery_fail "$BACKUP_ERROR"
-latest_migration=$(psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+latest_migration=$(backup_run psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
   --command='select "MigrationId" from operations."__EFMigrationsHistory" order by "MigrationId" desc limit 1') ||
   recovery_fail "$BACKUP_ERROR"
 dump_major=$(pg_dump --version | awk '{ split($NF, version, "."); print version[1] }') ||
@@ -137,14 +153,14 @@ printf '%s\n' "$latest_migration" |
   grep -Eq '^[0-9]{14}_[A-Za-z0-9_]{1,150}$' ||
   recovery_fail "$BACKUP_ERROR"
 
-timeout "$(backup_time_left)" pg_dump --format=custom --no-owner --no-privileges \
+backup_run pg_dump --format=custom --no-owner --no-privileges \
   --file="$partial_directory/database.dump" || recovery_fail "$BACKUP_ERROR"
 chmod 600 "$partial_directory/database.dump" || recovery_fail "$BACKUP_ERROR"
-pg_restore --list "$partial_directory/database.dump" >/dev/null 2>&1 ||
+backup_run pg_restore --list "$partial_directory/database.dump" >/dev/null 2>&1 ||
   recovery_fail "$BACKUP_ERROR"
 
 mkdir -- "$partial_directory/objects" || recovery_fail "$BACKUP_ERROR"
-psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align --quiet \
+backup_run psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align --quiet \
   --command="SELECT replace(id::text, '-', '') || '.jpg ' || sha256 || ' ' || bytes::text FROM media.cover_objects WHERE state = 'Ready' ORDER BY id" \
   > "$partial_directory/objects.txt" || recovery_fail "$BACKUP_ERROR"
 object_count=0
@@ -161,9 +177,9 @@ do
   source_object="$media_root/$object_name"
   [ -f "$source_object" ] && [ ! -L "$source_object" ] || recovery_fail "$BACKUP_ERROR"
   [ "$(wc -c < "$source_object")" -eq "$object_size" ] || recovery_fail "$BACKUP_ERROR"
-  object_actual_sha=$(sha256sum "$source_object" | awk '{ print $1 }') || recovery_fail "$BACKUP_ERROR"
+  object_actual_sha=$(backup_run sha256sum "$source_object" | awk '{ print $1 }') || recovery_fail "$BACKUP_ERROR"
   [ "$object_actual_sha" = "$object_sha" ] || recovery_fail "$BACKUP_ERROR"
-  cp -- "$source_object" "$partial_directory/objects/$object_name" || recovery_fail "$BACKUP_ERROR"
+  backup_run cp -- "$source_object" "$partial_directory/objects/$object_name" || recovery_fail "$BACKUP_ERROR"
   chmod 600 "$partial_directory/objects/$object_name" || recovery_fail "$BACKUP_ERROR"
   object_count=$((object_count + 1))
   object_bytes=$((object_bytes + object_size))
@@ -173,10 +189,10 @@ done < "$partial_directory/objects.txt"
 backup_time_left >/dev/null
 
 printf '%s\n' "SELECT 'ALIVE:' || pg_backend_pid() || ':' || (SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND locktype = 'advisory' AND mode = 'ExclusiveLock' AND granted AND classid = 1280724273::oid AND objid = 1::oid AND objsubid = 2);" >&3 || recovery_fail "$BACKUP_ERROR"
-lock_final=$(timeout 15 sh -c 'IFS= read -r line <&4 && printf "%s" "$line"') || recovery_fail "$BACKUP_ERROR"
+lock_final=$(backup_ack) || recovery_fail "$BACKUP_ERROR"
 [ "$lock_final" = "ALIVE:$lock_backend:1" ] || recovery_fail "$BACKUP_ERROR"
 printf '%s\n' "SELECT CASE WHEN pg_advisory_unlock(1280724273, 1) THEN 'UNLOCKED' ELSE 'ERROR' END;" >&3 || recovery_fail "$BACKUP_ERROR"
-unlock_ack=$(timeout 15 sh -c 'IFS= read -r line <&4 && printf "%s" "$line"') || recovery_fail "$BACKUP_ERROR"
+unlock_ack=$(backup_ack) || recovery_fail "$BACKUP_ERROR"
 [ "$unlock_ack" = "UNLOCKED" ] || recovery_fail "$BACKUP_ERROR"
 printf '%s\n' '\q' >&3 || recovery_fail "$BACKUP_ERROR"
 exec 3>&-
@@ -199,11 +215,11 @@ EOF
 chmod 600 "$partial_directory/manifest.txt" || recovery_fail "$BACKUP_ERROR"
 (
   cd -- "$partial_directory"
-  sha256sum database.dump manifest.txt objects.txt > SHA256SUMS
+  backup_run sha256sum database.dump manifest.txt objects.txt > SHA256SUMS
   chmod 600 SHA256SUMS
 ) || recovery_fail "$BACKUP_ERROR"
 
-recovery_validate_artifact "$partial_directory" "$BACKUP_ERROR"
+backup_run sh "$SCRIPT_DIRECTORY/verify-artifact.sh" "$partial_directory" >/dev/null 2>&1 || recovery_fail "$BACKUP_ERROR"
 backup_time_left >/dev/null
 mv -- "$partial_directory" "$final_directory" || recovery_fail "$BACKUP_ERROR"
 partial_directory=

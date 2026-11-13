@@ -50,6 +50,7 @@ async function createFixture() {
     path.join(tools, "cp"),
     `#!/usr/bin/env sh
 set -eu
+[ "\${HANG_COPY:-0}" != 1 ] || exec sleep 30
 if [ "\${FAIL_COPY:-0}" = 1 ]; then
   printf 'interrupted-copy' > "$3"
   exit 73
@@ -71,7 +72,7 @@ printf '%s\\n' "\${FAKE_UID:-1000}"
     `#!/usr/bin/env sh
 set -eu
 case "$*" in
-  *server_version_num*) printf '180004\\n'; exit ;;
+  *server_version_num*) [ "\${HANG_PSQL:-0}" != 1 ] || exec sleep 30; printf '180004\\n'; exit ;;
   *MigrationId*) printf '20260824161059_AccessibleBookSearchIndexes\\n'; exit ;;
   *cover_objects*) printf '${objectName} ${objectHash} ${objectBytes.length}\\n'; exit ;;
   *count*) printf '13\\n'; exit ;;
@@ -85,6 +86,17 @@ while IFS= read -r statement; do
     *) exit 71 ;;
   esac
 done
+`,
+  );
+  await executable(
+    path.join(tools, "sha256sum"),
+    `#!/usr/bin/env sh
+set -eu
+if [ -n "\${CHECKSUM_MARKER:-}" ]; then
+  : > "$CHECKSUM_MARKER"
+  exit 99
+fi
+command -p sha256sum "$@"
 `,
   );
   await executable(
@@ -155,6 +167,31 @@ async function runScript(script, environment, argument) {
   }
 }
 
+async function assertUnsafeChecksumsRejected(fixture, artifact) {
+  const checksumFile = path.join(artifact, "SHA256SUMS");
+  const original = await readFile(checksumFile, "utf8");
+  const marker = path.join(fixture.root, "checksum-invoked");
+  for (const row of [
+    "unterminated-malformed-row",
+    `${"a".repeat(64)}  /dev/zero`,
+    `${"a".repeat(64)}  ../outside`,
+    `${"a".repeat(64)}  unexpected`,
+  ]) {
+    await writeFile(checksumFile, original + row);
+    const result = await runScript(
+      verifyScript,
+      { ...fixture.environment, CHECKSUM_MARKER: marker },
+      artifact,
+    );
+    assert.notEqual(result.exitCode, 0);
+    assert.equal(result.stderr, "Backup artifact is invalid.\n");
+    // Even a syntactically valid infinite device path must be rejected BEFORE
+    // invoking the checksum utility; the shim makes this negative bounded.
+    await assert.rejects(lstat(marker));
+  }
+  await writeFile(checksumFile, original);
+}
+
 test("backup creates only the verified versioned artifact contract", async (t) => {
   const fixture = await createFixture();
   t.after(() => rm(fixture.root, { recursive: true, force: true }));
@@ -216,6 +253,7 @@ test("backup creates only the verified versioned artifact contract", async (t) =
   const verified = await runScript(verifyScript, fixture.environment, artifact);
   assert.equal(verified.exitCode, 0, verified.stderr);
   assert.equal(verified.stdout, "Backup artifact verified.\n");
+  await assertUnsafeChecksumsRejected(fixture, artifact);
 });
 
 test("failed dump leaves no partial artifact and never echoes the credential", async (t) => {
@@ -451,6 +489,26 @@ test("an interrupted media copy publishes no final or partial backup", async (t)
   assert.deepEqual(await readdir(fixture.backups), []);
 });
 
+test("the shared backup deadline interrupts blocked SQL and copy before publication", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  for (const stage of ["HANG_PSQL", "HANG_COPY"]) {
+    const started = performance.now();
+    const result = await runScript(backupScript, {
+      ...fixture.environment,
+      LEGIVUM_BACKUP_TIMEOUT_SECONDS: "2",
+      [stage]: "1",
+    });
+    assert.notEqual(result.exitCode, 0, stage);
+    assert.ok(performance.now() - started < 8000, stage);
+    assert.deepEqual(await readdir(fixture.backups), []);
+    assert.doesNotMatch(
+      result.stdout + result.stderr,
+      /canary-database-password/u,
+    );
+  }
+});
+
 test("historical database-only v1 artifacts remain verifiable", async (t) => {
   const fixture = await createFixture();
   t.after(() => rm(fixture.root, { recursive: true, force: true }));
@@ -477,4 +535,5 @@ test("historical database-only v1 artifacts remain verifiable", async (t) => {
   );
   const verified = await runScript(verifyScript, fixture.environment, legacy);
   assert.equal(verified.exitCode, 0, verified.stderr);
+  await assertUnsafeChecksumsRejected(fixture, legacy);
 });

@@ -19,6 +19,7 @@ import {
   createCoverScenario,
 } from "./cover-smoke.mjs";
 import {
+  assertBackupDeadline,
   assertLostBackupLock,
   backupWithContention,
 } from "./snapshot-smoke.mjs";
@@ -374,6 +375,7 @@ async function runScenario(directory) {
       assertWriteBlocked: () => assertCoverWriteBlocked(sourceOrigin, cover),
     });
     await assertLostBackupLock({ ...snapshot, backups });
+    await assertBackupDeadline({ ...snapshot, backups });
     await assertLostBackupLock({
       ...snapshot,
       backups,
