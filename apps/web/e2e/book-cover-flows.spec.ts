@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { createCoverPng } from "./coverFixture";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 const catalogEntryId = "01989d56-e1db-7d8f-9f38-000000000001";
@@ -64,18 +65,7 @@ test("an editor adds and removes a private cover through the authenticated book 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
 
-  const encoded = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 2;
-    canvas.height = 2;
-    const context = canvas.getContext("2d");
-    if (context === null) throw new Error("Canvas is unavailable.");
-    context.fillStyle = "#546b51";
-    context.fillRect(0, 0, 2, 2);
-    return canvas.toDataURL("image/png").split(",").at(1);
-  });
-  if (encoded === undefined) throw new Error("PNG encoding failed.");
-  const pixels = Buffer.from(encoded, "base64");
+  const pixels = await createCoverPng(page);
   expect(pixels.length).toBeGreaterThan(0);
   await page.getByLabel("Choose a JPEG or PNG").setInputFiles({
     name: "private-cover.png",
