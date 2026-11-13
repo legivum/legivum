@@ -14,8 +14,13 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
 COPY scripts/check-web-bundle.mjs scripts/check-web-bundle.mjs
-RUN corepack enable \
-    && corepack pnpm install --frozen-lockfile
+# Bound registry fan-out and preserve verified downloads across interrupted
+# builds. Script-only manifest changes must not force every package over the
+# network again. Lockfile and supply-chain validation remain enabled.
+RUN --mount=type=cache,id=legivum-pnpm-store-v11,target=/root/.local/share/pnpm/store \
+    --mount=type=cache,id=legivum-pnpm-metadata,target=/root/.cache/pnpm \
+    corepack enable \
+    && corepack pnpm install --frozen-lockfile --network-concurrency=8
 COPY apps/web apps/web
 RUN corepack pnpm --filter @legivum/web build
 
@@ -29,7 +34,8 @@ WORKDIR /src
 ARG TARGETARCH
 COPY .editorconfig global.json Directory.Build.props Directory.Packages.props Legivum.slnx ./
 COPY src src
-RUN case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux-arm64 ;; *) exit 1 ;; esac \
+RUN --mount=type=cache,id=legivum-nuget-packages,target=/root/.nuget/packages \
+    case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux-arm64 ;; *) exit 1 ;; esac \
     && dotnet restore src/Legivum.Host/Legivum.Host.csproj -r "$target_rid" \
     && dotnet restore src/Legivum.Migrator/Legivum.Migrator.csproj -r "$target_rid" \
     && dotnet restore src/Legivum.Management/Legivum.Management.csproj -r "$target_rid"
@@ -39,7 +45,8 @@ RUN case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux
 COPY --from=web-build /src/apps/web/dist src/Legivum.Host/wwwroot
 # The migrator models Media rows but never decodes an image, so its published
 # output can omit the native decoder. The Host retains its own copy.
-RUN case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux-arm64 ;; *) exit 1 ;; esac \
+RUN --mount=type=cache,id=legivum-nuget-packages,target=/root/.nuget/packages \
+    case "$TARGETARCH" in amd64) target_rid=linux-x64 ;; arm64) target_rid=linux-arm64 ;; *) exit 1 ;; esac \
     && dotnet publish src/Legivum.Host/Legivum.Host.csproj \
         --configuration Release \
         --no-restore \
