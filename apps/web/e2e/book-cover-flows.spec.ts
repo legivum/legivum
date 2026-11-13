@@ -71,6 +71,7 @@ test("an editor adds and removes a private cover through the authenticated book 
   await expect(page.locator("[data-book-cover] img")).toBeVisible();
   expect(catalog.covers[`${libraryId}/${catalogEntryId}`]).toMatchObject({
     revision: 1,
+    bytes: pixels,
   });
 
   await page.getByRole("button", { name: "Remove cover" }).click();

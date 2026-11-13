@@ -338,8 +338,30 @@ export const test = base.extend<{
   // Registered after `libraries` and `books` so its narrower catalog routes win
   // over their broader library globs.
   catalog: [
-    async ({ page, libraries, books }, use) => {
+    async ({ page, libraries, books, browserName }, use) => {
       void libraries;
+      if (browserName === "webkit") {
+        // WebKit transmits File bodies, but its interception protocol does not
+        // expose their bytes. Materialize only cover requests inside the test
+        // browser so the route fixture still validates the actual payload.
+        await page.addInitScript(() => {
+          const originalFetch = window.fetch.bind(window);
+          window.fetch = async (input, init) => {
+            const request = new Request(input, init);
+            if (
+              request.method === "PUT" &&
+              /^\/api\/v1\/libraries\/[^/]+\/catalog-entries\/[^/]+\/cover$/.test(
+                new URL(request.url).pathname,
+              )
+            ) {
+              return originalFetch(
+                new Request(request, { body: await request.arrayBuffer() }),
+              );
+            }
+            return originalFetch(input, init);
+          };
+        });
+      }
       const controller: CatalogController = {
         editions: [],
         searches: [],
