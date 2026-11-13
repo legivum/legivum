@@ -14,9 +14,9 @@ password_file=${LEGIVUM_POSTGRES_PASSWORD_FILE:-}
 image_reference=${LEGIVUM_IMAGE_REFERENCE:-}
 backup_budget=${LEGIVUM_BACKUP_TIMEOUT_SECONDS:-600}
 case "$backup_budget" in
-  ''|*[!0-9]*) recovery_fail "$CONFIGURATION_ERROR" ;;
+  ''|0*|*[!0-9]*) recovery_fail "$CONFIGURATION_ERROR" ;;
 esac
-[ "$backup_budget" -ge 1 ] && [ "$backup_budget" -le 600 ] || recovery_fail "$CONFIGURATION_ERROR"
+[ "${#backup_budget}" -le 3 ] && [ "$backup_budget" -le 600 ] || recovery_fail "$CONFIGURATION_ERROR"
 
 recovery_is_absolute_path "$backup_root" || recovery_fail "$CONFIGURATION_ERROR"
 [ -d "$backup_root" ] || recovery_fail "$CONFIGURATION_ERROR"

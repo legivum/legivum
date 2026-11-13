@@ -509,6 +509,28 @@ test("the shared backup deadline interrupts blocked SQL and copy before publicat
   }
 });
 
+test("backup rejects zero, ambiguous, oversized and nonnumeric duration budgets", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  for (const budget of [
+    "0",
+    "0600",
+    "008",
+    "601",
+    "99999999999999999",
+    "-1",
+    "invalid",
+  ]) {
+    const result = await runScript(backupScript, {
+      ...fixture.environment,
+      LEGIVUM_BACKUP_TIMEOUT_SECONDS: budget,
+    });
+    assert.notEqual(result.exitCode, 0);
+    assert.equal(result.stderr, "Backup configuration is invalid.\n");
+    assert.deepEqual(await readdir(fixture.backups), []);
+  }
+});
+
 test("historical database-only v1 artifacts remain verifiable", async (t) => {
   const fixture = await createFixture();
   t.after(() => rm(fixture.root, { recursive: true, force: true }));
