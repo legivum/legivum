@@ -197,6 +197,18 @@ export const DISTRIBUTED_NUGET_PACKAGES = Object.freeze([
     "Apache-2.0",
     "https://github.com/open-telemetry/opentelemetry-dotnet",
   ),
+  dependency(
+    "SkiaSharp",
+    "4.152.1",
+    "MIT",
+    "https://github.com/mono/SkiaSharp",
+  ),
+  dependency(
+    "SkiaSharp.NativeAssets.Linux.NoDependencies",
+    "4.152.1",
+    "MIT",
+    "https://github.com/mono/SkiaSharp",
+  ),
 ]);
 
 export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
@@ -686,7 +698,7 @@ function assertExpectedDependencies(results, expected, targetPredicate, label) {
 // only visible signal that the digest-pinned `aspnet:10.0` reference moved, so
 // it is asserted rather than merely counted: the inventory total itself is not
 // stable across environments and gates nothing.
-export const RUNTIME_FRAMEWORK_VERSION = "10.0.13";
+export const RUNTIME_FRAMEWORK_VERSION = "10.0.15";
 
 const RUNTIME_FRAMEWORK_TARGET =
   /^usr\/share\/dotnet\/shared\/(?:Microsoft\.AspNetCore\.App|Microsoft\.NETCore\.App)\/(\d+\.\d+\.\d+)\//;

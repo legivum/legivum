@@ -441,6 +441,7 @@ public sealed class LibrariesSchemaTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
         return services.BuildServiceProvider();
     }
 

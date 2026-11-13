@@ -20,7 +20,9 @@ import {
   type CopyLifecycleState,
 } from "../api/libraryApi";
 import { BookCardActions } from "../components/BookCardActions";
+import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import { PrivateBookCover } from "../components/PrivateBookCover";
 import {
   contributorsAreValid,
   optionalLanguage,
@@ -82,6 +84,10 @@ export function AuthenticatedLibraryBooks({
   const [editingCatalogEntryId, setEditingCatalogEntryId] = useState<
     string | null
   >(null);
+  const [editingCoverEntryId, setEditingCoverEntryId] = useState<string | null>(
+    null,
+  );
+  const [coverRefreshVersion, setCoverRefreshVersion] = useState(0);
   const requestVersion = useRef(0);
   const { status: localStoreStatus, store } = useLocalDataStore();
 
@@ -195,6 +201,19 @@ export function AuthenticatedLibraryBooks({
           onUpdated={refreshVisibleItems}
         />
       )}
+      {editingCoverEntryId === null ? null : (
+        <BookCoverEditor
+          client={client}
+          libraryId={libraryId}
+          catalogEntryId={editingCoverEntryId}
+          onClose={() => {
+            setEditingCoverEntryId(null);
+          }}
+          onChanged={() => {
+            setCoverRefreshVersion((version) => version + 1);
+          }}
+        />
+      )}
       <PageHeader
         context={t("books.eyebrow")}
         title={libraryName ?? t("books.title")}
@@ -273,6 +292,8 @@ export function AuthenticatedLibraryBooks({
               isInstanceAdmin={isInstanceAdmin}
               onPromoted={refreshVisibleItems}
               onEdit={setEditingCatalogEntryId}
+              onEditCover={setEditingCoverEntryId}
+              coverRefreshVersion={coverRefreshVersion}
               readOnly={offline}
             />
           )}
@@ -908,6 +929,8 @@ function BookList({
   isInstanceAdmin,
   onPromoted,
   onEdit,
+  onEditCover,
+  coverRefreshVersion,
   readOnly,
 }: {
   items: readonly BookListItem[];
@@ -916,6 +939,8 @@ function BookList({
   isInstanceAdmin: boolean;
   onPromoted: () => Promise<boolean>;
   onEdit: (catalogEntryId: string) => void;
+  onEditCover: (catalogEntryId: string) => void;
+  coverRefreshVersion: number;
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
@@ -932,14 +957,28 @@ function BookList({
           <li key={book.id} className="min-w-0">
             <article aria-labelledby={titleId} className="min-w-0">
               {readOnly ? (
-                <BookCover book={book} titleId={titleId} />
+                <BookCover
+                  book={book}
+                  titleId={titleId}
+                  client={client}
+                  libraryId={libraryId}
+                  refreshVersion={coverRefreshVersion}
+                  offline={readOnly}
+                />
               ) : (
                 <Link
                   to={`/libraries/${libraryId}/copies/${book.id}`}
                   aria-label={t("books.card.openCopy", { title: book.title })}
                   className="block rounded-r-xl rounded-l-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
                 >
-                  <BookCover book={book} titleId={titleId} />
+                  <BookCover
+                    book={book}
+                    titleId={titleId}
+                    client={client}
+                    libraryId={libraryId}
+                    refreshVersion={coverRefreshVersion}
+                    offline={readOnly}
+                  />
                 </Link>
               )}
 
@@ -961,6 +1000,15 @@ function BookList({
                 </div>
                 {readOnly ? null : (
                   <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onEditCover(book.catalogEntryId);
+                      }}
+                      className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      {t("books.cover.manage")}
+                    </button>
                     <Link
                       to={`/libraries/${libraryId}/copies/${book.id}`}
                       className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -1002,9 +1050,17 @@ function BookList({
 function BookCover({
   book,
   titleId,
+  client,
+  libraryId,
+  refreshVersion,
+  offline,
 }: {
   readonly book: BookListItem;
   readonly titleId: string;
+  readonly client: LegivumApiClient;
+  readonly libraryId: string;
+  readonly refreshVersion: number;
+  readonly offline: boolean;
 }) {
   const { t } = useTranslation();
   const formatLabel =
@@ -1022,6 +1078,13 @@ function BookCover({
       data-book-cover
       className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg ${bookCoverTone(book.format)}`}
     >
+      <PrivateBookCover
+        client={client}
+        libraryId={libraryId}
+        catalogEntryId={book.catalogEntryId}
+        refreshVersion={refreshVersion}
+        offline={offline}
+      />
       <span
         aria-hidden="true"
         className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"

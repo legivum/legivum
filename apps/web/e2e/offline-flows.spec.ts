@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { createCoverPng } from "./coverFixture";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 
@@ -7,6 +8,7 @@ test.use({ serviceWorkers: "allow" });
 test("keeps visited libraries and books readable when the connection drops", async ({
   books,
   browserName,
+  catalog,
   context,
   libraries,
   page,
@@ -44,6 +46,10 @@ test("keeps visited libraries and books readable when the connection drops", asy
       createdAt: "2026-08-13T13:30:00Z",
     },
   ];
+  catalog.covers[`${libraryId}/01989d56-e1db-7d8f-8f38-4f4b5ec04df2`] = {
+    revision: 1,
+    bytes: await createCoverPng(page),
+  };
 
   await page.goto("/libraries");
   await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
@@ -51,6 +57,11 @@ test("keeps visited libraries and books readable when the connection drops", asy
   await expect(
     page.getByRole("article", { name: "A History of Philosophy" }),
   ).toBeVisible();
+  await expect(page.locator("[data-book-cover] img")).toBeVisible();
+  await expect(page.locator("[data-book-cover] img")).toHaveAttribute(
+    "src",
+    /^blob:/u,
+  );
   await page.evaluate(async () => navigator.serviceWorker.ready);
   const cachePaths = await page.evaluate(async () => {
     const requests = await Promise.all(
@@ -87,4 +98,12 @@ test("keeps visited libraries and books readable when the connection drops", asy
     0,
   );
   await expect(page.getByRole("link", { name: "Manage copy" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Manage cover" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator("[data-book-cover] img")).toHaveCount(0);
+  await page.screenshot({
+    path: test.info().outputPath("offline-private-cover.png"),
+    fullPage: true,
+  });
 });

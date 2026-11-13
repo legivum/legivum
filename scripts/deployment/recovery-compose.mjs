@@ -12,9 +12,11 @@ const PASSWORD_SECRET = "recovery_database_password";
 const PASSWORD_TARGET = "/run/secrets/recovery_database_password";
 const BACKUP_TARGET = "/backups";
 const SCRIPT_TARGET = "/opt/legivum/recovery";
+const MEDIA_TARGET = "/media";
 const BACKUP_ENTRYPOINT = Object.freeze([`${SCRIPT_TARGET}/backup.sh`]);
 const REQUIRED_ENVIRONMENT = Object.freeze({
   LEGIVUM_BACKUP_ROOT: BACKUP_TARGET,
+  LEGIVUM_MEDIA_ROOT: `${MEDIA_TARGET}/covers`,
   LEGIVUM_POSTGRES_PASSWORD_FILE: PASSWORD_TARGET,
 });
 
@@ -97,6 +99,10 @@ export function evaluateRecoveryComposeStructure(
     {
       name: "backup-scripts-are-read-only",
       passed: hasExactBind(backup, SCRIPT_TARGET, { readOnly: true }),
+    },
+    {
+      name: "backup-reads-persistent-media-only",
+      passed: hasExactMediaVolume(config, backup),
     },
     {
       name: "backup-secret-is-file-backed-and-wired",
@@ -182,6 +188,16 @@ export function evaluateRecoveryComposeStructure(
         hasExactBind(restoreCheck, SCRIPT_TARGET, { readOnly: true }),
     },
     {
+      name: "restore-check-uses-isolated-media-tmpfs",
+      passed:
+        restoreCheck.environment?.LEGIVUM_RESTORE_MEDIA_ROOT ===
+          "/restored-media" &&
+        isExactTmpfsTarget(restoreCheck, "/restored-media", "1100m") &&
+        !toArray(restoreCheck.volumes).some(
+          (mount) => isObject(mount) && mount.target === "/restored-media",
+        ),
+    },
+    {
       name: "restore-check-secret-is-wired",
       passed:
         restoreCheck.environment?.LEGIVUM_POSTGRES_PASSWORD_FILE ===
@@ -254,6 +270,26 @@ function hasExactBind(service, target, { readOnly }) {
     isAbsolutePath(mount.source) &&
     (readOnly ? mount.read_only === true : mount.read_only !== true) &&
     mount.bind?.create_host_path !== true
+  );
+}
+
+function hasExactMediaVolume(config, backup) {
+  const mounts = toArray(backup.volumes).filter(
+    (mount) => isObject(mount) && mount.target === MEDIA_TARGET,
+  );
+  return (
+    mounts.length === 1 &&
+    mounts[0].type === "volume" &&
+    mounts[0].read_only === true &&
+    typeof mounts[0].source === "string" &&
+    Object.hasOwn(config.volumes ?? {}, mounts[0].source) &&
+    toArray(config.services?.app?.volumes).some(
+      (mount) =>
+        isObject(mount) &&
+        mount.type === "volume" &&
+        mount.source === mounts[0].source &&
+        mount.target === "/var/lib/legivum/media",
+    )
   );
 }
 

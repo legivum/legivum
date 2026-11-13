@@ -370,6 +370,19 @@ test("dotnet test suites target isolated projects and fail on zero tests", () =>
         "Category=Integration",
       ],
     },
+    {
+      name: "dotnet-test-media-unit",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Media.UnitTests/Legivum.Media.UnitTests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-not-trait",
+        "Category=Integration",
+      ],
+    },
   ]);
   assert.equal(
     dotnetTestInvocations("integration").some((invocation) =>
@@ -481,11 +494,12 @@ test("repository package scripts use the guarded deployment entrypoints", async 
   );
 });
 
-test("deployment, recovery, and security commands fail instead of skipping missing targets", async () => {
+test("deployment, recovery, security and performance commands reject missing targets", async () => {
   for (const [command, expectedStep] of [
     ["test-deployment", "package-test-deployment"],
     ["test-recovery", "package-test-recovery"],
     ["test-security", "package-test-security"],
+    ["test-performance-smoke", "package-test-performance-smoke"],
   ]) {
     const fixtureRoot = await createCliFixture(`legivum-${command}-target-`);
     try {

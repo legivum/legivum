@@ -112,6 +112,7 @@ export interface CatalogController {
     csrf: string | null;
     body: UpdateBookMetadataBody;
   }[];
+  covers: Record<string, { revision: number; bytes: Buffer | null }>;
 }
 
 const compatibleMedia: Record<string, readonly string[]> = {
@@ -337,14 +338,37 @@ export const test = base.extend<{
   // Registered after `libraries` and `books` so its narrower catalog routes win
   // over their broader library globs.
   catalog: [
-    async ({ page, libraries, books }, use) => {
+    async ({ page, libraries, books, browserName }, use) => {
       void libraries;
+      if (browserName === "webkit") {
+        // WebKit transmits File bodies, but its interception protocol does not
+        // expose their bytes. Materialize only cover requests inside the test
+        // browser so the route fixture still validates the actual payload.
+        await page.addInitScript(() => {
+          const originalFetch = window.fetch.bind(window);
+          window.fetch = async (input, init) => {
+            const request = new Request(input, init);
+            if (
+              request.method === "PUT" &&
+              /^\/api\/v1\/libraries\/[^/]+\/catalog-entries\/[^/]+\/cover$/.test(
+                new URL(request.url).pathname,
+              )
+            ) {
+              return originalFetch(
+                new Request(request, { body: await request.arrayBuffer() }),
+              );
+            }
+            return originalFetch(request);
+          };
+        });
+      }
       const controller: CatalogController = {
         editions: [],
         searches: [],
         promotions: [],
         reuses: [],
         metadataUpdates: [],
+        covers: {},
       };
 
       await page.route("**/api/v1/catalog/editions**", (route) => {
@@ -426,6 +450,80 @@ export const test = base.extend<{
             authors: item.authors,
             translators: item.translators,
           });
+        },
+      );
+
+      await page.route(
+        "**/api/v1/libraries/*/catalog-entries/*/cover**",
+        async (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          const match =
+            /^\/api\/v1\/libraries\/([^/]+)\/catalog-entries\/([^/]+)\/cover(\/content)?$/.exec(
+              url.pathname,
+            );
+          if (match === null) return route.fallback();
+          const [, libraryId, catalogEntryId] = match;
+          const isContent = url.pathname.endsWith("/content");
+          const item = (books.itemsByLibrary[libraryId] ?? []).find(
+            (candidate) => candidate.catalogEntryId === catalogEntryId,
+          );
+          if (item === undefined)
+            return problem(route, 404, "legivum.media.cover_not_found");
+          const key = `${libraryId}/${catalogEntryId}`;
+          const cover = controller.covers[key] ?? { revision: 0, bytes: null };
+          const canEdit = libraries.items.some(
+            (library) =>
+              library.id === libraryId &&
+              ["Owner", "Admin", "Editor"].includes(library.role),
+          );
+          if (request.method() === "GET") {
+            if (!isContent) {
+              return json(route, 200, {
+                revision: cover.revision,
+                present: cover.bytes !== null,
+                canEdit,
+                width: cover.bytes === null ? null : 1,
+                height: cover.bytes === null ? null : 1,
+              });
+            }
+            return cover.bytes === null
+              ? problem(route, 404, "legivum.media.cover_not_found")
+              : route.fulfill({
+                  status: 200,
+                  contentType: "image/jpeg",
+                  headers: { "cache-control": "no-store" },
+                  body: cover.bytes,
+                });
+          }
+          if (!canEdit)
+            return problem(route, 403, "legivum.media.cover_forbidden");
+          if (
+            Number(url.searchParams.get("expectedRevision")) !== cover.revision
+          ) {
+            return problem(route, 409, "legivum.media.cover_conflict");
+          }
+          if (request.method() === "PUT" && !isContent) {
+            const bytes = request.postDataBuffer();
+            if (bytes === null)
+              return problem(route, 422, "legivum.media.cover_invalid");
+            controller.covers[key] = { revision: cover.revision + 1, bytes };
+            return json(route, 200, {
+              revision: cover.revision + 1,
+              present: true,
+            });
+          }
+          if (request.method() === "DELETE" && !isContent) {
+            controller.covers[key] = {
+              revision: cover.revision + 1,
+              bytes: null,
+            };
+            return json(route, 200, {
+              revision: cover.revision + 1,
+              present: false,
+            });
+          }
+          return problem(route, 405, "legivum.method_not_allowed");
         },
       );
 

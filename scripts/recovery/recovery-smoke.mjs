@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,6 +11,19 @@ import {
   summarizeProcessResult,
   withTemporaryDirectory,
 } from "../deployment/contract.mjs";
+import { parseSetupLink } from "../deployment/lifecycle.mjs";
+import { createSecretRegistry } from "../deployment/secrets.mjs";
+import {
+  assertCoverWriteBlocked,
+  assertRestoredCover,
+  createCoverScenario,
+} from "./cover-smoke.mjs";
+import {
+  assertBackupDeadline,
+  assertLostBackupLock,
+  backupWithContention,
+} from "./snapshot-smoke.mjs";
+import { assertRestoreGuards } from "./restore-smoke.mjs";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -99,7 +112,9 @@ SELECT concat_ws('|',
   (SELECT string_agg(title_snapshot, ',' ORDER BY id) FROM reading.readings),
   (SELECT string_agg(status || ':' || progress_sequence, ',' ORDER BY id) FROM reading.attempts),
   (SELECT string_agg(unit || ':' || value, ',' ORDER BY id) FROM reading.progress_observations),
-  (SELECT string_agg(time_zone_id || ':' || extract(epoch from (ended_at - started_at))::bigint || ':' || coalesce(note, ''), ',' ORDER BY id) FROM reading.sessions)
+  (SELECT string_agg(time_zone_id || ':' || extract(epoch from (ended_at - started_at))::bigint || ':' || coalesce(note, ''), ',' ORDER BY id) FROM reading.sessions),
+  (SELECT string_agg(id::text || ':' || sha256 || ':' || state, ',' ORDER BY id) FROM media.cover_objects),
+  (SELECT string_agg(library_id::text || ':' || catalog_entry_id::text || ':' || revision, ',' ORDER BY catalog_entry_id) FROM media.book_covers)
 );
 `;
 
@@ -115,18 +130,20 @@ async function docker(
     timeoutMs,
   });
   if (result.exitCode !== 0) {
-    throw new DeploymentContractError(
+    const error = new DeploymentContractError(
       summarizeProcessResult(operation, result),
     );
+    if (operation.startsWith("compose-up-") || operation === "compose-port")
+      error.stackDiagnostics = result.stderr;
+    throw error;
   }
   return result;
 }
 
 function compose(project, env, arguments_) {
-  const operation =
-    arguments_[0] === "run"
-      ? `compose-run-${arguments_.at(-1)}`
-      : `compose-${arguments_[0]}`;
+  const operation = ["run", "up"].includes(arguments_[0])
+    ? `compose-${arguments_[0]}-${arguments_.at(-1)}`
+    : `compose-${arguments_[0]}`;
   return docker(
     ["compose", "--project-name", project, ...arguments_],
     env,
@@ -135,14 +152,113 @@ function compose(project, env, arguments_) {
   );
 }
 
+async function mappedOrigin(project, env, service) {
+  const address = (
+    await compose(project, env, ["port", service, "8080"])
+  ).stdout.trim();
+  const match = /^127\.0\.0\.1:([1-9][0-9]{0,4})$/.exec(address);
+  if (match === null || Number(match[1]) > 65535) {
+    throw new DeploymentContractError(
+      "Recovery application did not publish one loopback port.",
+    );
+  }
+  return `http://${address}`;
+}
+
+// Test-only mounts keep the production restore-check's ephemeral storage
+// contract intact. Only this run's private scratch directory is shared with a
+// read-only restored Host so an authenticated HTTP read can prove recovery.
+async function writeRecoveryOverride(directory, image, connectionFile, gid) {
+  const media = path.join(directory, "restored-media");
+  await mkdir(media, { mode: 0o750 });
+  await mkdir(path.join(media, "covers"), { mode: 0o750 });
+  const file = path.join(directory, "recovery-smoke.json");
+  await writeFile(
+    file,
+    JSON.stringify({
+      services: {
+        "restore-check": {
+          environment: {
+            LEGIVUM_RESTORE_MEDIA_ROOT: "/restored-output/covers",
+          },
+          volumes: [
+            {
+              type: "bind",
+              source: media,
+              target: "/restored-output",
+              bind: { create_host_path: false },
+            },
+          ],
+        },
+        "restored-app": {
+          image,
+          profiles: ["recovery"],
+          restart: "no",
+          command: ["Legivum.Host.dll"],
+          environment: {
+            ConnectionStrings__Database_FILE:
+              "/run/secrets/restored_database_connection",
+            LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
+            Media__CleanupEnabled: "false",
+          },
+          secrets: ["restored_database_connection"],
+          networks: ["recovery-internal", "recovery-http"],
+          ports: ["127.0.0.1::8080"],
+          read_only: true,
+          user: "1654",
+          group_add: [gid],
+          cap_drop: ["ALL"],
+          security_opt: ["no-new-privileges:true"],
+          tmpfs: ["/tmp:size=16m,mode=1777"],
+          volumes: [
+            {
+              type: "bind",
+              source: media,
+              target: "/var/lib/legivum/media",
+              read_only: true,
+              bind: { create_host_path: false },
+            },
+            {
+              type: "volume",
+              source: "data-protection-keys",
+              target: "/var/lib/legivum/data-protection-keys",
+            },
+          ],
+          depends_on: { "restore-database": { condition: "service_healthy" } },
+          healthcheck: {
+            test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"],
+            interval: "2s",
+            timeout: "10s",
+            retries: 30,
+            start_period: "10s",
+          },
+        },
+      },
+      networks: { "recovery-http": {} },
+      secrets: { restored_database_connection: { file: connectionFile } },
+    }),
+    { mode: 0o600 },
+  );
+  return file;
+}
+
 async function runScenario(directory) {
+  const uid =
+    typeof process.getuid === "function" ? String(process.getuid()) : "1000";
+  const gid =
+    typeof process.getgid === "function" ? String(process.getgid()) : "1000";
   const entropy = randomBytes(6).toString("hex");
   const project = `legivum-recovery-${entropy}`;
   const image = `legivum:recovery-smoke-${entropy}`;
   const backups = path.join(directory, "backups");
   const passwordFile = path.join(directory, "postgres-password");
   const connectionFile = path.join(directory, "database-connection");
-  const password = `recovery-${randomBytes(18).toString("base64url")}`;
+  const restoredConnectionFile = path.join(
+    directory,
+    "restored-database-connection",
+  );
+  const registry = createSecretRegistry();
+  const password = registry.mint("database-password");
   await mkdir(backups, { mode: 0o700 });
   // Local Compose bind-mounts file-backed secrets into containers running as
   // three different non-root UIDs. The enclosing temp directory is private;
@@ -153,22 +269,35 @@ async function runScenario(directory) {
     `Host=database;Port=5432;Database=legivum;Username=legivum;Password=${password}`,
     { mode: 0o644 },
   );
+  await writeFile(
+    restoredConnectionFile,
+    `Host=restore-database;Port=5432;Database=legivum_restore;Username=postgres;Password=${password}`,
+    { mode: 0o644 },
+  );
+  const override = await writeRecoveryOverride(
+    directory,
+    image,
+    restoredConnectionFile,
+    gid,
+  );
   await Promise.all([
     chmod(backups, 0o700),
     chmod(passwordFile, 0o644),
     chmod(connectionFile, 0o644),
   ]);
 
-  const uid =
-    typeof process.getuid === "function" ? String(process.getuid()) : "1000";
-  const gid =
-    typeof process.getgid === "function" ? String(process.getgid()) : "1000";
   const env = {
     ...process.env,
+    COMPOSE_FILE: [path.join(repositoryRoot, "compose.yaml"), override].join(
+      path.delimiter,
+    ),
+    COMPOSE_PROFILES: "",
     ConnectionStrings__Database_FILE: connectionFile,
     LEGIVUM_BACKUP_DIRECTORY: backups,
     LEGIVUM_DB_PASSWORD_FILE: passwordFile,
     LEGIVUM_IMAGE: image,
+    LEGIVUM_APP_PORT: "0",
+    LEGIVUM_ORIGIN: "http://127.0.0.1:8080",
     LEGIVUM_RECOVERY_GID: gid,
     LEGIVUM_RECOVERY_UID: uid,
   };
@@ -184,6 +313,17 @@ async function runScenario(directory) {
     imageBuilt = true;
     await compose(project, env, ["up", "--detach", "--wait", "database"]);
     await compose(project, env, ["run", "--rm", "migrate"]);
+    await compose(project, env, ["up", "--detach", "--wait", "app"]);
+    const sourceOrigin = await mappedOrigin(project, env, "app");
+    const setupRun = await compose(
+      project,
+      { ...env, LEGIVUM_ORIGIN: sourceOrigin },
+      ["run", "--rm", "admin", "setup-link"],
+    );
+    const { credential } = parseSetupLink(setupRun.stdout, {
+      origin: sourceOrigin,
+    });
+    const cover = await createCoverScenario(sourceOrigin, credential, registry);
     await compose(project, env, [
       "exec",
       "--no-TTY",
@@ -213,7 +353,54 @@ async function runScenario(directory) {
       );
     }
 
-    const backupResult = await compose(project, env, ["run", "--rm", "backup"]);
+    const query = async (sql) =>
+      (
+        await compose(project, env, [
+          "exec",
+          "--no-TTY",
+          "database",
+          "psql",
+          "--username=legivum",
+          "--dbname=legivum",
+          "--no-psqlrc",
+          "--tuples-only",
+          "--no-align",
+          "--set=ON_ERROR_STOP=1",
+          `--command=${sql}`,
+        ])
+      ).stdout.trim();
+    const snapshot = { project, env, cwd: repositoryRoot, compose, query };
+    const backupResult = await backupWithContention({
+      ...snapshot,
+      assertWriteBlocked: () => assertCoverWriteBlocked(sourceOrigin, cover),
+    });
+    await assertLostBackupLock({ ...snapshot, backups });
+    await assertBackupDeadline({ ...snapshot, backups });
+    await assertLostBackupLock({
+      ...snapshot,
+      backups,
+      interrupt: async () => {
+        const container = (
+          await docker(
+            [
+              "ps",
+              "--quiet",
+              "--filter",
+              `label=com.docker.compose.project=${project}`,
+              "--filter",
+              "label=com.docker.compose.service=backup",
+            ],
+            env,
+          )
+        ).stdout.trim();
+        if (!/^[a-f0-9]{12,64}$/.test(container)) {
+          throw new DeploymentContractError(
+            "Exactly one owned backup client is required for the interruption test.",
+          );
+        }
+        await docker(["exec", container, "sh", "-c", "killall psql"], env);
+      },
+    });
     const artifactMatch =
       /^Backup completed: (legivum-backup-[0-9TZ-]+-[0-9a-f]{12})$/mu.exec(
         backupResult.stdout,
@@ -223,9 +410,17 @@ async function runScenario(directory) {
     }
     const restoreEnv = {
       ...env,
+      COMPOSE_PROFILES: "recovery",
       LEGIVUM_RESTORE_ARTIFACT: `/backups/${artifactMatch[1]}`,
     };
     await compose(project, restoreEnv, ["run", "--rm", "restore-check"]);
+    // restore-check writes owner-only files as the host UID. Give only this
+    // test Host's supplementary group read access to the private scratch copy;
+    // production artifacts and runtime media ownership are unchanged.
+    const restoredCovers = path.join(directory, "restored-media", "covers");
+    for (const name of await readdir(restoredCovers)) {
+      await chmod(path.join(restoredCovers, name), 0o640);
+    }
 
     const restoredFingerprint = (
       await compose(project, restoreEnv, [
@@ -246,26 +441,89 @@ async function runScenario(directory) {
       );
     }
 
-    const repeated = await runBoundedProcess(
-      "docker",
-      [
-        "compose",
-        "--project-name",
-        project,
-        "run",
-        "--rm",
-        "--no-deps",
-        "restore-check",
-      ],
-      { cwd: repositoryRoot, env: restoreEnv, timeoutMs: PROCESS_TIMEOUT_MS },
+    await compose(project, restoreEnv, [
+      "up",
+      "--detach",
+      "--wait",
+      "restored-app",
+    ]);
+    await assertRestoredCover(
+      await mappedOrigin(project, restoreEnv, "restored-app"),
+      cover,
+      registry,
     );
-    if (repeated.exitCode === 0) {
-      throw new DeploymentContractError(
-        "Restore check accepted a non-empty target database.",
-      );
-    }
+
+    const disclosure = await compose(project, restoreEnv, [
+      "logs",
+      "--no-color",
+      "--no-log-prefix",
+    ]);
+    registry.assertNotDisclosed(
+      disclosure.stdout + disclosure.stderr,
+      "recovery-logs",
+    );
+
+    const queryRestored = async (sql) =>
+      (
+        await compose(project, restoreEnv, [
+          "exec",
+          "--no-TTY",
+          "restore-database",
+          "psql",
+          "--username=postgres",
+          "--dbname=legivum_restore",
+          "--no-psqlrc",
+          "--tuples-only",
+          "--no-align",
+          "--set=ON_ERROR_STOP=1",
+          `--command=${sql}`,
+        ])
+      ).stdout.trim();
+    await assertRestoreGuards({
+      project,
+      env: restoreEnv,
+      cwd: repositoryRoot,
+      directory,
+      compose,
+      queryRestored,
+      artifactName: artifactMatch[1],
+      fingerprintSql,
+    });
   } catch (error) {
     primaryError = error;
+    // Only this disposable project's diagnostics are collected. Credentials
+    // stay in memory and are removed before a failure log is persisted.
+    try {
+      const diagnostics = await runBoundedProcess(
+        "docker",
+        [
+          "compose",
+          "--project-name",
+          project,
+          "logs",
+          "--no-color",
+          "--no-log-prefix",
+          "--tail",
+          "40",
+          "app",
+          "restored-app",
+          "migrate",
+        ],
+        { cwd: repositoryRoot, env, timeoutMs: 30_000 },
+      );
+      let detail = `${safeFailureMessage(error)}\n${error.stackDiagnostics ?? ""}\n${diagnostics.stdout}\n${diagnostics.stderr}`;
+      for (const secret of registry.values())
+        detail = detail.split(secret).join("[REDACTED]");
+      registry.assertNotDisclosed(detail, "recovery-failure");
+      await mkdir(path.join(repositoryRoot, "artifacts"), { recursive: true });
+      await writeFile(
+        path.join(repositoryRoot, "artifacts", "recovery-last-failure.log"),
+        detail,
+        { mode: 0o600 },
+      );
+    } catch (diagnosticError) {
+      primaryError = combineFailures(primaryError, diagnosticError);
+    }
   }
 
   let cleanupError;

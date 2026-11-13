@@ -343,6 +343,7 @@ public sealed class SyncSchemaTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
         return services.BuildServiceProvider();
     }
 

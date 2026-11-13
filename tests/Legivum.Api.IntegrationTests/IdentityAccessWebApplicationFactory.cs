@@ -36,6 +36,9 @@ public sealed class IdentityAccessWebApplicationFactory
     private readonly string dataProtectionKeyRing = Path.Combine(
         Path.GetTempPath(),
         $"legivum-dp-tests-{Guid.NewGuid():N}");
+    private readonly string coverStorageRoot = Path.Combine(
+        Path.GetTempPath(),
+        $"legivum-cover-tests-{Guid.NewGuid():N}");
 
     public string ConnectionString => _database.GetConnectionString();
 
@@ -50,6 +53,7 @@ public sealed class IdentityAccessWebApplicationFactory
 
     public async ValueTask InitializeAsync()
     {
+        Directory.CreateDirectory(coverStorageRoot);
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await _database.StartAsync(timeout.Token);
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
@@ -97,6 +101,7 @@ public sealed class IdentityAccessWebApplicationFactory
         builder.UseSetting(
             CanonicalOriginPolicy.ConfigurationKey,
             "https://library.example");
+        builder.UseSetting("Media:RootPath", coverStorageRoot);
         // The fixed runtime key-ring path is not writable in tests and cannot be
         // redirected through configuration. Override the persistence target
         // through the test-services composition seam, which re-runs

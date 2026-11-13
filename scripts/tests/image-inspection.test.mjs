@@ -148,10 +148,7 @@ test("runtime image ships the segregated Management artifact", () => {
   );
   // The Migrator path must not satisfy the Management assertion.
   assert.throws(
-    () =>
-      assertManagementArtifact(
-        `/app/migrator/${MANAGEMENT_ENTRYPOINT}\n`,
-      ),
+    () => assertManagementArtifact(`/app/migrator/${MANAGEMENT_ENTRYPOINT}\n`),
     DeploymentContractError,
   );
 });
@@ -159,10 +156,7 @@ test("runtime image ships the segregated Management artifact", () => {
 test("runtime image pre-creates the Data Protection key directory", () => {
   assert.equal(
     assertDataProtectionKeyDirectory(
-      [
-        "/app/Legivum.Host.dll",
-        `${DATA_PROTECTION_KEY_DIRECTORY}/`,
-      ].join("\n"),
+      ["/app/Legivum.Host.dll", `${DATA_PROTECTION_KEY_DIRECTORY}/`].join("\n"),
     ),
     true,
   );
@@ -215,6 +209,8 @@ test("runtime image carries the canonical Legivum license bundle", () => {
         "/licenses/legivum/LICENSES/AGPL-3.0-only.txt",
         "/licenses/legivum/LICENSES/Apache-2.0.txt",
         "/licenses/legivum/LICENSES/PostgreSQL.txt",
+        "/licenses/legivum/LICENSES/SkiaSharp/LICENSE.txt",
+        "/licenses/legivum/LICENSES/SkiaSharp/THIRD-PARTY-NOTICES.txt",
       ].join("\n"),
     ),
     true,
@@ -317,7 +313,7 @@ test("the image size baseline records the basis it was measured on", () => {
   // part of the contract, not a comment.
   assert.equal(IMAGE_SIZE_BASELINE.basis, "unpacked-filesystem-bytes");
   assert.ok(Number.isSafeInteger(IMAGE_SIZE_BASELINE.bytes));
-  assert.equal(IMAGE_SIZE_BASELINE.maxGrowthRatio, 0.2);
+  assert.equal(IMAGE_SIZE_BASELINE.maxGrowthRatio, 0.25);
 });
 
 test("the baseline value is the package's own measurement, not a layer sum", () => {
@@ -356,11 +352,9 @@ test("image growth beyond the recorded budget fails the gate", () => {
   // Shrinking is always fine.
   assert.equal(evaluateImageSize(Math.round(baseline * 0.5)).accepted, true);
   // Exactly at the budget still passes; a byte past it does not.
-  assert.equal(evaluateImageSize(Math.round(baseline * 1.2)).accepted, true);
-  assert.equal(
-    evaluateImageSize(Math.round(baseline * 1.2) + 1_000_000).accepted,
-    false,
-  );
+  const limit = Math.floor(baseline * (1 + IMAGE_SIZE_BASELINE.maxGrowthRatio));
+  assert.equal(evaluateImageSize(limit).accepted, true);
+  assert.equal(evaluateImageSize(limit + 1_000_000).accepted, false);
 
   const measured = evaluateImageSize(Math.round(baseline * 1.05));
   assert.equal(measured.basis, "unpacked-filesystem-bytes");

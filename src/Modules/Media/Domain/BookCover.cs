@@ -1,0 +1,35 @@
+namespace Legivum.Modules.Media.Domain;
+
+internal sealed class BookCover
+{
+    private BookCover() { }
+
+    internal Guid LibraryId { get; private set; }
+    internal Guid CatalogEntryId { get; private set; }
+    internal long Revision { get; private set; }
+    internal Guid? ObjectId { get; private set; }
+
+    internal static BookCover Create(Guid libraryId, Guid catalogEntryId)
+    {
+        if (libraryId == Guid.Empty || catalogEntryId == Guid.Empty)
+        {
+            throw new ArgumentException("The book cover identity is invalid.");
+        }
+        return new BookCover { LibraryId = libraryId, CatalogEntryId = catalogEntryId };
+    }
+
+    internal bool TryReplace(long expectedRevision, Guid? objectId)
+    {
+        if (expectedRevision < 0 || objectId == Guid.Empty)
+        {
+            throw new ArgumentException("The book cover mutation is invalid.");
+        }
+        if (Revision != expectedRevision)
+        {
+            return false;
+        }
+        Revision = checked(Revision + 1);
+        ObjectId = objectId;
+        return true;
+    }
+}

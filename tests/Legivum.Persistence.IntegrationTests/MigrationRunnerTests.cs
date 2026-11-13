@@ -18,7 +18,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 17;
+    private const int ExpectedMigrationCount = 18;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -109,6 +109,78 @@ public sealed class MigrationRunnerTests
             timeout.Token));
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PrivateCovers_UpgradeExistingLibraryWithoutChangingBooksOrMemberships()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using var provider = BuildProvider(connectionString);
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
+        var migrator = context.Database.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("20260921071534_PublisherSuggestionsIndex", timeout.Token);
+
+        const string seed = """
+            INSERT INTO identity.accounts
+              (id, username, normalized_username, status, is_instance_admin,
+               security_stamp, created_at, updated_at)
+            VALUES ('11111111-1111-7111-8111-111111111111', 'CoverUpgradeOwner',
+              'COVERUPGRADEOWNER', 'Active', TRUE,
+              '11111111-1111-4111-8111-111111111111', NOW(), NOW());
+            INSERT INTO libraries.libraries
+              (id, name, is_visible_on_profile, created_by_account_id,
+               creation_request_id, created_at, updated_at)
+            VALUES ('33333333-3333-7333-8333-333333333333', 'Existing Library',
+              FALSE, '11111111-1111-7111-8111-111111111111',
+              '33333333-3333-4333-8333-333333333333', NOW(), NOW());
+            INSERT INTO libraries.library_memberships
+              (library_id, account_id, role, joined_at)
+            VALUES ('33333333-3333-7333-8333-333333333333',
+              '11111111-1111-7111-8111-111111111111', 'Owner', NOW());
+            INSERT INTO catalog.works
+              (id, scope, owner_library_id, scope_key, provenance, created_at, updated_at)
+            VALUES ('44444444-4444-7444-8444-444444444444', 'Library',
+              '33333333-3333-7333-8333-333333333333',
+              '33333333-3333-7333-8333-333333333333', 'Manual', NOW(), NOW());
+            INSERT INTO catalog.editions
+              (id, work_id, scope, owner_library_id, scope_key, provenance,
+               printed_title, format, created_at, updated_at)
+            VALUES ('55555555-5555-7555-8555-555555555555',
+              '44444444-4444-7444-8444-444444444444', 'Library',
+              '33333333-3333-7333-8333-333333333333',
+              '33333333-3333-7333-8333-333333333333', 'Manual',
+              'Existing Book', 'Print', NOW(), NOW());
+            INSERT INTO catalog.library_editions
+              (id, library_id, edition_id, edition_scope_key, edition_format,
+               revision, created_at)
+            VALUES ('66666666-6666-7666-8666-666666666666',
+              '33333333-3333-7333-8333-333333333333',
+              '55555555-5555-7555-8555-555555555555',
+              '33333333-3333-7333-8333-333333333333', 'Print', 1, NOW());
+            """;
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync(timeout.Token);
+            await using var command = new NpgsqlCommand(seed, connection);
+            await command.ExecuteNonQueryAsync(timeout.Token);
+        }
+
+        await migrator.MigrateAsync(cancellationToken: timeout.Token);
+        Assert.Equal(1L, await ExecuteScalarAsync(connectionString,
+            "SELECT count(*) FROM libraries.library_memberships WHERE role = 'Owner';", timeout.Token));
+        Assert.Equal("Existing Book", await ExecuteScalarAsync(connectionString,
+            "SELECT printed_title FROM catalog.editions WHERE id = '55555555-5555-7555-8555-555555555555';", timeout.Token));
+        Assert.Equal("media.book_covers", await ExecuteScalarAsync(connectionString,
+            "SELECT to_regclass('media.book_covers')::text;", timeout.Token));
+    }
+
     private static ServiceProvider BuildProvider(string connectionString)
     {
         var configuration = new ConfigurationBuilder()
@@ -127,6 +199,7 @@ public sealed class MigrationRunnerTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
 
         return services.BuildServiceProvider();
     }

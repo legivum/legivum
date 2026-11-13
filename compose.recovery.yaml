@@ -8,9 +8,10 @@ services:
       - recovery
     entrypoint: ["/opt/legivum/recovery/backup.sh"]
     restart: "no"
-    user: "${LEGIVUM_RECOVERY_UID:-1000}:${LEGIVUM_RECOVERY_GID:-1000}"
+    user: "${LEGIVUM_RECOVERY_UID:-1000}:1654"
     environment:
       LEGIVUM_BACKUP_ROOT: /backups
+      LEGIVUM_MEDIA_ROOT: /media/covers
       LEGIVUM_IMAGE_REFERENCE: ${LEGIVUM_IMAGE:?set LEGIVUM_IMAGE to the built application image}
       LEGIVUM_POSTGRES_PASSWORD_FILE: /run/secrets/recovery_database_password
       PGPORT: "${LEGIVUM_RECOVERY_PGPORT:-5432}"
@@ -29,6 +30,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: volume
+        source: media-data
+        target: /media
+        read_only: true
     read_only: true
     cap_drop:
       - ALL
@@ -78,6 +83,7 @@ services:
     user: "${LEGIVUM_RECOVERY_UID:-1000}:${LEGIVUM_RECOVERY_GID:-1000}"
     environment:
       LEGIVUM_POSTGRES_PASSWORD_FILE: /run/secrets/recovery_database_password
+      LEGIVUM_RESTORE_MEDIA_ROOT: /restored-media
       PGHOST: restore-database
       PGPORT: "5432"
       PGDATABASE: legivum_restore
@@ -110,3 +116,4 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:size=16m,mode=1777
+      - /restored-media:size=1100m,uid=${LEGIVUM_RECOVERY_UID:-1000},gid=${LEGIVUM_RECOVERY_GID:-1000},mode=0700

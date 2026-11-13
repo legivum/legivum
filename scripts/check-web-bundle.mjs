@@ -11,10 +11,10 @@ const MEBIBYTE = 1024 * 1024;
 // is a lazy chunk that is still counted here, while the per-asset ceiling keeps
 // any single dependency from being folded into one monolith.
 export const CSS_TOTAL_BUDGET_KIB = 30;
-// Native onboarding introduces a few shared-module wrappers in Rollup's web
-// output. The bounded 6 KiB allowance keeps the original per-asset ceiling and
-// gives the native-only code its own stricter budget below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 336;
+// Private-cover metadata, binary lifecycle, and editor add 0.7 KiB over the
+// previous measured build (336 KiB). Keep a bounded 4 KiB allowance for this
+// feature and the existing per-asset and native-only gates below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 340;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

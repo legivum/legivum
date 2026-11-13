@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
 
@@ -11,6 +11,7 @@ import { AuthenticatedLibraryBooks } from "./LibraryBooksRoute";
 type StoryState =
   | "empty"
   | "populated"
+  | "covered"
   | "error"
   | "forbidden"
   | "create-error"
@@ -118,9 +119,33 @@ function problem(status: number) {
 }
 
 function createStoryFetch(state: StoryState): typeof globalThis.fetch {
+  let cover: Promise<Blob> | undefined;
   return (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (
+      url.pathname.endsWith("/cover") ||
+      url.pathname.endsWith("/cover/content")
+    ) {
+      const present =
+        state === "covered" && url.pathname.includes(book.catalogEntryId);
+      if (url.pathname.endsWith("/content")) {
+        if (!present) return Promise.resolve(problem(404));
+        return (cover ??= createStoryCover()).then(
+          (blob) =>
+            new Response(blob, { headers: { "Content-Type": "image/jpeg" } }),
+        );
+      }
+      return Promise.resolve(
+        Response.json({
+          revision: present ? 1 : 0,
+          present,
+          canEdit: true,
+          width: present ? 600 : null,
+          height: present ? 900 : null,
+        }),
+      );
+    }
     if (url.pathname === "/api/v1/catalog/editions") {
       if (state === "shared-error") return Promise.resolve(problem(503));
       return Promise.resolve(
@@ -135,7 +160,7 @@ function createStoryFetch(state: StoryState): typeof globalThis.fetch {
     if (request.method === "GET") {
       return Promise.resolve(
         Response.json({
-          items: state === "populated" ? storyBooks : [],
+          items: state === "populated" || state === "covered" ? storyBooks : [],
           nextCursor: null,
         }),
       );
@@ -168,6 +193,41 @@ function createStoryFetch(state: StoryState): typeof globalThis.fetch {
       ),
     );
   };
+}
+
+// Original deterministic artwork for test data, encoded by the browser rather
+// than copied from an external book cover or relying on a network asset.
+function createStoryCover(): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 600;
+  canvas.height = 900;
+  const context = canvas.getContext("2d");
+  if (context === null)
+    return Promise.reject(new globalThis.Error("Canvas is unavailable."));
+  context.fillStyle = "#24493e";
+  context.fillRect(0, 0, 600, 900);
+  context.strokeStyle = "#d99a61";
+  context.lineWidth = 3;
+  context.strokeRect(35, 35, 530, 830);
+  context.fillStyle = "#f1eee6";
+  context.font = "48px Georgia";
+  context.textAlign = "center";
+  for (const [index, line] of ["A History", "of Philosophy"].entries())
+    context.fillText(line, 300, 260 + index * 65);
+  context.font = "28px Georgia";
+  context.fillText("Greece and Rome", 300, 420);
+  context.fillText("Frederick Copleston", 300, 740);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob === null)
+          reject(new globalThis.Error("Cover encoding failed."));
+        else resolve(blob);
+      },
+      "image/jpeg",
+      0.85,
+    );
+  });
 }
 
 function BooksStory({ state, language, theme, isInstanceAdmin }: StoryProps) {
@@ -241,6 +301,26 @@ export const PopulatedDark: Story = {
       await canvas.findByRole("heading", { name: book.title }),
     ).toBeVisible();
   },
+};
+
+export const PrivateCover: Story = {
+  args: { state: "covered" },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector("[data-book-cover] img"),
+      ).toBeVisible(),
+    );
+    await expect(
+      canvasElement.querySelectorAll("[data-book-cover] img"),
+    ).toHaveLength(1);
+  },
+};
+
+export const PrivateCoverNarrow: Story = {
+  ...PrivateCover,
+  args: { state: "covered", language: "tr" },
+  globals: { viewport: { value: "legivumNarrow", isRotated: false } },
 };
 
 export const TurkishNarrow: Story = {

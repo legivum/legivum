@@ -29,6 +29,7 @@ node_modules/
 dist/
 coverage/
 playwright-report/
+.playwright-cli/
 storybook-static/
 test-results/
 .vitest-attachments/

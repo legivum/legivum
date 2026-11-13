@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { NativeAccessToken } from "../native/nativeAuthBridge";
 
 import {
   createNativeAuthenticatedApiClient,
@@ -8,6 +9,41 @@ import {
 const origin = "https://books.example";
 
 describe("native authenticated API client", () => {
+  it.each([true, false])(
+    "cancels token resolution (%s)",
+    async (authenticated) => {
+      let complete: ((token: NativeAccessToken) => void) | undefined;
+      const token = new Promise<NativeAccessToken>((resolve) => {
+        complete = resolve;
+      });
+      const transport = vi.fn(() => Promise.resolve(Response.json([])));
+      const onUnauthorized = vi.fn();
+      const client = createNativeAuthenticatedApiClient({
+        baseUrl: origin,
+        getAccessToken: () => token,
+        onUnauthorized,
+        fetch: transport,
+      });
+      const controller = new AbortController();
+      const result = client.GET("/api/v1/libraries", {
+        params: { query: { limit: 20 } },
+        signal: controller.signal,
+      });
+      controller.abort();
+      complete?.(
+        authenticated
+          ? {
+              authenticated: true,
+              accessToken: "cancelled-memory-token",
+              expiresAtMillis: Date.now() + 60_000,
+            }
+          : { authenticated: false },
+      );
+      await expect(result).rejects.toThrow();
+      expect(transport).not.toHaveBeenCalled();
+      expect(onUnauthorized).not.toHaveBeenCalled();
+    },
+  );
   it("adds a memory token, omits credentials and removes CSRF", async () => {
     let sent: Request | undefined;
     const client = createNativeAuthenticatedApiClient({

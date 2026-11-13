@@ -44,6 +44,7 @@ services:
 
 volumes:
   data-protection-keys:
+  media-data:
 
 networks:
   recovery-internal:

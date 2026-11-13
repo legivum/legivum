@@ -212,6 +212,7 @@ public sealed class NativeOAuthClientProvisioningTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
         return services.BuildServiceProvider();
     }
 

@@ -52,6 +52,7 @@ services:
     # compromise of the one-shot migrator or admin service cannot reach the keys.
     volumes:
       - data-protection-keys:/var/lib/legivum/data-protection-keys
+      - media-data:/var/lib/legivum/media
     # The runtime image ships no curl or wget, so the Host binary probes its own
     # readiness endpoint. The app only reports healthy once migrations applied.
     healthcheck:

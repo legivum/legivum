@@ -20,6 +20,7 @@ public sealed class CatalogModelTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddSyncModule();
+        services.AddMediaModule();
 
         var options = new DbContextOptionsBuilder<LegivumDbContext>()
             .UseNpgsql("Host=localhost;Database=legivum")
@@ -28,7 +29,7 @@ public sealed class CatalogModelTests
         ILegivumModelConfiguration[] configurations = provider
             .GetServices<ILegivumModelConfiguration>()
             .ToArray();
-        Assert.Equal([100, 200, 300, 400], configurations.Select(value => value.Order));
+        Assert.Equal([100, 200, 300, 400, 500], configurations.Select(value => value.Order));
 
         using var context = new LegivumDbContext(
             options,

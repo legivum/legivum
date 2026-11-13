@@ -3,6 +3,7 @@ using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Media;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Sync;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,7 @@ builder.Services.AddLegivumPersistence(builder.Configuration);
 builder.Services.AddIdentityAccessModule();
 builder.Services.AddCatalogModule();
 builder.Services.AddLibrariesModule();
+builder.Services.AddMediaModule();
 builder.Services.AddReadingModule();
 builder.Services.AddSyncModule();
 
