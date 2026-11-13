@@ -62,9 +62,18 @@ Unix callers use `./scripts/legivum`; PowerShell callers use
 must not reimplement hidden alternatives. A successful compile alone is not
 completion.
 
-Run the work item's exact checkpoint after every bounded implementation step.
-Before handoff, run `verify-work-item WORK-ITEM-ID` when the corresponding
-public manifest exists and record the generated artifact path.
+During development, run focused file, project, or package checks for the changed
+behavior. Run the work item's canonical checkpoint when the step is complete,
+and its final `verify-work-item WORK-ITEM-ID` gate when the feature is ready for
+merge. Record the artifact path. Do not rerun unchanged expensive checks solely
+because documentation or commit metadata changed; new failures or relevant
+source, dependency, or environment changes require fresh evidence. Focused runs
+must never be reported as full-suite or CI success.
+
+Low-risk documentation and isolated changes may use self-review and a concise
+scope/result/checks/remaining-work record. High-risk authorization, privacy,
+schema, upload, and recovery changes retain independent review and the required
+merge checks. Preserve user data and unrelated work throughout.
 
 Match evidence to risk:
 

@@ -57,6 +57,19 @@ CI must invoke this surface instead of reimplementing hidden command sequences.
 Feature packages may add real targets behind these names; they must not create
 agent-specific alternatives.
 
+During development, use the existing package or project runner to narrow a
+check to the affected behavior, for example:
+
+```bash
+corepack pnpm --filter @legivum/web exec playwright test e2e/book-cover-flows.spec.ts --project=webkit-desktop --project=webkit-narrow
+```
+
+These focused runs shorten the feedback loop. Run the applicable canonical
+checkpoint when the step is complete and the final manifest before merge;
+focused checks do not replace or imply those results. Passing expensive checks
+need repeating only when relevant sources, dependencies, or environment change,
+or a new failure calls the earlier evidence into question.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on `pull_request` and `merge_group`. Every step
