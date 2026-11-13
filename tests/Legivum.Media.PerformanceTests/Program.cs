@@ -31,7 +31,9 @@ try
         await File.WriteAllBytesAsync(path, bytes);
         var start = new ProcessStartInfo(Environment.ProcessPath!)
         {
-            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
         };
         if (string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath), "dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Assembly.GetExecutingAssembly().Location);
@@ -64,16 +66,32 @@ if (revision.Length != 40 || revision.Any(character => !Uri.IsHexDigit(character
     throw new InvalidOperationException("Benchmark source revision is invalid.");
 string report = JsonSerializer.Serialize(new
 {
-    schemaVersion = 1, workItem = "M3-COVER-001", status = passed ? "passed" : "failed",
-    source = new { revision, dirty }, startedAtUtc = started, completedAtUtc = DateTimeOffset.UtcNow,
-    runner = new { framework = RuntimeInformation.FrameworkDescription, os = RuntimeInformation.OSDescription,
-        architecture = RuntimeInformation.ProcessArchitecture.ToString(), processors = Environment.ProcessorCount,
-        cpu = ReadCpu(), totalMemoryBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes,
-        fixtureFilesystem = new DriveInfo(Path.GetPathRoot(Path.GetTempPath())!).DriveFormat },
-    protocol = new { parallelDecoders = 2, rounds = 3, percentile = "nearest-rank",
+    schemaVersion = 1,
+    workItem = "M3-COVER-001",
+    status = passed ? "passed" : "failed",
+    source = new { revision, dirty },
+    startedAtUtc = started,
+    completedAtUtc = DateTimeOffset.UtcNow,
+    runner = new
+    {
+        framework = RuntimeInformation.FrameworkDescription,
+        os = RuntimeInformation.OSDescription,
+        architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+        processors = Environment.ProcessorCount,
+        cpu = ReadCpu(),
+        totalMemoryBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes,
+        fixtureFilesystem = new DriveInfo(Path.GetPathRoot(Path.GetTempPath())!).DriveFormat
+    },
+    protocol = new
+    {
+        parallelDecoders = 2,
+        rounds = 3,
+        percentile = "nearest-rank",
         memory = "fresh worker per fixture; small warmup; Process.PeakWorkingSet64 minus pre-input WorkingSet64",
-        generatedFixturesOutsideMeasuredProcess = true, memoryBudgetBytes = MemoryBudgetBytes,
-        durationBudgetMilliseconds = DurationBudgetMilliseconds },
+        generatedFixturesOutsideMeasuredProcess = true,
+        memoryBudgetBytes = MemoryBudgetBytes,
+        durationBudgetMilliseconds = DurationBudgetMilliseconds
+    },
     observations,
 }, jsonOptions);
 string directory = Path.Combine("artifacts", "performance", "M3-COVER-001",
