@@ -358,7 +358,7 @@ export const test = base.extend<{
                 new Request(request, { body: await request.arrayBuffer() }),
               );
             }
-            return originalFetch(input, init);
+            return originalFetch(request);
           };
         });
       }
