@@ -3,18 +3,15 @@ import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import { apiWorker } from "./mocks/apiWorker";
-import { unhandledRequestGuard } from "./unhandledRequestGuard";
+import {
+  isBrowserTestModuleRequest,
+  unhandledRequestGuard,
+} from "./unhandledRequestGuard";
 
 beforeAll(async () => {
   await apiWorker.start({
     onUnhandledRequest(request, print) {
-      const url = new URL(request.url);
-      const isViteModule =
-        url.origin === window.location.origin &&
-        (url.pathname.startsWith("/src/") ||
-          url.pathname.startsWith("/node_modules/.vite/"));
-
-      if (isViteModule) {
+      if (isBrowserTestModuleRequest(request, import.meta.url)) {
         return;
       }
 
