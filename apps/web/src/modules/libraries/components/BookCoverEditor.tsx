@@ -9,24 +9,49 @@ import {
   type BookCoverMetadata,
 } from "../api/bookCoverApi";
 
-export function BookCoverEditor({
-  client,
-  libraryId,
-  catalogEntryId,
-  onClose,
-  onChanged,
-}: Readonly<{
+type BookCoverEditorProps = Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   catalogEntryId: string;
   onClose: () => void;
   onChanged: () => void;
-}>) {
+}>;
+
+export function BookCoverEditor(props: BookCoverEditorProps) {
+  const [scope, setScope] = useState({
+    client: props.client,
+    libraryId: props.libraryId,
+    catalogEntryId: props.catalogEntryId,
+    generation: 0,
+  });
+  if (
+    scope.client !== props.client ||
+    scope.libraryId !== props.libraryId ||
+    scope.catalogEntryId !== props.catalogEntryId
+  ) {
+    setScope({
+      client: props.client,
+      libraryId: props.libraryId,
+      catalogEntryId: props.catalogEntryId,
+      generation: scope.generation + 1,
+    });
+  }
+  return <BookCoverEditorSession key={scope.generation} {...props} />;
+}
+
+function BookCoverEditorSession({
+  client,
+  libraryId,
+  catalogEntryId,
+  onClose,
+  onChanged,
+}: BookCoverEditorProps) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadKey = useRef<string | null>(null);
   const removeKey = useRef<string | null>(null);
+  const lifetime = useRef<AbortController | null>(null);
   const [metadata, setMetadata] = useState<BookCoverMetadata | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [pending, setPending] = useState(false);
@@ -47,6 +72,7 @@ export function BookCoverEditor({
 
   useEffect(() => {
     const controller = new AbortController();
+    lifetime.current = controller;
     void getBookCover(
       client,
       libraryId,
@@ -66,15 +92,24 @@ export function BookCoverEditor({
     };
   }, [catalogEntryId, client, libraryId]);
 
-  const refresh = async () => {
-    const outcome = await getBookCover(client, libraryId, catalogEntryId);
+  const refresh = async (signal: AbortSignal) => {
+    const outcome = await getBookCover(
+      client,
+      libraryId,
+      catalogEntryId,
+      signal,
+    );
+    if (signal.aborted) return;
     if (outcome.kind === "ok") setMetadata(outcome.metadata);
     onChanged();
   };
 
   const upload = async () => {
+    const signal = lifetime.current?.signal;
     const file = fileInput.current?.files?.[0];
-    if (metadata === null || pending) return;
+    if (metadata === null || pending || signal === undefined) return;
+    const cancelled = () => signal.aborted;
+    if (cancelled()) return;
     if (file === undefined) {
       setMessage(t("books.cover.invalid"));
       fileInput.current?.focus();
@@ -89,24 +124,36 @@ export function BookCoverEditor({
       metadata.revision,
       file,
       (uploadKey.current ??= crypto.randomUUID()),
+      signal,
     );
+    if (cancelled()) return;
     if (outcome === "ok") {
       uploadKey.current = null;
       if (fileInput.current !== null) fileInput.current.value = "";
-      await refresh();
+      await refresh(signal);
+      if (cancelled()) return;
       setMessage(t("books.cover.saved"));
     } else {
       setMessage(t(`books.cover.${outcome}`));
       if (outcome === "conflict") {
         uploadKey.current = null;
-        await refresh();
+        await refresh(signal);
       }
     }
-    setPending(false);
+    if (!cancelled()) setPending(false);
   };
 
   const remove = async () => {
-    if (metadata === null || !metadata.present || pending) return;
+    const signal = lifetime.current?.signal;
+    if (
+      metadata === null ||
+      !metadata.present ||
+      pending ||
+      signal === undefined
+    )
+      return;
+    const cancelled = () => signal.aborted;
+    if (cancelled()) return;
     setPending(true);
     setMessage(null);
     const outcome = await deleteBookCover(
@@ -115,19 +162,22 @@ export function BookCoverEditor({
       catalogEntryId,
       metadata.revision,
       (removeKey.current ??= crypto.randomUUID()),
+      signal,
     );
+    if (cancelled()) return;
     if (outcome === "ok") {
       removeKey.current = null;
-      await refresh();
+      await refresh(signal);
+      if (cancelled()) return;
       setMessage(t("books.cover.removed"));
     } else {
       setMessage(t(`books.cover.${outcome}`));
       if (outcome === "conflict") {
         removeKey.current = null;
-        await refresh();
+        await refresh(signal);
       }
     }
-    setPending(false);
+    if (!cancelled()) setPending(false);
   };
 
   return (

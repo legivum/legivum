@@ -84,6 +84,7 @@ export async function putBookCover(
   revision: number | string,
   file: File,
   operationId: string,
+  signal?: AbortSignal,
 ): Promise<"ok" | BookCoverFailure> {
   if (
     !["image/jpeg", "image/png"].includes(file.type) ||
@@ -107,6 +108,7 @@ export async function putBookCover(
         headers: { "Content-Type": file.type },
         body: file as unknown as string,
         bodySerializer: () => file,
+        ...(signal === undefined ? {} : { signal }),
       },
     );
     return data === undefined ? failure(response.status) : "ok";
@@ -121,11 +123,13 @@ export async function deleteBookCover(
   catalogEntryId: string,
   revision: number | string,
   operationId: string,
+  signal?: AbortSignal,
 ): Promise<"ok" | BookCoverFailure> {
   try {
     const { data, response } = await client.DELETE(
       "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover",
       {
+        ...(signal === undefined ? {} : { signal }),
         params: {
           path: { libraryId, catalogEntryId },
           query: { expectedRevision: revision },

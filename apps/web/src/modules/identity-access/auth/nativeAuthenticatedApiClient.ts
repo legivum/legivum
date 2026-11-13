@@ -47,7 +47,9 @@ export function createNativeAuthenticatedApiFetch({
       );
     }
 
+    request.signal.throwIfAborted();
     const token = await getAccessToken();
+    request.signal.throwIfAborted();
     if (!token.authenticated) {
       onUnauthorized();
       throw new Error("Native authentication is required.");
