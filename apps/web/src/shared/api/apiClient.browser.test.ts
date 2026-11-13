@@ -24,12 +24,14 @@ describe("generated API client", () => {
     };
     const client = createLegivumApiClient({
       baseUrl: "https://legivum.example",
-      fetch: async (input) => {
+      fetch: (input) => {
         const request = new Request(input);
         expect(new URL(request.url).searchParams.get("limit")).toBe("500");
-        return new Response(JSON.stringify(expected), {
-          headers: { "Content-Type": "application/json" },
-        });
+        return Promise.resolve(
+          new Response(JSON.stringify(expected), {
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
       },
     });
     const response = await client.GET("/api/v1/sync/libraries", {
@@ -38,7 +40,7 @@ describe("generated API client", () => {
     expect(response.data?.items[0]?.version).toBe("9007199254740993");
     expect(response.error).toBeUndefined();
     // @ts-expect-error Sync versions must survive beyond Number.MAX_SAFE_INTEGER.
-    const unsafe: components["schemas"]["LibraryPullItemResponse"]["version"] = 9007199254740993;
+    const unsafe: components["schemas"]["LibraryPullItemResponse"]["version"] = 1;
     void unsafe;
   });
 
