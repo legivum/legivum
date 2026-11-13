@@ -359,6 +359,67 @@ test("verification rejects missing, corrupted, extra, and linked cover objects",
   }
 });
 
+test("verification rejects signed malformed inventories including a final row without a newline", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const created = await runScript(backupScript, fixture.environment);
+  assert.equal(created.exitCode, 0, created.stderr);
+  const name = /Backup completed: ([^\n]+)/u.exec(created.stdout)?.[1];
+  assert.ok(name);
+  const source = path.join(fixture.backups, name);
+  for (const mutation of [
+    "path",
+    "unsorted",
+    "duplicate",
+    "unterminated",
+    "whitespace",
+  ]) {
+    const artifact = path.join(fixture.root, `inventory-${mutation}`);
+    await cp(source, artifact, { recursive: true });
+    let manifest = await readFile(path.join(artifact, "manifest.txt"), "utf8");
+    const row = `${objectName} ${objectHash} ${objectBytes.length}`;
+    let inventory = `${row}\n`;
+    if (mutation === "path")
+      inventory = `../outside.jpg ${objectHash} ${objectBytes.length}\n`;
+    if (mutation === "unsorted" || mutation === "duplicate") {
+      const second =
+        mutation === "unsorted"
+          ? "dddddddddddd7ddd8ddddddddddddddd.jpg"
+          : objectName;
+      if (mutation === "unsorted")
+        await writeFile(path.join(artifact, "objects", second), objectBytes);
+      inventory = `${second} ${objectHash} ${objectBytes.length}\n${row}\n`;
+      manifest = manifest
+        .replace("object_count=1", "object_count=2")
+        .replace(
+          `object_bytes=${objectBytes.length}`,
+          `object_bytes=${objectBytes.length * 2}`,
+        );
+    }
+    if (mutation === "unterminated" || mutation === "whitespace") {
+      await rm(path.join(artifact, "objects", objectName));
+      manifest = manifest
+        .replace("object_count=1", "object_count=0")
+        .replace(`object_bytes=${objectBytes.length}`, "object_bytes=0");
+      inventory = mutation === "unterminated" ? "ignored-malformed-row" : " ";
+    }
+    await writeFile(path.join(artifact, "manifest.txt"), manifest);
+    await writeFile(path.join(artifact, "objects.txt"), inventory);
+    const checksums = [];
+    for (const file of ["database.dump", "manifest.txt", "objects.txt"]) {
+      checksums.push(
+        `${createHash("sha256")
+          .update(await readFile(path.join(artifact, file)))
+          .digest("hex")}  ${file}\n`,
+      );
+    }
+    await writeFile(path.join(artifact, "SHA256SUMS"), checksums.join(""));
+    const result = await runScript(verifyScript, fixture.environment, artifact);
+    assert.notEqual(result.exitCode, 0, mutation);
+    assert.equal(result.stderr, "Backup artifact is invalid.\n", mutation);
+  }
+});
+
 test("backup rejects unavailable media and leaves no artifact", async (t) => {
   const fixture = await createFixture();
   t.after(() => rm(fixture.root, { recursive: true, force: true }));

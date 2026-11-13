@@ -145,12 +145,15 @@ recovery_validate_media_artifact() {
   media_actual_count=0
   media_actual_bytes=0
   media_previous=
-  while IFS=' ' read -r media_name media_sha media_size media_extra
+  # read can deliver an unterminated final row and still return failure. Keep
+  # the whole row until validation so neither data nor whitespace is skipped.
+  while IFS= read -r media_row || [ -n "$media_row" ]
   do
-    [ -n "$media_name" ] && [ -z "$media_extra" ] || recovery_fail "$media_error"
-    printf '%s\n' "$media_name" | grep -Eq '^[0-9a-f]{32}[.]jpg$' || recovery_fail "$media_error"
-    printf '%s\n' "$media_sha" | grep -Eq '^[0-9a-f]{64}$' || recovery_fail "$media_error"
-    printf '%s\n' "$media_size" | grep -Eq '^[1-9][0-9]{0,6}$' || recovery_fail "$media_error"
+    printf '%s\n' "$media_row" | grep -Eq '^[0-9a-f]{32}[.]jpg [0-9a-f]{64} [1-9][0-9]{0,6}$' || recovery_fail "$media_error"
+    media_name=${media_row%% *}
+    media_fields=${media_row#* }
+    media_sha=${media_fields%% *}
+    media_size=${media_fields#* }
     [ "$media_size" -le 1048576 ] && [ "$media_name" \> "$media_previous" ] || recovery_fail "$media_error"
     media_file="$media_artifact/objects/$media_name"
     [ -f "$media_file" ] && [ ! -L "$media_file" ] || recovery_fail "$media_error"
