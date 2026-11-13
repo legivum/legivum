@@ -331,9 +331,13 @@ public sealed class AccessibleBookSearchIntegrationTests(
                  security_stamp, created_at, updated_at)
             VALUES (@hidden_account, 'HiddenOwner', 'HIDDENOWNER', 'Active', FALSE,
                     gen_random_uuid(), NOW(), NOW());
-            UPDATE libraries.library_memberships
-            SET account_id = @hidden_account
-            WHERE library_id = @hidden_library;
+            WITH removed AS (
+                DELETE FROM libraries.library_memberships
+                WHERE library_id = @hidden_library
+                RETURNING library_id, role, joined_at
+            )
+            INSERT INTO libraries.library_memberships (library_id, account_id, role, joined_at)
+            SELECT library_id, @hidden_account, role, joined_at FROM removed;
             INSERT INTO reading.readings
                 (id, account_id, work_id, title_snapshot, created_at, updated_at)
             SELECT @reading_id, account.id,
@@ -364,6 +368,14 @@ public sealed class AccessibleBookSearchIntegrationTests(
         command.Parameters.AddWithValue("reading_id", Guid.CreateVersion7());
         command.Parameters.AddWithValue("attempt_id", Guid.CreateVersion7());
         Assert.Equal(6, await command.ExecuteNonQueryAsync(cancellationToken));
+        await using var changes = new NpgsqlCommand("""
+            SELECT count(*) = 2
+                AND count(*) FILTER (WHERE state = 'Removed') = 1
+                AND count(*) FILTER (WHERE state = 'Upserted') = 1
+            FROM libraries.library_change_journal WHERE library_id = @library;
+            """, connection);
+        changes.Parameters.AddWithValue("library", hiddenLibrary);
+        Assert.Equal(true, await changes.ExecuteScalarAsync(cancellationToken));
     }
 
     private static async Task<JsonDocument> SearchAsync(

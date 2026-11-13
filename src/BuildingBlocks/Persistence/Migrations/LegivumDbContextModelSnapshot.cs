@@ -1136,6 +1136,27 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.AccountLibrarySyncState", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<long>("CurrentVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("current_version");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_account_library_sync_states");
+
+                    b.ToTable("account_library_sync_states", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_account_library_sync_states_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_account_library_sync_states_version", "current_version > 0");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1536,6 +1557,47 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.ToTable("library_memberships", "libraries", t =>
                         {
                             t.HasCheckConstraint("ck_library_memberships_role", "role IN ('Owner', 'Admin', 'Editor', 'Viewer')");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibraryMembershipChange", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("AccountId", "LibraryId")
+                        .HasName("pk_library_change_journal");
+
+                    b.HasIndex("AccountId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_library_change_journal_account_version");
+
+                    b.ToTable("library_change_journal", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_library_change_journal_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND library_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_library_change_journal_state", "state IN ('Upserted', 'Removed')");
+
+                            t.HasCheckConstraint("ck_library_change_journal_version", "version > 0");
                         });
                 });
 
