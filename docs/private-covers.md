@@ -41,6 +41,25 @@ million decoded pixels. The output JPEG is at most 1600 pixels on its longest
 edge and 1 MiB. The server normalizes orientation, paints transparency on white,
 and discards input metadata.
 
+## Decoder resource check
+
+`./scripts/legivum test-performance-smoke` includes a bounded cover benchmark.
+It generates original deterministic fixtures outside each measured worker, then
+runs two separately buffered inputs concurrently for three rounds. Each fixture
+uses a fresh process after a small native-library warmup. The report records
+runner CPU/runtime/filesystem, source revision, input/output sizes, nearest-rank
+duration percentiles and process peak RSS relative to the pre-input baseline in
+`artifacts/performance/M3-COVER-001/<run>/decoder-benchmark.json`.
+
+Fixtures include 16-million-pixel PNG noise, a 16-million-pixel RGB-noise JPEG
+with valid metadata padding to exactly 8 MiB, an over-limit pixel image and a
+truncated maximum-byte JPEG. A run fails above 256 MiB incremental peak RSS for
+two decoders or 5 seconds per encode. Bitmap pixels become immutable after
+decode/drawing so Skia can share them without another full raster copy.
+This measures the decoder process; HTTP/database/storage latency and total Host
+memory require separate measurements. It does not claim a hard interruption
+deadline for synchronous native code.
+
 ## Self-host storage and recovery
 
 The Linux Host writes generated JPEGs to

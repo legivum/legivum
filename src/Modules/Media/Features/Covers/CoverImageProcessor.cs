@@ -34,6 +34,9 @@ internal sealed class CoverImageProcessor : IDisposable
         {
             return null;
         }
+        // SKImage can share immutable pixels. A mutable bitmap forces another
+        // full decoded raster copy, doubling peak memory for parallel uploads.
+        source.SetImmutable();
         cancellationToken.ThrowIfCancellationRequested();
         bool swapped = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or
             SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
@@ -51,6 +54,7 @@ internal sealed class CoverImageProcessor : IDisposable
             using var image = SKImage.FromBitmap(source);
             canvas.DrawImage(image, SKRect.Create(source.Width, source.Height), new SKSamplingOptions(SKFilterMode.Linear));
         }
+        result.SetImmutable();
         using var outputImage = SKImage.FromBitmap(result);
         foreach (int quality in new[] { 85, 70, 55 })
         {
