@@ -53,7 +53,16 @@ public sealed partial class LibraryMembershipJournalIntegrationTests
         using JsonDocument plan = JsonDocument.Parse(json);
         JsonElement root = plan.RootElement[0];
         JsonElement[] nodes = JournalPlanNodes(root.GetProperty("Plan")).ToArray();
-        Assert.Contains(nodes, node => node.TryGetProperty("Index Name", out JsonElement name) && name.GetString() == "pk_library_memberships");
+        JsonElement membershipLookup = Assert.Single(nodes, node =>
+            node.TryGetProperty("Relation Name", out JsonElement relation) && relation.GetString() == "library_memberships" &&
+            node.TryGetProperty("Index Name", out JsonElement name) &&
+            name.GetString() is "pk_library_memberships" or "ix_library_memberships_account_library");
+        Assert.Equal(1d, membershipLookup.GetProperty("Actual Rows").GetDouble());
+        Assert.Equal(1d, membershipLookup.GetProperty("Actual Loops").GetDouble());
+        string membershipIndex = membershipLookup.GetProperty("Index Name").GetString()!;
+        string condition = membershipLookup.GetProperty("Index Cond").GetString()!;
+        Assert.Contains("account_id =", condition, StringComparison.Ordinal);
+        Assert.Contains("library_id =", condition, StringComparison.Ordinal);
         Assert.DoesNotContain(nodes, node => node.GetProperty("Node Type").GetString() == "Seq Scan");
         JsonElement trigger = Assert.Single(root.GetProperty("Triggers").EnumerateArray(),
             item => item.GetProperty("Trigger Name").GetString() == "capture_membership_change");
@@ -79,7 +88,7 @@ public sealed partial class LibraryMembershipJournalIntegrationTests
             serverVersion = await ScalarAsync<string>("SHOW server_version"),
             plan = new
             {
-                membershipIndex = "pk_library_memberships",
+                membershipIndex,
                 membershipSequentialScan = false,
                 triggerCalls = 1,
                 triggerMilliseconds = trigger.GetProperty("Time").GetDouble(),
