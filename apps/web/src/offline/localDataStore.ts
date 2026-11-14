@@ -1,3 +1,5 @@
+import type { components } from "../shared/api/generated/schema";
+
 export const LOCAL_PAGE_LIMIT = 100;
 export const LOCAL_LIBRARY_PAGE_LIMIT = 100;
 export const LOCAL_BOOK_PAGE_LIMIT = 500;
@@ -10,6 +12,20 @@ export type OfflineCopyState = "Active" | "Archived";
 export interface LocalDataScope {
   readonly accountId: string;
   readonly instanceOrigin: string;
+}
+
+export type LibraryPullPage = components["schemas"]["LibraryPullResponse"];
+
+export interface LibrarySyncCheckpoint {
+  readonly key: "libraries";
+  readonly revision: string;
+  readonly cursor: string | null;
+  readonly phase: LibraryPullPage["phase"];
+  readonly hasMore: boolean;
+  readonly offlineAccessExpiresAt: string | null;
+  readonly highWaterAt: number;
+  readonly maxChangeVersion: string;
+  readonly fetchedAt: string | null;
 }
 
 export interface OfflineLibraryProjection {
@@ -177,15 +193,25 @@ export type ReplaceTerminalReadingProgressOutcome =
   | { readonly kind: "unavailable" };
 
 export interface LocalDataStore {
+  initializeLibrarySync(now: number): Promise<LibrarySyncCheckpoint>;
+  readLibrarySyncCheckpoint(): Promise<LibrarySyncCheckpoint | null>;
+  resetLibrarySync(expectedRevision: string, now: number): Promise<boolean>;
+  applyLibraryPullPage(
+    expectedRevision: string,
+    page: LibraryPullPage,
+    now: number,
+  ): Promise<boolean>;
   replaceLibraryPage(page: LibraryPageWrite): Promise<void>;
   readLibraryPage(
     cursor: string | null,
+    now?: number,
   ): Promise<OfflinePage<OfflineLibraryProjection> | null>;
   replaceBookPage(page: BookPageWrite): Promise<void>;
   readBookPage(
     libraryId: string,
     state: OfflineCopyState,
     cursor: string | null,
+    now?: number,
   ): Promise<OfflinePage<OfflineBookProjection> | null>;
   listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]>;
   putIntakeDraft(draft: IntakeDraftV1): Promise<void>;
