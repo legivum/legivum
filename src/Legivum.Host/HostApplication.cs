@@ -48,7 +48,8 @@ internal static class HostApplication
         builder.Services.AddNativeClientCors();
         builder.Services.AddCatalogModule();
         builder.Services.AddIntakeModule(builder.Configuration);
-        builder.Services.AddLibrariesModule();
+        builder.Services.AddLibrariesModule(builder.Configuration);
+        builder.Services.AddLibrarySyncCleanupWorker();
         builder.Services.AddMediaModule(builder.Configuration);
         builder.Services.AddMediaCleanupWorker();
         builder.Services.AddReadingModule();

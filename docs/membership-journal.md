@@ -36,8 +36,9 @@ are outside its guarantee. The supported Compose topology currently shares a
 database credential between application and migration processes; this feature
 does not claim to introduce database-role separation.
 
-This prerequisite adds no pull endpoint, cursor, access lease, client state,
-retention policy or cleanup worker. Entries are not purged automatically.
+The journal itself adds no pull endpoint or client state. The additive
+[sync retention layer](library-sync.md) configures removal cleanup, records a
+durable purge floor and retires stream identity after a supported restore.
 
 The focused real PostgreSQL tests are:
 

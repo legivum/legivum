@@ -1146,11 +1146,19 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("current_version");
 
+                    b.Property<long>("PurgedThroughVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("purged_through_version");
+
                     b.HasKey("AccountId")
                         .HasName("pk_account_library_sync_states");
 
                     b.ToTable("account_library_sync_states", "libraries", t =>
                         {
+                            t.HasCheckConstraint("ck_account_library_sync_states_floor", "purged_through_version >= 0 AND purged_through_version <= current_version");
+
                             t.HasCheckConstraint("ck_account_library_sync_states_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_account_library_sync_states_version", "current_version > 0");
@@ -1550,6 +1558,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasDatabaseName("ux_library_memberships_owner")
                         .HasFilter("role = 'Owner'");
 
+                    b.HasIndex("AccountId", "LibraryId")
+                        .HasDatabaseName("ix_library_memberships_account_library");
+
                     b.HasIndex("AccountId", "JoinedAt", "LibraryId")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_library_memberships_account_cursor");
@@ -1591,6 +1602,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_library_change_journal_account_version");
 
+                    b.HasIndex("AccountId", "OccurredAt", "LibraryId")
+                        .HasDatabaseName("ix_library_change_journal_expired_removed")
+                        .HasFilter("state = 'Removed'");
+
                     b.ToTable("library_change_journal", "libraries", t =>
                         {
                             t.HasCheckConstraint("ck_library_change_journal_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND library_id <> '00000000-0000-0000-0000-000000000000'::uuid");
@@ -1598,6 +1613,29 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_library_change_journal_state", "state IN ('Upserted', 'Removed')");
 
                             t.HasCheckConstraint("ck_library_change_journal_version", "version > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.LibrarySyncStream", b =>
+                {
+                    b.Property<bool>("Singleton")
+                        .HasColumnType("boolean")
+                        .HasColumnName("singleton");
+
+                    b.Property<Guid>("Incarnation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("incarnation")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Singleton")
+                        .HasName("pk_library_sync_stream");
+
+                    b.ToTable("library_sync_stream", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_library_sync_stream_incarnation", "incarnation <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_library_sync_stream_singleton", "singleton");
                         });
                 });
 

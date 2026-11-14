@@ -21,6 +21,9 @@ const expectedEnvironment = Object.freeze({
   LEGIVUM_BACKUP_DIRECTORY: "./backups",
   LEGIVUM_RECOVERY_UID: "1000",
   LEGIVUM_RECOVERY_GID: "1000",
+  LEGIVUM_SYNC_ACCESS_LEASE_DAYS: "30",
+  LEGIVUM_SYNC_CURSOR_LIFETIME_DAYS: "30",
+  LEGIVUM_SYNC_REMOVED_RETENTION_DAYS: "35",
 });
 
 const requiredCommands = Object.freeze([

@@ -95,6 +95,17 @@ invalid_indexes=$(psql_value 'SELECT count(*) FROM pg_catalog.pg_index WHERE NOT
 [ "$unvalidated_constraints" = "0" ] || recovery_fail "$RESTORE_ERROR"
 [ "$invalid_indexes" = "0" ] || recovery_fail "$RESTORE_ERROR"
 
+# A logical restore can reuse committed version numbers. Retire its previous
+# cursor identity before the restored application accepts any pull requests.
+has_sync_stream=$(psql_value "SELECT pg_catalog.to_regclass('libraries.library_sync_stream') IS NOT NULL") ||
+  recovery_fail "$RESTORE_ERROR"
+if [ "$has_sync_stream" = "t" ]; then
+  psql_value 'UPDATE libraries.library_sync_stream SET incarnation = pg_catalog.gen_random_uuid() WHERE singleton' >/dev/null ||
+    recovery_fail "$RESTORE_ERROR"
+  [ "$(psql_value 'SELECT count(*) FROM libraries.library_sync_stream WHERE singleton')" = "1" ] ||
+    recovery_fail "$RESTORE_ERROR"
+fi
+
 if [ "$artifact_format" = 'format=legivum-postgresql-media-v2' ]; then
   [ "$(psql_value "SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'media' AND c.relname = 'cover_objects' AND c.relkind = 'r'")" = 1 ] || recovery_fail "$RESTORE_ERROR"
   psql_value "SELECT replace(id::text, '-', '') || '.jpg ' || sha256 || ' ' || bytes::text FROM media.cover_objects WHERE state = 'Ready' ORDER BY id" > /tmp/restored-objects.txt || recovery_fail "$RESTORE_ERROR"

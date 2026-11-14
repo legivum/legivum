@@ -36,6 +36,12 @@ internal static class OpenApiContractPolicy
                 Name = "legivum_session",
                 Description = "Opaque same-origin browser session cookie.",
             };
+        document.Components.SecuritySchemes["nativeBearerAuth"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            Description = "Native access token with the legivum.api scope and an active device session.",
+        };
 
         foreach (OpenApiOperation operation in document.Paths.Values
             .SelectMany(path =>
@@ -80,7 +86,8 @@ internal static class OpenApiContractPolicy
                 "startReadingSession" or
                 "listReadingSessions" or
                 "stopReadingSession" or
-                "applySyncReadingProgress")
+                "applySyncReadingProgress" or
+                "pullSyncLibraries")
             {
                 operation.Security =
                 [
@@ -92,6 +99,26 @@ internal static class OpenApiContractPolicy
                             externalResource: null)] = [],
                     },
                 ];
+            }
+
+            if (operation.OperationId is "pullSyncLibraries")
+            {
+                operation.Security!.Add(new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference("nativeBearerAuth", document, externalResource: null)] = [],
+                });
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Page size between 1 and 500. Defaults to 100.";
+                OpenApiSchema limitSchema = GetMutableSchema(limit);
+                limitSchema.Type = JsonSchemaType.Integer;
+                limitSchema.Format = "int32";
+                limitSchema.Minimum = "1";
+                limitSchema.Maximum = "500";
+                limitSchema.Default = JsonValue.Create(100);
+                OpenApiParameter cursor = GetParameter(operation, "cursor");
+                cursor.Description = "Opaque account-bound continuation. Omit for a new baseline; 410 requires a full resync.";
+                GetMutableSchema(cursor).MinLength = 1;
+                GetMutableSchema(cursor).MaxLength = 2048;
             }
 
             if (operation.OperationId is
@@ -207,6 +234,26 @@ internal static class OpenApiContractPolicy
         OpenApiSchemaTransformerContext context,
         CancellationToken _)
     {
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            { DeclaringType: { } syncType, Name: { } syncProperty })
+        {
+            if (syncType.FullName == "Legivum.Modules.Sync.Contracts.LibraryPullResponse")
+            {
+                if (syncProperty == "Phase") SetStringEnum(schema, "Baseline", "Changes");
+                if (syncProperty == "Items") schema.MaxItems = 500;
+                if (syncProperty == "NextCursor") { schema.MinLength = 1; schema.MaxLength = 2048; }
+            }
+            if (syncType.FullName == "Legivum.Modules.Sync.Contracts.LibraryPullItemResponse")
+            {
+                if (syncProperty == "State") SetStringEnum(schema, "Upserted", "Removed");
+                if (syncProperty == "Version")
+                {
+                    schema.Pattern = "^(0|[1-9][0-9]{0,18})$";
+                    schema.MinLength = 1;
+                    schema.MaxLength = 19;
+                }
+            }
+        }
         if (IsProblemDetailsStatus(context.JsonPropertyInfo?.AttributeProvider))
         {
             schema.Type = JsonSchemaType.Integer | JsonSchemaType.Null;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Sync.Contracts;
@@ -16,6 +17,14 @@ public static class SyncEndpointRouteBuilderExtensions
     public static IEndpointRouteBuilder MapSyncEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapGet("/api/v1/sync/libraries", ReadLibrariesAsync)
+            .WithName("pullSyncLibraries")
+            .WithSummary("Read an account-scoped library baseline or change page")
+            .WithTags("Sync")
+            .Produces<LibraryPullResponse>()
+            .Produces<SyncProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<SyncProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<SyncProblemDetails>(StatusCodes.Status410Gone, "application/problem+json");
         endpoints.MapPut(
                 "/api/v1/sync/operations/{operationId:guid}/reading-progress",
                 ApplyReadingProgressAsync)
@@ -28,6 +37,34 @@ public static class SyncEndpointRouteBuilderExtensions
             .Produces<SyncProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<SyncProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         return endpoints;
+    }
+
+    private static async Task<IResult> ReadLibrariesAsync(
+        [FromQuery] string? cursor,
+        [FromQuery] string? limit,
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        LibraryPullService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+            return Problem(StatusCodes.Status401Unauthorized, "Authentication is required.", "legivum.identity.unauthorized");
+        int pageSize = 100;
+        if (limit is not null && (!int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out pageSize) ||
+            pageSize is < 1 or > 500))
+            return Problem(StatusCodes.Status400BadRequest, "The sync page limit is invalid.", "legivum.sync.limit_invalid");
+        LibraryPullResult result = await service.ReadAsync(actor.AccountId, pageSize, cursor, cancellationToken);
+        return result.Status switch
+        {
+            LibraryPullCursorStatus.Valid when result.Response is not null => TypedResults.Ok(result.Response),
+            LibraryPullCursorStatus.Invalid => Problem(StatusCodes.Status400BadRequest,
+                "The sync cursor is invalid.", "legivum.sync.cursor_invalid"),
+            LibraryPullCursorStatus.Stale => Problem(StatusCodes.Status410Gone,
+                "The sync cursor requires a full resync.", "legivum.sync.cursor_stale"),
+            _ => throw new InvalidOperationException("The library pull result is invalid."),
+        };
     }
 
     private static async Task<IResult> ApplyReadingProgressAsync(

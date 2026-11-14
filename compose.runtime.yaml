@@ -35,6 +35,9 @@ services:
       # Explicit local-development seam for USB/ADB loopback testing. The Host
       # fails fast if this is enabled with any non-loopback or HTTPS origin.
       LEGIVUM_ALLOW_INSECURE_LOOPBACK_OAUTH: ${LEGIVUM_ALLOW_INSECURE_LOOPBACK_OAUTH:-false}
+      LibrarySync__AccessLeaseDays: ${LEGIVUM_SYNC_ACCESS_LEASE_DAYS:-30}
+      LibrarySync__CursorLifetimeDays: ${LEGIVUM_SYNC_CURSOR_LIFETIME_DAYS:-30}
+      LibrarySync__RemovedRetentionDays: ${LEGIVUM_SYNC_REMOVED_RETENTION_DAYS:-35}
     secrets:
       - database_connection
     ports:
