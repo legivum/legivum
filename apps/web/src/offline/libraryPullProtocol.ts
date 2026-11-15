@@ -50,12 +50,14 @@ function boundedText(
   length: number,
   allowEmpty = false,
 ): value is string {
-  return (
-    typeof value === "string" &&
-    (allowEmpty || value.length > 0) &&
-    value.length <= length &&
-    !value.includes("\0")
-  );
+  if (typeof value !== "string" || (!allowEmpty && value.length === 0))
+    return false;
+  // The server and PostgreSQL count Unicode scalars, not UTF-16 code units.
+  let count = 0;
+  for (const scalar of value) {
+    if (scalar === "\0" || ++count > length) return false;
+  }
+  return true;
 }
 export function parseSyncLibrary(value: unknown): OfflineLibraryProjection {
   if (

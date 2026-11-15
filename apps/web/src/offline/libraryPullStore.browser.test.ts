@@ -522,4 +522,59 @@ describe("durable library pull application", () => {
       library,
     ]);
   });
+  it("accepts server-valid Unicode scalar boundaries for library text", async () => {
+    const { store } = await open();
+    await store.initializeLibrarySync(now);
+    const unicodeLibrary = {
+      ...library,
+      name: "😀".repeat(120),
+      description: "📚".repeat(2_000),
+    };
+    expect(
+      await apply(
+        store,
+        page({
+          items: [
+            {
+              libraryId,
+              version: "1",
+              state: "Upserted",
+              library: unicodeLibrary,
+            },
+          ],
+        }),
+      ),
+    ).toBe(true);
+    await apply(store, caughtUp());
+    expect((await store.readLibraryPage(null, now))?.items[0]).toEqual(
+      unicodeLibrary,
+    );
+  });
+
+  it.each([
+    { name: "😀".repeat(121), description: null },
+    { name: "Shelf", description: "📚".repeat(2_001) },
+  ])(
+    "rejects text exceeding Unicode scalar bounds without advancing the checkpoint",
+    async (text) => {
+      const { store } = await open();
+      const checkpoint = await store.initializeLibrarySync(now);
+      await expect(
+        apply(
+          store,
+          page({
+            items: [
+              {
+                libraryId,
+                version: "1",
+                state: "Upserted",
+                library: { ...library, ...text },
+              },
+            ],
+          }),
+        ),
+      ).rejects.toThrow();
+      expect(await store.readLibrarySyncCheckpoint()).toEqual(checkpoint);
+    },
+  );
 });
