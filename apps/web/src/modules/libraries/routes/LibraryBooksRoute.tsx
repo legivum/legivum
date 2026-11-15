@@ -221,7 +221,9 @@ export function AuthenticatedLibraryBooks({
 
   return (
     <section className="page-shell">
-      {editingCatalogEntryId === null ? null : (
+      {offline ||
+      listState !== "ready" ||
+      editingCatalogEntryId === null ? null : (
         <BookMetadataEditor
           client={client}
           libraryId={libraryId}
@@ -232,7 +234,9 @@ export function AuthenticatedLibraryBooks({
           onUpdated={refreshVisibleItems}
         />
       )}
-      {editingCoverEntryId === null ? null : (
+      {offline ||
+      listState !== "ready" ||
+      editingCoverEntryId === null ? null : (
         <BookCoverEditor
           client={client}
           libraryId={libraryId}

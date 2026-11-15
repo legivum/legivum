@@ -578,6 +578,89 @@ describe("library books", () => {
     expect(unexpectedForeground).not.toHaveBeenCalled();
   });
 
+  it.each(["metadata", "cover"] as const)(
+    "closes an open %s editor when its book view becomes offline",
+    async (editor) => {
+      const at = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+      apiWorker.use(
+        authenticatedMe(),
+        libraryFeed(() => [library]),
+        http.get("/api/v1/libraries/:libraryId/books", () =>
+          HttpResponse.json({ items: [book], nextCursor: null }),
+        ),
+        http.get(
+          "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+          () =>
+            HttpResponse.json({
+              catalogEntryId: book.catalogEntryId,
+              editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+              workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+              revision: 1,
+              title: book.title,
+              titleLanguage: "en",
+              originalTitle: null,
+              originalTitleLanguage: null,
+              subtitle: null,
+              editionLanguage: "en",
+              publisher: "Private draft publisher",
+              publicationYear: 2003,
+              editionNumber: 1,
+              editionStatement: null,
+              isbn: book.isbn,
+              pageCount: 512,
+              durationSeconds: null,
+              authors: [...book.authors],
+              translators: [],
+              format: "Print",
+            }),
+        ),
+      );
+      await renderApplication(undefined, booksPath);
+      await waitForLibrarySnapshot();
+      const card = await screen.findByRole("article", { name: book.title });
+      await userEvent.click(
+        within(card).getByRole("button", {
+          name: editor === "metadata" ? "Edit details" : "Manage cover",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name:
+          editor === "metadata" ? "Edit book details" : "Private book cover",
+      });
+      if (editor === "metadata")
+        expect(await within(dialog).findByLabelText("Title")).toHaveValue(
+          book.title,
+        );
+      else
+        expect(
+          await within(dialog).findByText(
+            "This book has no private cover yet.",
+          ),
+        ).toBeVisible();
+      apiWorker.use(
+        http.get("/api/v1/libraries/:libraryId/books", () =>
+          HttpResponse.error(),
+        ),
+        http.get("/api/v1/sync/libraries", () => HttpResponse.error()),
+      );
+      window.dispatchEvent(new Event("offline"));
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+      clock.mockReturnValue(at + 31 * 86_400_000);
+      window.dispatchEvent(new Event("focus"));
+      expect(
+        await screen.findByRole("heading", {
+          name: "No saved books are available offline",
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue(book.title)).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue(book.isbn)).not.toBeInTheDocument();
+    },
+  );
+
   const sharedEditionId = "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa";
   const sharedEdition = {
     sharedEditionId,
