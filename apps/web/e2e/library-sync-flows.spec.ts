@@ -364,6 +364,8 @@ test("closes a mounted offline list when focus observes an expired lease", async
   context,
   libraries,
 }) => {
+  // Install the clock before the session captures its Date.now dependency.
+  await page.clock.setFixedTime(new Date());
   libraries.items = [library];
   await page.goto("/libraries");
   await waitForLibrarySync(page);
