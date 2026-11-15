@@ -6,6 +6,7 @@ import {
 } from "./libraryPullProtocol";
 
 export const LIBRARY_PULL_BATCH_LIMIT = 20;
+export type LibraryPullChange = "data" | "lease";
 const REQUEST_TIMEOUT_MS = 15_000;
 
 export type LibraryPullOutcome =
@@ -52,6 +53,7 @@ export function createLibraryPullTransport(
         "/api/v1/sync/libraries",
         {
           signal,
+          cache: "no-store",
           params: {
             query: { limit: 100, ...(cursor === null ? {} : { cursor }) },
           },
@@ -95,13 +97,15 @@ export async function drainLibraryPull({
   now = Date.now,
   limit = LIBRARY_PULL_BATCH_LIMIT,
   onVisibleChange,
+  authorityGeneration,
 }: {
   readonly store: LibraryPullStore;
   readonly transport: LibraryPullTransport;
   readonly signal?: AbortSignal;
   readonly now?: () => number;
   readonly limit?: number;
-  readonly onVisibleChange?: () => void;
+  readonly onVisibleChange?: (change: LibraryPullChange) => void;
+  readonly authorityGeneration?: string;
 }): Promise<LibraryPullResult> {
   if (!Number.isInteger(limit) || limit < 1 || limit > LIBRARY_PULL_BATCH_LIMIT)
     throw new RangeError("Invalid library pull batch limit.");
@@ -109,9 +113,9 @@ export async function drainLibraryPull({
   let applied = 0;
   let visibleChanged = false;
   let reset = false;
-  const announce = () => {
+  const announce = (change: LibraryPullChange) => {
     try {
-      onVisibleChange?.();
+      onVisibleChange?.(change);
     } catch {
       /* A display subscriber cannot roll back committed protocol progress. */
     }
@@ -148,11 +152,11 @@ export async function drainLibraryPull({
       if (outcome.kind === "cancelled") return result("cancelled");
       if (outcome.kind === "unauthorized") {
         const withdrawn = await store.withdrawLibrarySyncAuthority(
-          checkpoint.authorityGeneration,
+          authorityGeneration ?? checkpoint.authorityGeneration,
           now(),
         );
         visibleChanged = withdrawn || visibleChanged;
-        if (withdrawn) announce();
+        if (withdrawn) announce("data");
         return result("unauthorized");
       }
       if (outcome.kind === "stale" || outcome.kind === "cursor-invalid") {
@@ -164,7 +168,7 @@ export async function drainLibraryPull({
         if (!changed) return result("more");
         reset = true;
         visibleChanged = true;
-        announce();
+        announce("data");
         continue;
       }
       if (outcome.kind === "retryable" || outcome.kind === "invalid")
@@ -183,7 +187,7 @@ export async function drainLibraryPull({
           (checkpoint.offlineAccessExpiresAt === null ||
             Date.parse(checkpoint.offlineAccessExpiresAt) <= at));
       visibleChanged = visibleChanged || changed;
-      if (changed) announce();
+      if (changed) announce(outcome.page.items.length > 0 ? "data" : "lease");
       if (!outcome.page.hasMore) return result("caught-up");
     }
     return result("more");

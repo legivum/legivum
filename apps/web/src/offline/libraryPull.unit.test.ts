@@ -119,6 +119,7 @@ describe("library feed transport", () => {
     expect(url.searchParams.get("limit")).toBe("100");
     expect(url.searchParams.get("cursor")).toBe("opaque_value");
     expect(input.method).toBe("GET");
+    expect(input.cache).toBe("no-store");
   });
 
   it.each([

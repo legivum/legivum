@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
@@ -70,17 +76,24 @@ export function AuthenticatedLibraries({
   const [offlineFetchedAt, setOfflineFetchedAt] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const requestVersion = useRef(0);
-  const { status: localStoreStatus, store } = useLocalDataStore();
+  const {
+    status: localStoreStatus,
+    store,
+    revision: localRevision,
+    leaseRevision: localLeaseRevision,
+  } = useLocalDataStore();
 
   const load = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, localOnly = false) => {
       const version = ++requestVersion.current;
       if (cursor === undefined) {
         setListState("loading");
       } else {
         setLoadingMore(true);
       }
-      const outcome = await listLibraries(client, cursor);
+      const outcome = localOnly
+        ? { kind: "unavailable" as const }
+        : await listLibraries(client, cursor);
       if (version !== requestVersion.current) {
         return false;
       }
@@ -139,6 +152,25 @@ export function AuthenticatedLibraries({
     },
     [client, store],
   );
+
+  const refreshOffline = useEffectEvent(() => {
+    if (offline) void load(undefined, true);
+  });
+  useEffect(() => {
+    queueMicrotask(() => {
+      refreshOffline();
+    });
+  }, [localLeaseRevision]);
+
+  const refreshChangedData = useEffectEvent(() => {
+    void load(undefined, offline);
+  });
+  useEffect(() => {
+    if (localRevision !== undefined && localRevision > 0)
+      queueMicrotask(() => {
+        refreshChangedData();
+      });
+  }, [localRevision]);
 
   useEffect(() => {
     if (localStoreStatus === "opening") return;

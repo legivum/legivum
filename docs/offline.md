@@ -14,12 +14,18 @@ The service worker caches only the versioned application shell and static build
 assets. It does not cache API, authentication, setup, health, or OpenAPI
 responses. Private library data is therefore never stored in the HTTP cache.
 
-While an authenticated app session is open, successful library and book-list
-pages are saved in IndexedDB. If the connection drops, the most recently saved
-first page for that exact Legivum origin and account can be viewed as an
-explicitly stale, read-only copy. Local storage is bounded to 100 library pages
-and 500 book pages, with at most 100 summaries per page; the oldest pages are
-evicted first. Reading-progress changes have a durable, account-partitioned
+While an authenticated app session is open, the client synchronizes library
+membership and metadata into IndexedDB and saves visited book-list pages.
+Library metadata becomes readable offline after the baseline and mandatory
+catch-up finish. Offline access requires current membership and the server's
+unexpired access lease. Removal or observed expiry closes mounted offline
+views and removal deletes that library's book cache.
+
+An offline library list shows at most 100 summaries without pagination. The
+visited book cache keeps at most 500 pages of 100 summaries, evicting the oldest
+pages first. A missing or expired saved copy uses the existing offline empty
+state. See [library sync](library-sync.md) for durable cursor resume, retries,
+clock checks and self-hosted lease settings. Reading-progress changes have a durable, account-partitioned
 outbox and can be queued for later delivery. Book-intake review drafts are also
 stored locally until submitted. These are not a general offline write API:
 creating or editing libraries, uncached copy details, search, and pagination
@@ -38,6 +44,9 @@ an in-app deletion control is planned for a later milestone.
 
 Offline data remains browser-managed cache, not a backup. The browser may evict
 it, private-browsing modes may discard it, and clearing site data removes it.
-Launching or reloading after the authenticated session can no longer be
-established still requires a connection. General offline bootstrap, server
-change-feed pull, and conflict-aware mutation sync belong to later milestones.
+Launching or reloading when the authentication scope cannot be established
+still requires a connection: fully offline cold authentication is not supported.
+General offline bootstrap, native SQLite feed application, book-catalog pull,
+and broader conflict-aware mutation sync belong to later milestones. A library
+cache resync preserves pending reading-progress writes and intake drafts,
+including their operation and idempotency IDs.

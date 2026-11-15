@@ -469,4 +469,27 @@ describe("library pull integration", () => {
       }),
     ).toMatchObject({ status: "retryable", requests: 2, visibleChanged: true });
   });
+  it("does not let an older client withdraw a newer login's fence", async () => {
+    const first = await open();
+    const oldSession = await first.store.beginLibrarySyncSession(now);
+    await publish(first.store);
+    const other = await open(first.name);
+    await other.store.beginLibrarySyncSession(now);
+    const current = await other.store.readLibrarySyncCheckpoint();
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(json({ code: "unauthorized" }, 401));
+    expect(
+      await drainLibraryPull({
+        store: first.store,
+        transport: transport(fetch),
+        now: () => now,
+        authorityGeneration: oldSession.authorityGeneration,
+      }),
+    ).toMatchObject({ status: "unauthorized", visibleChanged: false });
+    expect(await other.store.readLibrarySyncCheckpoint()).toEqual(current);
+    expect((await other.store.readLibraryPage(null, now))?.items).toEqual([
+      library,
+    ]);
+  });
 });

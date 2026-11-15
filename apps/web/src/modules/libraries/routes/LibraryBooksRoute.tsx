@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
@@ -89,22 +95,28 @@ export function AuthenticatedLibraryBooks({
   );
   const [coverRefreshVersion, setCoverRefreshVersion] = useState(0);
   const requestVersion = useRef(0);
-  const { status: localStoreStatus, store } = useLocalDataStore();
+  const {
+    status: localStoreStatus,
+    store,
+    revision: localRevision,
+    leaseRevision: localLeaseRevision,
+  } = useLocalDataStore();
 
   const load = useCallback(
-    async (cursor?: string, preserveVisibleItems = false) => {
+    async (
+      cursor?: string,
+      preserveVisibleItems = false,
+      localOnly = false,
+    ) => {
       const version = ++requestVersion.current;
       if (cursor === undefined) {
         if (!preserveVisibleItems) setListState("loading");
       } else {
         setLoadingMore(true);
       }
-      const outcome = await listLibraryBooks(
-        client,
-        libraryId,
-        copyState,
-        cursor,
-      );
+      const outcome = localOnly
+        ? { kind: "unavailable" as const }
+        : await listLibraryBooks(client, libraryId, copyState, cursor);
       if (version !== requestVersion.current) return false;
       setLoadingMore(false);
       if (outcome.kind !== "ok") {
@@ -168,6 +180,25 @@ export function AuthenticatedLibraryBooks({
     [client, copyState, libraryId, store],
   );
 
+  const refreshOffline = useEffectEvent(() => {
+    if (offline) void load(undefined, false, true);
+  });
+  useEffect(() => {
+    queueMicrotask(() => {
+      refreshOffline();
+    });
+  }, [localLeaseRevision]);
+
+  const refreshChangedData = useEffectEvent(() => {
+    void load(undefined, false, offline);
+  });
+  useEffect(() => {
+    if (localRevision !== undefined && localRevision > 0)
+      queueMicrotask(() => {
+        refreshChangedData();
+      });
+  }, [localRevision]);
+
   useEffect(() => {
     if (localStoreStatus === "opening") return;
     queueMicrotask(() => void load());
@@ -216,7 +247,11 @@ export function AuthenticatedLibraryBooks({
       )}
       <PageHeader
         context={t("books.eyebrow")}
-        title={libraryName ?? t("books.title")}
+        title={
+          listState === "ready"
+            ? (libraryName ?? t("books.title"))
+            : t("books.title")
+        }
         description={t("books.description")}
         actions={
           <>

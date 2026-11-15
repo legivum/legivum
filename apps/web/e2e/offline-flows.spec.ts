@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, test, waitForLibrarySync } from "./fixtures";
 import { createCoverPng } from "./coverFixture";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
@@ -79,6 +79,7 @@ test("keeps visited libraries and books readable when the connection drops", asy
     ),
   ).toBe(false);
 
+  await waitForLibrarySync(page);
   libraries.available = false;
   books.available = false;
   await context.setOffline(true);

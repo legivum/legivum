@@ -18,7 +18,7 @@ export function AppShell() {
 
 function AuthenticatedAppShell() {
   const { t } = useTranslation();
-  const { account, status, instanceOrigin } = useAuth();
+  const { account, status, instanceOrigin, apiClient } = useAuth();
   useDocumentLanguage();
 
   const scope = useMemo(
@@ -33,7 +33,7 @@ function AuthenticatedAppShell() {
   );
 
   return (
-    <OfflineDataProvider scope={scope}>
+    <OfflineDataProvider scope={scope} client={apiClient}>
       <ReadingProgressSyncProvider>
         <div className="app-shell bg-canvas text-ink">
           <a className="skip-link" href="#main-content">

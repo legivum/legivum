@@ -7,6 +7,8 @@ export type OfflineDataStatus = "disabled" | "opening" | "ready" | "error";
 export interface OfflineDataContextValue {
   readonly status: OfflineDataStatus;
   readonly store: LocalDataStore | null;
+  readonly revision?: number;
+  readonly leaseRevision?: number;
 }
 
 export const disabledOfflineDataValue: OfflineDataContextValue = {
