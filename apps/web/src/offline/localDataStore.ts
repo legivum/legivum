@@ -19,6 +19,7 @@ export type LibraryPullPage = components["schemas"]["LibraryPullResponse"];
 export interface LibrarySyncCheckpoint {
   readonly key: "libraries";
   readonly revision: string;
+  readonly authorityGeneration: string;
   readonly cursor: string | null;
   readonly phase: LibraryPullPage["phase"];
   readonly hasMore: boolean;
@@ -194,7 +195,14 @@ export type ReplaceTerminalReadingProgressOutcome =
 
 export interface LocalDataStore {
   initializeLibrarySync(now: number): Promise<LibrarySyncCheckpoint>;
-  readLibrarySyncCheckpoint(): Promise<LibrarySyncCheckpoint | null>;
+  beginLibrarySyncSession(now: number): Promise<LibrarySyncCheckpoint>;
+  readLibrarySyncCheckpoint(
+    now?: number,
+  ): Promise<LibrarySyncCheckpoint | null>;
+  withdrawLibrarySyncAuthority(
+    expectedAuthorityGeneration: string,
+    now: number,
+  ): Promise<boolean>;
   resetLibrarySync(expectedRevision: string, now: number): Promise<boolean>;
   applyLibraryPullPage(
     expectedRevision: string,

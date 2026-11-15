@@ -32,12 +32,50 @@ export class DexieLibrarySync {
     });
   }
 
+  async beginSession(now: number): Promise<LibrarySyncCheckpoint> {
+    assertSyncClock(now);
+    return this.database.transaction("rw", this.mutationTables(), async () => {
+      const current = await this.readCheckpoint();
+      if (current === null) return this.resetWithinTransaction(now);
+      const checkpoint: LibrarySyncCheckpoint = {
+        ...current,
+        revision: crypto.randomUUID(),
+        authorityGeneration: crypto.randomUUID(),
+        highWaterAt: Math.max(current.highWaterAt, now),
+      };
+      await this.database.librarySync.put(checkpoint);
+      return checkpoint;
+    });
+  }
+
+  async withdrawAuthority(
+    expectedAuthorityGeneration: string,
+    now: number,
+  ): Promise<boolean> {
+    assertSyncClock(now);
+    return this.database.transaction("rw", this.mutationTables(), async () => {
+      const current = await this.readCheckpoint();
+      if (current?.authorityGeneration !== expectedAuthorityGeneration)
+        return false;
+      // Page progress cannot defeat a 401; a newer authenticated session can.
+      await this.resetWithinTransaction(now, current.authorityGeneration);
+      return true;
+    });
+  }
+
+  async observeCheckpoint(now: number): Promise<LibrarySyncCheckpoint | null> {
+    assertSyncClock(now);
+    return this.database.transaction("rw", this.database.librarySync, () =>
+      this.observeWithinTransaction(now),
+    );
+  }
+
   async reset(expectedRevision: string, now: number): Promise<boolean> {
     assertSyncClock(now);
     return this.database.transaction("rw", this.mutationTables(), async () => {
       const current = await this.readCheckpoint();
       if (current?.revision !== expectedRevision) return false;
-      await this.resetWithinTransaction(now);
+      await this.resetWithinTransaction(now, current.authorityGeneration);
       return true;
     });
   }
@@ -102,6 +140,7 @@ export class DexieLibrarySync {
       await this.database.librarySync.put({
         key: "libraries",
         revision: crypto.randomUUID(),
+        authorityGeneration: current.authorityGeneration,
         cursor: page.nextCursor,
         phase: page.phase,
         hasMore: page.hasMore,
@@ -149,12 +188,8 @@ export class DexieLibrarySync {
     now: number,
   ): Promise<LibrarySyncCheckpoint | null | undefined> {
     assertSyncClock(now);
-    const current = await this.readCheckpoint();
+    const current = await this.observeWithinTransaction(now);
     if (current === null) return undefined; // Legacy callers; the app initializes before publishing its store.
-    if (now > current.highWaterAt) {
-      // Observation is not protocol progress: never invalidate an in-flight page's CAS.
-      await this.database.librarySync.update("libraries", { highWaterAt: now });
-    }
     if (
       now < current.highWaterAt ||
       current.offlineAccessExpiresAt === null ||
@@ -163,6 +198,16 @@ export class DexieLibrarySync {
     )
       return null;
     return current;
+  }
+
+  private async observeWithinTransaction(
+    now: number,
+  ): Promise<LibrarySyncCheckpoint | null> {
+    const current = await this.readCheckpoint();
+    if (current === null || now <= current.highWaterAt) return current;
+    // Observing the clock is not cursor progress and must not invalidate page CAS.
+    await this.database.librarySync.update("libraries", { highWaterAt: now });
+    return { ...current, highWaterAt: now };
   }
 
   private mutationTables() {
@@ -179,6 +224,7 @@ export class DexieLibrarySync {
 
   private async resetWithinTransaction(
     now: number,
+    authorityGeneration: string = crypto.randomUUID(),
   ): Promise<LibrarySyncCheckpoint> {
     await Promise.all([
       this.database.librarySyncItems.clear(),
@@ -190,6 +236,7 @@ export class DexieLibrarySync {
     const checkpoint: LibrarySyncCheckpoint = {
       key: "libraries",
       revision: crypto.randomUUID(),
+      authorityGeneration,
       cursor: null,
       phase: "Baseline",
       hasMore: true,

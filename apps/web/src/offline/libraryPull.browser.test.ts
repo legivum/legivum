@@ -153,7 +153,7 @@ async function personalWrites(store: LocalDataStore, name: string) {
   db.close();
 }
 
-describe("library transport and real IndexedDB composition", () => {
+describe("library pull integration", () => {
   it("persists baseline and empty Changes backlog without publishing until catch-up", async () => {
     const { store } = await open();
     let request = 0;
@@ -346,5 +346,127 @@ describe("library transport and real IndexedDB composition", () => {
     expect(await store.readLibraryPage(null, now)).toBeNull();
     expect(await raw(name, "readingProgressOutbox")).toEqual(operations);
     expect(await raw(name, "intakeDrafts")).toEqual(drafts);
+  });
+  it("withdraws on 401 despite same-session cursor progress", async () => {
+    const first = await open();
+    await personalWrites(first.store, first.name);
+    await publish(first.store);
+    const operations = await raw(first.name, "readingProgressOutbox");
+    const drafts = await raw(first.name, "intakeDrafts");
+    const entered = deferred<undefined>();
+    const response = deferred<Response>();
+    const run = drainLibraryPull({
+      store: first.store,
+      now: () => now,
+      transport: transport(() => {
+        entered.resolve(undefined);
+        return response.promise;
+      }),
+    });
+    await entered.promise;
+    const other = await open(first.name);
+    const checkpoint = await other.store.initializeLibrarySync(now);
+    expect(
+      await other.store.applyLibraryPullPage(
+        checkpoint.revision,
+        { ...caughtUp(), nextCursor: "other_tab_progress" },
+        now,
+      ),
+    ).toBe(true);
+    response.resolve(json({ code: "unauthorized" }, 401));
+    const outcome = await run;
+    expect(await first.store.readLibraryPage(null, now)).toBeNull();
+    expect(outcome).toMatchObject({
+      status: "unauthorized",
+      visibleChanged: true,
+    });
+    expect(await raw(first.name, "readingProgressOutbox")).toEqual(operations);
+    expect(await raw(first.name, "intakeDrafts")).toEqual(drafts);
+  });
+  it("keeps a newer login's authority when an old request returns 401", async () => {
+    const first = await open();
+    await personalWrites(first.store, first.name);
+    await publish(first.store);
+    const operations = await raw(first.name, "readingProgressOutbox");
+    const drafts = await raw(first.name, "intakeDrafts");
+    const previous = await first.store.readLibrarySyncCheckpoint();
+    const entered = deferred<undefined>();
+    const response = deferred<Response>();
+    const run = drainLibraryPull({
+      store: first.store,
+      now: () => now,
+      transport: transport(() => {
+        entered.resolve(undefined);
+        return response.promise;
+      }),
+    });
+    await entered.promise;
+    const other = await open(first.name);
+    const fresh = await other.store.beginLibrarySyncSession(now + 1);
+    expect(fresh.authorityGeneration).not.toBe(previous?.authorityGeneration);
+    expect(fresh.cursor).toBe(previous?.cursor);
+    const renewed = {
+      ...caughtUp(),
+      nextCursor: "new_login_cursor",
+      offlineAccessExpiresAt: new Date(now + 120_000).toISOString(),
+    };
+    expect(
+      await other.store.applyLibraryPullPage(fresh.revision, renewed, now + 1),
+    ).toBe(true);
+    const beforeOldResponse = await other.store.readLibrarySyncCheckpoint();
+    response.resolve(json({ code: "unauthorized" }, 401));
+    expect(await run).toMatchObject({
+      status: "unauthorized",
+      visibleChanged: false,
+    });
+    expect(await first.store.readLibrarySyncCheckpoint()).toEqual(
+      beforeOldResponse,
+    );
+    expect((await first.store.readLibraryPage(null, now + 1))?.items).toEqual([
+      library,
+    ]);
+    expect(await raw(first.name, "readingProgressOutbox")).toEqual(operations);
+    expect(await raw(first.name, "intakeDrafts")).toEqual(drafts);
+  });
+
+  it.each(["<html>sign in</html>", ""])(
+    "withdraws on raw non-JSON 401",
+    async (body) => {
+      const { store } = await open();
+      await publish(store);
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValue(new Response(body, { status: 401 }));
+      expect(
+        await drainLibraryPull({
+          store,
+          transport: transport(fetch),
+          now: () => now,
+        }),
+      ).toMatchObject({ status: "unauthorized", visibleChanged: true });
+      expect(await store.readLibraryPage(null, now)).toBeNull();
+    },
+  );
+
+  it("notifies cache reset before the next network request", async () => {
+    const { store } = await open();
+    await publish(store);
+    const changed = vi.fn();
+    let calls = 0;
+    const fetch: typeof globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return json({ code: "legivum.sync.cursor_stale" }, 410);
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(await store.readLibraryPage(null, now)).toBeNull();
+      return json({ code: "unavailable" }, 503);
+    };
+    expect(
+      await drainLibraryPull({
+        store,
+        transport: transport(fetch),
+        now: () => now,
+        onVisibleChange: changed,
+      }),
+    ).toMatchObject({ status: "retryable", requests: 2, visibleChanged: true });
   });
 });

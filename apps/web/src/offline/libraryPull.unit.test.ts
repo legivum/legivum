@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLegivumApiClient } from "../shared/api/apiClient";
 import {
   createLibraryPullTransport,
@@ -13,6 +13,9 @@ import {
 import type { LibraryPullPage, LibrarySyncCheckpoint } from "./localDataStore";
 
 const now = Date.parse("2026-11-15T12:00:00Z");
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 function baseline(cursor = "baseline_cursor"): LibraryPullPage {
   return {
     phase: "Baseline",
@@ -35,6 +38,7 @@ function boundary(cursor: string | null = null) {
   let checkpoint: LibrarySyncCheckpoint = {
     key: "libraries",
     revision: crypto.randomUUID(),
+    authorityGeneration: crypto.randomUUID(),
     cursor,
     phase: cursor === null ? "Baseline" : "Changes",
     hasMore: true,
@@ -63,6 +67,20 @@ function boundary(cursor: string | null = null) {
         return Promise.resolve(true);
       },
     ),
+    withdrawLibrarySyncAuthority: vi.fn<
+      LibraryPullStore["withdrawLibrarySyncAuthority"]
+    >((expected) => {
+      if (expected !== checkpoint.authorityGeneration)
+        return Promise.resolve(false);
+      checkpoint = {
+        ...checkpoint,
+        revision: crypto.randomUUID(),
+        cursor: null,
+        phase: "Baseline",
+        offlineAccessExpiresAt: null,
+      };
+      return Promise.resolve(true);
+    }),
     applyLibraryPullPage: vi.fn<LibraryPullStore["applyLibraryPullPage"]>(
       (expected, page) => {
         if (expected !== checkpoint.revision) return Promise.resolve(false);
@@ -141,6 +159,22 @@ describe("library feed transport", () => {
       )(null, signal()),
     ).toEqual({ kind: "invalid" });
   });
+
+  it.each(["<html>sign in</html>", ""])(
+    "classifies raw non-JSON 401 by status before inspecting its body",
+    async (body) => {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(body, {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        }),
+      );
+      const transport = createLibraryPullTransport(
+        createLegivumApiClient({ baseUrl: "https://library.example", fetch }),
+      );
+      expect(await transport(null, signal())).toEqual({ kind: "unauthorized" });
+    },
+  );
 
   it("does not send an aborted request", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
@@ -356,6 +390,55 @@ describe("bounded durable library feed drain", () => {
         now: () => now,
       }),
     ).toMatchObject({ status: "cancelled", applied: 0 });
+    expect(store.applyLibraryPullPage).not.toHaveBeenCalled();
+  });
+
+  it("rejects a late timed-out page before it can advance the cursor", async () => {
+    const { store, state } = boundary();
+    const before = state();
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    const transport: LibraryPullTransport = () => {
+      deadline.abort(new DOMException("Request deadline", "TimeoutError"));
+      return Promise.resolve({ kind: "page", page: baseline() });
+    };
+    expect(
+      await drainLibraryPull({ store, transport, now: () => now }),
+    ).toMatchObject({ status: "retryable", requests: 1, applied: 0 });
+    expect(state()).toEqual(before);
+    expect(store.applyLibraryPullPage).not.toHaveBeenCalled();
+  });
+
+  it("classifies a generated-client request deadline as retryable rather than scope cancellation", async () => {
+    const { store } = boundary();
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    const fetch: typeof globalThis.fetch = () => {
+      deadline.abort(new DOMException("Request deadline", "TimeoutError"));
+      return Promise.reject(
+        new DOMException("Request deadline", "TimeoutError"),
+      );
+    };
+    const transport = createLibraryPullTransport(
+      createLegivumApiClient({ baseUrl: "https://library.example", fetch }),
+    );
+    expect(
+      await drainLibraryPull({ store, transport, now: () => now }),
+    ).toMatchObject({ status: "retryable", requests: 1, applied: 0 });
+    expect(store.applyLibraryPullPage).not.toHaveBeenCalled();
+  });
+
+  it("returns at the request deadline even when a transport never completes", async () => {
+    const { store } = boundary();
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    const transport: LibraryPullTransport = () => {
+      deadline.abort(new DOMException("Request deadline", "TimeoutError"));
+      return new Promise(() => undefined);
+    };
+    expect(
+      await drainLibraryPull({ store, transport, now: () => now }),
+    ).toMatchObject({ status: "retryable", applied: 0, requests: 1 });
     expect(store.applyLibraryPullPage).not.toHaveBeenCalled();
   });
 

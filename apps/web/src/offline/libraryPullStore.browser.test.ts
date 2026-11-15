@@ -577,4 +577,47 @@ describe("durable library pull application", () => {
       expect(await store.readLibrarySyncCheckpoint()).toEqual(checkpoint);
     },
   );
+  it("observes clock high-water without changing the protocol revision or fence", async () => {
+    const { store } = await open();
+    await store.initializeLibrarySync(now);
+    await apply(store, page());
+    await apply(store, caughtUp());
+    const previous = await store.readLibrarySyncCheckpoint();
+    if (previous === null) throw new Error("Expected checkpoint.");
+    const observed = await store.readLibrarySyncCheckpoint(now + 10);
+    expect(observed).toEqual({ ...previous, highWaterAt: now + 10 });
+    expect(
+      await store.applyLibraryPullPage(
+        previous.revision,
+        caughtUp({ nextCursor: "after_clock_observation" }),
+        now + 5,
+      ),
+    ).toBe(true);
+    const after = await store.readLibrarySyncCheckpoint();
+    expect(after?.authorityGeneration).toBe(previous.authorityGeneration);
+    expect(after?.highWaterAt).toBe(now + 10);
+    expect(await store.readLibraryPage(null, now + 9)).toBeNull();
+  });
+
+  it("starts an authenticated session without discarding committed progress or personal writes", async () => {
+    const { store, name } = await open();
+    await store.enqueueReadingProgress(operation);
+    await store.putIntakeDraft(draft);
+    await store.initializeLibrarySync(now);
+    await apply(store, page());
+    await apply(store, caughtUp());
+    const previous = await store.readLibrarySyncCheckpoint();
+    const operations = await raw(name, "readingProgressOutbox");
+    const drafts = await raw(name, "intakeDrafts");
+    const started = await store.beginLibrarySyncSession(now);
+    expect(started.revision).not.toBe(previous?.revision);
+    expect(started.authorityGeneration).not.toBe(previous?.authorityGeneration);
+    expect(started.cursor).toBe(previous?.cursor);
+    expect(started.offlineAccessExpiresAt).toBe(
+      previous?.offlineAccessExpiresAt,
+    );
+    expect((await store.readLibraryPage(null, now))?.items).toEqual([library]);
+    expect(await raw(name, "readingProgressOutbox")).toEqual(operations);
+    expect(await raw(name, "intakeDrafts")).toEqual(drafts);
+  });
 });

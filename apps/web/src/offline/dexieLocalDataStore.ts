@@ -135,9 +135,26 @@ class DexieLocalDataStore implements LocalDataStore {
     return this.librarySync.initialize(now);
   }
 
-  readLibrarySyncCheckpoint(): Promise<LibrarySyncCheckpoint | null> {
+  beginLibrarySyncSession(now: number): Promise<LibrarySyncCheckpoint> {
     this.ensureOpen();
-    return this.librarySync.readCheckpoint();
+    return this.librarySync.beginSession(now);
+  }
+
+  readLibrarySyncCheckpoint(
+    now?: number,
+  ): Promise<LibrarySyncCheckpoint | null> {
+    this.ensureOpen();
+    return now === undefined
+      ? this.librarySync.readCheckpoint()
+      : this.librarySync.observeCheckpoint(now);
+  }
+
+  withdrawLibrarySyncAuthority(
+    expectedAuthorityGeneration: string,
+    now: number,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    return this.librarySync.withdrawAuthority(expectedAuthorityGeneration, now);
   }
 
   resetLibrarySync(expectedRevision: string, now: number): Promise<boolean> {

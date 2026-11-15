@@ -158,6 +158,8 @@ export function parseLibrarySyncCheckpoint(
     value.key !== "libraries" ||
     typeof value.revision !== "string" ||
     !uuid.test(value.revision) ||
+    typeof value.authorityGeneration !== "string" ||
+    !uuid.test(value.authorityGeneration) ||
     !(value.cursor === null || isSyncCursor(value.cursor)) ||
     (value.phase !== "Baseline" && value.phase !== "Changes") ||
     typeof value.hasMore !== "boolean" ||
@@ -184,6 +186,7 @@ export function parseLibrarySyncCheckpoint(
   return {
     key: "libraries",
     revision: value.revision,
+    authorityGeneration: value.authorityGeneration,
     cursor: value.cursor,
     phase: value.phase,
     hasMore: value.hasMore,

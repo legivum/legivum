@@ -25,6 +25,7 @@ export type LibraryPullStore = Pick<
   | "initializeLibrarySync"
   | "readLibrarySyncCheckpoint"
   | "resetLibrarySync"
+  | "withdrawLibrarySyncAuthority"
   | "applyLibraryPullPage"
 >;
 export interface LibraryPullResult {
@@ -93,12 +94,14 @@ export async function drainLibraryPull({
   signal,
   now = Date.now,
   limit = LIBRARY_PULL_BATCH_LIMIT,
+  onVisibleChange,
 }: {
   readonly store: LibraryPullStore;
   readonly transport: LibraryPullTransport;
   readonly signal?: AbortSignal;
   readonly now?: () => number;
   readonly limit?: number;
+  readonly onVisibleChange?: () => void;
 }): Promise<LibraryPullResult> {
   if (!Number.isInteger(limit) || limit < 1 || limit > LIBRARY_PULL_BATCH_LIMIT)
     throw new RangeError("Invalid library pull batch limit.");
@@ -106,6 +109,13 @@ export async function drainLibraryPull({
   let applied = 0;
   let visibleChanged = false;
   let reset = false;
+  const announce = () => {
+    try {
+      onVisibleChange?.();
+    } catch {
+      /* A display subscriber cannot roll back committed protocol progress. */
+    }
+  };
   const result = (status: LibraryPullResult["status"]): LibraryPullResult => ({
     status,
     requests,
@@ -125,16 +135,24 @@ export async function drainLibraryPull({
       requests += 1;
       let outcome: LibraryPullOutcome;
       try {
-        outcome = await transport(checkpoint.cursor, requestSignal);
+        outcome = await requestLibraryPage(
+          transport,
+          checkpoint.cursor,
+          requestSignal,
+        );
       } catch {
         outcome = { kind: isAborted(signal) ? "cancelled" : "retryable" };
       }
       if (isAborted(signal)) return result("cancelled");
+      if (isAborted(requestSignal)) return result("retryable");
       if (outcome.kind === "cancelled") return result("cancelled");
       if (outcome.kind === "unauthorized") {
-        visibleChanged =
-          (await store.resetLibrarySync(checkpoint.revision, now())) ||
-          visibleChanged;
+        const withdrawn = await store.withdrawLibrarySyncAuthority(
+          checkpoint.authorityGeneration,
+          now(),
+        );
+        visibleChanged = withdrawn || visibleChanged;
+        if (withdrawn) announce();
         return result("unauthorized");
       }
       if (outcome.kind === "stale" || outcome.kind === "cursor-invalid") {
@@ -146,6 +164,7 @@ export async function drainLibraryPull({
         if (!changed) return result("more");
         reset = true;
         visibleChanged = true;
+        announce();
         continue;
       }
       if (outcome.kind === "retryable" || outcome.kind === "invalid")
@@ -158,12 +177,13 @@ export async function drainLibraryPull({
       );
       if (!committed) return result("more");
       applied += 1;
-      visibleChanged =
-        visibleChanged ||
+      const changed =
         (outcome.page.phase === "Changes" && outcome.page.items.length > 0) ||
         (!outcome.page.hasMore &&
           (checkpoint.offlineAccessExpiresAt === null ||
             Date.parse(checkpoint.offlineAccessExpiresAt) <= at));
+      visibleChanged = visibleChanged || changed;
+      if (changed) announce();
       if (!outcome.page.hasMore) return result("caught-up");
     }
     return result("more");
@@ -176,4 +196,24 @@ export async function drainLibraryPull({
 }
 function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
+}
+
+async function requestLibraryPage(
+  transport: LibraryPullTransport,
+  cursor: string | null,
+  signal: AbortSignal,
+): Promise<LibraryPullOutcome> {
+  if (isAborted(signal)) return { kind: "cancelled" };
+  let onAbort = (): void => undefined;
+  const cancelled = new Promise<LibraryPullOutcome>((resolve) => {
+    onAbort = () => {
+      resolve({ kind: "cancelled" });
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([transport(cursor, signal), cancelled]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
 }
