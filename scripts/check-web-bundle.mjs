@@ -11,10 +11,10 @@ const MEBIBYTE = 1024 * 1024;
 // is a lazy chunk that is still counted here, while the per-asset ceiling keeps
 // any single dependency from being folded into one monolith.
 export const CSS_TOTAL_BUDGET_KIB = 30;
-// Private-cover metadata, binary lifecycle, and editor add 0.7 KiB over the
-// previous measured build (336 KiB). Keep a bounded 4 KiB allowance for this
-// feature and the existing per-asset and native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 340;
+// Durable library sync uses one lazy runtime boundary. Its measured total
+// is 341.1 KiB; allow a bounded 2 KiB increase over the previous 340 KiB
+// envelope while preserving the per-asset and native-only gates below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 342;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

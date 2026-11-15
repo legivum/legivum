@@ -1,14 +1,25 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { HttpResponse, http } from "msw";
+import Dexie from "dexie";
 
 import { appRoutes } from "../../app/router";
-import { deriveLocalPartitionName } from "../../offline/dexieLocalDataStore";
+import {
+  deriveLocalPartitionName,
+  openDexieLocalDataStore,
+} from "../../offline/dexieLocalDataStore";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
+import { libraryFeed } from "../../test/mocks/librarySyncHandlers";
 import {
   authenticatedMe,
   mockAccount,
@@ -28,6 +39,7 @@ const library = {
 
 afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
   await deleteLocalPartitions();
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -52,6 +64,26 @@ async function renderApplication(
   );
 }
 
+async function waitForLibrarySnapshot(
+  expectedName: string = library.name,
+): Promise<void> {
+  const store = await openDexieLocalDataStore({
+    accountId: mockAccount.accountId,
+    instanceOrigin: window.location.origin,
+  });
+  try {
+    await waitFor(async () => {
+      expect(
+        (await store.readLibraryPage(null))?.items.some(
+          (item) => item.name === expectedName,
+        ),
+      ).toBe(true);
+    });
+  } finally {
+    store.close();
+  }
+}
+
 async function deleteLocalPartitions(): Promise<void> {
   const databaseNames = await Promise.all(
     [mockAccount.accountId, "00000000-0000-0000-0000-0000000000b2"].map(
@@ -62,32 +94,16 @@ async function deleteLocalPartitions(): Promise<void> {
         }),
     ),
   );
-  await Promise.all(
-    databaseNames.map(
-      (name) =>
-        new Promise<void>((resolve, reject) => {
-          const request = indexedDB.deleteDatabase(name);
-          request.onsuccess = () => {
-            resolve();
-          };
-          request.onerror = () => {
-            reject(
-              request.error ??
-                new Error(`Could not delete local database: ${name}`),
-            );
-          };
-          request.onblocked = () => {
-            reject(new Error(`Local database deletion was blocked: ${name}`));
-          };
-        }),
-    ),
-  );
+  // close() can still be draining an in-flight initialization transaction.
+  // Wait for IDB's actual deletion completion; an onblocked event is not failure.
+  await Promise.all(databaseNames.map((name) => Dexie.delete(name)));
 }
 
 describe("libraries", () => {
   it("falls back to the same account's saved libraries as read-only offline data", async () => {
     apiWorker.use(
       authenticatedMe(),
+      libraryFeed(() => [library]),
       http.get("/api/v1/libraries", () =>
         HttpResponse.json({ items: [library], nextCursor: "next-page" }),
       ),
@@ -97,6 +113,7 @@ describe("libraries", () => {
       await screen.findByRole("heading", { name: library.name }),
     ).toBeVisible();
 
+    await waitForLibrarySnapshot();
     cleanup();
     apiWorker.use(
       authenticatedMe(),
@@ -116,6 +133,7 @@ describe("libraries", () => {
 
   it("shows an honest offline empty state when this account has no saved libraries", async () => {
     apiWorker.use(
+      http.get("/api/v1/sync/libraries", () => HttpResponse.error()),
       authenticatedMe({
         accountId:
           "00000000-0000-0000-0000-0000000000b2" as typeof mockAccount.accountId,
@@ -172,6 +190,7 @@ describe("libraries", () => {
     };
     apiWorker.use(
       authenticatedMe(),
+      libraryFeed(() => [library]),
       http.get("/api/v1/libraries", ({ request }) =>
         new URL(request.url).searchParams.has("cursor")
           ? HttpResponse.json({ items: [staleSecondPage], nextCursor: null })
@@ -186,10 +205,12 @@ describe("libraries", () => {
       await screen.findByRole("heading", { name: staleSecondPage.name }),
     ).toBeVisible();
 
+    await waitForLibrarySnapshot();
     cleanup();
     const freshFirstPage = { ...library, name: "Current first page" };
     apiWorker.use(
       authenticatedMe(),
+      libraryFeed(() => [freshFirstPage]),
       http.get("/api/v1/libraries", ({ request }) =>
         new URL(request.url).searchParams.has("cursor")
           ? HttpResponse.error()
@@ -200,6 +221,7 @@ describe("libraries", () => {
       ),
     );
     await renderApplication();
+    await waitForLibrarySnapshot(freshFirstPage.name);
     await userEvent.click(
       await screen.findByRole("button", { name: "Load more" }),
     );
@@ -471,6 +493,7 @@ describe("library books", () => {
   it("falls back to saved books without exposing online actions", async () => {
     apiWorker.use(
       authenticatedMe(),
+      libraryFeed(() => [library]),
       http.get("/api/v1/libraries/:libraryId/books", () =>
         HttpResponse.json({ items: [book], nextCursor: "next-page" }),
       ),
@@ -480,6 +503,7 @@ describe("library books", () => {
       await screen.findByRole("article", { name: book.title }),
     ).toBeVisible();
 
+    await waitForLibrarySnapshot();
     cleanup();
     apiWorker.use(
       authenticatedMe(),
@@ -501,6 +525,142 @@ describe("library books", () => {
       screen.queryByRole("button", { name: "Load more" }),
     ).not.toBeInTheDocument();
   });
+  it("closes expired offline books without waiting for another foreground request", async () => {
+    const at = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+    apiWorker.use(
+      authenticatedMe(),
+      libraryFeed(() => [library]),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: null }),
+      ),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [book], nextCursor: null }),
+      ),
+    );
+    await renderApplication();
+    await waitForLibrarySnapshot();
+    await userEvent.click(
+      await screen.findByRole("link", { name: `Open ${library.name}` }),
+    );
+    expect(
+      await screen.findByRole("article", { name: book.title }),
+    ).toBeVisible();
+    apiWorker.use(
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.error(),
+      ),
+    );
+    window.dispatchEvent(new Event("offline"));
+    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
+    const unexpectedForeground = vi.fn();
+    apiWorker.use(
+      http.get("/api/v1/sync/libraries", () => HttpResponse.error()),
+      http.get("/api/v1/libraries/:libraryId/books", () => {
+        unexpectedForeground();
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    clock.mockReturnValue(at + 31 * 86_400_000);
+    window.dispatchEvent(new Event("focus"));
+    expect(
+      await screen.findByRole("heading", {
+        name: "No saved books are available offline",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("article", { name: book.title }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: library.name }),
+    ).not.toBeInTheDocument();
+    expect(unexpectedForeground).not.toHaveBeenCalled();
+  });
+
+  it.each(["metadata", "cover"] as const)(
+    "closes an open %s editor when its book view becomes offline",
+    async (editor) => {
+      const at = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+      apiWorker.use(
+        authenticatedMe(),
+        libraryFeed(() => [library]),
+        http.get("/api/v1/libraries/:libraryId/books", () =>
+          HttpResponse.json({ items: [book], nextCursor: null }),
+        ),
+        http.get(
+          "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+          () =>
+            HttpResponse.json({
+              catalogEntryId: book.catalogEntryId,
+              editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+              workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+              revision: 1,
+              title: book.title,
+              titleLanguage: "en",
+              originalTitle: null,
+              originalTitleLanguage: null,
+              subtitle: null,
+              editionLanguage: "en",
+              publisher: "Private draft publisher",
+              publicationYear: 2003,
+              editionNumber: 1,
+              editionStatement: null,
+              isbn: book.isbn,
+              pageCount: 512,
+              durationSeconds: null,
+              authors: [...book.authors],
+              translators: [],
+              format: "Print",
+            }),
+        ),
+      );
+      await renderApplication(undefined, booksPath);
+      await waitForLibrarySnapshot();
+      const card = await screen.findByRole("article", { name: book.title });
+      await userEvent.click(
+        within(card).getByRole("button", {
+          name: editor === "metadata" ? "Edit details" : "Manage cover",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name:
+          editor === "metadata" ? "Edit book details" : "Private book cover",
+      });
+      if (editor === "metadata")
+        expect(await within(dialog).findByLabelText("Title")).toHaveValue(
+          book.title,
+        );
+      else
+        expect(
+          await within(dialog).findByText(
+            "This book has no private cover yet.",
+          ),
+        ).toBeVisible();
+      apiWorker.use(
+        http.get("/api/v1/libraries/:libraryId/books", () =>
+          HttpResponse.error(),
+        ),
+        http.get("/api/v1/sync/libraries", () => HttpResponse.error()),
+      );
+      window.dispatchEvent(new Event("offline"));
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+      clock.mockReturnValue(at + 31 * 86_400_000);
+      window.dispatchEvent(new Event("focus"));
+      expect(
+        await screen.findByRole("heading", {
+          name: "No saved books are available offline",
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue(book.title)).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue(book.isbn)).not.toBeInTheDocument();
+    },
+  );
+
   const sharedEditionId = "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa";
   const sharedEdition = {
     sharedEditionId,

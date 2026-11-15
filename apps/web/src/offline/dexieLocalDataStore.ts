@@ -1,4 +1,11 @@
 import Dexie, { type Table } from "dexie";
+import {
+  OfflineDatabase,
+  LOCAL_SCHEMA_VERSION,
+  type StoredBook,
+  type StoredLibraryPage,
+} from "./offlineDatabase";
+import { DexieLibrarySync } from "./dexieLibrarySync";
 
 import {
   LOCAL_BOOK_PAGE_LIMIT,
@@ -11,6 +18,8 @@ import {
   type ClaimReadingProgressOptions,
   type EnqueueReadingProgressOutcome,
   type LibraryPageWrite,
+  type LibraryPullPage,
+  type LibrarySyncCheckpoint,
   type LocalDataScope,
   type LocalDataStore,
   type IntakeDraftV1,
@@ -24,7 +33,6 @@ import {
   type ReplaceTerminalReadingProgressOutcome,
 } from "./localDataStore";
 
-const LOCAL_SCHEMA_VERSION = 3;
 const FIRST_PAGE_KEY = "first";
 const MAX_KEY_LENGTH = 2_048;
 const MAX_FAILURE_CODE_LENGTH = 128;
@@ -49,72 +57,6 @@ const intakeMedia = new Set<unknown>(["Physical", "Digital"]);
 const intakeFormats = new Set<unknown>(["Print", "EBook", "Audiobook"]);
 const canonicalAccountId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-
-interface ScopeMetadata {
-  readonly key: "scope";
-  readonly accountId: string;
-  readonly instanceOrigin: string;
-  readonly schemaVersion: number;
-}
-
-interface StoredLibraryPage {
-  readonly key: string;
-  readonly itemIds: readonly string[];
-  readonly nextCursor: string | null;
-  readonly fetchedAt: string;
-}
-
-interface StoredBook {
-  readonly id: string;
-  readonly libraryId: string;
-  readonly state: OfflineCopyState;
-  readonly item: OfflineBookProjection;
-}
-
-interface StoredBookPage extends StoredLibraryPage {
-  readonly libraryId: string;
-  readonly state: OfflineCopyState;
-}
-
-class OfflineDatabase extends Dexie {
-  readonly metadata!: Table<ScopeMetadata, string>;
-  readonly libraries!: Table<OfflineLibraryProjection, string>;
-  readonly libraryPages!: Table<StoredLibraryPage, string>;
-  readonly books!: Table<StoredBook, string>;
-  readonly bookPages!: Table<StoredBookPage, string>;
-  readonly readingProgressOutbox!: Table<
-    ReadingProgressOutboxOperation,
-    string
-  >;
-  readonly intakeDrafts!: Table<IntakeDraftV1, [string, string]>;
-
-  constructor(name: string) {
-    super(name);
-    this.version(1).stores({
-      metadata: "key",
-      libraries: "id",
-      libraryPages: "key",
-      books: "id",
-      bookPages: "key",
-    });
-    this.version(LOCAL_SCHEMA_VERSION)
-      .stores({
-        metadata: "key",
-        libraries: "id",
-        libraryPages: "key",
-        books: "id",
-        bookPages: "key",
-        readingProgressOutbox:
-          "operationId,&readingAttemptId,[state+nextAttemptAt],leaseExpiresAt",
-        intakeDrafts: "[libraryId+id],libraryId,[libraryId+status],updatedAt",
-      })
-      .upgrade(async (transaction) => {
-        await transaction
-          .table<ScopeMetadata, string>("metadata")
-          .update("scope", { schemaVersion: LOCAL_SCHEMA_VERSION });
-      });
-  }
-}
 
 export interface OpenDexieLocalDataStoreOptions {
   readonly databaseName?: string;
@@ -182,7 +124,52 @@ export async function openDexieLocalDataStore(
 class DexieLocalDataStore implements LocalDataStore {
   #closed = false;
 
-  constructor(private readonly database: OfflineDatabase) {}
+  private readonly librarySync: DexieLibrarySync;
+
+  constructor(private readonly database: OfflineDatabase) {
+    this.librarySync = new DexieLibrarySync(database);
+  }
+
+  initializeLibrarySync(now: number): Promise<LibrarySyncCheckpoint> {
+    this.ensureOpen();
+    return this.librarySync.initialize(now);
+  }
+
+  beginLibrarySyncSession(now: number): Promise<LibrarySyncCheckpoint> {
+    this.ensureOpen();
+    return this.librarySync.beginSession(now);
+  }
+
+  readLibrarySyncCheckpoint(
+    now?: number,
+  ): Promise<LibrarySyncCheckpoint | null> {
+    this.ensureOpen();
+    return now === undefined
+      ? this.librarySync.readCheckpoint()
+      : this.librarySync.observeCheckpoint(now);
+  }
+
+  withdrawLibrarySyncAuthority(
+    expectedAuthorityGeneration: string,
+    now: number,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    return this.librarySync.withdrawAuthority(expectedAuthorityGeneration, now);
+  }
+
+  resetLibrarySync(expectedRevision: string, now: number): Promise<boolean> {
+    this.ensureOpen();
+    return this.librarySync.reset(expectedRevision, now);
+  }
+
+  applyLibraryPullPage(
+    expectedRevision: string,
+    page: LibraryPullPage,
+    now: number,
+  ): Promise<boolean> {
+    this.ensureOpen();
+    return this.librarySync.apply(expectedRevision, page, now);
+  }
 
   async replaceLibraryPage(page: LibraryPageWrite): Promise<void> {
     this.ensureOpen();
@@ -217,14 +204,19 @@ class DexieLocalDataStore implements LocalDataStore {
 
   async readLibraryPage(
     cursor: string | null,
+    now = Date.now(),
   ): Promise<OfflinePage<OfflineLibraryProjection> | null> {
     this.ensureOpen();
     validateCursor(cursor);
     return this.database.transaction(
-      "r",
+      "rw",
+      this.database.librarySync,
+      this.database.librarySyncItems,
       this.database.libraries,
       this.database.libraryPages,
       async () => {
+        const synced = await this.librarySync.readPage(cursor, now);
+        if (synced !== undefined) return synced;
         const page = await this.database.libraryPages.get(pageKey(cursor));
         if (page === undefined) {
           return null;
@@ -285,15 +277,19 @@ class DexieLocalDataStore implements LocalDataStore {
     libraryId: string,
     state: OfflineCopyState,
     cursor: string | null,
+    now = Date.now(),
   ): Promise<OfflinePage<OfflineBookProjection> | null> {
     this.ensureOpen();
     validateKey(libraryId, "library ID");
     validateCursor(cursor);
     return this.database.transaction(
-      "r",
+      "rw",
+      this.database.librarySync,
+      this.database.librarySyncItems,
       this.database.books,
       this.database.bookPages,
       async () => {
+        if (!(await this.librarySync.canReadBooks(libraryId, now))) return null;
         const page = await this.database.bookPages.get(
           bookPageKey(libraryId, state, cursor),
         );
@@ -650,6 +646,8 @@ class DexieLocalDataStore implements LocalDataStore {
     await this.database.transaction(
       "rw",
       [
+        this.database.librarySync,
+        this.database.librarySyncItems,
         this.database.libraries,
         this.database.libraryPages,
         this.database.books,
@@ -658,6 +656,8 @@ class DexieLocalDataStore implements LocalDataStore {
       ],
       async () => {
         await Promise.all([
+          this.database.librarySync.clear(),
+          this.database.librarySyncItems.clear(),
           this.database.libraries.clear(),
           this.database.libraryPages.clear(),
           this.database.books.clear(),

@@ -1,7 +1,9 @@
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
+import { libraryFeed } from "./librarySyncHandlers";
 
 const handlers = [
+  libraryFeed(() => []),
   http.get("https://legivum.example/api/v1", () =>
     HttpResponse.json({
       name: "Legivum",

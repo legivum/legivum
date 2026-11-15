@@ -1,4 +1,8 @@
-import { expect, test as base, type Route } from "@playwright/test";
+import { expect, test as base, type Route, type Page } from "@playwright/test";
+
+import type { components } from "../src/shared/api/generated/schema";
+
+type PullPage = components["schemas"]["LibraryPullResponse"];
 
 const applicationOrigin = "http://127.0.0.1:4173";
 
@@ -205,6 +209,84 @@ export const test = base.extend<{
         createCsrf: null,
         createIdempotencyKey: null,
       };
+      // This in-memory journal belongs only to the fixture. Production cursors
+      // remain opaque to the client and authorization comes from the server.
+      const rows = new Map<string, PullPage["items"][number]>();
+      const cursors = new Map<string, bigint>();
+      let version = 0n;
+      await page.route("**/api/v1/sync/libraries**", (route) => {
+        if (!controller.available) return route.abort("internetdisconnected");
+        const current = new Map(
+          controller.items.map((item) => [
+            item.id,
+            {
+              ...item,
+              isVisibleOnProfile: item.isVisibleOnProfile ?? false,
+            },
+          ]),
+        );
+        for (const [id, library] of current) {
+          const previous = rows.get(id);
+          if (
+            previous?.state !== "Upserted" ||
+            JSON.stringify(previous.library) !== JSON.stringify(library)
+          ) {
+            version += 1n;
+            rows.set(id, {
+              libraryId: id,
+              version: version.toString(),
+              state: "Upserted",
+              library,
+            });
+          }
+        }
+        for (const [id, row] of rows) {
+          if (!current.has(id) && row.state !== "Removed") {
+            version += 1n;
+            rows.set(id, {
+              libraryId: id,
+              version: version.toString(),
+              state: "Removed",
+            });
+          }
+        }
+        const cursor = new URL(route.request().url()).searchParams.get(
+          "cursor",
+        );
+        const after = cursor === null ? 0n : cursors.get(cursor);
+        if (after === undefined)
+          return problem(route, 410, "legivum.sync.cursor_stale");
+        const pending = [...rows.values()]
+          .filter((row) =>
+            cursor === null
+              ? row.state === "Upserted"
+              : BigInt(row.version) > after,
+          )
+          .sort((a, b) => (BigInt(a.version) < BigInt(b.version) ? -1 : 1));
+        if (cursor === null && pending.length > 100)
+          throw new Error(
+            "Large baseline tests must provide a paged feed fixture.",
+          );
+        const items = pending.slice(0, 100);
+        const hasMore = cursor === null || pending.length > items.length;
+        const nextCursor = `fixture_${crypto.randomUUID()}`;
+        cursors.set(
+          nextCursor,
+          cursor === null
+            ? 0n
+            : BigInt(items.at(-1)?.version ?? after.toString()),
+        );
+        const response: PullPage = {
+          phase: cursor === null ? "Baseline" : "Changes",
+          items,
+          nextCursor,
+          hasMore,
+          offlineAccessExpiresAt: hasMore
+            ? null
+            : new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        };
+        return json(route, 200, response);
+      });
       await page.route("**/api/v1/libraries**", async (route) => {
         const request = route.request();
         if (!controller.available) {
@@ -660,5 +742,70 @@ export const test = base.extend<{
     { auto: true },
   ],
 });
+
+/** Wait for committed authority, rather than racing the mandatory catch-up. */
+export async function waitForLibrarySync(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(async (accountId) => {
+        for (const info of await indexedDB.databases()) {
+          if (!info.name?.startsWith("legivum-offline-")) continue;
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open(info.name ?? "");
+            request.onsuccess = () => {
+              resolve(request.result);
+            };
+            request.onerror = () => {
+              reject(
+                request.error ?? new Error("IndexedDB fixture request failed."),
+              );
+            };
+          });
+          try {
+            if (!db.objectStoreNames.contains("librarySync")) continue;
+            const transaction = db.transaction(
+              ["metadata", "librarySync"],
+              "readonly",
+            );
+            const read = (table: string, key: string): Promise<unknown> =>
+              new Promise((resolve, reject) => {
+                const request = transaction.objectStore(table).get(key);
+                request.onsuccess = () => {
+                  resolve(request.result);
+                };
+                request.onerror = () => {
+                  reject(
+                    request.error ??
+                      new Error("IndexedDB fixture request failed."),
+                  );
+                };
+              });
+            const [scope, checkpoint] = await Promise.all([
+              read("metadata", "scope"),
+              read("librarySync", "libraries"),
+            ]);
+            if (
+              scope &&
+              typeof scope === "object" &&
+              "accountId" in scope &&
+              scope.accountId === accountId &&
+              checkpoint &&
+              typeof checkpoint === "object" &&
+              "hasMore" in checkpoint &&
+              !checkpoint.hasMore &&
+              "offlineAccessExpiresAt" in checkpoint &&
+              typeof checkpoint.offlineAccessExpiresAt === "string" &&
+              Date.parse(checkpoint.offlineAccessExpiresAt) > Date.now()
+            )
+              return true;
+          } finally {
+            db.close();
+          }
+        }
+        return false;
+      }, account.accountId),
+    )
+    .toBe(true);
+}
 
 export { expect };
