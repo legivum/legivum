@@ -16,8 +16,7 @@ import { LocationPicker } from "./LocationPicker";
 import type { LibraryLocationsState } from "../locations/useLibraryLocations";
 import { ContributorAutocomplete } from "./ContributorAutocomplete";
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "input mt-1.5";
 
 export function DraftReviewCard({
   client,

@@ -70,11 +70,13 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
       ) : (
         <>
           <ReadingSection
+            client={client}
             title={t("reading.current.title")}
             empty={t("reading.current.empty")}
             items={current}
           />
           <ReadingSection
+            client={client}
             title={t("reading.history.title")}
             empty={t("reading.history.empty")}
             items={history}
@@ -99,10 +101,12 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
 }
 
 function ReadingSection({
+  client,
   title,
   empty,
   items,
 }: Readonly<{
+  client: LegivumApiClient;
   title: string;
   empty: string;
   items: readonly ReadingListItem[];
@@ -115,7 +119,7 @@ function ReadingSection({
       {items.length === 0 ? (
         <p className="status-text">{empty}</p>
       ) : (
-        <ReadingRows items={items} />
+        <ReadingRows client={client} items={items} />
       )}
     </section>
   );

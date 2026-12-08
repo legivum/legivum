@@ -6,8 +6,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { buildLocationOptions } from "../locations/locationHierarchy";
 import type { LibraryLocationsState } from "../locations/useLibraryLocations";
 
-const controlClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60";
+const controlClass = "input mt-1.5";
 
 export function LocationPicker({
   idPrefix,

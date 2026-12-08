@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
+import { PrivateBookCover } from "../../media";
 import {
   listReadings,
   type ReadingAttempt,
@@ -13,18 +14,22 @@ import {
 } from "../api/readingApi";
 
 export function ReadingRows({
+  client,
   items,
-}: Readonly<{ items: readonly ReadingListItem[] }>) {
+}: Readonly<{ client: LegivumApiClient; items: readonly ReadingListItem[] }>) {
   return (
     <ul className="item-list">
       {items.map((item) => (
-        <ReadingRow key={item.id} item={item} />
+        <ReadingRow key={item.id} client={client} item={item} />
       ))}
     </ul>
   );
 }
 
-function ReadingRow({ item }: Readonly<{ item: ReadingListItem }>) {
+function ReadingRow({
+  client,
+  item,
+}: Readonly<{ client: LegivumApiClient; item: ReadingListItem }>) {
   const { t, i18n } = useTranslation();
   const attempt = item.currentAttempt;
   const progress = attempt === null ? null : formatProgress(attempt, t);
@@ -45,7 +50,17 @@ function ReadingRow({ item }: Readonly<{ item: ReadingListItem }>) {
             seed={item.title}
             title={item.title}
             mark={attempt === null ? "read" : null}
-          />
+          >
+            {book === null ? null : (
+              <PrivateBookCover
+                client={client}
+                libraryId={book.libraryId}
+                catalogEntryId={book.catalogEntryId}
+                refreshVersion={0}
+                offline={false}
+              />
+            )}
+          </BookCover>
         </span>
         <div className="min-w-0">
           <h3 className="item-row__title">
@@ -151,5 +166,5 @@ export function ContinueReading({
       </div>
     );
   }
-  return <ReadingRows items={items} />;
+  return <ReadingRows client={client} items={items} />;
 }

@@ -22,7 +22,7 @@ import {
 } from "../api/libraryApi";
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
-import { PrivateBookCover } from "../components/PrivateBookCover";
+import { PrivateBookCover } from "../../media";
 import { useLibrarySummary } from "../state/useLibrarySummary";
 
 type ViewState = "loading" | "ready" | "unavailable" | "error";

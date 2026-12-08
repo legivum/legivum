@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
-// A single centred card for signing in, first-time setup and connecting to an
-// instance. The brand mark is the only decoration.
+// A single card for signing in, first-time setup, password reset and
+// connecting to an instance. A small shelf of bindings is the only decoration.
+const authShelf = [2, 0, 3, 13, 7] as const;
+
 export function AuthScreen({
   title,
   subtitle,
@@ -14,8 +16,10 @@ export function AuthScreen({
   return (
     <section className="auth">
       <div className="auth__card">
-        <span className="brand__mark" aria-hidden>
-          L
+        <span className="auth__shelf" aria-hidden>
+          {authShelf.map((cloth) => (
+            <span key={cloth} className={`cloth-${String(cloth)}`} />
+          ))}
         </span>
         <div>
           <h1 className="t-title">{title}</h1>

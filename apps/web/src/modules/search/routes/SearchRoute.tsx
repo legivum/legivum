@@ -14,12 +14,12 @@ import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import {
-  PrivateBookCover,
   listLibraries,
   listLibraryLocations,
   type LibraryListItem,
   type LibraryLocation,
 } from "../../libraries";
+import { PrivateBookCover } from "../../media";
 import {
   searchBooks,
   type BookReadingStatus,

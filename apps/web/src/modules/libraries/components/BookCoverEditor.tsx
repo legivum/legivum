@@ -19,7 +19,7 @@ import {
   setBookCoverDesign,
   type BookCoverFailure,
   type BookCoverMetadata,
-} from "../api/bookCoverApi";
+} from "../../media";
 import {
   initialCrop,
   loadCropImage,

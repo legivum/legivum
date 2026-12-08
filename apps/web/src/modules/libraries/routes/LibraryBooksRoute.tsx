@@ -41,7 +41,7 @@ import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMenu } from "../components/BookMenu";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
 import { ManualBookForm } from "../components/ManualBookForm";
-import { PrivateBookCover } from "../components/PrivateBookCover";
+import { PrivateBookCover } from "../../media";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
 import {
   mayManageMembers,

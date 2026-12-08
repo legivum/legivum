@@ -79,16 +79,16 @@ export function JoinRoute() {
   const heading = inspection?.libraryName ?? t("invitations.join.title");
   const activeCredential = credential;
   return (
-    <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
-      <div className="rounded-3xl border border-line bg-paper/90 p-6 shadow-lg sm:p-10">
-        <p className="text-sm font-semibold text-brand">
+    <section className="page page--medium">
+      <div className="page-head">
+        <p className="t-caption m-0 font-semibold text-brand">
           {t("invitations.join.eyebrow")}
         </p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {heading}
-        </h1>
+        <h1 className="t-title serif">{heading}</h1>
+      </div>
+      <div className="panel">
         {inspectState === "loading" ? (
-          <p role="status" className="mt-6 text-muted">
+          <p role="status" className="status-text">
             {t("invitations.join.loading")}
           </p>
         ) : inspectState !== "ready" ||
@@ -97,25 +97,21 @@ export function JoinRoute() {
           <InvitationUnavailable state={inspectState} />
         ) : (
           <>
-            <div className="mt-6 grid gap-3 rounded-2xl bg-brand-soft/35 p-5 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-semibold text-muted">
-                  {t("invitations.join.role")}
-                </p>
-                <p className="mt-1 font-semibold text-ink">{inspection.role}</p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-muted">
-                  {t("invitations.join.expires")}
-                </p>
-                <p className="mt-1 font-semibold text-ink">
-                  {new Intl.DateTimeFormat(i18n.language, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(inspection.expiresAt))}
-                </p>
-              </div>
-            </div>
+            <dl className="facts">
+              <dt>{t("invitations.join.role")}</dt>
+              <dd>
+                {t(`libraries.roles.${inspection.role.toLowerCase()}`, {
+                  defaultValue: inspection.role,
+                })}
+              </dd>
+              <dt>{t("invitations.join.expires")}</dt>
+              <dd>
+                {new Intl.DateTimeFormat(i18n.language, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(new Date(inspection.expiresAt))}
+              </dd>
+            </dl>
             {authStatus === "authenticated" ? (
               <div className="mt-7">
                 <p className="text-sm leading-6 text-muted">
@@ -173,19 +169,16 @@ export function JoinRoute() {
               </div>
             )}
             {message === null ? null : (
-              <p
-                role="alert"
-                className="mt-5 text-sm font-semibold text-danger"
-              >
+              <p role="alert" className="notice notice--error mt-5">
                 {message}
               </p>
             )}
           </>
         )}
-        <Link to="/" className="link t-small self-start mt-8">
-          {t("actions.returnHome")}
-        </Link>
       </div>
+      <Link to="/" className="link t-small mt-6 inline-block">
+        {t("actions.returnHome")}
+      </Link>
     </section>
   );
 }
@@ -193,12 +186,9 @@ export function JoinRoute() {
 function InvitationUnavailable({ state }: { state: InspectState }) {
   const { t } = useTranslation();
   return (
-    <div
-      role="alert"
-      className="mt-7 rounded-2xl border border-line bg-canvas p-5"
-    >
-      <h2 className="t-h2">{t("invitations.join.unavailableTitle")}</h2>
-      <p className="mt-2 leading-7 text-muted">
+    <div role="alert" className="notice notice--warn">
+      <h2 className="t-h3 m-0">{t("invitations.join.unavailableTitle")}</h2>
+      <p>
         {state === "rate-limited"
           ? t("invitations.join.rateLimited")
           : state === "error"
