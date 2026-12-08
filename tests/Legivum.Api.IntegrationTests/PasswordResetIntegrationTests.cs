@@ -230,6 +230,29 @@ public sealed class PasswordResetIntegrationTests(
             "SELECT count(*) FROM identity.security_audit_events " +
             "WHERE event = 'PasswordResetCompleted' AND reason = 'PasswordReplacedSessionsRevoked';",
             timeout.Token));
+        // A hash in an older format is upgraded at sign-in, in place.
+        string legacyHash = new Microsoft.AspNetCore.Identity.PasswordHasher<object>(
+            Microsoft.Extensions.Options.Options.Create(new Microsoft.AspNetCore.Identity.PasswordHasherOptions
+            {
+                CompatibilityMode = Microsoft.AspNetCore.Identity.PasswordHasherCompatibilityMode.IdentityV2,
+            })).HashPassword(new object(), NewPassword);
+        await using (var legacy = new NpgsqlCommand(
+            "UPDATE identity.local_credentials SET password_hash = @hash;",
+            connection))
+        {
+            legacy.Parameters.AddWithValue("hash", legacyHash);
+            Assert.Equal(1, await legacy.ExecuteNonQueryAsync(timeout.Token));
+        }
+        await PasswordResetTestClient.LoginAsync(client, "ReaderAdmin", NewPassword, timeout.Token);
+        await using (var upgraded = new NpgsqlCommand(
+            "SELECT password_hash FROM identity.local_credentials;",
+            connection))
+        {
+            string upgradedHash = Assert.IsType<string>(await upgraded.ExecuteScalarAsync(timeout.Token));
+            Assert.NotEqual(legacyHash, upgradedHash);
+            Assert.Equal(0x01, Convert.FromBase64String(upgradedHash)[0]);
+        }
+
         string token = valid["v1.".Length..];
         Assert.Equal(0L, await ScalarAsync(
             connection,

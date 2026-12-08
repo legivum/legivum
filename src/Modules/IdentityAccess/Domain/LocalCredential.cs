@@ -14,6 +14,9 @@ internal sealed class LocalCredential
 
     internal int HashVersion { get; private set; }
 
+    internal const string CurrentHashAlgorithm = "AspNetIdentityV3-PBKDF2-SHA512";
+    internal const int CurrentHashVersion = 1;
+
     internal DateTimeOffset CreatedAt { get; private set; }
 
     internal DateTimeOffset UpdatedAt { get; private set; }
@@ -64,8 +67,8 @@ internal sealed class LocalCredential
         }
 
         PasswordHash = passwordHash;
-        HashAlgorithm = "AspNetIdentityV3-PBKDF2-SHA512";
-        HashVersion = 1;
+        HashAlgorithm = CurrentHashAlgorithm;
+        HashVersion = CurrentHashVersion;
         UpdatedAt = now;
     }
 }

@@ -74,6 +74,8 @@ internal sealed class CoverOperationConfiguration : IEntityTypeConfiguration<Cov
             table.HasCheckConstraint("ck_cover_operations_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
             table.HasCheckConstraint("ck_cover_operations_fingerprint", "fingerprint ~ '^[0-9a-f]{64}$'");
             table.HasCheckConstraint("ck_cover_operations_revision", "result_revision > 0");
+            table.HasCheckConstraint("ck_cover_operations_result_design",
+                CoverDesign.CheckSql.Replace("design", "result_design", StringComparison.Ordinal));
         });
         builder.HasKey(item => new { item.AccountId, item.OperationId }).HasName("pk_cover_operations");
         builder.Property(item => item.AccountId).HasColumnName("account_id").ValueGeneratedNever();

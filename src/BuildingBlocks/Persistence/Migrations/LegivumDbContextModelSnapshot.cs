@@ -1932,6 +1932,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_cover_operations_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
+                            t.HasCheckConstraint("ck_cover_operations_result_design", "result_design IS NULL OR result_design ~ '^(classic|band|rules|minimal):([0-9]|1[0-5])$'");
+
                             t.HasCheckConstraint("ck_cover_operations_revision", "result_revision > 0");
                         });
                 });
