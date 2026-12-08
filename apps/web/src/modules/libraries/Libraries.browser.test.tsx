@@ -421,6 +421,7 @@ describe("libraries", () => {
       ...library,
       id: "01989d56-e1db-7d8f-8f38-4f4b5ec04de8",
       name: "History of Religions",
+      activeBookCount: 1,
     };
     const cursors: (string | null)[] = [];
     apiWorker.use(
@@ -445,6 +446,10 @@ describe("libraries", () => {
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
     expect(cursors).toEqual([null, "next-page"]);
+    // The active book count leads the row when the API reports it.
+    expect(
+      screen.getByText("1 book", { exact: false }).closest("p"),
+    ).toHaveTextContent("1 book · Chronological reading library");
   });
 
   it("reports a retryable list error and recovers", async () => {

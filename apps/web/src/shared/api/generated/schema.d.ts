@@ -199,6 +199,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read one accessible library
+     * @description Returns the library, the caller's role and its active book count. Libraries the account is not a member of are reported as not found.
+     */
+    get: operations["getLibrary"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/search/books": {
     parameters: {
       query?: never;
@@ -1311,6 +1331,8 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       joinedAt: string;
+      /** Format: int32 */
+      activeBookCount?: null | number | string;
     };
     LibraryListResponse: {
       items: components["schemas"]["LibraryListItemResponse"][];
@@ -2069,6 +2091,46 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  getLibrary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryListItemResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
         headers: {
           [name: string]: unknown;
         };

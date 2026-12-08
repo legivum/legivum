@@ -295,6 +295,20 @@ export const test = base.extend<{
         if (!controller.available) {
           return route.abort("internetdisconnected");
         }
+        const single = /^\/api\/v1\/libraries\/([^/]+)$/.exec(
+          new URL(request.url()).pathname,
+        );
+        if (request.method() === "GET" && single !== null) {
+          const library = controller.items.find(
+            (item) => item.id === single[1],
+          );
+          return library === undefined
+            ? problem(route, 404, "legivum.libraries.not_found")
+            : json(route, 200, {
+                ...library,
+                isVisibleOnProfile: library.isVisibleOnProfile ?? false,
+              });
+        }
         if (request.method() === "GET") {
           return json(route, 200, {
             items: controller.items.map((item) => ({

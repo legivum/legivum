@@ -578,6 +578,57 @@
         ]
       }
     },
+    "/api/v1/libraries/{libraryId}": {
+      "get": {
+        "tags": ["Libraries"],
+        "summary": "Read one accessible library",
+        "description": "Returns the library, the caller's role and its active book count. Libraries the account is not a member of are reported as not found.",
+        "operationId": "getLibrary",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryListItemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/books": {
       "get": {
         "tags": ["Search", "Libraries", "Catalog"],
@@ -6358,6 +6409,11 @@
           "joinedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "activeBookCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },

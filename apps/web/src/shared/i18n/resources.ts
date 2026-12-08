@@ -154,6 +154,8 @@ export const resources = {
           editor: "Editor",
           viewer: "Viewer",
         },
+        bookCount_one: "{{count}} book",
+        bookCount_other: "{{count}} books",
       },
       offline: {
         savedTitle: "Offline saved copy",
@@ -1096,6 +1098,8 @@ export const resources = {
           editor: "Düzenleyici",
           viewer: "Okur",
         },
+        bookCount_one: "{{count}} kitap",
+        bookCount_other: "{{count}} kitap",
       },
       offline: {
         savedTitle: "Çevrimdışı kayıtlı kopya",

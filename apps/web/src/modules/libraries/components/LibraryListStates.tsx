@@ -75,8 +75,20 @@ export function LibraryList({ items }: { items: readonly LibraryListItem[] }) {
                   {library.name}
                 </Link>
               </h2>
-              {library.description === null ? null : (
+              {library.activeBookCount == null &&
+              library.description === null ? null : (
                 <p className="item-row__meta line-clamp-2">
+                  {library.activeBookCount == null ? null : (
+                    <span className="font-semibold text-ink">
+                      {t("libraries.bookCount", {
+                        count: library.activeBookCount,
+                      })}
+                    </span>
+                  )}
+                  {library.activeBookCount != null &&
+                  library.description !== null
+                    ? " · "
+                    : null}
                   {library.description}
                 </p>
               )}

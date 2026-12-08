@@ -141,6 +141,62 @@ public sealed class LibraryBookListingIntegrationTests(
         using JsonDocument emptyBody = await ReadJsonAsync(empty, timeout.Token);
         Assert.Empty(emptyBody.RootElement.GetProperty("items").EnumerateArray());
 
+        // One library reads directly, with the caller's role and its active
+        // books; the list carries the same count.
+        using (HttpResponseMessage single = await GetAsync(
+            client,
+            $"/api/v1/libraries/{libraryId:D}",
+            cookie,
+            timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, single.StatusCode);
+            Assert.True(single.Headers.CacheControl?.NoStore);
+            using JsonDocument body = await ReadJsonAsync(single, timeout.Token);
+            Assert.Equal(libraryId, body.RootElement.GetProperty("id").GetGuid());
+            Assert.Equal("Viewer", body.RootElement.GetProperty("role").GetString());
+            Assert.Equal(3, body.RootElement.GetProperty("activeBookCount").GetInt32());
+        }
+        using (HttpResponseMessage libraries = await GetAsync(
+            client,
+            "/api/v1/libraries",
+            cookie,
+            timeout.Token))
+        {
+            using JsonDocument body = await ReadJsonAsync(libraries, timeout.Token);
+            Dictionary<Guid, int> counts = body.RootElement.GetProperty("items")
+                .EnumerateArray()
+                .ToDictionary(
+                    item => item.GetProperty("id").GetGuid(),
+                    item => item.GetProperty("activeBookCount").GetInt32());
+            Assert.Equal(3, counts[libraryId]);
+            Assert.Equal(0, counts[emptyLibraryId]);
+            Assert.Equal(1, counts[hiddenLibraryId]);
+        }
+        using (HttpResponseMessage stranger = await GetAsync(
+            client,
+            $"/api/v1/libraries/{Guid.CreateVersion7():D}",
+            cookie,
+            timeout.Token))
+        {
+            await AssertProblemAsync(
+                stranger,
+                HttpStatusCode.NotFound,
+                "legivum.libraries.not_found",
+                timeout.Token);
+        }
+        using (HttpResponseMessage anonymousSingle = await GetAsync(
+            client,
+            $"/api/v1/libraries/{libraryId:D}",
+            string.Empty,
+            timeout.Token))
+        {
+            await AssertProblemAsync(
+                anonymousSingle,
+                HttpStatusCode.Unauthorized,
+                "legivum.identity.unauthorized",
+                timeout.Token);
+        }
+
         char replacement = cursor[^1] == 'A' ? 'B' : 'A';
         using HttpResponseMessage tampered = await GetAsync(
             client,

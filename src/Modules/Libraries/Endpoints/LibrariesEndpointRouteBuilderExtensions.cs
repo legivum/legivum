@@ -55,6 +55,19 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status401Unauthorized,
                 "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}", GetLibraryAsync)
+            .WithName("getLibrary")
+            .WithSummary("Read one accessible library")
+            .WithDescription(
+                "Returns the library, the caller's role and its active book count. Libraries the account is not a member of are reported as not found.")
+            .WithTags("Libraries")
+            .Produces<LibraryListItemResponse>()
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status401Unauthorized,
+                "application/problem+json")
+            .Produces<LibrariesProblemDetails>(
+                StatusCodes.Status404NotFound,
+                "application/problem+json");
         endpoints.MapGet("/api/v1/search/books", SearchBooksAsync)
             .WithName("searchAccessibleBooks")
             .WithSummary("Search accessible library books")
@@ -1095,6 +1108,36 @@ public static class LibrariesEndpointRouteBuilderExtensions
             position,
             cancellationToken);
         return TypedResults.Ok(response);
+    }
+
+    private static async Task<IResult> GetLibraryAsync(
+        Guid libraryId,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] ListLibrariesService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(
+            cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+
+        LibraryListItemResponse? library = await service.GetAsync(
+            actor.AccountId,
+            libraryId,
+            cancellationToken);
+        return library is null
+            ? Problem(
+                StatusCodes.Status404NotFound,
+                "The library was not found.",
+                "legivum.libraries.not_found")
+            : TypedResults.Ok(library);
     }
 
     private static async Task<IResult> CreateInvitationAsync(

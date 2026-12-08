@@ -20,7 +20,10 @@ public sealed record LibraryListItemResponse(
     bool IsVisibleOnProfile,
     string Role,
     DateTimeOffset CreatedAt,
-    DateTimeOffset JoinedAt);
+    DateTimeOffset JoinedAt,
+    // Active copies; absent from the sync feed, where it would change with
+    // every book added.
+    int? ActiveBookCount = null);
 
 public sealed record LibraryListResponse(
     IReadOnlyList<LibraryListItemResponse> Items,

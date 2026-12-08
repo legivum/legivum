@@ -311,6 +311,29 @@ export type ListLibrariesOutcome =
   | { readonly kind: "unavailable" }
   | { readonly kind: "error" };
 
+export type GetLibraryOutcome =
+  | { readonly kind: "ok"; readonly library: LibraryListItem }
+  | { readonly kind: "not-found" | "unauthorized" | "unavailable" | "error" };
+
+// One library the caller belongs to, with their role and its active books.
+export async function getLibrary(
+  client: LegivumApiClient,
+  libraryId: string,
+): Promise<GetLibraryOutcome> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}",
+      { params: { path: { libraryId } } },
+    );
+    if (data !== undefined) return { kind: "ok", library: data };
+    if (response.status === 404) return { kind: "not-found" };
+    if (response.status === 401) return { kind: "unauthorized" };
+    return { kind: "error" };
+  } catch (error) {
+    return { kind: error instanceof TypeError ? "unavailable" : "error" };
+  }
+}
+
 export async function listLibraries(
   client: LegivumApiClient,
   cursor?: string,
