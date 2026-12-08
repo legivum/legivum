@@ -39,3 +39,6 @@ test-results/
 # Local logs and caches
 *.log
 .cache/
+
+# Local agent settings stay on each machine.
+.claude/settings.local.json
