@@ -12,7 +12,6 @@ import { StartReadingActions, useReadingStates } from "../../reading";
 import {
   changeLibraryCopyState,
   createLibraryLocation,
-  getLibraryBookMetadata,
   getLibraryCopy,
   listLibraryLocations,
   updateLibraryCopy,
@@ -65,7 +64,6 @@ export function AuthenticatedCopyDetail({
   const { t } = useTranslation();
   const notify = useToast();
   const summary = useLibrarySummary(client, libraryId, libraryName);
-  const [metadata, setMetadata] = useState<BookMetadata | null>(null);
   const [editingCopy, setEditingCopy] = useState(false);
   const [editor, setEditor] = useState<"cover" | "details" | null>(null);
   const [coverVersion, setCoverVersion] = useState(0);
@@ -110,15 +108,6 @@ export function AuthenticatedCopyDetail({
     applyCopy(copyOutcome.copy);
     setLocations(locationOutcome.items);
     setViewState("ready");
-    // Edition facts enrich the page; without them the copy is still usable.
-    const metadataOutcome = await getLibraryBookMetadata(
-      client,
-      libraryId,
-      copyOutcome.copy.catalogEntryId,
-    );
-    setMetadata(
-      metadataOutcome.kind === "ok" ? metadataOutcome.metadata : null,
-    );
   }, [applyCopy, client, copyId, libraryId]);
 
   useEffect(() => {
@@ -175,6 +164,8 @@ export function AuthenticatedCopyDetail({
     if (outcome.kind === "conflict") void load();
   }
 
+  // Edition facts come with the copy; without them the copy is still usable.
+  const metadata: BookMetadata | null = copy?.edition ?? null;
   const readingStates = useReadingStates(
     client,
     metadata === null ? [] : [metadata.workId],

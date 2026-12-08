@@ -1177,6 +1177,7 @@ export interface components {
       authors: string[];
       translators: string[];
       coverDesign?: null | string;
+      edition?: null | components["schemas"]["BookMetadataResponse"];
     };
     CopyLifecycleRequest: {
       /** Format: int64 */

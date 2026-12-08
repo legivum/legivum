@@ -142,7 +142,7 @@ internal sealed class LibraryBookMetadataService(
             .Select(membership => (LibraryRole?)membership.Role)
             .SingleOrDefaultAsync(cancellationToken);
 
-    private static BookMetadataResponse ToResponse(CatalogLocalMetadata metadata) =>
+    internal static BookMetadataResponse ToResponse(CatalogLocalMetadata metadata) =>
         new(
             metadata.CatalogEntryId.Value,
             metadata.EditionId.Value,

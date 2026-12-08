@@ -49,7 +49,10 @@ public sealed record CopyDetailResponse(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<string> Authors,
     IReadOnlyList<string> Translators,
-    string? CoverDesign = null);
+    string? CoverDesign = null,
+    // The edition's details (publisher, year, pages, original title), so the
+    // book page needs no second request; null when the catalog has none.
+    BookMetadataResponse? Edition = null);
 
 public sealed record UpdateCopyRequest(
     long ExpectedRevision,

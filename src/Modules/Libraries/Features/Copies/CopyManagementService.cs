@@ -11,6 +11,7 @@ namespace Legivum.Modules.Libraries.Features.Copies;
 internal sealed class CopyManagementService(
     LegivumDbContext database,
     ICatalogBookProjectionReader catalogReader,
+    ICatalogLocalMetadataStore metadataStore,
     ILibraryCoverDesignReader coverDesigns,
     TimeProvider timeProvider)
 {
@@ -297,6 +298,11 @@ internal sealed class CopyManagementService(
                 [new CatalogLibraryEditionId(copy.CatalogEntryId)]),
             cancellationToken);
         CatalogBookProjection catalog = projections.Single();
+        CatalogLocalMetadata? edition = await metadataStore.ReadAsync(
+            new CatalogLocalMetadataQuery(
+                copy.LibraryId,
+                new CatalogLibraryEditionId(copy.CatalogEntryId)),
+            cancellationToken);
         return new CopyDetailResponse(
             copy.Id,
             copy.LibraryId,
@@ -322,7 +328,8 @@ internal sealed class CopyManagementService(
             (await coverDesigns.ReadAsync(
                 [new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId)],
                 cancellationToken)).GetValueOrDefault(
-                    new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId)));
+                    new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId)),
+            edition is null ? null : LibraryBookMetadataService.ToResponse(edition));
     }
 }
 

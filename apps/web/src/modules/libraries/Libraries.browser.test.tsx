@@ -1093,6 +1093,29 @@ describe("library books", () => {
       updatedAt: book.createdAt,
       authors: book.authors,
       translators: book.translators,
+      // The edition's details arrive with the copy.
+      edition: {
+        catalogEntryId: book.catalogEntryId,
+        editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+        workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+        revision: 1,
+        title: book.title,
+        titleLanguage: null,
+        originalTitle: null,
+        originalTitleLanguage: null,
+        subtitle: null,
+        editionLanguage: null,
+        publisher: "Image Books",
+        publicationYear: 1993,
+        editionNumber: null,
+        editionStatement: null,
+        isbn: book.isbn,
+        pageCount: 524,
+        durationSeconds: null,
+        authors: [...book.authors],
+        translators: [],
+        format: "Print",
+      },
     } as Record<string, unknown>;
     let updateBody: unknown;
     let locationCsrf: string | null = null;
@@ -1130,32 +1153,6 @@ describe("library books", () => {
         copy = { ...copy, state: "Archived", revision: 3 };
         return HttpResponse.json(copy);
       }),
-      http.get(
-        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
-        () =>
-          HttpResponse.json({
-            catalogEntryId: book.catalogEntryId,
-            editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
-            workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
-            revision: 1,
-            title: book.title,
-            titleLanguage: null,
-            originalTitle: null,
-            originalTitleLanguage: null,
-            subtitle: null,
-            editionLanguage: null,
-            publisher: "Image Books",
-            publicationYear: 1993,
-            editionNumber: null,
-            editionStatement: null,
-            isbn: book.isbn,
-            pageCount: 524,
-            durationSeconds: null,
-            authors: [...book.authors],
-            translators: [],
-            format: "Print",
-          }),
-      ),
       http.get("/api/v1/reading-states", () =>
         HttpResponse.json({ items: [] }),
       ),

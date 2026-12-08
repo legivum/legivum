@@ -5936,6 +5936,16 @@
           },
           "coverDesign": {
             "type": ["null", "string"]
+          },
+          "edition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BookMetadataResponse"
+              }
+            ]
           }
         }
       },
