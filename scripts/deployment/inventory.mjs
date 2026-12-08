@@ -237,16 +237,34 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
     "https://github.com/capawesome-team/capacitor-mlkit",
   ),
   dependency(
-    "@fontsource/lato",
+    "@fontsource-variable/atkinson-hyperlegible-next",
     "5.3.0",
     "OFL-1.1",
-    "https://github.com/fontsource/font-files/tree/main/fonts/google/lato",
+    "https://github.com/fontsource/font-files/tree/main/fonts/variable/atkinson-hyperlegible-next",
   ),
   dependency(
-    "@fontsource-variable/newsreader",
+    "@fontsource-variable/literata",
     "5.3.0",
     "OFL-1.1",
-    "https://github.com/fontsource/font-files/tree/main/fonts/variable/newsreader",
+    "https://github.com/fontsource/font-files/tree/main/fonts/variable/literata",
+  ),
+  dependency(
+    "@remix-run/route-pattern",
+    "0.22.1",
+    "MIT",
+    "https://github.com/remix-run/remix/tree/main/packages/route-pattern",
+  ),
+  dependency(
+    "@types/react",
+    "19.2.17",
+    "MIT",
+    "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react",
+  ),
+  dependency(
+    "@types/react-dom",
+    "19.2.3",
+    "MIT",
+    "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-dom",
   ),
   dependency(
     "@zxing/browser",
@@ -268,6 +286,7 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
   ),
   dependency("bmp-js", "0.1.0", "MIT", "https://github.com/shaozilee/bmp-js"),
   dependency("cookie-es", "3.1.1", "MIT", "https://github.com/unjs/cookie-es"),
+  dependency("csstype", "3.2.3", "MIT", "https://github.com/frenic/csstype"),
   dependency(
     "dexie",
     "4.4.5",
@@ -322,7 +341,7 @@ export const DISTRIBUTED_FRONTEND_PACKAGES = Object.freeze([
   ),
   dependency(
     "react-router",
-    "8.3.0",
+    "8.5.2",
     "MIT",
     "https://github.com/remix-run/react-router",
   ),
