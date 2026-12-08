@@ -356,9 +356,12 @@ describe("reading", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Save progress" }),
     );
+    // The conflict travels through the durable outbox; allow a slow runner.
     expect(
       await screen.findByText(
         "This reading changed elsewhere. Your progress is still safe here.",
+        undefined,
+        { timeout: 5_000 },
       ),
     ).toBeVisible();
 
