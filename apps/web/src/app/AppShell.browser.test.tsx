@@ -47,8 +47,12 @@ describe("application shell", () => {
 
     expect(window.navigator.userAgent).not.toContain("jsdom");
     expect(
-      await screen.findByRole("heading", { name: /keep the books/i }),
+      await screen.findByRole("heading", { name: /^hello,/i }),
     ).toBeVisible();
+    // The desktop bar and the mobile tab bar share one label; CSS shows one.
+    expect(
+      screen.getAllByRole("navigation", { name: "Main" }).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeVisible();
     expect(document.documentElement).toHaveAttribute("lang", "en");
   });
@@ -57,14 +61,12 @@ describe("application shell", () => {
     apiWorker.use(authenticatedMe(), setupStatus(false));
     await renderApplication();
 
-    await screen.findByRole("heading", { name: /keep the books/i });
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Language" }),
-      "tr",
-    );
+    await screen.findByRole("heading", { name: /^hello,/i });
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Türkçe" }));
 
     expect(
-      await screen.findByRole("heading", { name: /kitapları sakla/i }),
+      await screen.findByRole("heading", { name: /^merhaba/i }),
     ).toBeVisible();
     expect(document.documentElement).toHaveAttribute("lang", "tr");
     expect(window.localStorage.getItem("legivum.language")).toBe("tr");

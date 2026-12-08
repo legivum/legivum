@@ -54,6 +54,7 @@ function EditorStory({ state, language }: StoryProps) {
               canEdit: state !== "viewer",
               width: present ? 600 : null,
               height: present ? 900 : null,
+              design: present ? "band:7" : null,
             }),
           );
         },
@@ -80,6 +81,7 @@ function EditorStory({ state, language }: StoryProps) {
             client={client}
             libraryId="11111111-1111-7111-8111-111111111111"
             catalogEntryId="22222222-2222-7222-8222-222222222222"
+            book={{ title: "İnce Memed", author: "Yaşar Kemal" }}
             onClose={() => {
               setOpen(false);
             }}
@@ -92,7 +94,7 @@ function EditorStory({ state, language }: StoryProps) {
 }
 
 const meta = {
-  title: "Libraries/Private cover editor",
+  title: "Libraries/Cover editor",
   component: EditorStory,
   args: { state: "empty", language: "en" },
   parameters: {
@@ -113,12 +115,17 @@ type Story = StoryObj<typeof meta>;
 export const NoCover: Story = {
   play: async ({ canvas }) => {
     await openEditor(canvas);
+    // Without a photo the editor opens on the generated designs.
     await expect(
-      await canvas.findByText("This book has no private cover yet."),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole("button", { name: "Save cover" }),
+      await canvas.findByRole("button", { name: "Use this design" }),
     ).toBeEnabled();
+    await expect(
+      canvas.getByRole("button", { name: "Classic" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(canvas.getByRole("button", { name: "Photo" }));
+    await expect(
+      canvas.getByText("This book has no private cover yet."),
+    ).toBeVisible();
     await expect(
       canvas.queryByRole("button", { name: "Remove cover" }),
     ).toBeNull();
@@ -131,6 +138,14 @@ export const ExistingCover: Story = {
     await expect(
       await canvas.findByRole("button", { name: "Remove cover" }),
     ).toBeEnabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Design" }));
+    await expect(
+      canvas.getByText(/The photo stays on the front/u),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Band" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   },
 };
 export const NarrowTurkish: Story = {
@@ -138,9 +153,21 @@ export const NarrowTurkish: Story = {
   globals: { viewport: { value: "legivumNarrow", isRotated: false } },
   play: async ({ canvas }) => {
     await openEditor(canvas);
+    await expect(await canvas.findByLabelText("Fotoğraf seç")).toBeVisible();
+  },
+};
+export const NarrowTurkishDesigns: Story = {
+  args: { state: "empty", language: "tr" },
+  globals: { viewport: { value: "legivumNarrow", isRotated: false } },
+  play: async ({ canvas }) => {
+    await openEditor(canvas);
     await expect(
-      await canvas.findByLabelText("JPEG veya PNG seç"),
+      await canvas.findByRole("group", { name: "Renk" }),
     ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Petrol" }));
+    await expect(
+      canvas.getByRole("button", { name: "Petrol" }),
+    ).toHaveAttribute("aria-pressed", "true");
   },
 };
 export const Loading: Story = {
@@ -149,7 +176,7 @@ export const Loading: Story = {
     await openEditor(canvas);
     await expect(await canvas.findByRole("status")).toBeVisible();
     await expect(
-      canvas.queryByRole("button", { name: "Save cover" }),
+      canvas.queryByRole("button", { name: "Use this design" }),
     ).toBeNull();
   },
 };
@@ -169,9 +196,9 @@ export const ReadOnly: Story = {
         "You can view this cover. An editor can change it.",
       ),
     ).toBeVisible();
-    await expect(canvas.queryByLabelText("Choose a JPEG or PNG")).toBeNull();
+    await expect(canvas.queryByLabelText("Choose a photo")).toBeNull();
     await expect(
-      canvas.queryByRole("button", { name: "Remove cover" }),
+      canvas.queryByRole("button", { name: "Use this design" }),
     ).toBeNull();
   },
 };
@@ -195,13 +222,9 @@ export const KeyboardFocus: Story = {
     await openEditor(canvas);
     const close = await canvas.findByRole("button", { name: "Close" });
     await expect(close).toHaveFocus();
+    await canvas.findByRole("button", { name: "Use this design" });
     await userEvent.tab();
-    await expect(canvas.getByLabelText("Choose a JPEG or PNG")).toHaveFocus();
-    await userEvent.tab();
-    await expect(
-      canvas.getByRole("button", { name: "Save cover" }),
-    ).toHaveFocus();
-    await userEvent.tab({ shift: true });
+    await expect(canvas.getByRole("button", { name: "Design" })).toHaveFocus();
     await userEvent.tab({ shift: true });
     await expect(close).toHaveFocus();
     await userEvent.click(close);

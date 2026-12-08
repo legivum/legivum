@@ -21,3 +21,6 @@ export {
   type LocationListOutcome,
   type CreateLocationOutcome,
 } from "./api/libraryApi";
+export { PrivateBookCover } from "./components/PrivateBookCover";
+export { LibraryShortcuts } from "./components/LibraryListStates";
+export { useLibrarySummary } from "./state/useLibrarySummary";

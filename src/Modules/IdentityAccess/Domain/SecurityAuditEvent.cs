@@ -68,6 +68,44 @@ internal sealed class SecurityAuditEvent
             sessionId);
     }
 
+    internal static SecurityAuditEvent PasswordResetLinkIssued(
+        Guid accountId,
+        bool rotated,
+        DateTimeOffset occurredAt)
+    {
+        if (accountId == Guid.Empty)
+        {
+            throw new ArgumentException("Password reset audit metadata is invalid.", nameof(accountId));
+        }
+
+        return Create(
+            "PasswordResetLinkIssued",
+            "Succeeded",
+            rotated ? "Rotated" : "Created",
+            AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt,
+            accountId);
+    }
+
+    internal static SecurityAuditEvent PasswordResetCompleted(
+        Guid accountId,
+        int revokedSessionCount,
+        DateTimeOffset occurredAt)
+    {
+        if (accountId == Guid.Empty || revokedSessionCount < 0)
+        {
+            throw new ArgumentException("Password reset audit metadata is invalid.", nameof(accountId));
+        }
+
+        return Create(
+            "PasswordResetCompleted",
+            "Succeeded",
+            revokedSessionCount > 0 ? "PasswordReplacedSessionsRevoked" : "PasswordReplaced",
+            AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt,
+            accountId);
+    }
+
     internal static SecurityAuditEvent LoginFailed(
         byte[] anonymousSubjectDigest,
         DateTimeOffset occurredAt)

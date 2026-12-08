@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { chooseLanguage } from "./ui";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 const invitationId = "01989d56-e1db-7d8f-8f38-4f4b5ec04df9";
@@ -83,7 +84,7 @@ test("an owner creates and revokes a one-time invitation", async ({ page }) => {
   await expect(page.getByText("Can create an account")).toHaveCount(0);
   expect(revokeCsrf).toBe("csrf-token-value");
 
-  await page.getByRole("combobox", { name: "Language" }).selectOption("tr");
+  await chooseLanguage(page, "Türkçe");
   await expect(
     page.getByRole("heading", { name: "Üyeler ve davetler", exact: true }),
   ).toBeVisible();
@@ -152,7 +153,7 @@ test("an owner changes a member role and removes access", async ({ page }) => {
   await page.goto(`/libraries/${libraryId}/invitations`);
   const role = page.getByRole("combobox", { name: "Role for AdaReader" });
   await expect(role).toHaveValue("Editor");
-  await expect(page.getByText("FirstAdmin")).toBeVisible();
+  await expect(page.getByRole("main").getByText("FirstAdmin")).toBeVisible();
   await expect(page.getByText("Owner", { exact: true })).toBeVisible();
 
   await role.selectOption("Admin");
@@ -226,7 +227,7 @@ test("a recipient joins from memory without disclosing the fragment", async ({
   ).toBeVisible();
   expect(inspectedUrl).not.toContain(credential);
 
-  await page.getByRole("combobox", { name: "Language" }).selectOption("tr");
+  await chooseLanguage(page, "Türkçe", "Language EN");
   await expect(
     page.getByRole("heading", { name: "Hesap oluştur" }),
   ).toBeVisible();

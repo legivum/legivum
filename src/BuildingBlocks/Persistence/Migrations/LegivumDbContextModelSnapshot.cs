@@ -316,7 +316,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("search_title")
-                        .HasComputedColumnSql("lower(printed_title)", true);
+                        .HasComputedColumnSql("lower(translate(printed_title, 'İIı', 'iii'))", true);
 
                     b.Property<string>("Subtitle")
                         .HasMaxLength(500)
@@ -425,7 +425,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("search_credited_as")
-                        .HasComputedColumnSql("lower(credited_as)", true);
+                        .HasComputedColumnSql("lower(translate(credited_as, 'İIı', 'iii'))", true);
 
                     b.HasKey("EditionId", "ContributorId", "Role")
                         .HasName("pk_edition_contributions");
@@ -638,7 +638,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("search_credited_as")
-                        .HasComputedColumnSql("lower(credited_as)", true);
+                        .HasComputedColumnSql("lower(translate(credited_as, 'İIı', 'iii'))", true);
 
                     b.HasKey("WorkId", "ContributorId", "Role")
                         .HasName("pk_work_contributions");
@@ -699,7 +699,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("search_value")
-                        .HasComputedColumnSql("lower(value)", true);
+                        .HasComputedColumnSql("lower(translate(value, 'İIı', 'iii'))", true);
 
                     b.Property<string>("Value")
                         .IsRequired()
@@ -912,6 +912,44 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_local_credentials_timestamps", "created_at <= updated_at");
 
                             t.HasCheckConstraint("ck_local_credentials_values", "password_hash <> '' AND hash_algorithm <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.PasswordReset", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<byte[]>("CredentialHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("credential_hash");
+
+                    b.Property<short>("CredentialVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("credential_version");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_password_resets");
+
+                    b.HasIndex("CredentialHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_password_resets_credential_hash");
+
+                    b.ToTable("password_resets", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_password_resets_credential", "octet_length(credential_hash) = 32 AND credential_version > 0");
+
+                            t.HasCheckConstraint("ck_password_resets_lifetime", "issued_at < expires_at");
                         });
                 });
 
@@ -1744,6 +1782,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("catalog_entry_id");
 
+                    b.Property<string>("Design")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("design");
+
                     b.Property<Guid?>("ObjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("object_id");
@@ -1764,6 +1807,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.ToTable("book_covers", "media", t =>
                         {
+                            t.HasCheckConstraint("ck_book_covers_design", "design IS NULL OR design ~ '^(classic|band|rules|minimal):([0-9]|1[0-5])$'");
+
                             t.HasCheckConstraint("ck_book_covers_revision", "revision > 0");
                         });
                 });
@@ -2672,6 +2717,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_local_credentials_accounts_account_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.PasswordReset", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("Legivum.Modules.IdentityAccess.Domain.PasswordReset", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_password_resets_accounts_account_id");
                 });
 
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.SecurityAuditEvent", b =>

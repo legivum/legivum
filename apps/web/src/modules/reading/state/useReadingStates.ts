@@ -6,6 +6,8 @@ import { getReadingStates, type ReadingState } from "../api/readingApi";
 export function useReadingStates(
   client: LegivumApiClient,
   workIds: readonly string[],
+  // Increment to fetch again after a reading changed elsewhere on the page.
+  version = 0,
 ): Readonly<{
   loaded: boolean;
   available: boolean;
@@ -35,7 +37,7 @@ export function useReadingStates(
     return () => {
       active = false;
     };
-  }, [client, key]);
+  }, [client, key, version]);
 
   return useMemo(
     () => ({

@@ -48,15 +48,10 @@ export function ReadingLifecycleControls({
   };
 
   return (
-    <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
-      <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-        {t("reading.manage.eyebrow")}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+    <article className="panel">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-ink">
-            {t("reading.manage.title")}
-          </h2>
+          <h2 className="t-h3">{t("reading.manage.title")}</h2>
           <p className="mt-1 text-sm text-muted">
             {t("reading.manage.status", {
               status: t(`reading.status.${attempt.status}`),
@@ -69,7 +64,7 @@ export function ReadingLifecycleControls({
           onClick={() =>
             void setStatus(attempt.status === "Reading" ? "Paused" : "Reading")
           }
-          className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+          className="btn btn--secondary"
         >
           {attempt.status === "Reading"
             ? t("reading.actions.pause")
@@ -87,7 +82,7 @@ export function ReadingLifecycleControls({
             onClick={() => {
               setConfirmation("Completed");
             }}
-            className="min-h-11 rounded-full bg-brand px-5 text-sm font-bold text-brand-contrast disabled:opacity-60"
+            className="btn btn--primary"
           >
             {t("reading.actions.complete")}
           </button>
@@ -97,7 +92,7 @@ export function ReadingLifecycleControls({
             onClick={() => {
               setConfirmation("Abandoned");
             }}
-            className="min-h-11 rounded-full border border-line px-5 text-sm font-bold text-ink disabled:opacity-60"
+            className="btn btn--secondary"
           >
             {t("reading.actions.abandon")}
           </button>
@@ -107,7 +102,7 @@ export function ReadingLifecycleControls({
         <div
           role="alertdialog"
           aria-labelledby="reading-status-confirmation-title"
-          className="mt-5 rounded-xl border border-line bg-canvas p-4"
+          className="panel mt-5"
         >
           <h3
             id="reading-status-confirmation-title"
@@ -125,7 +120,7 @@ export function ReadingLifecycleControls({
               type="button"
               disabled={pending}
               onClick={() => void setStatus(confirmation)}
-              className="min-h-10 rounded-full bg-brand px-4 text-sm font-bold text-brand-contrast disabled:opacity-60"
+              className="btn btn--primary"
             >
               {pending ? t("reading.saving") : t("reading.manage.confirm")}
             </button>

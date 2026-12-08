@@ -1,6 +1,10 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 
-import { HomeRoute, LoginRoute, SetupRoute } from "../modules/identity-access";
+import {
+  LoginRoute,
+  ResetPasswordRoute,
+  SetupRoute,
+} from "../modules/identity-access";
 import {
   CopyDetailRoute,
   JoinRoute,
@@ -12,6 +16,7 @@ import {
 import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
 import { BookIntakeRoute } from "../modules/intake";
 import { SearchRoute } from "../modules/search";
+import { AppHome } from "./routes/home/HomeDesk";
 import { AppShell } from "./shell/AppShell";
 import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
 import { RoutePending } from "./shell/RoutePending";
@@ -24,7 +29,7 @@ export const appRoutes = [
     children: [
       {
         index: true,
-        Component: HomeRoute,
+        Component: AppHome,
       },
       {
         path: "login",
@@ -33,6 +38,10 @@ export const appRoutes = [
       {
         path: "setup",
         Component: SetupRoute,
+      },
+      {
+        path: "reset-password",
+        Component: ResetPasswordRoute,
       },
       {
         path: "libraries",

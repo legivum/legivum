@@ -227,12 +227,8 @@ export function PhotoOcrDraftForm({
   const processing = status === "processing";
 
   return (
-    <section className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm">
-      <h2
-        ref={headingRef}
-        tabIndex={-1}
-        className="font-display text-2xl font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-      >
+    <section className="panel">
+      <h2 ref={headingRef} tabIndex={-1} className="t-h3 mb-3">
         {t("intake.ocr.title")}
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted">
@@ -251,7 +247,7 @@ export function PhotoOcrDraftForm({
       )}
 
       <div className="mt-4 flex flex-wrap gap-3">
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast">
+        <label className="btn btn--primary">
           {t("intake.ocr.takePhoto")}
           <input
             type="file"
@@ -265,7 +261,7 @@ export function PhotoOcrDraftForm({
             }}
           />
         </label>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink">
+        <label className="btn btn--secondary">
           {t("intake.ocr.choosePhotos")}
           <input
             type="file"
@@ -299,10 +295,7 @@ export function PhotoOcrDraftForm({
           aria-label={t("intake.ocr.selectedPhotos")}
         >
           {photos.map((photo, index) => (
-            <li
-              key={photo.id}
-              className="overflow-hidden rounded-xl border border-line bg-canvas p-2"
-            >
+            <li key={photo.id} className="panel">
               <img
                 src={photo.url}
                 alt={t("intake.ocr.photoAlt", { number: index + 1 })}
@@ -349,7 +342,7 @@ export function PhotoOcrDraftForm({
           type="button"
           disabled={disabled || processing || photos.length === 0}
           onClick={() => void extract()}
-          className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-60"
+          className="btn btn--primary"
         >
           {processing ? t("intake.ocr.processing") : t("intake.ocr.extract")}
         </button>
@@ -357,7 +350,7 @@ export function PhotoOcrDraftForm({
           <button
             type="button"
             onClick={() => abortRef.current?.abort()}
-            className="min-h-11 rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
+            className="btn btn--secondary"
           >
             {t("intake.ocr.cancel")}
           </button>
@@ -434,14 +427,12 @@ function OcrResultForm({
         onQueue();
       }}
     >
-      <h3 className="font-display text-xl font-semibold text-ink">
-        {t("intake.ocr.reviewTitle")}
-      </h3>
+      <h3 className="t-h3">{t("intake.ocr.reviewTitle")}</h3>
       <p className="mt-2 text-sm leading-6 text-muted">
         {t("intake.ocr.reviewDescription")}
       </p>
       {uncertain.length === 0 ? null : (
-        <p className="mt-3 rounded-xl border border-line bg-canvas p-3 text-xs leading-5 text-ink">
+        <p className="panel mt-3">
           {t("intake.ocr.uncertain", {
             fields: uncertain.map(([key]) => key).join(", "),
           })}
@@ -526,10 +517,8 @@ function OcrResultForm({
           }}
         />
       </div>
-      <details className="mt-4 rounded-xl border border-line bg-canvas p-3">
-        <summary className="cursor-pointer text-sm font-semibold text-ink">
-          {t("intake.ocr.rawText")}
-        </summary>
+      <details className="panel mt-4">
+        <summary className="field__label">{t("intake.ocr.rawText")}</summary>
         {result.pages.map((page, index) => (
           <pre
             key={index}
@@ -547,7 +536,7 @@ function OcrResultForm({
       <button
         type="submit"
         disabled={disabled}
-        className="mt-5 min-h-11 w-full rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-60"
+        className="btn btn--primary btn--block mt-5"
       >
         {t("intake.ocr.queue")}
       </button>

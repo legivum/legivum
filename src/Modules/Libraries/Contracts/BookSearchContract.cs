@@ -21,7 +21,8 @@ public sealed record BookSearchItemResponse(
     Guid? ReadingId,
     string? ReadingStatus,
     bool HasCompleted,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? CoverDesign = null);
 
 public sealed record BookSearchResponse(
     IReadOnlyList<BookSearchItemResponse> Items,

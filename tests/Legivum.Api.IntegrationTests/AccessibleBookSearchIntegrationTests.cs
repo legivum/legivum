@@ -72,6 +72,29 @@ public sealed class AccessibleBookSearchIntegrationTests(
             ["Hidden Author"],
             [],
             timeout.Token);
+        Guid inceMemed = await AddBookAsync(
+            client,
+            home,
+            cookie,
+            csrf,
+            "İnce Memed",
+            null,
+            null,
+            ["Yaşar Kemal"],
+            [],
+            timeout.Token,
+            "İş Bankası Kültür Yayınları");
+        Guid kirmizi = await AddBookAsync(
+            client,
+            home,
+            cookie,
+            csrf,
+            "Kırmızı Saçlı Kadın",
+            null,
+            null,
+            ["Orhan Pamuk"],
+            [],
+            timeout.Token);
         await SetCopyDetailsAndHideLibraryAsync(
             factory.ConnectionString,
             republic,
@@ -143,6 +166,78 @@ public sealed class AccessibleBookSearchIntegrationTests(
             timeout.Token);
         Assert.Single(ReadIds(secondPage));
         Assert.NotEqual(ReadIds(firstPage)[0], ReadIds(secondPage)[0]);
+
+        // Turkish dotted and dotless i match in every case combination.
+        foreach (string query in new[] { "İnce", "ince", "INCE", "İNCE MEMED" })
+        {
+            Assert.Equal(
+                [inceMemed],
+                ReadIds(await SearchAsync(
+                    client,
+                    cookie,
+                    $"query={Uri.EscapeDataString(query)}",
+                    timeout.Token)));
+        }
+        foreach (string query in new[] { "KIRMIZI", "kırmızı", "Kirmizi", "SAÇLI" })
+        {
+            Assert.Equal(
+                [kirmizi],
+                ReadIds(await SearchAsync(
+                    client,
+                    cookie,
+                    $"query={Uri.EscapeDataString(query)}",
+                    timeout.Token)));
+        }
+        Assert.Equal(
+            ["İş Bankası Kültür Yayınları"],
+            await SuggestAsync(
+                client,
+                cookie,
+                $"kind=publishers&query={Uri.EscapeDataString("İŞ BANKASI")}",
+                timeout.Token));
+        Assert.Equal(
+            ["Yaşar Kemal"],
+            await SuggestAsync(
+                client,
+                cookie,
+                $"kind=authors&query={Uri.EscapeDataString("YAŞAR")}",
+                timeout.Token));
+
+        // Without a query, the filters alone browse every accessible copy.
+        Assert.Equal(
+            [kirmizi, inceMemed, republicOffice, republic],
+            ReadIds(await SearchAsync(client, cookie, "limit=50", timeout.Token)));
+        Assert.Equal(
+            [kirmizi, inceMemed, republicOffice, republic],
+            ReadIds(await SearchAsync(client, cookie, "query=%20&limit=50", timeout.Token)));
+        Assert.Equal(
+            [kirmizi, inceMemed, republicOffice],
+            ReadIds(await SearchAsync(
+                client,
+                cookie,
+                "readingStatus=NotStarted,Reading,Paused,Abandoned",
+                timeout.Token)));
+        Assert.Equal(
+            [republic],
+            ReadIds(await SearchAsync(client, cookie, "readingStatus=Completed", timeout.Token)));
+        Assert.Equal(
+            [archived],
+            ReadIds(await SearchAsync(client, cookie, "state=Archived", timeout.Token)));
+        Assert.Equal(
+            [republicOffice],
+            ReadIds(await SearchAsync(client, cookie, $"libraryId={office:D}", timeout.Token)));
+        foreach (string invalidStatus in new[] { "Completed,Completed", "Completed,", ",Reading", "Reading;Paused" })
+        {
+            await AssertProblemAsync(
+                await GetAsync(
+                    client,
+                    $"/api/v1/search/books?readingStatus={Uri.EscapeDataString(invalidStatus)}",
+                    cookie,
+                    timeout.Token),
+                HttpStatusCode.BadRequest,
+                "legivum.search.filter_invalid",
+                timeout.Token);
+        }
 
         await AssertProblemAsync(
             await GetAsync(client, "/api/v1/search/books?query=a", cookie, timeout.Token),

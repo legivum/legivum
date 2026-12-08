@@ -48,7 +48,8 @@ public sealed record CopyDetailResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<string> Authors,
-    IReadOnlyList<string> Translators);
+    IReadOnlyList<string> Translators,
+    string? CoverDesign = null);
 
 public sealed record UpdateCopyRequest(
     long ExpectedRevision,

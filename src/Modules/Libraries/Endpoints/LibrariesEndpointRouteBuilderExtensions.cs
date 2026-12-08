@@ -59,7 +59,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .WithName("searchAccessibleBooks")
             .WithSummary("Search accessible library books")
             .WithDescription(
-                "Searches copies in all libraries accessible to the current account, with bounded filters and cursor pagination.")
+                "Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas. Bounded filters and cursor pagination.")
             .WithTags("Search", "Libraries", "Catalog")
             .Produces<BookSearchResponse>()
             .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")

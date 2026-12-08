@@ -151,6 +151,90 @@ public sealed partial class BookCoverIntegrationTests : IAsyncLifetime
             Assert.Equal(2, body.RootElement.GetProperty("revision").GetInt64());
             Assert.False(body.RootElement.GetProperty("present").GetBoolean());
         }
+        // A generated design shares the cover revision and replay rules.
+        Guid designId = Guid.NewGuid();
+        using (HttpResponseMessage designed = await PutDesignAsync(client, path, cookie, csrf,
+                   designId, 2, "band:3", timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, designed.StatusCode);
+            AssertPrivateHeaders(designed);
+            using JsonDocument body = await ReadJsonAsync(designed, timeout.Token);
+            Assert.Equal(3, body.RootElement.GetProperty("revision").GetInt64());
+            Assert.False(body.RootElement.GetProperty("present").GetBoolean());
+            Assert.Equal("band:3", body.RootElement.GetProperty("design").GetString());
+        }
+        using (HttpResponseMessage replayDesign = await PutDesignAsync(client, path, cookie, csrf,
+                   designId, 2, "band:3", timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, replayDesign.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(replayDesign, timeout.Token);
+            Assert.Equal(3, body.RootElement.GetProperty("revision").GetInt64());
+        }
+        using (HttpResponseMessage changedDesignReplay = await PutDesignAsync(client, path, cookie, csrf,
+                   designId, 2, "band:4", timeout.Token))
+        {
+            await AssertProblemAsync(changedDesignReplay, HttpStatusCode.Conflict,
+                "legivum.media.cover_revision_conflict", timeout.Token);
+        }
+        foreach (string invalidDesign in new[] { "band:16", "neon:1", "band:03", "band", ":1", "BAND:1" })
+        {
+            using HttpResponseMessage rejected = await PutDesignAsync(client, path, cookie, csrf,
+                Guid.NewGuid(), 3, invalidDesign, timeout.Token);
+            await AssertProblemAsync(rejected, HttpStatusCode.BadRequest,
+                "legivum.media.cover_design_invalid", timeout.Token);
+        }
+        using (HttpResponseMessage staleDesign = await PutDesignAsync(client, path, cookie, csrf,
+                   Guid.NewGuid(), 2, "rules:1", timeout.Token))
+        {
+            await AssertProblemAsync(staleDesign, HttpStatusCode.Conflict,
+                "legivum.media.cover_revision_conflict", timeout.Token);
+        }
+        using (HttpResponseMessage designMetadata = await GetAsync(client, path, cookie, timeout.Token))
+        {
+            using JsonDocument body = await ReadJsonAsync(designMetadata, timeout.Token);
+            Assert.Equal("band:3", body.RootElement.GetProperty("design").GetString());
+        }
+        Guid copyId;
+        using (HttpResponseMessage books = await GetAsync(client,
+                   $"/api/v1/libraries/{libraryId:D}/books", cookie, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, books.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(books, timeout.Token);
+            JsonElement book = body.RootElement.GetProperty("items")[0];
+            Assert.Equal("band:3", book.GetProperty("coverDesign").GetString());
+            copyId = book.GetProperty("id").GetGuid();
+        }
+        using (HttpResponseMessage copy = await GetAsync(client,
+                   $"/api/v1/libraries/{libraryId:D}/copies/{copyId:D}", cookie, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, copy.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(copy, timeout.Token);
+            Assert.Equal("band:3", body.RootElement.GetProperty("coverDesign").GetString());
+        }
+        using (HttpResponseMessage search = await GetAsync(client, "/api/v1/search/books", cookie, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, search.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(search, timeout.Token);
+            Assert.Equal("band:3",
+                body.RootElement.GetProperty("items")[0].GetProperty("coverDesign").GetString());
+        }
+        await SetRoleAsync(libraryId, accountId, "Viewer", timeout.Token);
+        using (HttpResponseMessage viewerDesign = await PutDesignAsync(client, path, cookie, csrf,
+                   Guid.NewGuid(), 3, "rules:1", timeout.Token))
+        {
+            await AssertProblemAsync(viewerDesign, HttpStatusCode.Forbidden,
+                "legivum.media.cover_edit_forbidden", timeout.Token);
+        }
+        await SetRoleAsync(libraryId, accountId, "Owner", timeout.Token);
+        using (HttpResponseMessage reset = await PutDesignAsync(client, path, cookie, csrf,
+                   Guid.NewGuid(), 3, null, timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(reset, timeout.Token);
+            Assert.Equal(4, body.RootElement.GetProperty("revision").GetInt64());
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("design").ValueKind);
+        }
+
         using (HttpResponseMessage hidden = await GetAsync(client,
                    $"/api/v1/libraries/{Guid.NewGuid():D}/catalog-entries/{entryId:D}/cover",
                    cookie, timeout.Token))
@@ -226,6 +310,17 @@ public sealed partial class BookCoverIntegrationTests : IAsyncLifetime
             Content = new ByteArrayContent(bytes),
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+        AddHeaders(request, cookie, csrf, operationId);
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    private static Task<HttpResponseMessage> PutDesignAsync(HttpClient client, string path, string cookie,
+        string csrf, Guid operationId, long revision, string? design, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"{path}/design?expectedRevision={revision}")
+        {
+            Content = JsonContent.Create(new { design }),
+        };
         AddHeaders(request, cookie, csrf, operationId);
         return client.SendAsync(request, cancellationToken);
     }

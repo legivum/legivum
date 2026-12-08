@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { LibraryMembersPanel } from "../components/LibraryMembersPanel";
+import { useLibrarySummary } from "../state/useLibrarySummary";
 import {
   createLibraryInvitation,
   listLibraryInvitations,
@@ -43,7 +44,7 @@ export function AuthenticatedLibraryInvitations({
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
-  libraryName?: string;
+  libraryName?: string | undefined;
 }>) {
   const { t, i18n } = useTranslation();
   const [items, setItems] = useState<readonly LibraryInvitation[]>([]);
@@ -155,132 +156,129 @@ export function AuthenticatedLibraryInvitations({
     setPending(false);
   };
 
+  const summary = useLibrarySummary(client, libraryId, libraryName);
+  const name = summary.name ?? undefined;
+
   return (
-    <section className="page-shell page-shell--medium">
+    <section className="page page--medium">
       <PageHeader
-        context={t("invitations.manage.eyebrow")}
-        title={libraryName ?? t("invitations.manage.title")}
-        description={t("invitations.manage.description")}
-        actions={
-          <Link
-            to={`/libraries/${libraryId}/books`}
-            state={{ libraryName }}
-            className="button-secondary"
-          >
-            {t("invitations.manage.back")}
-          </Link>
-        }
+        crumbs={[
+          { label: t("navigation.libraries"), to: "/libraries" },
+          {
+            label: name ?? t("books.title"),
+            to: `/libraries/${libraryId}/books`,
+            state: { libraryName: name },
+          },
+        ]}
+        title={t("invitations.manage.open")}
       />
 
-      {state === "loading" ? (
-        <InvitationPanelPending />
-      ) : state !== "ready" ? (
-        <InvitationPanelFailure state={state} onRetry={() => void load()} />
-      ) : (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:items-start">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void create();
-            }}
-            className="editor-panel"
-          >
-            <h2 className="font-display text-2xl font-semibold text-ink">
-              {t("invitations.manage.createTitle")}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              {t("invitations.manage.createDescription")}
-            </p>
-            <label
-              className="mt-5 block text-sm font-semibold text-ink"
-              htmlFor="invitation-role"
+      <LibraryMembersPanel client={client} libraryId={libraryId} />
+
+      <section className="section" aria-labelledby="invitations-title">
+        <div className="section__head">
+          <h2 id="invitations-title" className="t-h2">
+            {t("invitations.manage.pendingTitle")}
+          </h2>
+        </div>
+        {state === "loading" ? (
+          <InvitationPanelPending />
+        ) : state !== "ready" ? (
+          <InvitationPanelFailure state={state} onRetry={() => void load()} />
+        ) : (
+          <div className="stack" aria-live="polite">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void create();
+              }}
+              className="panel stack"
             >
-              {t("invitations.manage.roleLabel")}
-              <select
-                id="invitation-role"
-                value={role}
-                onChange={(event) => {
-                  setRole(event.target.value as "Admin" | "Editor" | "Viewer");
-                }}
-                className="field-control mt-2"
-              >
-                <option value="Admin">Admin</option>
-                <option value="Editor">Editor</option>
-                <option value="Viewer">Viewer</option>
-              </select>
-            </label>
-            <button
-              type="submit"
-              disabled={pending}
-              className="button-primary mt-5"
-            >
-              {pending
-                ? t("invitations.manage.creating")
-                : t("invitations.manage.create")}
-            </button>
-            {createdUrl === null ? null : (
-              <div className="mt-6 rounded-xl border border-brand/30 bg-brand-soft/35 p-4">
-                <p className="text-sm font-semibold text-ink">
-                  {t("invitations.manage.copyOnce")}
-                </p>
-                <textarea
-                  readOnly
-                  rows={4}
-                  value={createdUrl}
-                  aria-label={t("invitations.manage.linkLabel")}
-                  className="mt-2 w-full resize-none rounded-lg border border-line bg-paper p-3 text-xs text-ink"
-                />
+              <p className="field__hint">
+                {t("invitations.manage.createDescription")}
+              </p>
+              <div className="row items-end">
+                <div className="field">
+                  <label className="field__label" htmlFor="invitation-role">
+                    {t("invitations.manage.roleLabel")}
+                  </label>
+                  <select
+                    id="invitation-role"
+                    value={role}
+                    onChange={(event) => {
+                      setRole(
+                        event.target.value as "Admin" | "Editor" | "Viewer",
+                      );
+                    }}
+                    className="input"
+                  >
+                    <option value="Admin">{t("libraries.roles.admin")}</option>
+                    <option value="Editor">
+                      {t("libraries.roles.editor")}
+                    </option>
+                    <option value="Viewer">
+                      {t("libraries.roles.viewer")}
+                    </option>
+                  </select>
+                </div>
                 <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(createdUrl).then(() => {
-                      setMessage(t("invitations.manage.copied"));
-                    });
-                  }}
-                  className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink"
+                  type="submit"
+                  disabled={pending}
+                  className="btn btn--primary"
                 >
-                  {t("invitations.manage.copy")}
+                  {pending
+                    ? t("invitations.manage.creating")
+                    : t("invitations.manage.create")}
                 </button>
               </div>
-            )}
-            {message === null ? null : (
-              <p
-                role="status"
-                className="mt-4 text-sm font-semibold text-muted"
-              >
-                {message}
-              </p>
-            )}
-          </form>
+              {createdUrl === null ? null : (
+                <div className="notice notice--success">
+                  <p>{t("invitations.manage.copyOnce")}</p>
+                  <textarea
+                    readOnly
+                    rows={3}
+                    value={createdUrl}
+                    aria-label={t("invitations.manage.linkLabel")}
+                    className="input mt-2 font-mono text-sm"
+                  />
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(createdUrl)
+                          .then(() => {
+                            setMessage(t("invitations.manage.copied"));
+                          });
+                      }}
+                      className="btn btn--secondary btn--sm"
+                    >
+                      {t("invitations.manage.copy")}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {message === null ? null : (
+                <p role="status" className="status-text">
+                  {message}
+                </p>
+              )}
+            </form>
 
-          <div aria-live="polite">
-            <h2 className="font-display text-2xl font-semibold text-ink">
-              {t("invitations.manage.pendingTitle")}
-            </h2>
             {items.length === 0 ? (
-              <p className="mt-4 rounded-2xl border border-dashed border-line bg-paper/50 p-7 text-muted">
-                {t("invitations.manage.empty")}
-              </p>
+              <p className="status-text">{t("invitations.manage.empty")}</p>
             ) : (
-              <ul className="mt-4 grid gap-3">
+              <ul className="item-list">
                 {items.map((invitation) => (
-                  <li
-                    key={invitation.id}
-                    className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm"
-                  >
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
-                            {invitation.role}
-                          </span>
-                          {invitation.effectiveAllowsAccountCreation ? (
-                            <span className="text-xs font-semibold text-muted">
-                              {t("invitations.manage.newAccountAllowed")}
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-3 text-sm text-muted">
+                  <li key={invitation.id}>
+                    <div className="item-row">
+                      <span className="marker marker--brand">
+                        {t(`libraries.roles.${invitation.role.toLowerCase()}`, {
+                          defaultValue: invitation.role,
+                        })}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="m-0">
                           {t("invitations.manage.expires", {
                             date: new Intl.DateTimeFormat(i18n.language, {
                               dateStyle: "medium",
@@ -288,36 +286,44 @@ export function AuthenticatedLibraryInvitations({
                             }).format(new Date(invitation.expiresAt)),
                           })}
                         </p>
+                        {invitation.effectiveAllowsAccountCreation ? (
+                          <p className="item-row__meta">
+                            {t("invitations.manage.newAccountAllowed")}
+                          </p>
+                        ) : null}
                       </div>
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => void revoke(invitation)}
-                        className="inline-flex min-h-11 w-fit items-center rounded-full border border-danger/40 px-5 text-sm font-semibold text-danger disabled:opacity-70"
-                      >
-                        {t("invitations.manage.revoke")}
-                      </button>
+                      <div className="item-row__end">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => void revoke(invitation)}
+                          className="btn btn--danger btn--sm"
+                        >
+                          {t("invitations.manage.revoke")}
+                        </button>
+                      </div>
                     </div>
                   </li>
                 ))}
               </ul>
             )}
             {nextCursor === null ? null : (
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() => void load(nextCursor)}
-                className="mt-5 inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink"
-              >
-                {loadingMore
-                  ? t("libraries.list.loadingMore")
-                  : t("libraries.list.loadMore")}
-              </button>
+              <div>
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={() => void load(nextCursor)}
+                  className="btn btn--secondary"
+                >
+                  {loadingMore
+                    ? t("libraries.list.loadingMore")
+                    : t("libraries.list.loadMore")}
+                </button>
+              </div>
             )}
           </div>
-        </div>
-      )}
-      <LibraryMembersPanel client={client} libraryId={libraryId} />
+        )}
+      </section>
     </section>
   );
 }
@@ -325,10 +331,7 @@ export function AuthenticatedLibraryInvitations({
 function InvitationPanelPending() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      className="mx-auto mt-8 max-w-6xl rounded-2xl border border-line bg-paper p-8 text-muted"
-    >
+    <div role="status" className="pending-state">
       {t("invitations.manage.loading")}
     </div>
   );
@@ -341,16 +344,13 @@ function InvitationPanelFailure({
   const { t } = useTranslation();
   const denied = state === "forbidden" || state === "unavailable";
   return (
-    <div
-      role="alert"
-      className="mt-8 rounded-2xl border border-line bg-paper p-8"
-    >
-      <h2 className="font-display text-2xl font-semibold text-ink">
+    <div role="alert" className="error-state">
+      <h2>
         {denied
           ? t("invitations.manage.unavailableTitle")
           : t("invitations.manage.errorTitle")}
       </h2>
-      <p className="mt-2 text-muted">
+      <p>
         {denied
           ? t("invitations.manage.unavailableDescription")
           : t("invitations.manage.errorDescription")}
@@ -359,7 +359,7 @@ function InvitationPanelFailure({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-5 text-sm font-semibold text-brand underline"
+          className="btn btn--primary mt-3"
         >
           {t("libraries.list.retry")}
         </button>

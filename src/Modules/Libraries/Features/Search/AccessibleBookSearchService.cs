@@ -8,9 +8,11 @@ using NpgsqlTypes;
 
 namespace Legivum.Modules.Libraries.Features.Search;
 
-internal sealed class AccessibleBookSearchService(LegivumDbContext database)
+internal sealed class AccessibleBookSearchService(
+    LegivumDbContext database,
+    ILibraryCoverDesignReader coverDesigns)
 {
-    internal const string SearchSql = """
+    private const string MatchingEditionsSql = """
         WITH matching_keys AS MATERIALIZED (
             SELECT edition.id, edition.scope_key
             FROM catalog.editions edition
@@ -50,6 +52,11 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
             JOIN matching_keys key
               ON key.id = edition.id AND key.scope_key = edition.scope_key
         )
+        """;
+
+    // __EDITIONS__ is the edition source: the matches for a query, or every
+    // edition when browsing. Authorization comes from the membership join.
+    private const string ResultSql = """
         SELECT
             c.id,
             c.catalog_entry_id,
@@ -94,7 +101,7 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
           ON location.id = c.location_id AND location.library_id = c.library_id
         JOIN catalog.library_editions binding
           ON binding.id = c.catalog_entry_id AND binding.library_id = c.library_id
-        JOIN matching_editions e
+        JOIN __EDITIONS__ e
           ON e.id = binding.edition_id AND e.scope_key = binding.edition_scope_key
         LEFT JOIN catalog.edition_promotions ep ON ep.shared_edition_id = e.id
         LEFT JOIN LATERAL (
@@ -116,14 +123,21 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
         WHERE c.state = @copy_state
           AND (@library_id IS NULL OR c.library_id = @library_id)
           AND (@location_id IS NULL OR c.location_id = @location_id)
-          AND (@reading_status IS NULL OR
-               COALESCE(latest_attempt.status, 'NotStarted') = @reading_status)
+          AND (@reading_statuses IS NULL OR
+               COALESCE(latest_attempt.status, 'NotStarted') = ANY(@reading_statuses))
           AND (@cursor_at IS NULL OR
                c.created_at < @cursor_at OR
                (c.created_at = @cursor_at AND c.id < @cursor_id))
         ORDER BY c.created_at DESC, c.id DESC
         LIMIT @take;
         """;
+
+    internal static readonly string SearchSql =
+        MatchingEditionsSql + "\n" +
+        ResultSql.Replace("__EDITIONS__", "matching_editions", StringComparison.Ordinal);
+
+    internal static readonly string BrowseSql =
+        ResultSql.Replace("__EDITIONS__", "catalog.editions", StringComparison.Ordinal);
 
     internal async Task<BookSearchResponse> SearchAsync(
         Guid accountId,
@@ -141,13 +155,17 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
         try
         {
             await using var command = new NpgsqlCommand(
-                SearchSql,
+                query.IsBrowse ? BrowseSql : SearchSql,
                 (NpgsqlConnection)database.Database.GetDbConnection());
             Add(command, "account_id", accountId, NpgsqlDbType.Uuid);
             Add(command, "copy_state", query.State.ToString(), NpgsqlDbType.Text);
             Add(command, "library_id", query.LibraryId, NpgsqlDbType.Uuid);
             Add(command, "location_id", query.LocationId, NpgsqlDbType.Uuid);
-            Add(command, "reading_status", query.ReadingStatus?.ToString(), NpgsqlDbType.Text);
+            Add(
+                command,
+                "reading_statuses",
+                query.ReadingStatuses?.Select(status => status.ToString()).ToArray(),
+                NpgsqlDbType.Array | NpgsqlDbType.Text);
             Add(command, "cursor_at", query.Cursor?.CreatedAt, NpgsqlDbType.TimestampTz);
             Add(command, "cursor_id", query.Cursor?.CopyId, NpgsqlDbType.Uuid);
             Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);
@@ -155,37 +173,51 @@ internal sealed class AccessibleBookSearchService(LegivumDbContext database)
             Add(command, "take", query.Limit + 1, NpgsqlDbType.Integer);
 
             var rows = new List<BookSearchItemResponse>(query.Limit + 1);
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
+            await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
             {
-                rows.Add(new BookSearchItemResponse(
-                    reader.GetGuid(0),
-                    reader.GetGuid(1),
-                    reader.GetGuid(2),
-                    reader.GetGuid(3),
-                    reader.GetString(4),
-                    reader.IsDBNull(5) ? null : reader.GetString(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6),
-                    reader.GetString(7),
-                    reader.GetString(8),
-                    reader.GetString(9),
-                    reader.GetBoolean(10),
-                    reader.GetGuid(11),
-                    reader.GetString(12),
-                    reader.IsDBNull(13) ? null : reader.GetGuid(13),
-                    reader.IsDBNull(14) ? null : reader.GetString(14),
-                    reader.GetFieldValue<string[]>(15),
-                    reader.GetFieldValue<string[]>(16),
-                    reader.IsDBNull(17) ? null : reader.GetGuid(17),
-                    reader.IsDBNull(18) ? null : reader.GetString(18),
-                    reader.GetBoolean(19),
-                    reader.GetFieldValue<DateTimeOffset>(20)));
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    rows.Add(new BookSearchItemResponse(
+                        reader.GetGuid(0),
+                        reader.GetGuid(1),
+                        reader.GetGuid(2),
+                        reader.GetGuid(3),
+                        reader.GetString(4),
+                        reader.IsDBNull(5) ? null : reader.GetString(5),
+                        reader.IsDBNull(6) ? null : reader.GetString(6),
+                        reader.GetString(7),
+                        reader.GetString(8),
+                        reader.GetString(9),
+                        reader.GetBoolean(10),
+                        reader.GetGuid(11),
+                        reader.GetString(12),
+                        reader.IsDBNull(13) ? null : reader.GetGuid(13),
+                        reader.IsDBNull(14) ? null : reader.GetString(14),
+                        reader.GetFieldValue<string[]>(15),
+                        reader.GetFieldValue<string[]>(16),
+                        reader.IsDBNull(17) ? null : reader.GetGuid(17),
+                        reader.IsDBNull(18) ? null : reader.GetString(18),
+                        reader.GetBoolean(19),
+                        reader.GetFieldValue<DateTimeOffset>(20)));
+                }
             }
 
             bool hasMore = rows.Count > query.Limit;
             if (hasMore)
             {
                 rows.RemoveAt(rows.Count - 1);
+            }
+            IReadOnlyDictionary<LibraryBookKey, string> designs = await coverDesigns.ReadAsync(
+                [.. rows.Select(row => new LibraryBookKey(row.LibraryId, row.CatalogEntryId)).Distinct()],
+                cancellationToken);
+            for (int index = 0; index < rows.Count; index++)
+            {
+                if (designs.TryGetValue(
+                        new LibraryBookKey(rows[index].LibraryId, rows[index].CatalogEntryId),
+                        out string? design))
+                {
+                    rows[index] = rows[index] with { CoverDesign = design };
+                }
             }
             string? nextCursor = hasMore && rows.Count > 0
                 ? DescendingCursorTokenCodec.Encode(rows[^1].CreatedAt, rows[^1].CopyId)

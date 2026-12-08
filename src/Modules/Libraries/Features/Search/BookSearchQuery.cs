@@ -1,4 +1,5 @@
 using System.Text;
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Libraries.Features.Listing;
 
 namespace Legivum.Modules.Libraries.Features.Search;
@@ -9,7 +10,7 @@ internal sealed record BookSearchQuery(
     Guid? LibraryId,
     Guid? LocationId,
     BookSearchCopyState State,
-    BookSearchReadingStatus? ReadingStatus,
+    IReadOnlyList<BookSearchReadingStatus>? ReadingStatuses,
     int Limit,
     BookSearchCursor? Cursor)
 {
@@ -17,7 +18,10 @@ internal sealed record BookSearchQuery(
     internal const int MaximumLimit = 50;
     internal const int MaximumQueryScalarCount = 100;
 
-    internal string Pattern => "%" + EscapeLike(Value.ToLowerInvariant()) + "%";
+    internal string Pattern => "%" + EscapeLike(SearchKey.Fold(Value)) + "%";
+
+    // An empty query browses every accessible copy through the filters alone.
+    internal bool IsBrowse => Value.Length == 0;
 
     internal static bool TryCreate(
         string? query,
@@ -33,8 +37,9 @@ internal sealed record BookSearchQuery(
         result = null;
         error = BookSearchValidationError.Query;
         string value = query?.Trim() ?? string.Empty;
-        if (value.EnumerateRunes().Count() is < 2 or > MaximumQueryScalarCount ||
-            value.IndexOfAny('\r', '\n', '\0') >= 0)
+        if (value.Length != 0 &&
+            (value.EnumerateRunes().Count() is < 2 or > MaximumQueryScalarCount ||
+             value.IndexOfAny('\r', '\n', '\0') >= 0))
         {
             return false;
         }
@@ -59,19 +64,25 @@ internal sealed record BookSearchQuery(
             return false;
         }
 
-        BookSearchReadingStatus? parsedReadingStatus = null;
+        // One status, or several separated by commas ("NotStarted,Reading").
+        List<BookSearchReadingStatus>? parsedReadingStatuses = null;
         if (readingStatus is not null)
         {
-            if (!Enum.TryParse(
-                    readingStatus,
-                    ignoreCase: true,
-                    out BookSearchReadingStatus parsed) ||
-                !string.Equals(parsed.ToString(), readingStatus, StringComparison.OrdinalIgnoreCase))
+            parsedReadingStatuses = [];
+            foreach (string part in readingStatus.Split(','))
             {
-                error = BookSearchValidationError.Filter;
-                return false;
+                if (!Enum.TryParse(
+                        part,
+                        ignoreCase: true,
+                        out BookSearchReadingStatus parsed) ||
+                    !string.Equals(parsed.ToString(), part, StringComparison.OrdinalIgnoreCase) ||
+                    parsedReadingStatuses.Contains(parsed))
+                {
+                    error = BookSearchValidationError.Filter;
+                    return false;
+                }
+                parsedReadingStatuses.Add(parsed);
             }
-            parsedReadingStatus = parsed;
         }
 
         int pageSize = limit ?? DefaultLimit;
@@ -97,11 +108,11 @@ internal sealed record BookSearchQuery(
 
         result = new BookSearchQuery(
             value,
-            TryCanonicalizeIsbn(value),
+            value.Length == 0 ? null : TryCanonicalizeIsbn(value),
             libraryId,
             locationId,
             copyState,
-            parsedReadingStatus,
+            parsedReadingStatuses,
             pageSize,
             position);
         return true;

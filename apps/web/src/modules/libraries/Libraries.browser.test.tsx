@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -61,6 +61,32 @@ async function renderApplication(
     <I18nextProvider i18n={i18n}>
       <RouterProvider router={router} />
     </I18nextProvider>,
+  );
+}
+
+async function openNewLibrary(label: string) {
+  const [button] = screen.getAllByRole("button", { name: label });
+  if (button === undefined) throw new Error(`No "${label}" button.`);
+  await userEvent.click(button);
+}
+
+// Adding a book starts from the library's "Add book" menu.
+async function openAddBook(choice: string, menuLabel = "Add book") {
+  await userEvent.click(await screen.findByRole("button", { name: menuLabel }));
+  await userEvent.click(screen.getByRole("menuitem", { name: choice }));
+}
+
+// The add-book dialog's submit button shares its name with the menu button.
+function addBookSubmit() {
+  return within(screen.getByRole("dialog")).getByRole("button", {
+    name: /^(Add book|Kitap ekle)$/,
+  });
+}
+
+// Per-book actions live in each card's actions menu.
+async function openBookActions(container: HTMLElement = document.body) {
+  await userEvent.click(
+    within(container).getByRole("button", { name: /^Actions for / }),
   );
 }
 
@@ -285,6 +311,7 @@ describe("libraries", () => {
     expect(
       await screen.findByRole("heading", { name: "No libraries yet" }),
     ).toBeVisible();
+    await openNewLibrary("New library");
     await userEvent.type(screen.getByLabelText("Library name"), library.name);
     await userEvent.type(
       screen.getByLabelText("Description (optional)"),
@@ -322,6 +349,7 @@ describe("libraries", () => {
     expect(
       await screen.findByRole("heading", { name: "Henüz kütüphane yok" }),
     ).toBeVisible();
+    await openNewLibrary("Yeni kütüphane");
     expect(screen.getByLabelText("Kütüphane adı")).toBeVisible();
     expect(document.documentElement).toHaveAttribute("lang", "tr");
   });
@@ -341,6 +369,7 @@ describe("libraries", () => {
     await renderApplication();
     await screen.findByRole("heading", { name: "No libraries yet" });
 
+    await openNewLibrary("New library");
     const name = screen.getByLabelText("Library name");
     const description = screen.getByLabelText("Description (optional)");
 
@@ -469,7 +498,17 @@ describe("libraries", () => {
   });
 });
 
+// Screens reached by a direct link resolve the library's name from the list.
+function libraryListFallback() {
+  apiWorker.use(
+    http.get("/api/v1/libraries", () =>
+      HttpResponse.json({ items: [library], nextCursor: null }),
+    ),
+  );
+}
+
 describe("library books", () => {
+  beforeEach(libraryListFallback);
   const booksPath = `/libraries/${library.id}/books`;
   const book = {
     id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df1",
@@ -516,10 +555,10 @@ describe("library books", () => {
     expect(await screen.findByText("Offline saved copy")).toBeVisible();
     expect(screen.getByRole("article", { name: book.title })).toBeVisible();
     expect(
-      screen.queryByRole("heading", { name: "Add a book" }),
+      screen.queryByRole("button", { name: "Add book" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Manage copy" }),
+      screen.queryByRole("button", { name: /^Actions for / }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Load more" }),
@@ -541,7 +580,7 @@ describe("library books", () => {
     await renderApplication();
     await waitForLibrarySnapshot();
     await userEvent.click(
-      await screen.findByRole("link", { name: `Open ${library.name}` }),
+      await screen.findByRole("link", { name: library.name }),
     );
     expect(
       await screen.findByRole("article", { name: book.title }),
@@ -619,14 +658,14 @@ describe("library books", () => {
       await renderApplication(undefined, booksPath);
       await waitForLibrarySnapshot();
       const card = await screen.findByRole("article", { name: book.title });
+      await openBookActions(card);
       await userEvent.click(
-        within(card).getByRole("button", {
-          name: editor === "metadata" ? "Edit details" : "Manage cover",
+        within(card).getByRole("menuitem", {
+          name: editor === "metadata" ? "Edit details" : "Change cover",
         }),
       );
       const dialog = await screen.findByRole("dialog", {
-        name:
-          editor === "metadata" ? "Edit book details" : "Private book cover",
+        name: editor === "metadata" ? "Edit book details" : "Book cover",
       });
       if (editor === "metadata")
         expect(await within(dialog).findByLabelText("Title")).toHaveValue(
@@ -634,9 +673,9 @@ describe("library books", () => {
         );
       else
         expect(
-          await within(dialog).findByText(
-            "This book has no private cover yet.",
-          ),
+          await within(dialog).findByRole("button", {
+            name: "Use this design",
+          }),
         ).toBeVisible();
       apiWorker.use(
         http.get("/api/v1/libraries/:libraryId/books", () =>
@@ -680,9 +719,7 @@ describe("library books", () => {
   } as const;
 
   async function chooseSharedCatalog() {
-    await userEvent.click(
-      screen.getByRole("radio", { name: "Use shared catalog" }),
-    );
+    await openAddBook("From the shared catalog");
   }
 
   async function searchShared(query: string) {
@@ -773,9 +810,12 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
     const card = await screen.findByRole("article", { name: book.title });
     const editButton = within(card).getByRole("button", {
-      name: "Edit details",
+      name: /^Actions for /,
     });
     await userEvent.click(editButton);
+    await userEvent.click(
+      within(card).getByRole("menuitem", { name: "Edit details" }),
+    );
 
     const dialog = await screen.findByRole("dialog", {
       name: "Edit book details",
@@ -836,8 +876,9 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
 
     const card = await screen.findByRole("article", { name: book.title });
+    await openBookActions(card);
     expect(
-      within(card).queryByRole("button", { name: "Edit details" }),
+      within(card).queryByRole("menuitem", { name: "Edit details" }),
     ).not.toBeInTheDocument();
   });
 
@@ -903,8 +944,9 @@ describe("library books", () => {
     );
     await renderApplication(undefined, booksPath);
     const card = await screen.findByRole("article", { name: localBook.title });
+    await openBookActions(card);
     await userEvent.click(
-      within(card).getByRole("button", { name: "Edit details" }),
+      within(card).getByRole("menuitem", { name: "Edit details" }),
     );
     const dialog = await screen.findByRole("dialog", {
       name: "Edit book details",
@@ -953,7 +995,7 @@ describe("library books", () => {
     );
     await renderApplication();
     await userEvent.click(
-      await screen.findByRole("link", { name: `Open ${library.name}` }),
+      await screen.findByRole("link", { name: library.name }),
     );
 
     expect(
@@ -966,6 +1008,44 @@ describe("library books", () => {
       await screen.findByRole("heading", { name: second.title }),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: book.title })).toBeVisible();
+  });
+
+  it("keeps the library name while switching to archived books", async () => {
+    let releaseArchived: () => void = () => undefined;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: null }),
+      ),
+      http.get("/api/v1/libraries/:libraryId/books", async ({ request }) => {
+        if (new URL(request.url).searchParams.get("state") === "Archived") {
+          await new Promise<void>((resolve) => {
+            releaseArchived = resolve;
+          });
+          return HttpResponse.json({ items: [], nextCursor: null });
+        }
+        return HttpResponse.json({ items: [book], nextCursor: null });
+      }),
+    );
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("link", { name: library.name }),
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: library.name }),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Archived" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      library.name,
+    );
+    releaseArchived();
+    expect(
+      await screen.findByRole("heading", { name: "No archived copies" }),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      library.name,
+    );
   });
 
   it("edits, locates, and archives a copy from its detail page", async () => {
@@ -1045,6 +1125,35 @@ describe("library books", () => {
         copy = { ...copy, state: "Archived", revision: 3 };
         return HttpResponse.json(copy);
       }),
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId",
+        () =>
+          HttpResponse.json({
+            catalogEntryId: book.catalogEntryId,
+            editionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df4",
+            workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+            revision: 1,
+            title: book.title,
+            titleLanguage: null,
+            originalTitle: null,
+            originalTitleLanguage: null,
+            subtitle: null,
+            editionLanguage: null,
+            publisher: "Image Books",
+            publicationYear: 1993,
+            editionNumber: null,
+            editionStatement: null,
+            isbn: book.isbn,
+            pageCount: 524,
+            durationSeconds: null,
+            authors: [...book.authors],
+            translators: [],
+            format: "Print",
+          }),
+      ),
+      http.get("/api/v1/reading-states", () =>
+        HttpResponse.json({ items: [] }),
+      ),
     );
     await renderApplication(
       undefined,
@@ -1052,8 +1161,11 @@ describe("library books", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Copy details" }),
+      await screen.findByRole("heading", { name: book.title }),
     ).toBeVisible();
+    expect(await screen.findByText("Image Books")).toBeVisible();
+    expect(screen.getByText("524")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Edit copy" }));
     await userEvent.click(screen.getByText("Create a location"));
     await userEvent.type(
       screen.getByLabelText("Location name"),
@@ -1083,10 +1195,19 @@ describe("library books", () => {
       note: "Signed copy",
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Archive copy" }));
+    expect(screen.getByText("Philosophy shelf")).toBeVisible();
+    expect(screen.getByText("Very good")).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Book actions" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Archive copy" }),
+    );
     expect(await screen.findByText("Copy archived.")).toBeVisible();
     expect(screen.getByText("Archived")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Restore copy" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Book actions" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Restore copy" }),
+    ).toBeVisible();
   });
 
   it("adds a manual book with the authenticated client and refreshes the list", async () => {
@@ -1126,13 +1247,14 @@ describe("library books", () => {
       await screen.findByRole("heading", { name: "No books here yet" }),
     ).toBeVisible();
 
+    await openAddBook("Type the details");
     await userEvent.type(screen.getByLabelText("Title"), book.title);
     await userEvent.type(
       screen.getByLabelText("Authors (optional)"),
       book.authors[0],
     );
     await userEvent.type(screen.getByLabelText("ISBN (optional)"), book.isbn);
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
 
     expect(
       await screen.findByRole("heading", { name: book.title }),
@@ -1165,7 +1287,8 @@ describe("library books", () => {
     expect(
       await screen.findByRole("heading", { name: "Burada henüz kitap yok" }),
     ).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Kitap ekle" }));
+    await openAddBook("Elle gir", "Kitap ekle");
+    await userEvent.click(addBookSubmit());
     const title = screen.getByLabelText("Başlık");
     expect(title).toHaveFocus();
     expect(title).toHaveAttribute("aria-invalid", "true");
@@ -1197,6 +1320,7 @@ describe("library books", () => {
     );
     await renderApplication(undefined, booksPath);
     await screen.findByRole("heading", { name: "No books here yet" });
+    await openAddBook("Type the details");
     await userEvent.type(screen.getByLabelText("Title"), "Poetics");
     await userEvent.selectOptions(screen.getByLabelText("Format"), "Audiobook");
     await userEvent.selectOptions(screen.getByLabelText("Medium"), "Digital");
@@ -1237,7 +1361,7 @@ describe("library books", () => {
       screen.getByLabelText("Duration in seconds (optional)"),
       "7200",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
 
     expect(await screen.findByText("Book added.")).toBeVisible();
     expect(sentBody).toMatchObject({
@@ -1277,13 +1401,14 @@ describe("library books", () => {
     );
     await renderApplication(undefined, booksPath);
     await screen.findByRole("heading", { name: "No books here yet" });
+    await openAddBook("Type the details");
     await userEvent.type(screen.getByLabelText("Title"), "Poetics");
     await userEvent.click(screen.getByText("More edition details"));
     await userEvent.type(
       screen.getByLabelText("Original title language (optional)"),
       "grc",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     expect(await screen.findByText(/valid whole numbers/i)).toBeVisible();
     expect(createCalls).toBe(0);
 
@@ -1302,7 +1427,7 @@ describe("library books", () => {
       screen.getByLabelText("Edition number (optional)"),
       "1.5",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     expect(createCalls).toBe(0);
   });
 
@@ -1320,13 +1445,14 @@ describe("library books", () => {
     );
     await renderApplication(undefined, booksPath);
     await screen.findByRole("heading", { name: "No books here yet" });
+    await openAddBook("Type the details");
     const title = screen.getByLabelText("Title");
     await userEvent.type(title, "Poetics");
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     await screen.findByText("The book could not be added. Try again.");
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     await userEvent.type(title, " revised");
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     expect(keys).toHaveLength(3);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[1]);
@@ -1345,16 +1471,17 @@ describe("library books", () => {
     );
     await renderApplication(undefined, booksPath);
     await screen.findByRole("heading", { name: "No books here yet" });
+    await openAddBook("Type the details");
     await userEvent.type(screen.getByLabelText("Title"), "Poetics");
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     expect(await screen.findByText(/retry conflicted/i)).toBeVisible();
     status = 403;
     await userEvent.type(screen.getByLabelText("Title"), " revised");
-    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+    await userEvent.click(addBookSubmit());
     expect(await screen.findByText(/role cannot add books/i)).toBeVisible();
   });
 
-  it("keeps manual creation as the default mode and switches on request", async () => {
+  it("offers every way to add a book from one menu", async () => {
     apiWorker.use(
       authenticatedMe(),
       http.get("/api/v1/libraries/:libraryId/books", () =>
@@ -1364,23 +1491,35 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
     await screen.findByRole("heading", { name: "No books here yet" });
 
+    await userEvent.click(screen.getByRole("button", { name: "Add book" }));
     expect(
-      screen.getByRole("radio", { name: "Create manually" }),
-    ).toBeChecked();
-    expect(screen.getByLabelText("Title")).toBeVisible();
+      screen.getByRole("menuitem", { name: "Scan barcode or type ISBN" }),
+    ).toHaveAttribute("href", `/libraries/${library.id}/intake`);
+    expect(
+      screen.getByRole("menuitem", { name: "From photos" }),
+    ).toHaveAttribute("href", `/libraries/${library.id}/intake#photos`);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Type the details" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Add a book" });
+    expect(within(dialog).getByLabelText("Title")).toBeVisible();
     expect(screen.queryByLabelText("Search the shared catalog")).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Close" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await chooseSharedCatalog();
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Add from the shared catalog",
+      }),
+    ).toBeVisible();
     expect(screen.getByLabelText("Search the shared catalog")).toBeVisible();
     expect(screen.queryByLabelText("Title")).toBeNull();
     expect(
       screen.getByText("Search the shared catalog to see editions here."),
     ).toBeVisible();
-
-    await userEvent.click(
-      screen.getByRole("radio", { name: "Create manually" }),
-    );
-    expect(screen.getByLabelText("Title")).toBeVisible();
   });
 
   it("requires two characters before searching the shared catalog", async () => {
@@ -1656,30 +1795,39 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
 
     const local = await screen.findByRole("article", { name: book.title });
+    await openBookActions(local);
     expect(
-      within(local).getByRole("button", { name: "Share with catalog" }),
+      within(local).getByRole("menuitem", { name: "Share with catalog" }),
     ).toBeEnabled();
     expect(
-      within(local).getByRole("button", { name: "Edit details" }),
+      within(local).getByRole("menuitem", { name: "Edit details" }),
     ).toBeEnabled();
     expect(within(local).queryByText("Shared catalog")).toBeNull();
+    await userEvent.keyboard("{Escape}");
 
     const promotedCard = screen.getByRole("article", { name: promoted.title });
+    await openBookActions(promotedCard);
     expect(
-      within(promotedCard).getByRole("button", { name: "Share with catalog" }),
-    ).toBeDisabled();
+      within(promotedCard).queryByRole("menuitem", {
+        name: "Share with catalog",
+      }),
+    ).toBeNull();
     expect(within(promotedCard).getByText("Shared catalog")).toBeVisible();
     expect(
-      within(promotedCard).getByRole("button", { name: "Edit details" }),
+      within(promotedCard).getByRole("menuitem", { name: "Edit details" }),
     ).toBeEnabled();
+    await userEvent.keyboard("{Escape}");
 
     const sharedCard = screen.getByRole("article", { name: sharedBound.title });
+    await openBookActions(sharedCard);
     expect(within(sharedCard).getByText("Shared catalog")).toBeVisible();
     expect(
-      within(sharedCard).queryByRole("button", { name: "Share with catalog" }),
+      within(sharedCard).queryByRole("menuitem", {
+        name: "Share with catalog",
+      }),
     ).toBeNull();
     expect(
-      within(sharedCard).queryByRole("button", { name: "Edit details" }),
+      within(sharedCard).queryByRole("menuitem", { name: "Edit details" }),
     ).toBeNull();
   });
 
@@ -1695,8 +1843,9 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
 
     await screen.findByRole("article", { name: book.title });
+    await openBookActions();
     expect(
-      screen.queryByRole("button", { name: "Share with catalog" }),
+      screen.queryByRole("menuitem", { name: "Share with catalog" }),
     ).toBeNull();
     expect(screen.queryByText("Shared catalog")).toBeNull();
   });
@@ -1735,16 +1884,18 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
     const card = await screen.findByRole("article", { name: book.title });
 
+    await openBookActions(card);
     await userEvent.click(
-      within(card).getByRole("button", { name: "Share with catalog" }),
+      within(card).getByRole("menuitem", { name: "Share with catalog" }),
     );
 
     expect(
       await screen.findByText("This edition is now in the shared catalog."),
     ).toBeVisible();
+    await openBookActions();
     expect(
-      screen.getByRole("button", { name: "Share with catalog" }),
-    ).toBeDisabled();
+      screen.queryByRole("menuitem", { name: "Share with catalog" }),
+    ).toBeNull();
     expect(screen.getByText("Shared catalog")).toBeVisible();
     expect(promotedPath).toBe(
       `/api/v1/libraries/${library.id}/catalog-entries/${book.catalogEntryId}/promote`,
@@ -1775,8 +1926,9 @@ describe("library books", () => {
     await renderApplication(undefined, booksPath);
     await screen.findByRole("article", { name: book.title });
 
+    await openBookActions();
     await userEvent.click(
-      screen.getByRole("button", { name: "Share with catalog" }),
+      screen.getByRole("menuitem", { name: "Share with catalog" }),
     );
 
     expect(
@@ -1784,14 +1936,16 @@ describe("library books", () => {
         "Only an instance administrator can share an edition.",
       ),
     ).toBeVisible();
+    await openBookActions();
     expect(
-      screen.getByRole("button", { name: "Share with catalog" }),
+      screen.getByRole("menuitem", { name: "Share with catalog" }),
     ).toBeEnabled();
     expect(screen.queryByText("Shared catalog")).toBeNull();
   });
 });
 
 describe("library invitations", () => {
+  beforeEach(libraryListFallback);
   const credential = `v1.${"A".repeat(43)}`;
   const invitation = {
     id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df9",

@@ -117,11 +117,9 @@ export function ManualDraftForm({
         event.preventDefault();
         void submit();
       }}
-      className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm"
+      className="panel"
     >
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("intake.manual.title")}
-      </h2>
+      <h2 className="t-h3 mb-3">{t("intake.manual.title")}</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
         {t("intake.manual.description")}
       </p>
@@ -205,7 +203,7 @@ export function ManualDraftForm({
       </select>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label
-          className="text-sm font-semibold"
+          className="field__label grid gap-1.5"
           htmlFor="intake-edition-number"
         >
           {t("books.add.editionNumberLabel")}
@@ -223,7 +221,7 @@ export function ManualDraftForm({
           />
         </label>
         <label
-          className="text-sm font-semibold"
+          className="field__label grid gap-1.5"
           htmlFor="intake-edition-statement"
         >
           {t("books.add.editionStatementLabel")}
@@ -247,7 +245,7 @@ export function ManualDraftForm({
       <button
         type="submit"
         disabled={disabled || pending}
-        className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+        className="btn btn--primary btn--block mt-5"
       >
         {t("intake.manual.queue")}
       </button>

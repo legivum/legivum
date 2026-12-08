@@ -7,6 +7,16 @@ import { createAppRouter } from "./app/router";
 import { registerPwaServiceWorker } from "./app/pwa/registerServiceWorker";
 import "./app/styles.css";
 import { createAppI18n } from "./shared/i18n/i18n";
+import { installNativeBackHandling } from "./shared/platform/nativeBackButton";
+import { isNativeAndroidApp } from "./shared/platform/runtimePlatform";
+import {
+  applyThemePreference,
+  readThemePreference,
+} from "./shared/ui/themePreference";
+
+// Apply the reader's theme before the first paint.
+applyThemePreference(readThemePreference());
+if (isNativeAndroidApp()) installNativeBackHandling();
 
 async function bootstrap(): Promise<void> {
   const rootElement = document.querySelector<HTMLElement>("#root");

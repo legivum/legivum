@@ -35,7 +35,7 @@ export function LocationPicker({
 
   return (
     <div>
-      <label className="block text-sm font-semibold" htmlFor={selectId}>
+      <label className="field__label grid gap-1.5" htmlFor={selectId}>
         {label}
       </label>
       <select
@@ -153,7 +153,7 @@ function InlineLocationCreator({
         onClick={() => {
           setOpen(true);
         }}
-        className="mt-2 min-h-11 text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className="mt-2 min-h-11 text-sm font-semibold text-brand underline-offset-4 hover:underline"
       >
         {t("copy.addLocation")}
       </button>
@@ -161,11 +161,8 @@ function InlineLocationCreator({
   }
 
   return (
-    <div className="mt-3 rounded-xl border border-line bg-canvas/60 p-3">
-      <label
-        className="block text-sm font-semibold"
-        htmlFor={`${fieldId}-name`}
-      >
+    <div className="panel mt-3">
+      <label className="field__label grid gap-1.5" htmlFor={`${fieldId}-name`}>
         {t("copy.locationName")}
       </label>
       <input
@@ -189,7 +186,7 @@ function InlineLocationCreator({
           onClick={() => {
             void submit();
           }}
-          className="min-h-11 rounded-full bg-brand px-4 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+          className="btn btn--primary"
         >
           {pending ? t("copy.creatingLocation") : t("copy.createLocation")}
         </button>
@@ -200,7 +197,7 @@ function InlineLocationCreator({
             setOpen(false);
             setMessage(null);
           }}
-          className="min-h-11 rounded-full px-3 text-sm font-semibold text-muted underline-offset-4 hover:underline disabled:opacity-70"
+          className="btn btn--ghost btn--sm"
         >
           {t("intake.location.createCancel")}
         </button>

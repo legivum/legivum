@@ -35,13 +35,13 @@ type Story = StoryObj<typeof meta>;
 
 export const ChangesLanguage: Story = {
   play: async ({ canvas, userEvent }) => {
-    const language = canvas.getByRole("combobox", { name: "Language" });
+    await userEvent.click(canvas.getByRole("button", { name: "Language EN" }));
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Türkçe" }));
 
-    await userEvent.selectOptions(language, "tr");
-
-    await expect(canvas.getByRole("combobox", { name: "Dil" })).toHaveValue(
-      "tr",
-    );
+    await userEvent.click(canvas.getByRole("button", { name: "Dil TR" }));
+    await expect(
+      canvas.getByRole("menuitem", { name: "Türkçe" }),
+    ).toBeVisible();
     await expect(window.localStorage.getItem("legivum.language")).toBe("tr");
   },
 };

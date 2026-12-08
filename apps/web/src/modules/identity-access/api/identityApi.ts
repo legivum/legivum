@@ -125,3 +125,24 @@ export async function logout(csrfToken: string): Promise<LogoutResult> {
     return "error";
   }
 }
+
+export type PasswordResetOutcome =
+  "reset" | "invalid" | "rate-limited" | "error";
+
+export async function completePasswordReset(
+  credential: string,
+  password: string,
+): Promise<PasswordResetOutcome> {
+  try {
+    const { response } = await getClient().POST(
+      "/api/v1/password-reset/complete",
+      { body: { credential, password } },
+    );
+    if (response.status === 204) return "reset";
+    if (response.status === 400) return "invalid";
+    if (response.status === 429) return "rate-limited";
+    return "error";
+  } catch {
+    return "error";
+  }
+}

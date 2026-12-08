@@ -1,3 +1,4 @@
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,7 +25,7 @@ internal sealed class WorkTitleConfiguration : IEntityTypeConfiguration<WorkTitl
         builder.Property<string>("SearchValue")
             .HasColumnName("search_value")
             .HasMaxLength(500)
-            .HasComputedColumnSql("lower(value)", stored: true);
+            .HasComputedColumnSql(SearchKey.Sql("value"), stored: true);
         builder.Property(value => value.Language).HasColumnName("language").HasMaxLength(35);
         builder.Property(value => value.Position).HasColumnName("position");
         builder.HasOne<Work>().WithMany(value => value.Titles)

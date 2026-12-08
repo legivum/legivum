@@ -117,38 +117,20 @@ export function LibraryMembersPanel({
   };
 
   return (
-    <section
-      className="mt-12 border-t border-line pt-8"
-      aria-labelledby="members-title"
-    >
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
-          {t("invitations.members.eyebrow")}
-        </p>
-        <h2
-          id="members-title"
-          className="mt-2 font-display text-3xl font-semibold text-ink"
-        >
+    <section className="section" aria-labelledby="members-title">
+      <div className="section__head">
+        <h2 id="members-title" className="t-h2">
           {t("invitations.members.title")}
         </h2>
-        <p className="mt-2 max-w-2xl leading-7 text-muted">
-          {t("invitations.members.description")}
-        </p>
       </div>
 
       {state === "loading" ? (
-        <p
-          role="status"
-          className="mt-5 rounded-2xl border border-line bg-paper p-6 text-muted"
-        >
+        <p role="status" className="pending-state">
           {t("invitations.members.loading")}
         </p>
       ) : state !== "ready" ? (
-        <div
-          role="alert"
-          className="mt-5 rounded-2xl border border-line bg-paper p-6"
-        >
-          <p className="font-semibold text-ink">
+        <div role="alert" className="error-state">
+          <p>
             {state === "error"
               ? t("invitations.members.error")
               : t("invitations.members.unavailable")}
@@ -157,7 +139,7 @@ export function LibraryMembersPanel({
             <button
               type="button"
               onClick={() => void load()}
-              className="mt-4 min-h-11 text-sm font-semibold text-brand underline"
+              className="btn btn--primary mt-3"
             >
               {t("libraries.list.retry")}
             </button>
@@ -165,21 +147,21 @@ export function LibraryMembersPanel({
         </div>
       ) : (
         <>
-          <ul className="mt-6 grid gap-3">
+          <ul className="item-list">
             {members.map((member) => {
               const owner = member.role === "Owner";
               const busy = busyAccountId === member.accountId;
               return (
-                <li
-                  key={member.accountId}
-                  className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm"
-                >
-                  <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <li key={member.accountId}>
+                  <div className="item-row">
+                    <span className="avatar" aria-hidden>
+                      {member.username.slice(0, 1).toLocaleUpperCase()}
+                    </span>
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-ink">
+                      <p className="m-0 truncate font-semibold">
                         {member.username}
                       </p>
-                      <p className="mt-1 text-sm text-muted">
+                      <p className="item-row__meta">
                         {t("invitations.members.joined", {
                           date: new Intl.DateTimeFormat(i18n.language, {
                             dateStyle: "medium",
@@ -187,14 +169,13 @@ export function LibraryMembersPanel({
                         })}
                       </p>
                     </div>
-                    {owner ? (
-                      <span className="w-fit rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
-                        {t("invitations.members.owner")}
-                      </span>
-                    ) : (
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                        <label className="text-sm font-semibold text-ink">
-                          {t("invitations.members.role")}
+                    <div className="item-row__end flex-wrap justify-end">
+                      {owner ? (
+                        <span className="marker marker--brand">
+                          {t("invitations.members.owner")}
+                        </span>
+                      ) : (
+                        <>
                           <select
                             aria-label={t("invitations.members.roleFor", {
                               username: member.username,
@@ -207,27 +188,33 @@ export function LibraryMembersPanel({
                                 event.target.value as ManagedRole,
                               )
                             }
-                            className="mt-1 block min-h-11 min-w-36 rounded-xl border border-line bg-canvas px-3 text-ink disabled:opacity-60"
+                            className="input w-auto"
                           >
-                            <option value="Admin">Admin</option>
-                            <option value="Editor">Editor</option>
-                            <option value="Viewer">Viewer</option>
+                            <option value="Admin">
+                              {t("libraries.roles.admin")}
+                            </option>
+                            <option value="Editor">
+                              {t("libraries.roles.editor")}
+                            </option>
+                            <option value="Viewer">
+                              {t("libraries.roles.viewer")}
+                            </option>
                           </select>
-                        </label>
-                        <button
-                          type="button"
-                          disabled={busyAccountId !== null}
-                          onClick={() => void remove(member)}
-                          className="inline-flex min-h-11 w-fit items-center rounded-full border border-danger/40 px-5 text-sm font-semibold text-danger disabled:opacity-60"
-                        >
-                          {busy
-                            ? t("invitations.members.working")
-                            : pendingRemovalId === member.accountId
-                              ? t("invitations.members.confirmRemove")
-                              : t("invitations.members.remove")}
-                        </button>
-                      </div>
-                    )}
+                          <button
+                            type="button"
+                            disabled={busyAccountId !== null}
+                            onClick={() => void remove(member)}
+                            className="btn btn--danger btn--sm"
+                          >
+                            {busy
+                              ? t("invitations.members.working")
+                              : pendingRemovalId === member.accountId
+                                ? t("invitations.members.confirmRemove")
+                                : t("invitations.members.remove")}
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </li>
               );
@@ -238,7 +225,7 @@ export function LibraryMembersPanel({
               type="button"
               disabled={loadingMore}
               onClick={() => void load(nextCursor)}
-              className="mt-5 inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink"
+              className="btn btn--secondary mt-5"
             >
               {loadingMore
                 ? t("libraries.list.loadingMore")
@@ -248,7 +235,7 @@ export function LibraryMembersPanel({
         </>
       )}
       {message === null ? null : (
-        <p role="status" className="mt-5 text-sm font-semibold text-muted">
+        <p role="status" className="status-text mt-3">
           {message}
         </p>
       )}

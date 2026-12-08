@@ -9,7 +9,7 @@ namespace Legivum.Modules.Libraries.Features.Search;
 
 internal sealed class MetadataSuggestionService(LegivumDbContext database)
 {
-    internal const string SuggestionSql = """
+    internal static readonly string SuggestionSql = $"""
         WITH candidates AS (
             SELECT contribution.credited_as AS value,
                    contribution.search_credited_as AS search_value
@@ -53,7 +53,7 @@ internal sealed class MetadataSuggestionService(LegivumDbContext database)
               )
             UNION ALL
             SELECT edition.publisher,
-                   lower(edition.publisher)
+                   {SearchKey.Sql("edition.publisher")}
             FROM catalog.editions edition
             JOIN (
                 SELECT DISTINCT binding.edition_id, binding.edition_scope_key
@@ -70,7 +70,7 @@ internal sealed class MetadataSuggestionService(LegivumDbContext database)
               ON accessible.edition_id = edition.id
              AND accessible.edition_scope_key = edition.scope_key
             WHERE edition.publisher IS NOT NULL
-              AND lower(edition.publisher) LIKE @pattern ESCAPE E'\\'
+              AND {SearchKey.Sql("edition.publisher")} LIKE @pattern ESCAPE E'\\'
         )
         SELECT value
         FROM candidates

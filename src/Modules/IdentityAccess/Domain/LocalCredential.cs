@@ -47,6 +47,11 @@ internal sealed class LocalCredential
         };
     }
 
+    // A reset replaces the secret itself; the hashing scheme is the same one a
+    // hash upgrade writes.
+    internal void ReplacePassword(string passwordHash, DateTimeOffset now) =>
+        UpgradePasswordHash(passwordHash, now);
+
     internal void UpgradePasswordHash(string passwordHash, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(passwordHash))

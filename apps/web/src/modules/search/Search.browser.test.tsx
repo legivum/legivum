@@ -88,11 +88,9 @@ describe("accessible book search", () => {
 
     expect(await screen.findByText("The Republic")).toBeVisible();
     expect(screen.getByText("Plato")).toBeVisible();
-    expect(screen.getAllByText("Adana")).toHaveLength(2);
-    expect(screen.getByText("Top shelf · Completed")).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: "Open The Republic" }),
-    ).toHaveAttribute(
+    expect(screen.getByText("Adana, Top shelf")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Read" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /The Republic/ })).toHaveAttribute(
       "href",
       `/libraries/${libraryId}/copies/${searchItem.copyId}`,
     );
@@ -145,10 +143,7 @@ describe("accessible book search", () => {
       screen.getByLabelText("Location"),
       locationId,
     );
-    await userEvent.selectOptions(
-      screen.getByLabelText("Reading status"),
-      "Completed",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Read" }));
 
     await waitFor(() => {
       const latest = new URL(requestedUrls.at(-1) ?? "http://invalid");
@@ -156,7 +151,72 @@ describe("accessible book search", () => {
       expect(latest.searchParams.get("locationId")).toBe(locationId);
       expect(latest.searchParams.get("readingStatus")).toBe("Completed");
     });
+    expect(screen.getByRole("button", { name: "Read" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(router.state.location.search).toContain(`libraryId=${libraryId}`);
     expect(router.state.location.search).toContain(`locationId=${locationId}`);
+    expect(router.state.location.search).toContain("show=finished");
+  });
+
+  it("browses without a query and combines statuses for unfinished books", async () => {
+    const requestedUrls: string[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/search/books", ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.json({ items: [searchItem], nextCursor: null });
+      }),
+    );
+    const router = await renderApplication();
+
+    // Opening the screen lists every book, newest first.
+    expect(await screen.findByText("The Republic")).toBeVisible();
+    expect(screen.getByText("Newest additions first.")).toBeVisible();
+    expect(
+      new URL(requestedUrls.at(-1) ?? "http://invalid").searchParams.has(
+        "query",
+      ),
+    ).toBe(false);
+
+    await userEvent.click(screen.getByRole("button", { name: "Not finished" }));
+    await waitFor(() => {
+      const latest = new URL(requestedUrls.at(-1) ?? "http://invalid");
+      expect(latest.searchParams.get("readingStatus")).toBe(
+        "NotStarted,Reading,Paused,Abandoned",
+      );
+      expect(latest.searchParams.has("query")).toBe(false);
+    });
+    expect(router.state.location.search).toBe("?show=unfinished");
+
+    // A query narrows the shelf; clearing it browses the shelf again.
+    const input = screen.getByLabelText("Search books");
+    await userEvent.type(input, "Republic");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => {
+      expect(
+        new URL(requestedUrls.at(-1) ?? "http://invalid").searchParams.get(
+          "query",
+        ),
+      ).toBe("Republic");
+    });
+    await userEvent.clear(input);
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("?show=unfinished");
+      expect(
+        new URL(requestedUrls.at(-1) ?? "http://invalid").searchParams.has(
+          "query",
+        ),
+      ).toBe(false);
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("");
+    });
   });
 });

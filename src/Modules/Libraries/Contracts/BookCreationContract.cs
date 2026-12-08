@@ -59,7 +59,10 @@ public sealed record BookListItemResponse(
     bool HideFromPublic,
     bool CanEditMetadata,
     long Revision,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int? PageCount,
+    int? DurationSeconds,
+    string? CoverDesign = null);
 
 public sealed record BookListResponse(
     IReadOnlyList<BookListItemResponse> Items,

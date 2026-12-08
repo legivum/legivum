@@ -3,13 +3,16 @@ import type { components } from "../../../shared/api/generated/schema";
 
 export type BookSearchItem = components["schemas"]["BookSearchItemResponse"];
 
+export type BookReadingStatus =
+  "NotStarted" | "Reading" | "Paused" | "Completed" | "Abandoned";
+
+// An empty query browses every accessible book through the filters alone.
 export type BookSearchFilters = Readonly<{
   query: string;
   libraryId?: string;
   locationId?: string;
   state?: "Active" | "Archived";
-  readingStatus?:
-    "NotStarted" | "Reading" | "Paused" | "Completed" | "Abandoned";
+  readingStatuses?: readonly BookReadingStatus[];
   cursor?: string;
 }>;
 
@@ -29,7 +32,7 @@ export async function searchBooks(
     const { data, response } = await client.GET("/api/v1/search/books", {
       params: {
         query: {
-          query: filters.query,
+          ...(filters.query === "" ? {} : { query: filters.query }),
           limit: 20,
           ...(filters.libraryId === undefined
             ? {}
@@ -38,9 +41,9 @@ export async function searchBooks(
             ? {}
             : { locationId: filters.locationId }),
           ...(filters.state === undefined ? {} : { state: filters.state }),
-          ...(filters.readingStatus === undefined
+          ...(filters.readingStatuses === undefined
             ? {}
-            : { readingStatus: filters.readingStatus }),
+            : { readingStatus: filters.readingStatuses.join(",") }),
           ...(filters.cursor === undefined ? {} : { cursor: filters.cursor }),
         },
       },

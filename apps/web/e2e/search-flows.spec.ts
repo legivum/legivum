@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { searchBooks } from "./ui";
 
 const libraryId = "0198c014-6d62-7639-a69a-5b85d8741581";
 const locationId = "0198c014-6d62-7639-a69a-5b85d8741582";
@@ -69,25 +70,28 @@ test("search accessible shelves and keep filters in the URL", async ({
   );
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Search", exact: true }).click();
-  await page.getByLabel("Search books").fill("Republic");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await searchBooks(page, "Republic");
 
-  const result = page.getByRole("link", { name: "Open The Republic" });
+  const result = page.getByRole("link", { name: /The Republic/ });
   await expect(result).toBeVisible();
   await expect(result).toHaveAttribute(
     "href",
     `/libraries/${libraryId}/copies/${copyId}`,
   );
-  await expect(page.getByText("Top shelf · Completed")).toBeVisible();
+  await expect(page.getByText("Adana, Top shelf")).toBeVisible();
+  await expect(result.getByRole("img", { name: "Read" })).toBeVisible();
   await expect(page).toHaveURL(/\/search\?q=Republic/);
 
   await page.getByLabel("Library").selectOption(libraryId);
   await page.getByLabel("Location").selectOption(locationId);
-  await page.getByLabel("Reading status").selectOption("Completed");
+  await page
+    .getByRole("group", { name: "Reading status" })
+    .getByRole("button", { name: "Not finished" })
+    .click();
   await expect
     .poll(() => requestedQueries.at(-1)?.get("readingStatus"))
-    .toBe("Completed");
+    .toBe("NotStarted,Reading,Paused,Abandoned");
+  await expect(page).toHaveURL(/show=unfinished/);
   await expect(page).toHaveURL(new RegExp(`libraryId=${libraryId}`));
   await expect(page).toHaveURL(new RegExp(`locationId=${locationId}`));
 

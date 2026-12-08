@@ -1,6 +1,6 @@
 import {
-  cleanup,
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -16,10 +16,72 @@ import { BookCoverEditor } from "./BookCoverEditor";
 
 const libraryId = "11111111-1111-7111-8111-111111111111";
 const catalogEntryId = "22222222-2222-7222-8222-222222222222";
+const book = { title: "The Republic", author: "Plato" };
 
 afterEach(() => {
   cleanup();
 });
+
+async function photo(): Promise<File> {
+  const canvas = new OffscreenCanvas(60, 90);
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("No canvas.");
+  context.fillStyle = "#b03030";
+  context.fillRect(0, 0, 60, 90);
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  return new File([blob], "private-cover.png", { type: "image/png" });
+}
+
+async function choosePhoto() {
+  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+  fireEvent.change(screen.getByLabelText("Choose a photo"), {
+    target: { files: [await photo()] },
+  });
+  expect(
+    await screen.findByRole("group", { name: /^Cover area/u }),
+  ).toBeVisible();
+}
+
+function metadata(
+  overrides: Partial<{
+    revision: number;
+    present: boolean;
+    canEdit: boolean;
+    design: string | null;
+  }> = {},
+) {
+  const present = overrides.present ?? false;
+  return Response.json({
+    revision: 0,
+    canEdit: true,
+    width: present ? 1 : null,
+    height: present ? 1 : null,
+    design: null,
+    ...overrides,
+    present,
+  });
+}
+
+async function renderEditor(
+  client: ReturnType<typeof createLegivumApiClient>,
+  changed = vi.fn(),
+) {
+  const i18n = await createAppI18n({ storage: window.localStorage });
+  const editor = (current: typeof client) => (
+    <I18nextProvider i18n={i18n}>
+      <BookCoverEditor
+        client={current}
+        libraryId={libraryId}
+        catalogEntryId={catalogEntryId}
+        book={book}
+        onClose={vi.fn()}
+        onChanged={changed}
+      />
+    </I18nextProvider>
+  );
+  const view = render(editor(client));
+  return { view, editor, changed };
+}
 
 it("aborts the old upload and ignores its completion after account or instance changes", async () => {
   let completeUpload: ((response: Response) => void) | undefined;
@@ -37,58 +99,22 @@ it("aborts the old upload and ignores its completion after account or instance c
         return pendingUpload;
       }
       oldMetadataReads += 1;
-      return Promise.resolve(
-        Response.json({
-          revision: 0,
-          present: false,
-          canEdit: true,
-          width: null,
-          height: null,
-        }),
-      );
+      return Promise.resolve(metadata());
     },
   });
   const secondClient = createLegivumApiClient({
     baseUrl: window.location.origin,
-    fetch: () =>
-      Promise.resolve(
-        Response.json({
-          revision: 0,
-          present: false,
-          canEdit: false,
-          width: null,
-          height: null,
-        }),
-      ),
+    fetch: () => Promise.resolve(metadata({ canEdit: false })),
   });
-  const changed = vi.fn();
-  const i18n = await createAppI18n({ storage: window.localStorage });
-  const editor = (client: typeof firstClient) => (
-    <I18nextProvider i18n={i18n}>
-      <BookCoverEditor
-        client={client}
-        libraryId={libraryId}
-        catalogEntryId={catalogEntryId}
-        onClose={vi.fn()}
-        onChanged={changed}
-      />
-    </I18nextProvider>
-  );
-  const view = render(editor(firstClient));
-  fireEvent.change(await screen.findByLabelText("Choose a JPEG or PNG"), {
-    target: {
-      files: [
-        new File([new Uint8Array([1, 2])], "cover.png", { type: "image/png" }),
-      ],
-    },
-  });
+  const { view, editor, changed } = await renderEditor(firstClient);
+  await choosePhoto();
   await userEvent.click(screen.getByRole("button", { name: "Save cover" }));
   await waitFor(() => {
     expect(uploadRequest).toBeDefined();
   });
   view.rerender(editor(secondClient));
   await waitFor(() => {
-    expect(screen.queryByLabelText("Choose a JPEG or PNG")).toBeNull();
+    expect(screen.queryByLabelText("Choose a photo")).toBeNull();
   });
   await act(async () => {
     completeUpload?.(Response.json({ revision: 1, present: true }));
@@ -102,7 +128,7 @@ it("aborts the old upload and ignores its completion after account or instance c
   expect(screen.queryByText("Cover saved.")).toBeNull();
 });
 
-it.each(["upload", "remove"])(
+it.each(["upload", "remove", "design"])(
   "aborts a pending %s when the editor closes",
   async (action) => {
     let complete: ((response: Response) => void) | undefined;
@@ -118,50 +144,31 @@ it.each(["upload", "remove"])(
           mutation = request;
           return pending;
         }
-        return Promise.resolve(
-          Response.json({
-            revision: 1,
-            present: true,
-            canEdit: true,
-            width: 1,
-            height: 1,
-          }),
-        );
+        return Promise.resolve(metadata({ revision: 1, present: true }));
       },
     });
-    const changed = vi.fn();
-    const i18n = await createAppI18n({ storage: window.localStorage });
-    const view = render(
-      <I18nextProvider i18n={i18n}>
-        <BookCoverEditor
-          client={apiClient}
-          libraryId={libraryId}
-          catalogEntryId={catalogEntryId}
-          onClose={vi.fn()}
-          onChanged={changed}
-        />
-      </I18nextProvider>,
-    );
-    const input = await screen.findByLabelText("Choose a JPEG or PNG");
-    if (action === "upload")
-      fireEvent.change(input, {
-        target: {
-          files: [
-            new File([new Uint8Array([1])], "cover.png", { type: "image/png" }),
-          ],
-        },
-      });
-    await userEvent.click(
-      screen.getByRole("button", {
-        name: action === "upload" ? "Save cover" : "Remove cover",
-      }),
-    );
+    const { view, changed } = await renderEditor(apiClient);
+    if (action === "upload") {
+      await choosePhoto();
+      await userEvent.click(screen.getByRole("button", { name: "Save cover" }));
+    } else if (action === "remove") {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Remove cover" }),
+      );
+    } else {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Design" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Use this design" }),
+      );
+    }
     await waitFor(() => {
       expect(mutation).toBeDefined();
     });
     view.unmount();
     await act(async () => {
-      complete?.(Response.json({ revision: 2, present: action === "upload" }));
+      complete?.(Response.json({ revision: 2, present: true }));
       await pending;
     });
     expect(mutation?.signal.aborted).toBe(true);
@@ -169,8 +176,7 @@ it.each(["upload", "remove"])(
   },
 );
 
-it("sends selected cover bytes through the authenticated typed client and refreshes revision", async () => {
-  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+it("uploads the cropped cover as a JPEG and refreshes the revision", async () => {
   let revision = 0;
   const writes: Request[] = [];
   const apiClient = createLegivumApiClient({
@@ -182,36 +188,12 @@ it("sends selected cover bytes through the authenticated typed client and refres
         revision = 1;
         return Promise.resolve(Response.json({ revision, present: true }));
       }
-      return Promise.resolve(
-        Response.json({
-          revision,
-          present: revision > 0,
-          canEdit: true,
-          width: revision > 0 ? 1 : null,
-          height: revision > 0 ? 1 : null,
-        }),
-      );
+      return Promise.resolve(metadata({ revision, present: revision > 0 }));
     },
   });
-  const changed = vi.fn();
-  const i18n = await createAppI18n({ storage: window.localStorage });
-  render(
-    <I18nextProvider i18n={i18n}>
-      <BookCoverEditor
-        client={apiClient}
-        libraryId={libraryId}
-        catalogEntryId={catalogEntryId}
-        onClose={vi.fn()}
-        onChanged={changed}
-      />
-    </I18nextProvider>,
-  );
-  const input = await screen.findByLabelText("Choose a JPEG or PNG");
-  fireEvent.change(input, {
-    target: {
-      files: [new File([bytes], "private-cover.jpg", { type: "image/jpeg" })],
-    },
-  });
+  const { changed } = await renderEditor(apiClient);
+  await choosePhoto();
+  await userEvent.click(screen.getByRole("button", { name: "Fit" }));
   await userEvent.click(screen.getByRole("button", { name: "Save cover" }));
   await waitFor(() => {
     expect(screen.getByText("Cover saved.")).toBeVisible();
@@ -223,6 +205,74 @@ it("sends selected cover bytes through the authenticated typed client and refres
   expect(request.headers.get("Content-Type")).toBe("image/jpeg");
   expect(request.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/u);
   expect(request.url).toContain("expectedRevision=0");
-  expect(new Uint8Array(await request.arrayBuffer())).toEqual(bytes);
-  expect(request.url).not.toContain("private-cover.jpg");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  expect([bytes[0], bytes[1]]).toEqual([0xff, 0xd8]);
+  expect(request.url).not.toContain("private-cover");
+  // The crop stage closes once the cover is saved.
+  expect(screen.queryByRole("group", { name: /^Cover area/u })).toBeNull();
+});
+
+it("saves a chosen design and can return to the automatic one", async () => {
+  let design: string | null = null;
+  let revision = 0;
+  const writes: { url: string; body: unknown }[] = [];
+  const apiClient = createLegivumApiClient({
+    baseUrl: window.location.origin,
+    fetch: async (input) => {
+      const request = new Request(input);
+      if (request.method === "PUT") {
+        const body = (await request.json()) as { design: string | null };
+        writes.push({ url: request.url, body });
+        design = body.design;
+        revision += 1;
+        return Response.json({ revision, present: false, design });
+      }
+      return metadata({ revision, design });
+    },
+  });
+  const { changed } = await renderEditor(apiClient);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Band" }));
+  await userEvent.click(screen.getByRole("button", { name: "Teal" }));
+  expect(screen.getByRole("button", { name: "Band" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Use this design" }),
+  );
+  expect(await screen.findByText("Design saved.")).toBeVisible();
+  expect(writes[0]?.url).toContain("/cover/design?expectedRevision=0");
+  expect(writes[0]?.body).toEqual({ design: "band:7" });
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Back to automatic" }),
+  );
+  await waitFor(() => {
+    expect(writes[1]?.body).toEqual({ design: null });
+  });
+  expect(writes[1]?.url).toContain("expectedRevision=1");
+  expect(changed).toHaveBeenCalledTimes(2);
+});
+
+it("refuses a file the device cannot open as an image", async () => {
+  const apiClient = createLegivumApiClient({
+    baseUrl: window.location.origin,
+    fetch: () => Promise.resolve(metadata()),
+  });
+  await renderEditor(apiClient);
+  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+  fireEvent.change(screen.getByLabelText("Choose a photo"), {
+    target: {
+      files: [
+        new File([new Uint8Array([1, 2])], "x.png", { type: "image/png" }),
+      ],
+    },
+  });
+  expect(
+    await screen.findByText(
+      "This image could not be opened. Choose another photo.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Save cover" })).toBeNull();
 });

@@ -9,9 +9,12 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { BookCover } from "../../../shared/ui/BookCover";
+import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import {
+  PrivateBookCover,
   listLibraries,
   listLibraryLocations,
   type LibraryListItem,
@@ -19,13 +22,12 @@ import {
 } from "../../libraries";
 import {
   searchBooks,
+  type BookReadingStatus,
   type BookSearchFilters,
   type BookSearchItem,
 } from "../api/searchApi";
 
-type SearchState = "idle" | "loading" | "ready" | "error";
-
-const inputClass = "field-control";
+type SearchState = "loading" | "ready" | "error";
 
 export function SearchRoute() {
   const { status, apiClient } = useAuth();
@@ -36,16 +38,26 @@ export function SearchRoute() {
   return <AuthenticatedSearch client={apiClient} />;
 }
 
+// Quick reading-status shelves; the URL keeps the short name (`show=`).
+const shelves = {
+  unread: ["NotStarted"],
+  reading: ["Reading", "Paused"],
+  unfinished: ["NotStarted", "Reading", "Paused", "Abandoned"],
+  finished: ["Completed"],
+  abandoned: ["Abandoned"],
+} as const satisfies Record<string, readonly BookReadingStatus[]>;
+type Shelf = keyof typeof shelves;
+const shelfNames = Object.keys(shelves) as Shelf[];
+
 function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const activeFilters = readFilters(params);
+  const shelf = readShelf(params);
   const [draftQuery, setDraftQuery] = useState(activeFilters.query);
   const [items, setItems] = useState<readonly BookSearchItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [state, setState] = useState<SearchState>(
-    activeFilters.query.length >= 2 ? "loading" : "idle",
-  );
+  const [state, setState] = useState<SearchState>("loading");
   const [loadingMore, setLoadingMore] = useState(false);
   const [libraries, setLibraries] = useState<readonly LibraryListItem[]>([]);
   const [locations, setLocations] = useState<readonly LibraryLocation[]>([]);
@@ -91,9 +103,7 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
         ...(activeFilters.state === undefined
           ? {}
           : { state: activeFilters.state }),
-        ...(activeFilters.readingStatus === undefined
-          ? {}
-          : { readingStatus: activeFilters.readingStatus }),
+        ...(shelf === null ? {} : { readingStatuses: shelves[shelf] }),
         ...(cursor === undefined ? {} : { cursor }),
       });
       if (version !== requestVersion.current) return;
@@ -112,23 +122,13 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
       activeFilters.libraryId,
       activeFilters.locationId,
       activeFilters.query,
-      activeFilters.readingStatus,
       activeFilters.state,
+      shelf,
       client,
     ],
   );
 
   useEffect(() => {
-    if (activeFilters.query.length < 2) {
-      requestVersion.current += 1;
-      queueMicrotask(() => {
-        setDraftQuery(activeFilters.query);
-        setItems([]);
-        setNextCursor(null);
-        setState("idle");
-      });
-      return;
-    }
     queueMicrotask(() => {
       setDraftQuery(activeFilters.query);
     });
@@ -136,22 +136,19 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
     return () => {
       requestVersion.current += 1;
     };
-  }, [
-    activeFilters.query,
-    activeFilters.libraryId,
-    activeFilters.locationId,
-    activeFilters.state,
-    activeFilters.readingStatus,
-    load,
-  ]);
+  }, [activeFilters.query, load]);
+
+  function applyQuery(value: string) {
+    const next = new URLSearchParams(params);
+    const query = value.trim();
+    if (query === "") next.delete("q");
+    else next.set("q", query);
+    setParams(next);
+  }
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = new URLSearchParams(params);
-    const query = draftQuery.trim();
-    if (query.length >= 2) next.set("q", query);
-    else next.delete("q");
-    setParams(next);
+    applyQuery(draftQuery);
   }
 
   function updateFilter(name: string, value: string) {
@@ -163,36 +160,58 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   }
 
   return (
-    <section className="page-shell">
-      <PageHeader
-        context={t("search.eyebrow")}
-        title={t("search.title")}
-        description={t("search.description")}
-      />
+    <section className="page">
+      <PageHeader title={t("search.title")} />
 
-      <form onSubmit={submit} className="search-workbench">
-        <label htmlFor="book-search" className="text-sm font-semibold text-ink">
-          {t("search.queryLabel")}
-        </label>
-        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
-          <input
-            id="book-search"
-            type="search"
-            value={draftQuery}
-            minLength={2}
-            maxLength={100}
-            onChange={(event) => {
-              setDraftQuery(event.target.value);
-            }}
-            placeholder={t("search.queryPlaceholder")}
-            className={inputClass}
-          />
-          <button type="submit" className="button-primary shrink-0">
+      <form onSubmit={submit} role="search" className="stack mb-6">
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Icon
+              name="search"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+            />
+            <input
+              id="book-search"
+              type="search"
+              value={draftQuery}
+              minLength={2}
+              maxLength={100}
+              onChange={(event) => {
+                setDraftQuery(event.target.value);
+                // Clearing the field goes back to browsing.
+                if (event.target.value === "" && activeFilters.query !== "")
+                  applyQuery("");
+              }}
+              placeholder={t("search.queryPlaceholder")}
+              aria-label={t("search.queryLabel")}
+              className="input min-h-12 pl-10 text-base"
+            />
+          </div>
+          <button type="submit" className="btn btn--primary min-h-12">
             {t("search.submit")}
           </button>
         </div>
 
-        <fieldset className="mt-5 grid gap-4 border-0 p-0 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          className="chips"
+          role="group"
+          aria-label={t("search.readingStatus")}
+        >
+          {[null, ...shelfNames].map((name) => (
+            <button
+              key={name ?? "all"}
+              type="button"
+              aria-pressed={shelf === name}
+              onClick={() => {
+                updateFilter("show", name ?? "");
+              }}
+            >
+              {t(`search.shelves.${name ?? "all"}`)}
+            </button>
+          ))}
+        </div>
+
+        <fieldset className="row m-0 border-0 p-0">
           <legend className="sr-only">{t("search.filters")}</legend>
           <SelectFilter
             label={t("search.library")}
@@ -233,30 +252,10 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
             <option value="Active">{t("search.active")}</option>
             <option value="Archived">{t("search.archived")}</option>
           </SelectFilter>
-          <SelectFilter
-            label={t("search.readingStatus")}
-            value={activeFilters.readingStatus ?? ""}
-            onChange={(value) => {
-              updateFilter("readingStatus", value);
-            }}
-          >
-            <option value="">{t("search.anyReadingStatus")}</option>
-            <option value="NotStarted">{t("search.notStarted")}</option>
-            <option value="Reading">{t("search.reading")}</option>
-            <option value="Paused">{t("search.paused")}</option>
-            <option value="Completed">{t("search.completed")}</option>
-            <option value="Abandoned">{t("search.abandoned")}</option>
-          </SelectFilter>
         </fieldset>
       </form>
 
-      <div className="mt-8" aria-live="polite">
-        {state === "idle" ? (
-          <SearchMessage
-            title={t("search.idleTitle")}
-            description={t("search.idleDescription")}
-          />
-        ) : null}
+      <div aria-live="polite">
         {state === "loading" ? <SearchPending /> : null}
         {state === "error" ? (
           <SearchMessage
@@ -272,7 +271,14 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
           />
         ) : null}
         {state === "ready" && items.length > 0 ? (
-          <SearchResults items={items} />
+          <>
+            {activeFilters.query === "" ? (
+              <p className="t-caption t-muted mb-3">
+                {t("search.browseCaption")}
+              </p>
+            ) : null}
+            <SearchResults items={items} client={client} />
+          </>
         ) : null}
         {state === "ready" && nextCursor !== null ? (
           <button
@@ -281,7 +287,7 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
             onClick={() => {
               void load(nextCursor);
             }}
-            className="mt-7 min-h-11 rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink shadow-sm disabled:opacity-70"
+            className="btn btn--secondary mx-auto mt-8 flex"
           >
             {loadingMore ? t("search.loadingMore") : t("search.loadMore")}
           </button>
@@ -305,15 +311,15 @@ function SelectFilter({
   children: React.ReactNode;
 }>) {
   return (
-    <label className="text-sm font-semibold text-ink">
-      {label}
+    <label className="field">
+      <span className="field__label t-caption t-muted">{label}</span>
       <select
         value={value}
         disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className={`${inputClass} mt-2 disabled:cursor-not-allowed disabled:opacity-60`}
+        className="input w-auto max-w-56"
       >
         {children}
       </select>
@@ -321,55 +327,67 @@ function SelectFilter({
   );
 }
 
-function SearchResults({ items }: { items: readonly BookSearchItem[] }) {
+function SearchResults({
+  items,
+  client,
+}: {
+  items: readonly BookSearchItem[];
+  client: LegivumApiClient;
+}) {
   const { t } = useTranslation();
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-5 gap-y-8">
-      {items.map((book) => (
-        <li key={book.copyId} className="min-w-0">
-          <article className="min-w-0">
-            <Link
-              to={`/libraries/${book.libraryId}/copies/${book.copyId}`}
-              aria-label={t("search.openCopy", { title: book.title })}
-              className="block rounded-r-xl rounded-l-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-            >
-              <div
-                data-book-cover
-                className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md transition-transform hover:-translate-y-1 hover:shadow-lg ${book.format === "EBook" ? "bg-accent-soft" : book.format === "Audiobook" ? "bg-paper-warm" : "bg-brand-soft"}`}
+    <ul className="book-grid">
+      {items.map((book) => {
+        const status = readingLabel(t, book);
+        const mark =
+          book.readingStatus === "Reading" || book.readingStatus === "Paused"
+            ? "reading"
+            : book.readingStatus === "Completed" || book.hasCompleted
+              ? "read"
+              : null;
+        const authors =
+          book.authors.length === 0
+            ? t("search.unknownAuthor")
+            : book.authors.join(", ");
+        return (
+          <li key={book.copyId} className="min-w-0">
+            <article className="book-card">
+              <Link
+                to={`/libraries/${book.libraryId}/copies/${book.copyId}`}
+                state={{ libraryName: book.libraryName }}
+                className="book-card__link"
               >
-                <span
-                  aria-hidden
-                  className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
-                />
-                <div className="relative flex h-full flex-col px-5 py-5 pl-6">
-                  <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink">
-                    {book.format}
+                <BookCover
+                  seed={book.title}
+                  design={book.coverDesign}
+                  title={book.title}
+                  author={authors}
+                  format={book.format}
+                  mark={mark}
+                >
+                  <PrivateBookCover
+                    client={client}
+                    libraryId={book.libraryId}
+                    catalogEntryId={book.catalogEntryId}
+                    refreshVersion={0}
+                    offline={false}
+                  />
+                </BookCover>
+                <div className="book-card__text pr-0">
+                  <h2 className="book-card__title">{book.title}</h2>
+                  <span className="book-card__author">{authors}</span>
+                  <span className="book-card__author">
+                    {book.locationName === null
+                      ? book.libraryName
+                      : `${book.libraryName}, ${book.locationName}`}
                   </span>
-                  <div className="my-auto min-w-0 text-center">
-                    <h2 className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-xl font-semibold leading-tight text-ink">
-                      {book.title}
-                    </h2>
-                    <p className="mt-3 overflow-hidden text-sm text-muted [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
-                      {book.authors.length === 0
-                        ? t("search.unknownAuthor")
-                        : book.authors.join(", ")}
-                    </p>
-                  </div>
+                  <span className="sr-only">{status}</span>
                 </div>
-              </div>
-            </Link>
-            <div className="mt-3 min-w-0">
-              <p className="truncate text-sm font-semibold text-ink">
-                {book.libraryName}
-              </p>
-              <p className="truncate text-xs text-muted">
-                {book.locationName ?? t("search.noLocation")} ·{" "}
-                {readingLabel(t, book)}
-              </p>
-            </div>
-          </article>
-        </li>
-      ))}
+              </Link>
+            </article>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -389,7 +407,7 @@ function readingLabel(
 function SearchPending() {
   const { t } = useTranslation();
   return (
-    <div role="status" className="pending-state text-muted">
+    <div role="status" className="pending-state">
       {t("search.loading")}
     </div>
   );
@@ -407,7 +425,7 @@ function SearchMessage({
   return (
     <div
       {...(alert ? { role: "alert" as const } : {})}
-      className={alert ? "error-state" : "empty-state"}
+      className={alert ? "error-state" : "empty"}
     >
       <h2>{title}</h2>
       <p>{description}</p>
@@ -417,7 +435,6 @@ function SearchMessage({
 
 function readFilters(params: URLSearchParams): BookSearchFilters {
   const state = params.get("state");
-  const readingStatus = params.get("readingStatus");
   const libraryId = params.get("libraryId");
   const locationId = params.get("locationId");
   return {
@@ -425,12 +442,10 @@ function readFilters(params: URLSearchParams): BookSearchFilters {
     ...(libraryId === null ? {} : { libraryId }),
     ...(locationId === null ? {} : { locationId }),
     ...(state === "Archived" ? { state } : { state: "Active" as const }),
-    ...(readingStatus === "NotStarted" ||
-    readingStatus === "Reading" ||
-    readingStatus === "Paused" ||
-    readingStatus === "Completed" ||
-    readingStatus === "Abandoned"
-      ? { readingStatus }
-      : {}),
   };
+}
+
+function readShelf(params: URLSearchParams): Shelf | null {
+  const show = params.get("show");
+  return shelfNames.find((name) => name === show) ?? null;
 }

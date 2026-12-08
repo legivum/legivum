@@ -1,3 +1,4 @@
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -35,7 +36,7 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property<string>("SearchTitle")
             .HasColumnName("search_title")
             .HasMaxLength(500)
-            .HasComputedColumnSql("lower(printed_title)", stored: true);
+            .HasComputedColumnSql(SearchKey.Sql("printed_title"), stored: true);
         builder.Property(value => value.Subtitle).HasColumnName("subtitle").HasMaxLength(500);
         builder.Property(value => value.Language).HasColumnName("language").HasMaxLength(35);
         builder.Property(value => value.Publisher).HasColumnName("publisher").HasMaxLength(300);

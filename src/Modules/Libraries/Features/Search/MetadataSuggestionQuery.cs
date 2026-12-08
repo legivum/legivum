@@ -1,4 +1,5 @@
 using System.Text;
+using Legivum.BuildingBlocks.Persistence;
 
 namespace Legivum.Modules.Libraries.Features.Search;
 
@@ -16,7 +17,7 @@ internal sealed record MetadataSuggestionQuery(
     internal const int MaximumQueryScalarCount = 100;
     internal const int Limit = 8;
 
-    internal string Pattern => EscapeLike(Value.ToLowerInvariant()) + "%";
+    internal string Pattern => EscapeLike(SearchKey.Fold(Value)) + "%";
 
     internal static bool TryCreate(
         string? kind,

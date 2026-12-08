@@ -5,9 +5,6 @@ import type { ReadingProgressOutboxOperation } from "../../../offline/localDataS
 import type { ProgressUnit, ReadingAttempt } from "../api/readingApi";
 import { useReadingProgressSync } from "../sync/readingProgressSyncContext";
 
-const inputClass =
-  "min-h-11 rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-
 export function ReadingProgressForm({
   attempt,
   readingId,
@@ -104,9 +101,9 @@ export function ReadingProgressForm({
         disabled={pending || operation !== undefined || !sync.available}
         className="contents"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] gap-2">
-          <label className="text-xs font-semibold text-muted">
-            {valueLabel}
+        <div className="row items-end">
+          <label className="field">
+            <span className="field__label">{valueLabel}</span>
             <input
               value={value}
               onChange={(event) => {
@@ -116,17 +113,17 @@ export function ReadingProgressForm({
               min="0"
               step={unit === "Percent" ? "0.01" : "1"}
               required
-              className={`mt-2 w-full ${inputClass}`}
+              className="input w-32"
             />
           </label>
-          <label className="text-xs font-semibold text-muted">
-            {t("reading.progress.unit")}
+          <label className="field">
+            <span className="field__label">{t("reading.progress.unit")}</span>
             <select
               value={unit}
               onChange={(event) => {
                 setUnit(event.target.value as ProgressUnit);
               }}
-              className={`mt-2 w-full ${inputClass}`}
+              className="input w-auto"
             >
               <option value="Page">{t("reading.units.page")}</option>
               <option value="Percent">{t("reading.units.percent")}</option>
@@ -134,13 +131,10 @@ export function ReadingProgressForm({
               <option value="Seconds">{t("reading.units.seconds")}</option>
             </select>
           </label>
+          <button type="submit" className="btn btn--primary">
+            {pending ? t("reading.saving") : submitLabel}
+          </button>
         </div>
-        <button
-          type="submit"
-          className="mt-3 inline-flex min-h-10 items-center rounded-full bg-brand px-5 text-xs font-bold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
-        >
-          {pending ? t("reading.saving") : submitLabel}
-        </button>
       </fieldset>
       {operation === undefined ? null : (
         <OutboxStatus
@@ -184,12 +178,12 @@ export function ReadingProgressForm({
         />
       )}
       {sync.available ? null : (
-        <p role="status" className="mt-3 text-xs leading-5 text-muted">
+        <p role="status" className="status-text mt-3">
           {t("reading.progress.sync.unavailable")}
         </p>
       )}
       {message === null ? null : (
-        <p role="status" className="mt-3 text-xs leading-5 text-muted">
+        <p role="status" className="status-text mt-3">
           {message}
         </p>
       )}
@@ -234,7 +228,7 @@ function OutboxStatus({
   return (
     <div
       role={terminal ? "alert" : "status"}
-      className="mt-4 rounded-xl border border-accent bg-accent-soft/35 p-4 text-xs leading-5 text-ink"
+      className="notice notice--warn mt-4"
     >
       <p className="font-bold">
         {t(`reading.progress.sync.${descriptionKey}`)}
@@ -251,7 +245,7 @@ function OutboxStatus({
               type="button"
               disabled={pending}
               onClick={() => void onRetry()}
-              className="min-h-10 rounded-full bg-brand px-4 font-bold text-brand-contrast disabled:opacity-70"
+              className="btn btn--primary"
             >
               {t("reading.progress.sync.retry")}
             </button>
@@ -260,7 +254,7 @@ function OutboxStatus({
               type="button"
               disabled={pending}
               onClick={() => void onRecover()}
-              className="min-h-10 rounded-full bg-brand px-4 font-bold text-brand-contrast disabled:opacity-70"
+              className="btn btn--primary"
             >
               {t("reading.progress.sync.recover")}
             </button>
@@ -270,7 +264,7 @@ function OutboxStatus({
               type="button"
               disabled={pending}
               onClick={() => void onRemove()}
-              className="min-h-10 rounded-full border border-line bg-paper px-4 font-bold text-ink disabled:opacity-70"
+              className="btn btn--secondary"
             >
               {t("reading.progress.sync.remove")}
             </button>

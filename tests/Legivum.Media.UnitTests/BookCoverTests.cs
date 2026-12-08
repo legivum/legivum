@@ -22,6 +22,43 @@ public sealed class BookCoverTests
     }
 
     [Fact]
+    public void DesignSharesTheRevisionAndKeepsThePhoto()
+    {
+        BookCover cover = BookCover.Create(Guid.NewGuid(), Guid.NewGuid());
+        Guid photo = Guid.NewGuid();
+        Assert.True(cover.TryReplace(0, photo));
+        Assert.True(cover.TrySetDesign(1, "minimal:15"));
+        Assert.Equal(photo, cover.ObjectId);
+        Assert.Equal("minimal:15", cover.Design);
+        Assert.False(cover.TrySetDesign(1, "band:0"));
+        Assert.True(cover.TryReplace(2, null));
+        Assert.Equal("minimal:15", cover.Design);
+        Assert.True(cover.TrySetDesign(3, null));
+        Assert.Null(cover.Design);
+        Assert.Equal(4, cover.Revision);
+        Assert.Throws<ArgumentException>(() => cover.TrySetDesign(4, "band:16"));
+    }
+
+    [Theory]
+    [InlineData("classic:0", true)]
+    [InlineData("band:9", true)]
+    [InlineData("rules:10", true)]
+    [InlineData("minimal:15", true)]
+    [InlineData(null, true)]
+    [InlineData("minimal:16", false)]
+    [InlineData("band:01", false)]
+    [InlineData("band:-1", false)]
+    [InlineData("Band:1", false)]
+    [InlineData("band:", false)]
+    [InlineData("neon:1", false)]
+    [InlineData("band:1:2", false)]
+    [InlineData("", false)]
+    public void DesignVocabularyIsClosed(string? design, bool valid)
+    {
+        Assert.Equal(valid, CoverDesign.IsValid(design));
+    }
+
+    [Fact]
     public void InvalidObjectCannotBecomeReady()
     {
         Assert.Throws<ArgumentException>(() => CoverObject.Create(Guid.NewGuid(), new string('a', 64),

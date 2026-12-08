@@ -113,24 +113,15 @@ export function ReadingSessionTimer({
   const progressSession = stoppedSession?.endedAt ? stoppedSession : null;
 
   return (
-    <section
-      aria-labelledby="reading-session-heading"
-      className="mt-8 rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6"
-    >
+    <section aria-labelledby="reading-session-heading" className="panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-            {t("reading.session.eyebrow")}
-          </p>
-          <h2
-            id="reading-session-heading"
-            className="mt-2 font-display text-2xl font-semibold text-ink"
-          >
+          <h2 id="reading-session-heading" className="t-h3">
             {t("reading.session.title")}
           </h2>
         </div>
         {active === null ? null : (
-          <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+          <span className="marker marker--brand">
             {t("reading.session.live")}
           </span>
         )}
@@ -141,11 +132,7 @@ export function ReadingSessionTimer({
           {t("reading.session.loading")}
         </p>
       ) : state === "error" ? (
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="mt-4 min-h-11 text-sm font-semibold text-brand underline-offset-4 hover:underline"
-        >
+        <button type="button" onClick={() => void load()} className="link mt-3">
           {t("reading.retry")}
         </button>
       ) : (
@@ -159,7 +146,7 @@ export function ReadingSessionTimer({
               <p
                 role="timer"
                 aria-label={t("reading.session.elapsed")}
-                className="font-mono text-4xl font-semibold tabular-nums text-ink sm:text-5xl"
+                className="text-4xl font-semibold tabular-nums sm:text-5xl"
               >
                 {formatDuration(elapsedSeconds(active.startedAt, clock))}
               </p>
@@ -173,15 +160,12 @@ export function ReadingSessionTimer({
                 })}
               </p>
               {active.readingId === readingId ? null : (
-                <p className="mt-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm text-muted">
+                <p className="panel mt-3">
                   {t("reading.session.otherReading", {
                     title: active.readingTitle ?? t("reading.session.general"),
                   })}{" "}
                   {active.readingId === null ? null : (
-                    <Link
-                      to={`/reading/${active.readingId}`}
-                      className="font-semibold text-brand underline-offset-4 hover:underline"
-                    >
+                    <Link to={`/reading/${active.readingId}`} className="link">
                       {t("reading.session.open")}
                     </Link>
                   )}
@@ -190,7 +174,7 @@ export function ReadingSessionTimer({
             </div>
           )}
 
-          <label className="mt-5 block text-sm font-semibold text-ink">
+          <label className="field__label mt-4 block">
             {t("reading.session.note")}
             <textarea
               value={note}
@@ -199,7 +183,7 @@ export function ReadingSessionTimer({
                 setNote(event.target.value);
               }}
               rows={3}
-              className="mt-2 w-full rounded-xl border border-line bg-canvas px-4 py-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="input mt-1.5"
               placeholder={t("reading.session.notePlaceholder")}
             />
           </label>
@@ -209,7 +193,7 @@ export function ReadingSessionTimer({
             disabled={pending}
             aria-busy={pending}
             onClick={() => void (active === null ? start() : stop())}
-            className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-bold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
+            className="btn btn--primary mt-4"
           >
             {pending
               ? t("reading.saving")
@@ -225,10 +209,8 @@ export function ReadingSessionTimer({
           )}
 
           {progressSession === null || currentAttempt === null ? null : (
-            <div className="mt-6 rounded-xl border border-brand/30 bg-brand-soft/50 p-4 sm:p-5">
-              <h3 className="font-display text-xl font-semibold text-ink">
-                {t("reading.session.progressTitle")}
-              </h3>
+            <div className="notice notice--success mt-5">
+              <h3 className="t-h3">{t("reading.session.progressTitle")}</h3>
               <p className="mt-1 text-sm leading-6 text-muted">
                 {t("reading.session.progressDescription")}
               </p>
@@ -251,7 +233,7 @@ export function ReadingSessionTimer({
                   onClick={() => {
                     setStoppedSession(null);
                   }}
-                  className="mt-2 min-h-10 px-2 text-xs font-bold text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  className="btn btn--ghost btn--sm mt-2"
                 >
                   {t("reading.session.skipProgress")}
                 </button>
@@ -261,15 +243,10 @@ export function ReadingSessionTimer({
 
           {history.length === 0 ? null : (
             <div className="mt-7 border-t border-line pt-5">
-              <h3 className="font-display text-xl font-semibold text-ink">
-                {t("reading.session.recent")}
-              </h3>
+              <h3 className="t-h3">{t("reading.session.recent")}</h3>
               <ol className="mt-3 grid gap-3">
                 {history.map((session) => (
-                  <li
-                    key={session.id}
-                    className="rounded-xl border border-line bg-canvas/60 p-4"
-                  >
+                  <li key={session.id} className="panel">
                     <p className="font-semibold text-ink">
                       {formatInterval(session, i18n.language)}
                     </p>

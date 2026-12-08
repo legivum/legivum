@@ -87,6 +87,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 SharedEditionId = edition.Scope == CatalogScope.Shared
                     ? edition.Id
                     : (Guid?)promotion.SharedEditionId,
+                edition.PageCount,
+                edition.DurationSeconds,
                 Kind = CatalogProjectionRow.BookKind,
                 CreditedAs = (string?)null,
                 Position = -1,
@@ -140,6 +142,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 Format = (string?)null,
                 Scope = (string?)null,
                 SharedEditionId = (Guid?)null,
+                PageCount = (int?)null,
+                DurationSeconds = (int?)null,
                 Kind = CatalogProjectionRow.Author,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -193,6 +197,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 Format = (string?)null,
                 Scope = (string?)null,
                 SharedEditionId = (Guid?)null,
+                PageCount = (int?)null,
+                DurationSeconds = (int?)null,
                 Kind = CatalogProjectionRow.Translator,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -216,7 +222,9 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 row.SharedEditionId,
                 row.Kind,
                 row.CreditedAs,
-                row.Position));
+                row.Position,
+                row.PageCount,
+                row.DurationSeconds));
     }
 
     internal static IReadOnlyList<CatalogBookProjection> Assemble(
@@ -254,7 +262,9 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                     ? new CatalogEditionId(sharedEditionId)
                     : null,
                 ContributorNames(entryRows, CatalogProjectionRow.Author),
-                ContributorNames(entryRows, CatalogProjectionRow.Translator)));
+                ContributorNames(entryRows, CatalogProjectionRow.Translator),
+                book.PageCount,
+                book.DurationSeconds));
         }
 
         return result;
@@ -303,7 +313,9 @@ internal sealed record CatalogProjectionRow(
     Guid? SharedEditionId,
     int Kind,
     string? CreditedAs,
-    int Position)
+    int Position,
+    int? PageCount = null,
+    int? DurationSeconds = null)
 {
     internal const int BookKind = 0;
     internal const int Author = 1;
@@ -318,7 +330,9 @@ internal sealed record CatalogProjectionRow(
         string? isbn,
         string format,
         string scope = "Library",
-        Guid? sharedEditionId = null) =>
+        Guid? sharedEditionId = null,
+        int? pageCount = null,
+        int? durationSeconds = null) =>
         new(
             catalogEntryId,
             editionId,
@@ -331,7 +345,9 @@ internal sealed record CatalogProjectionRow(
             sharedEditionId,
             BookKind,
             null,
-            -1);
+            -1,
+            pageCount,
+            durationSeconds);
 
     internal static CatalogProjectionRow Contributor(
         Guid catalogEntryId,

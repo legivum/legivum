@@ -9,6 +9,16 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { BookCover } from "../../../shared/ui/BookCover";
+import { clothClass, spineStyle } from "../../../shared/ui/bookCloth";
+import { Dialog } from "../../../shared/ui/Dialog";
+import { Icon } from "../../../shared/ui/Icon";
+import {
+  Menu,
+  MenuItem,
+  MenuLink,
+  MenuSeparator,
+} from "../../../shared/ui/Menu";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import {
   OfflineEmptyState,
@@ -17,40 +27,40 @@ import {
   type OfflineBookProjection,
 } from "../../../offline";
 import { useAuth } from "../../identity-access";
-import { StartReadingActions, useReadingStates } from "../../reading";
 import {
-  addLibraryBook,
+  openReadingId,
+  useReadingStates,
+  type ReadingState,
+} from "../../reading";
+import {
   listLibraryBooks,
-  type AddBookRequest,
   type BookListItem,
   type CopyLifecycleState,
 } from "../api/libraryApi";
-import { BookCardActions } from "../components/BookCardActions";
 import { BookCoverEditor } from "../components/BookCoverEditor";
+import { BookMenu } from "../components/BookMenu";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import { ManualBookForm } from "../components/ManualBookForm";
 import { PrivateBookCover } from "../components/PrivateBookCover";
-import {
-  contributorsAreValid,
-  optionalLanguage,
-  optionalText,
-  optionalTextWithin,
-  parseBoundedInteger,
-  splitContributors,
-} from "../components/bookMetadataValidation";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
+import {
+  mayManageMembers,
+  readLibraryState,
+  useLibrarySummary,
+} from "../state/useLibrarySummary";
 
 type ListState =
   "loading" | "ready" | "error" | "unavailable" | "offline-empty";
 type AddMode = "manual" | "shared";
-type RetryableCreate = Readonly<{ fingerprint: string; key: string }>;
+type View = "covers" | "shelf";
 
-const inputClass = "field-control mt-2";
+const viewStorageKey = "legivum.libraryView";
 
 export function LibraryBooksRoute() {
   const { status, account, apiClient } = useAuth();
   const { libraryId } = useParams();
   const location = useLocation();
-  const libraryName = readLibraryName(location.state);
+  const { libraryName, libraryRole } = readLibraryState(location.state);
 
   if (status === "loading") return <BooksPending />;
   if (status === "setup-required") return <Navigate to="/setup" replace />;
@@ -64,6 +74,7 @@ export function LibraryBooksRoute() {
       libraryId={libraryId}
       isInstanceAdmin={account?.isInstanceAdmin ?? false}
       {...(libraryName === undefined ? {} : { libraryName })}
+      {...(libraryRole === undefined ? {} : { libraryRole })}
     />
   );
 }
@@ -73,11 +84,13 @@ export function AuthenticatedLibraryBooks({
   libraryId,
   isInstanceAdmin,
   libraryName,
+  libraryRole,
 }: {
   client: LegivumApiClient;
   libraryId: string;
   isInstanceAdmin: boolean;
-  libraryName?: string;
+  libraryName?: string | undefined;
+  libraryRole?: string | undefined;
 }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<readonly BookListItem[]>([]);
@@ -94,7 +107,15 @@ export function AuthenticatedLibraryBooks({
     null,
   );
   const [coverRefreshVersion, setCoverRefreshVersion] = useState(0);
+  const [adding, setAdding] = useState<AddMode | null>(null);
+  const [view, setView] = useState<View>(readStoredView);
   const requestVersion = useRef(0);
+  const summary = useLibrarySummary(
+    client,
+    libraryId,
+    libraryName,
+    libraryRole,
+  );
   const {
     status: localStoreStatus,
     store,
@@ -219,8 +240,43 @@ export function AuthenticatedLibraryBooks({
 
   const refreshVisibleItems = useCallback(() => load(undefined, true), [load]);
 
+  const chooseView = (next: View) => {
+    setView(next);
+    try {
+      window.localStorage.setItem(viewStorageKey, next);
+    } catch {
+      // The choice simply is not remembered.
+    }
+  };
+
+  // The library's name is shown only while its books are readable: when offline
+  // access expires, the page no longer reveals which library this was. A reload
+  // (switching Active/Archived) keeps the last settled answer, so the title
+  // does not flicker back to the generic heading.
+  const [settledList, setSettledList] = useState({
+    libraryId,
+    state: listState,
+  });
+  if (
+    listState !== "loading" &&
+    (settledList.state !== listState || settledList.libraryId !== libraryId)
+  ) {
+    setSettledList({ libraryId, state: listState });
+  }
+  const booksReadable =
+    listState === "ready" ||
+    (listState === "loading" &&
+      settledList.libraryId === libraryId &&
+      settledList.state === "ready");
+  const showName = booksReadable && summary.name !== null;
+  const title = showName ? summary.name : t("books.title");
+  const navigationState = {
+    libraryName: summary.name ?? undefined,
+    libraryRole: summary.role ?? undefined,
+  };
+
   return (
-    <section className="page-shell">
+    <section className="page">
       {offline ||
       listState !== "ready" ||
       editingCatalogEntryId === null ? null : (
@@ -241,56 +297,119 @@ export function AuthenticatedLibraryBooks({
           client={client}
           libraryId={libraryId}
           catalogEntryId={editingCoverEntryId}
+          book={coverEditorBook(items, editingCoverEntryId)}
           onClose={() => {
             setEditingCoverEntryId(null);
           }}
           onChanged={() => {
             setCoverRefreshVersion((version) => version + 1);
+            void refreshVisibleItems();
           }}
         />
       )}
+      {offline || adding === null ? null : (
+        <Dialog
+          title={
+            adding === "manual"
+              ? t("books.add.title")
+              : t("books.add.sharedTitle")
+          }
+          wide={adding === "shared"}
+          onClose={() => {
+            setAdding(null);
+          }}
+        >
+          {adding === "manual" ? (
+            <ManualBookForm
+              client={client}
+              libraryId={libraryId}
+              onCreated={load}
+            />
+          ) : (
+            <SharedCatalogForm
+              client={client}
+              libraryId={libraryId}
+              onCreated={load}
+            />
+          )}
+        </Dialog>
+      )}
+
       <PageHeader
-        context={t("books.eyebrow")}
-        title={
-          listState === "ready"
-            ? (libraryName ?? t("books.title"))
-            : t("books.title")
-        }
-        description={t("books.description")}
+        crumbs={[{ label: t("navigation.libraries"), to: "/libraries" }]}
+        title={title}
+        book={showName}
         actions={
           <>
-            <Link to="/libraries" className="button-secondary">
-              {t("books.backToLibraries")}
-            </Link>
-            {!offline ? (
-              <Link
-                to={`/libraries/${libraryId}/intake`}
-                state={{ libraryName }}
-                className="button-primary"
+            {offline ? null : (
+              <Menu
+                label={t("books.add.menu")}
+                icon="plus"
+                text={t("books.add.menu")}
+                buttonClassName="btn btn--primary"
               >
-                {t("books.openIntake")}
-              </Link>
-            ) : null}
+                <MenuLink
+                  icon="scan"
+                  to={`/libraries/${libraryId}/intake`}
+                  state={navigationState}
+                >
+                  {t("books.add.scan")}
+                </MenuLink>
+                <MenuLink
+                  icon="camera"
+                  to={`/libraries/${libraryId}/intake#photos`}
+                  state={navigationState}
+                >
+                  {t("books.add.photos")}
+                </MenuLink>
+                <MenuSeparator />
+                <MenuItem
+                  icon="edit"
+                  onSelect={() => {
+                    setAdding("manual");
+                  }}
+                >
+                  {t("books.add.modeManual")}
+                </MenuItem>
+                <MenuItem
+                  icon="library"
+                  onSelect={() => {
+                    setAdding("shared");
+                  }}
+                >
+                  {t("books.add.modeShared")}
+                </MenuItem>
+              </Menu>
+            )}
+            <Menu label={t("books.libraryActions")}>
+              <MenuLink
+                icon="search"
+                to={`/search?libraryId=${encodeURIComponent(libraryId)}`}
+              >
+                {t("books.searchLibrary")}
+              </MenuLink>
+              {mayManageMembers(summary.role) ? (
+                <MenuLink
+                  icon="users"
+                  to={`/libraries/${libraryId}/invitations`}
+                  state={navigationState}
+                >
+                  {t("invitations.manage.open")}
+                </MenuLink>
+              ) : null}
+            </Menu>
           </>
         }
       />
 
-      <div
-        className={`mt-8 grid gap-8 lg:items-start ${offline ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(19rem,25rem)_1fr]"}`}
-      >
-        {offline ? null : (
-          <AddBookPanel
-            client={client}
-            libraryId={libraryId}
-            onCreated={load}
-          />
+      <div aria-live="polite">
+        {offlineFetchedAt === null ? null : (
+          <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
         )}
-        <div aria-live="polite">
-          {offlineFetchedAt === null ? null : (
-            <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
-          )}
+        <div className="toolbar">
           <div
-            className="collection-tabs"
+            className="segmented"
+            role="group"
             aria-label={t("books.filters.label")}
           >
             {(["Active", "Archived"] as const).map((value) => (
@@ -301,7 +420,6 @@ export function AuthenticatedLibraryBooks({
                 onClick={() => {
                   setCopyState(value);
                 }}
-                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 {value === "Active"
                   ? t("books.filters.active")
@@ -309,623 +427,114 @@ export function AuthenticatedLibraryBooks({
               </button>
             ))}
           </div>
-          {listState === "loading" ? (
-            <BooksPending />
-          ) : listState === "error" ? (
-            <BooksError onRetry={() => void load()} />
-          ) : listState === "unavailable" ? (
-            <BooksUnavailable />
-          ) : listState === "offline-empty" ? (
-            <OfflineEmptyState
-              title={t("offline.booksEmptyTitle")}
-              description={t("offline.booksEmptyDescription")}
-              onRetry={() => void load()}
-            />
-          ) : items.length === 0 ? (
-            <EmptyBooks archived={copyState === "Archived"} />
-          ) : (
-            <BookList
-              items={items}
-              client={client}
-              libraryId={libraryId}
-              isInstanceAdmin={isInstanceAdmin}
-              onPromoted={refreshVisibleItems}
-              onEdit={setEditingCatalogEntryId}
-              onEditCover={setEditingCoverEntryId}
-              coverRefreshVersion={coverRefreshVersion}
-              readOnly={offline}
-            />
-          )}
-          {listState === "ready" && nextCursor !== null && !offline ? (
+          <div
+            className="segmented"
+            role="group"
+            aria-label={t("ui.views.label")}
+          >
+            {(["covers", "shelf"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={view === value}
+                onClick={() => {
+                  chooseView(value);
+                }}
+              >
+                <Icon name={value === "covers" ? "grid" : "shelf"} size={18} />
+                {t(`ui.views.${value}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        {listState === "loading" ? (
+          <BooksPending />
+        ) : listState === "error" ? (
+          <BooksError onRetry={() => void load()} />
+        ) : listState === "unavailable" ? (
+          <BooksUnavailable />
+        ) : listState === "offline-empty" ? (
+          <OfflineEmptyState
+            title={t("offline.booksEmptyTitle")}
+            description={t("offline.booksEmptyDescription")}
+            onRetry={() => void load()}
+          />
+        ) : items.length === 0 ? (
+          <EmptyBooks
+            archived={copyState === "Archived"}
+            onAdd={
+              offline
+                ? undefined
+                : () => {
+                    setAdding("manual");
+                  }
+            }
+            intakePath={`/libraries/${libraryId}/intake`}
+          />
+        ) : (
+          <BookCollection
+            view={view}
+            items={items}
+            client={client}
+            libraryId={libraryId}
+            libraryName={summary.name}
+            isInstanceAdmin={isInstanceAdmin}
+            onPromoted={refreshVisibleItems}
+            onEdit={setEditingCatalogEntryId}
+            onEditCover={setEditingCoverEntryId}
+            coverRefreshVersion={coverRefreshVersion}
+            readOnly={offline}
+          />
+        )}
+        {listState === "ready" && nextCursor !== null && !offline ? (
+          <div className="mt-8 flex justify-center">
             <button
               type="button"
               disabled={loadingMore}
               aria-busy={loadingMore}
               onClick={() => void load(nextCursor)}
-              className="mt-6 inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
+              className="btn btn--secondary"
             >
               {loadingMore ? t("books.loadingMore") : t("books.loadMore")}
             </button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );
 }
 
-function readLibraryName(state: unknown): string | undefined {
-  if (
-    typeof state !== "object" ||
-    state === null ||
-    !("libraryName" in state) ||
-    typeof state.libraryName !== "string"
-  ) {
-    return undefined;
+function readStoredView(): View {
+  try {
+    return window.localStorage.getItem(viewStorageKey) === "shelf"
+      ? "shelf"
+      : "covers";
+  } catch {
+    return "covers";
   }
-  return state.libraryName;
-}
-
-function AddBookPanel({
-  client,
-  libraryId,
-  onCreated,
-}: {
-  client: LegivumApiClient;
-  libraryId: string;
-  onCreated: () => Promise<boolean>;
-}) {
-  const { t } = useTranslation();
-  const [mode, setMode] = useState<AddMode>("manual");
-
-  return (
-    <div className="editor-panel">
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("books.add.title")}
-      </h2>
-      <fieldset className="mt-4 min-w-0">
-        <legend className="text-sm font-semibold text-ink">
-          {t("books.add.modeLegend")}
-        </legend>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <AddModeOption
-            value="manual"
-            label={t("books.add.modeManual")}
-            mode={mode}
-            onSelect={setMode}
-          />
-          <AddModeOption
-            value="shared"
-            label={t("books.add.modeShared")}
-            mode={mode}
-            onSelect={setMode}
-          />
-        </div>
-      </fieldset>
-      {mode === "manual" ? (
-        <AddBookForm
-          client={client}
-          libraryId={libraryId}
-          onCreated={onCreated}
-        />
-      ) : (
-        <SharedCatalogForm
-          client={client}
-          libraryId={libraryId}
-          onCreated={onCreated}
-          inputClass={inputClass}
-        />
-      )}
-    </div>
-  );
-}
-
-function AddModeOption({
-  value,
-  label,
-  mode,
-  onSelect,
-}: Readonly<{
-  value: AddMode;
-  label: string;
-  mode: AddMode;
-  onSelect: (mode: AddMode) => void;
-}>) {
-  return (
-    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-canvas px-4 text-sm font-semibold text-ink has-[:checked]:border-brand has-[:checked]:bg-brand-soft/40">
-      <input
-        type="radio"
-        name="book-add-mode"
-        value={value}
-        checked={mode === value}
-        onChange={() => {
-          onSelect(value);
-        }}
-        className="size-4 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-      />
-      {label}
-    </label>
-  );
-}
-
-function AddBookForm({
-  client,
-  libraryId,
-  onCreated,
-}: {
-  client: LegivumApiClient;
-  libraryId: string;
-  onCreated: () => Promise<boolean>;
-}) {
-  const { t } = useTranslation();
-  const [title, setTitle] = useState("");
-  const [titleLanguage, setTitleLanguage] = useState("");
-  const [originalTitle, setOriginalTitle] = useState("");
-  const [originalTitleLanguage, setOriginalTitleLanguage] = useState("");
-  const [subtitle, setSubtitle] = useState("");
-  const [editionLanguage, setEditionLanguage] = useState("");
-  const [publisher, setPublisher] = useState("");
-  const [editionNumber, setEditionNumber] = useState("");
-  const [editionStatement, setEditionStatement] = useState("");
-  const [durationSeconds, setDurationSeconds] = useState("");
-  const [authors, setAuthors] = useState("");
-  const [translators, setTranslators] = useState("");
-  const [isbn, setIsbn] = useState("");
-  const [publicationYear, setPublicationYear] = useState("");
-  const [pageCount, setPageCount] = useState("");
-  const [format, setFormat] = useState<"Print" | "EBook" | "Audiobook">(
-    "Print",
-  );
-  const [medium, setMedium] = useState<"Physical" | "Digital">("Physical");
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
-  const titleInput = useRef<HTMLInputElement>(null);
-  const retryable = useRef<RetryableCreate | null>(null);
-
-  const submit = async () => {
-    const canonicalTitle = title.trim();
-    if (
-      canonicalTitle.length === 0 ||
-      Array.from(canonicalTitle).length > 500 ||
-      /[\r\n\0]/u.test(canonicalTitle)
-    ) {
-      setTitleError(t("books.add.titleValidation"));
-      setMessage(null);
-      retryable.current = null;
-      queueMicrotask(() => titleInput.current?.focus());
-      return;
-    }
-
-    const canonicalAuthors = splitContributors(authors);
-    const canonicalTranslators = splitContributors(translators);
-    const canonicalIsbn = isbn.trim();
-    const year = parseBoundedInteger(publicationYear, 9_999);
-    const pages = parseBoundedInteger(pageCount, 10_000_000);
-    const edition = parseBoundedInteger(editionNumber, 1_000_000);
-    const duration = parseBoundedInteger(durationSeconds, 10_000_000);
-    const canonicalTitleLanguage = optionalLanguage(titleLanguage);
-    const canonicalOriginalTitle = optionalText(originalTitle);
-    const canonicalOriginalTitleLanguage = optionalLanguage(
-      originalTitleLanguage,
-    );
-    const canonicalSubtitle = optionalText(subtitle);
-    const canonicalEditionLanguage = optionalLanguage(editionLanguage);
-    const canonicalPublisher = optionalText(publisher);
-    const canonicalEditionStatement = optionalText(editionStatement);
-    const contributorsAreInvalid =
-      !contributorsAreValid(canonicalAuthors) ||
-      !contributorsAreValid(canonicalTranslators);
-    if (
-      year === undefined ||
-      pages === undefined ||
-      edition === undefined ||
-      duration === undefined ||
-      canonicalTitleLanguage === undefined ||
-      canonicalOriginalTitle === undefined ||
-      canonicalOriginalTitleLanguage === undefined ||
-      canonicalSubtitle === undefined ||
-      canonicalEditionLanguage === undefined ||
-      canonicalPublisher === undefined ||
-      canonicalEditionStatement === undefined ||
-      (canonicalOriginalTitle === null &&
-        canonicalOriginalTitleLanguage !== null) ||
-      (format !== "Audiobook" && duration !== null) ||
-      !optionalTextWithin(canonicalOriginalTitle, 500) ||
-      !optionalTextWithin(canonicalSubtitle, 500) ||
-      !optionalTextWithin(canonicalPublisher, 300) ||
-      !optionalTextWithin(canonicalEditionStatement, 120) ||
-      contributorsAreInvalid ||
-      /[\r\n\0]/u.test(canonicalIsbn)
-    ) {
-      setDetailsError(t("books.add.detailsValidation"));
-      setMessage(null);
-      retryable.current = null;
-      return;
-    }
-    const body: AddBookRequest = {
-      title: canonicalTitle,
-      titleLanguage: canonicalTitleLanguage,
-      originalTitle: canonicalOriginalTitle,
-      originalTitleLanguage: canonicalOriginalTitleLanguage,
-      subtitle: canonicalSubtitle,
-      editionLanguage: canonicalEditionLanguage,
-      publisher: canonicalPublisher,
-      publicationYear: year,
-      editionNumber: edition,
-      editionStatement: canonicalEditionStatement,
-      isbn: canonicalIsbn || null,
-      pageCount: pages,
-      durationSeconds: format === "Audiobook" ? duration : null,
-      authors: canonicalAuthors.length === 0 ? null : canonicalAuthors,
-      translators:
-        canonicalTranslators.length === 0 ? null : canonicalTranslators,
-      format,
-      copyMedium: medium,
-      hideFromPublic: false,
-    };
-    const fingerprint = JSON.stringify(body);
-    const key =
-      retryable.current?.fingerprint === fingerprint
-        ? retryable.current.key
-        : crypto.randomUUID();
-    retryable.current = { fingerprint, key };
-    setTitleError(null);
-    setDetailsError(null);
-    setMessage(null);
-    setPending(true);
-    const outcome = await addLibraryBook(client, libraryId, key, body);
-    if (outcome.kind === "created") {
-      retryable.current = null;
-      setTitle("");
-      setTitleLanguage("");
-      setOriginalTitle("");
-      setOriginalTitleLanguage("");
-      setSubtitle("");
-      setEditionLanguage("");
-      setPublisher("");
-      setEditionNumber("");
-      setEditionStatement("");
-      setDurationSeconds("");
-      setAuthors("");
-      setTranslators("");
-      setIsbn("");
-      setPublicationYear("");
-      setPageCount("");
-      const refreshed = await onCreated();
-      setMessage(
-        refreshed ? t("books.add.success") : t("books.add.refreshError"),
-      );
-    } else if (outcome.kind !== "unauthorized") {
-      if (outcome.kind === "invalid" || outcome.kind === "conflict") {
-        retryable.current = null;
-      }
-      setMessage(
-        outcome.kind === "invalid"
-          ? t("books.add.validation")
-          : outcome.kind === "forbidden"
-            ? t("books.add.forbidden")
-            : outcome.kind === "not-found"
-              ? t("books.add.notFound")
-              : outcome.kind === "conflict"
-                ? t("books.add.conflict")
-                : t("books.add.error"),
-      );
-    }
-    setPending(false);
-  };
-
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-      className="mt-5"
-    >
-      <p className="text-sm leading-6 text-muted">
-        {t("books.add.description")}
-      </p>
-
-      <label className="mt-6 block text-sm font-semibold" htmlFor="book-title">
-        {t("books.add.titleLabel")}
-      </label>
-      <input
-        ref={titleInput}
-        id="book-title"
-        value={title}
-        onChange={(event) => {
-          setTitle(event.target.value);
-          setTitleError(null);
-        }}
-        required
-        autoComplete="off"
-        aria-invalid={titleError !== null}
-        aria-describedby={titleError === null ? undefined : "book-title-error"}
-        className={inputClass}
-      />
-      {titleError === null ? null : (
-        <p
-          id="book-title-error"
-          role="alert"
-          className="mt-2 text-sm font-semibold text-ink"
-        >
-          {titleError}
-        </p>
-      )}
-
-      <label
-        className="mt-4 block text-sm font-semibold"
-        htmlFor="book-authors"
-      >
-        {t("books.add.authorsLabel")}
-      </label>
-      <input
-        id="book-authors"
-        value={authors}
-        onChange={(event) => {
-          setAuthors(event.target.value);
-          setDetailsError(null);
-        }}
-        autoComplete="off"
-        className={inputClass}
-      />
-
-      <label
-        className="mt-4 block text-sm font-semibold"
-        htmlFor="book-translators"
-      >
-        {t("books.add.translatorsLabel")}
-      </label>
-      <input
-        id="book-translators"
-        value={translators}
-        onChange={(event) => {
-          setTranslators(event.target.value);
-          setDetailsError(null);
-        }}
-        autoComplete="off"
-        className={inputClass}
-      />
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-semibold" htmlFor="book-isbn">
-          {t("books.add.isbnLabel")}
-          <input
-            id="book-isbn"
-            value={isbn}
-            onChange={(event) => {
-              setIsbn(event.target.value);
-              setDetailsError(null);
-            }}
-            inputMode="numeric"
-            autoComplete="off"
-            className={inputClass}
-          />
-        </label>
-        <label className="text-sm font-semibold" htmlFor="book-year">
-          {t("books.add.yearLabel")}
-          <input
-            id="book-year"
-            value={publicationYear}
-            onChange={(event) => {
-              setPublicationYear(event.target.value);
-              setDetailsError(null);
-            }}
-            type="number"
-            min="1"
-            max="9999"
-            className={inputClass}
-          />
-        </label>
-        <label className="text-sm font-semibold" htmlFor="book-pages">
-          {t("books.add.pagesLabel")}
-          <input
-            id="book-pages"
-            value={pageCount}
-            onChange={(event) => {
-              setPageCount(event.target.value);
-              setDetailsError(null);
-            }}
-            type="number"
-            min="1"
-            max="10000000"
-            className={inputClass}
-          />
-        </label>
-        <label className="text-sm font-semibold" htmlFor="book-format">
-          {t("books.add.formatLabel")}
-          <select
-            id="book-format"
-            value={format}
-            onChange={(event) => {
-              const value = event.target.value as typeof format;
-              setFormat(value);
-              if (value === "Print") setMedium("Physical");
-              if (value === "EBook") setMedium("Digital");
-              if (value !== "Audiobook") setDurationSeconds("");
-            }}
-            className={inputClass}
-          >
-            <option value="Print">{t("books.formats.print")}</option>
-            <option value="EBook">{t("books.formats.ebook")}</option>
-            <option value="Audiobook">{t("books.formats.audiobook")}</option>
-          </select>
-        </label>
-        <label className="text-sm font-semibold" htmlFor="book-medium">
-          {t("books.add.mediumLabel")}
-          <select
-            id="book-medium"
-            value={medium}
-            disabled={format !== "Audiobook"}
-            onChange={(event) => {
-              setMedium(event.target.value as typeof medium);
-            }}
-            className={inputClass}
-          >
-            <option value="Physical">{t("books.media.physical")}</option>
-            <option value="Digital">{t("books.media.digital")}</option>
-          </select>
-        </label>
-      </div>
-
-      <details className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
-        <summary className="min-h-11 cursor-pointer content-center rounded-md text-sm font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-          {t("books.add.moreDetails")}
-        </summary>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          {t("books.add.moreDetailsDescription")}
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <OptionalInput
-            id="book-title-language"
-            label={t("books.add.titleLanguageLabel")}
-            value={titleLanguage}
-            onChange={setTitleLanguage}
-            inputClass={inputClass}
-          />
-          <OptionalInput
-            id="book-subtitle"
-            label={t("books.add.subtitleLabel")}
-            value={subtitle}
-            onChange={setSubtitle}
-            inputClass={inputClass}
-          />
-          <OptionalInput
-            id="book-original-title"
-            label={t("books.add.originalTitleLabel")}
-            value={originalTitle}
-            onChange={setOriginalTitle}
-            inputClass={inputClass}
-          />
-          <OptionalInput
-            id="book-original-title-language"
-            label={t("books.add.originalTitleLanguageLabel")}
-            value={originalTitleLanguage}
-            onChange={setOriginalTitleLanguage}
-            inputClass={inputClass}
-          />
-          <OptionalInput
-            id="book-edition-language"
-            label={t("books.add.editionLanguageLabel")}
-            value={editionLanguage}
-            onChange={setEditionLanguage}
-            inputClass={inputClass}
-          />
-          <OptionalInput
-            id="book-publisher"
-            label={t("books.add.publisherLabel")}
-            value={publisher}
-            onChange={setPublisher}
-            inputClass={inputClass}
-          />
-          <OptionalInput
-            id="book-edition-number"
-            label={t("books.add.editionNumberLabel")}
-            value={editionNumber}
-            onChange={setEditionNumber}
-            inputClass={inputClass}
-            type="number"
-            min={1}
-            max={1_000_000}
-          />
-          <OptionalInput
-            id="book-edition-statement"
-            label={t("books.add.editionStatementLabel")}
-            value={editionStatement}
-            onChange={setEditionStatement}
-            inputClass={inputClass}
-          />
-          {format === "Audiobook" ? (
-            <OptionalInput
-              id="book-duration"
-              label={t("books.add.durationLabel")}
-              value={durationSeconds}
-              onChange={setDurationSeconds}
-              inputClass={inputClass}
-              type="number"
-              min={1}
-              max={10_000_000}
-            />
-          ) : null}
-        </div>
-      </details>
-
-      {detailsError === null ? null : (
-        <p role="alert" className="mt-4 text-sm font-semibold text-ink">
-          {detailsError}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={pending}
-        aria-busy={pending}
-        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70"
-      >
-        {pending ? t("books.add.submitting") : t("books.add.submit")}
-      </button>
-      {message === null ? null : (
-        <p role="status" className="mt-4 text-sm leading-6 text-muted">
-          {message}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function OptionalInput({
-  id,
-  label,
-  value,
-  onChange,
-  inputClass,
-  type = "text",
-  min,
-  max,
-}: Readonly<{
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  inputClass: string;
-  type?: "text" | "number";
-  min?: number;
-  max?: number;
-}>) {
-  return (
-    <label className="text-sm font-semibold" htmlFor={id}>
-      {label}
-      <input
-        id={id}
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        type={type}
-        {...(min === undefined ? {} : { min })}
-        {...(max === undefined ? {} : { max })}
-        autoComplete="off"
-        className={inputClass}
-      />
-    </label>
-  );
 }
 
 function BooksPending() {
   const { t } = useTranslation();
   return (
-    <div role="status" className="pending-state text-muted">
+    <div role="status" className="pending-state">
       {t("books.loading")}
     </div>
   );
 }
 
-function EmptyBooks({ archived }: { archived: boolean }) {
+function EmptyBooks({
+  archived,
+  onAdd,
+  intakePath,
+}: {
+  archived: boolean;
+  onAdd: (() => void) | undefined;
+  intakePath: string;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="empty-state">
+    <div className="empty">
       <h2>
         {archived ? t("books.emptyArchivedTitle") : t("books.emptyTitle")}
       </h2>
@@ -934,6 +543,17 @@ function EmptyBooks({ archived }: { archived: boolean }) {
           ? t("books.emptyArchivedDescription")
           : t("books.emptyDescription")}
       </p>
+      {archived || onAdd === undefined ? null : (
+        <div className="row mt-3 justify-center">
+          <Link to={intakePath} className="btn btn--primary">
+            <Icon name="scan" size={18} />
+            {t("books.add.scan")}
+          </Link>
+          <button type="button" className="btn btn--secondary" onClick={onAdd}>
+            {t("books.add.modeManual")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -944,7 +564,7 @@ function BooksError({ onRetry }: { onRetry: () => void }) {
     <div role="alert" className="error-state">
       <h2>{t("books.errorTitle")}</h2>
       <p>{t("books.errorDescription")}</p>
-      <button type="button" onClick={onRetry} className="button-primary mt-6">
+      <button type="button" onClick={onRetry} className="btn btn--primary mt-3">
         {t("books.retry")}
       </button>
     </div>
@@ -957,14 +577,29 @@ function BooksUnavailable() {
     <div role="alert" className="error-state">
       <h2>{t("books.unavailableTitle")}</h2>
       <p>{t("books.unavailableDescription")}</p>
+      <Link to="/libraries" className="btn btn--secondary mt-3">
+        {t("navigation.libraries")}
+      </Link>
     </div>
   );
 }
 
-function BookList({
+function readingMark(state: ReadingState | null | undefined) {
+  if (state === null || state === undefined) return null;
+  if (openReadingId(state) !== null) return "reading" as const;
+  return state.hasCompleted ? ("read" as const) : null;
+}
+
+function authorLine(book: BookListItem, unknown: string): string {
+  return book.authors.length === 0 ? unknown : book.authors.join(", ");
+}
+
+function BookCollection({
+  view,
   items,
   client,
   libraryId,
+  libraryName,
   isInstanceAdmin,
   onPromoted,
   onEdit,
@@ -972,9 +607,11 @@ function BookList({
   coverRefreshVersion,
   readOnly,
 }: {
+  view: View;
   items: readonly BookListItem[];
   client: LegivumApiClient;
   libraryId: string;
+  libraryName: string | null;
   isInstanceAdmin: boolean;
   onPromoted: () => Promise<boolean>;
   onEdit: (catalogEntryId: string) => void;
@@ -983,101 +620,137 @@ function BookList({
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
+  const [readingVersion, setReadingVersion] = useState(0);
   const readingStates = useReadingStates(
     client,
     readOnly ? [] : items.map((book) => book.workId),
+    readingVersion,
   );
-  return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5">
-      {items.map((book) => {
-        const titleId = `book-title-${book.id}`;
+  const unknownAuthor = t("books.unknownAuthor");
 
-        return (
-          <li key={book.id} className="min-w-0">
-            <article aria-labelledby={titleId} className="min-w-0">
+  if (view === "shelf") {
+    return (
+      <ul className="shelf" aria-label={t("ui.views.shelf")}>
+        {items.map((book) => {
+          const mark = readingMark(readingStates.byWorkId.get(book.workId));
+          const label = `${book.title}, ${authorLine(book, unknownAuthor)}${
+            mark === null ? "" : `, ${t(`ui.mark.${mark}`)}`
+          }`;
+          const spine = (
+            <>
+              <span className="spine__title">{book.title}</span>
+              <span className="spine__author">{book.authors[0] ?? ""}</span>
+              {mark === "reading" ? <span className="spine__ribbon" /> : null}
+            </>
+          );
+          return (
+            <li key={book.id}>
               {readOnly ? (
-                <BookCover
-                  book={book}
-                  titleId={titleId}
-                  client={client}
-                  libraryId={libraryId}
-                  refreshVersion={coverRefreshVersion}
-                  offline={readOnly}
-                />
+                <span
+                  className={`spine ${clothClass(book.title, book.coverDesign)}`}
+                  style={spineStyle(book.id, bookExtent(book))}
+                  role="img"
+                  aria-label={label}
+                >
+                  {spine}
+                </span>
               ) : (
                 <Link
                   to={`/libraries/${libraryId}/copies/${book.id}`}
-                  aria-label={t("books.card.openCopy", { title: book.title })}
-                  className="block rounded-r-xl rounded-l-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+                  state={{ libraryName }}
+                  className={`spine ${clothClass(book.title, book.coverDesign)}`}
+                  style={spineStyle(book.id, bookExtent(book))}
+                  aria-label={label}
+                  title={label}
                 >
-                  <BookCover
-                    book={book}
-                    titleId={titleId}
-                    client={client}
-                    libraryId={libraryId}
-                    refreshVersion={coverRefreshVersion}
-                    offline={readOnly}
-                  />
+                  {spine}
                 </Link>
               )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
-              <div className="mt-3 min-w-0 px-1">
-                {book.translators.length === 0 ? null : (
-                  <p className="[overflow-wrap:anywhere] text-xs leading-5 text-muted">
-                    {t("books.translatedBy", {
-                      names: book.translators.join(", "),
-                    })}
-                  </p>
-                )}
-                <div className="mt-1 flex flex-wrap gap-x-1 text-xs text-muted">
-                  <span>
-                    {book.medium === "Digital"
-                      ? t("books.media.digital")
-                      : t("books.media.physical")}
-                  </span>
-                  {book.isbn === null ? null : <span>· ISBN {book.isbn}</span>}
+  return (
+    <ul className="book-grid">
+      {items.map((book) => {
+        const titleId = `book-title-${book.id}`;
+        const state = readingStates.byWorkId.get(book.workId) ?? null;
+        const author = authorLine(book, unknownAuthor);
+        const content = (
+          <>
+            <BookCover
+              seed={book.title}
+              design={book.coverDesign}
+              title={book.title}
+              author={author}
+              format={book.format}
+              mark={readingMark(state)}
+            >
+              <PrivateBookCover
+                client={client}
+                libraryId={libraryId}
+                catalogEntryId={book.catalogEntryId}
+                refreshVersion={coverRefreshVersion}
+                offline={readOnly}
+              />
+            </BookCover>
+            <div className="book-card__text">
+              <h2
+                id={titleId}
+                className={
+                  hasLongWord(book.title)
+                    ? "book-card__title book-card__title--tight"
+                    : "book-card__title"
+                }
+              >
+                {book.title}
+              </h2>
+              <span className="book-card__author">{author}</span>
+            </div>
+          </>
+        );
+        return (
+          <li key={book.id} className="min-w-0">
+            <article aria-labelledby={titleId} className="book-card">
+              {readOnly ? (
+                <div className="book-card__link">{content}</div>
+              ) : (
+                <Link
+                  to={`/libraries/${libraryId}/copies/${book.id}`}
+                  state={{ libraryName }}
+                  className="book-card__link"
+                >
+                  {content}
+                </Link>
+              )}
+              {readOnly ? null : (
+                <div className="book-card__menu">
+                  <BookMenu
+                    client={client}
+                    libraryId={libraryId}
+                    libraryName={libraryName}
+                    book={book}
+                    isInstanceAdmin={isInstanceAdmin}
+                    readingState={state}
+                    readingReady={
+                      readingStates.loaded && readingStates.available
+                    }
+                    onEdit={() => {
+                      onEdit(book.catalogEntryId);
+                    }}
+                    onEditCover={() => {
+                      onEditCover(book.catalogEntryId);
+                    }}
+                    onPromoted={onPromoted}
+                    onReadingChanged={() => {
+                      setReadingVersion((version) => version + 1);
+                    }}
+                  />
                 </div>
-                {readOnly ? null : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onEditCover(book.catalogEntryId);
-                      }}
-                      className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                    >
-                      {t("books.cover.manage")}
-                    </button>
-                    <Link
-                      to={`/libraries/${libraryId}/copies/${book.id}`}
-                      className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                    >
-                      {t("books.card.manageCopy")}
-                    </Link>
-                    <StartReadingActions
-                      client={client}
-                      targetKind="LibraryCatalogEntry"
-                      targetId={book.catalogEntryId}
-                      copyId={book.id}
-                      readingState={
-                        readingStates.byWorkId.get(book.workId) ?? null
-                      }
-                      stateLoaded={readingStates.loaded}
-                      stateAvailable={readingStates.available}
-                    />
-                    <BookCardActions
-                      client={client}
-                      libraryId={libraryId}
-                      book={book}
-                      isInstanceAdmin={isInstanceAdmin}
-                      onPromoted={onPromoted}
-                      onEdit={() => {
-                        onEdit(book.catalogEntryId);
-                      }}
-                    />
-                  </>
-                )}
-              </div>
+              )}
             </article>
           </li>
         );
@@ -1086,85 +759,33 @@ function BookList({
   );
 }
 
-function BookCover({
-  book,
-  titleId,
-  client,
-  libraryId,
-  refreshVersion,
-  offline,
-}: {
-  readonly book: BookListItem;
-  readonly titleId: string;
-  readonly client: LegivumApiClient;
-  readonly libraryId: string;
-  readonly refreshVersion: number;
-  readonly offline: boolean;
-}) {
-  const { t } = useTranslation();
-  const formatLabel =
-    book.format === "EBook"
-      ? t("books.formats.ebook")
-      : book.format === "Audiobook"
-        ? t("books.formats.audiobook")
-        : t("books.formats.print");
-  const authorLabel =
-    book.authors.length === 0
-      ? t("books.unknownAuthor")
-      : book.authors.join(", ");
-  return (
-    <div
-      data-book-cover
-      className={`relative aspect-[2/3] overflow-hidden rounded-r-xl rounded-l-sm border border-line shadow-md transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg ${bookCoverTone(book.format)}`}
-    >
-      <PrivateBookCover
-        client={client}
-        libraryId={libraryId}
-        catalogEntryId={book.catalogEntryId}
-        refreshVersion={refreshVersion}
-        offline={offline}
-      />
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-2 border-r border-line/70 bg-ink/5"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute inset-3 rounded-r-lg rounded-l-sm border border-line/50"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-canvas/60"
-      />
-      <div className="relative flex h-full min-w-0 flex-col px-4 py-4 pl-5 sm:px-5 sm:py-5 sm:pl-6">
-        <span className="self-start rounded-full border border-line/70 bg-paper/75 px-2 py-1 text-[0.625rem] font-bold uppercase tracking-eyebrow text-ink backdrop-blur-sm">
-          {formatLabel}
-        </span>
-        <div className="my-auto min-w-0 py-3 text-center">
-          <h2
-            id={titleId}
-            className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] font-display text-lg font-semibold leading-tight text-ink sm:text-xl"
-          >
-            {book.title}
-          </h2>
-          {book.subtitle === null ? null : (
-            <p className="mt-2 overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-xs leading-5 text-ink">
-              {book.subtitle}
-            </p>
-          )}
-        </div>
-        <p className="overflow-hidden [display:-webkit-box] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] text-center text-xs font-semibold leading-5 text-ink">
-          {authorLabel}
-        </p>
-      </div>
-    </div>
-  );
+// Pages for print and e-books; audiobooks are sized by their running time.
+function bookExtent(book: BookListItem): number | null {
+  const pages = toCount(book.pageCount);
+  if (pages !== null) return pages;
+  const seconds = toCount(book.durationSeconds);
+  return seconds === null ? null : Math.round((seconds / 3600) * 35);
 }
 
-function bookCoverTone(format: BookListItem["format"]): string {
-  if (format === "EBook") return "bg-accent-soft";
-  if (format === "Audiobook") return "bg-paper-warm";
-  return "bg-brand-soft";
+function toCount(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const count = Number(value);
+  return Number.isFinite(count) && count > 0 ? count : null;
+}
+
+function hasLongWord(title: string): boolean {
+  return title.split(/\s+/u).some((word) => Array.from(word).length > 12);
+}
+
+function coverEditorBook(
+  items: readonly BookListItem[],
+  catalogEntryId: string,
+): { title: string; author?: string } {
+  const book = items.find((item) => item.catalogEntryId === catalogEntryId);
+  if (book === undefined) return { title: "" };
+  return book.authors.length === 0
+    ? { title: book.title }
+    : { title: book.title, author: book.authors.join(", ") };
 }
 
 function toBookListItems(
@@ -1174,5 +795,8 @@ function toBookListItems(
     ...item,
     authors: [...item.authors],
     translators: [...item.translators],
+    pageCount: item.pageCount ?? null,
+    durationSeconds: item.durationSeconds ?? null,
+    coverDesign: item.coverDesign ?? null,
   }));
 }

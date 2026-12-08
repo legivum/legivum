@@ -243,7 +243,7 @@ function NativeInstanceScreen({
       subtitle={t("auth.instance.subtitle")}
     >
       <form
-        className="space-y-6"
+        className="stack"
         onSubmit={(event) => {
           event.preventDefault();
           setPending(true);
@@ -268,10 +268,8 @@ function NativeInstanceScreen({
           disabled={pending}
           onChange={setInstanceUrl}
         />
-        <p className="text-sm leading-6 text-muted">
-          {t("auth.instance.hint")}
-        </p>
-        <label className="flex items-start gap-3 rounded-lg border border-line bg-paper/70 p-4 text-sm leading-6 text-ink">
+        <p className="field__hint">{t("auth.instance.hint")}</p>
+        <label className="notice notice--warn flex items-start gap-3">
           <input
             className="mt-1 size-4 accent-brand"
             type="checkbox"
@@ -318,7 +316,7 @@ function NativeLoginScreen({
       title={t("auth.login.nativeTitle")}
       subtitle={t("auth.login.nativeSubtitle", { instance: instanceOrigin })}
     >
-      <div className="space-y-5">
+      <div className="stack">
         {failed ? (
           <AuthMessage>{t("auth.login.nativeError")}</AuthMessage>
         ) : null}
@@ -335,7 +333,7 @@ function NativeLoginScreen({
               }
             });
           }}
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+          className="btn btn--primary btn--block"
         >
           {pending
             ? t("auth.login.nativeOpening")
@@ -345,7 +343,7 @@ function NativeLoginScreen({
           type="button"
           disabled={pending}
           onClick={() => void disconnectInstance()}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line px-5 text-sm font-semibold text-ink"
+          className="btn btn--secondary btn--block"
         >
           {t("auth.instance.change")}
         </button>

@@ -116,7 +116,10 @@ export interface CatalogController {
     csrf: string | null;
     body: UpdateBookMetadataBody;
   }[];
-  covers: Record<string, { revision: number; bytes: Buffer | null }>;
+  covers: Record<
+    string,
+    { revision: number; bytes: Buffer | null; design?: string | null }
+  >;
 }
 
 const compatibleMedia: Record<string, readonly string[]> = {
@@ -336,6 +339,12 @@ export const test = base.extend<{
         itemsByLibrary: {},
         creates: [],
       };
+      // The signed-in home lists readings in progress.
+      await page.route("**/api/v1/readings", (route) =>
+        route.request().method() === "GET"
+          ? json(route, 200, { items: [], nextCursor: null })
+          : route.fallback(),
+      );
       await page.route("**/api/v1/reading-states**", (route) =>
         json(route, 200, { items: [] }),
       );
@@ -541,12 +550,13 @@ export const test = base.extend<{
           const request = route.request();
           const url = new URL(request.url());
           const match =
-            /^\/api\/v1\/libraries\/([^/]+)\/catalog-entries\/([^/]+)\/cover(\/content)?$/.exec(
+            /^\/api\/v1\/libraries\/([^/]+)\/catalog-entries\/([^/]+)\/cover(\/content|\/design)?$/.exec(
               url.pathname,
             );
           if (match === null) return route.fallback();
           const [, libraryId, catalogEntryId] = match;
           const isContent = url.pathname.endsWith("/content");
+          const isDesign = url.pathname.endsWith("/design");
           const item = (books.itemsByLibrary[libraryId] ?? []).find(
             (candidate) => candidate.catalogEntryId === catalogEntryId,
           );
@@ -567,6 +577,7 @@ export const test = base.extend<{
                 canEdit,
                 width: cover.bytes === null ? null : 1,
                 height: cover.bytes === null ? null : 1,
+                design: cover.design ?? null,
               });
             }
             return cover.bytes === null
@@ -585,11 +596,32 @@ export const test = base.extend<{
           ) {
             return problem(route, 409, "legivum.media.cover_conflict");
           }
+          if (request.method() === "PUT" && isDesign) {
+            const { design } = request.postDataJSON() as {
+              design: string | null;
+            };
+            controller.covers[key] = {
+              ...cover,
+              revision: cover.revision + 1,
+              design,
+            };
+            // The book list reports the chosen design, as the API does.
+            Object.assign(item, { coverDesign: design });
+            return json(route, 200, {
+              revision: cover.revision + 1,
+              present: cover.bytes !== null,
+              design,
+            });
+          }
           if (request.method() === "PUT" && !isContent) {
             const bytes = request.postDataBuffer();
             if (bytes === null)
               return problem(route, 422, "legivum.media.cover_invalid");
-            controller.covers[key] = { revision: cover.revision + 1, bytes };
+            controller.covers[key] = {
+              ...cover,
+              revision: cover.revision + 1,
+              bytes,
+            };
             return json(route, 200, {
               revision: cover.revision + 1,
               present: true,
@@ -597,6 +629,7 @@ export const test = base.extend<{
           }
           if (request.method() === "DELETE" && !isContent) {
             controller.covers[key] = {
+              ...cover,
               revision: cover.revision + 1,
               bytes: null,
             };

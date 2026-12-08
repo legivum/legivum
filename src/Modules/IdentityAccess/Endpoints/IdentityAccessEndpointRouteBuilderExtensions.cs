@@ -1,6 +1,7 @@
 using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
+using Legivum.Modules.IdentityAccess.Features.PasswordReset;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupState;
 using Microsoft.AspNetCore.Antiforgery;
@@ -33,6 +34,17 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
                 "Consumes a one-time setup credential and creates the first administrator session.")
             .WithTags("Identity")
             .Produces<CompleteSetupResponse>()
+            .Produces<IdentityAccessProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<IdentityAccessProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")
+            .Produces<IdentityAccessProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json");
+        endpoints.MapPost("/api/v1/password-reset/complete", CompletePasswordResetAsync)
+            .WithName("completePasswordReset")
+            .WithSummary("Set a new password with a reset link")
+            .WithDescription(
+                "Consumes a one-time reset credential issued from the server console, replaces " +
+                "the account password and ends every session of the account.")
+            .WithTags("Identity")
+            .Produces(StatusCodes.Status204NoContent)
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json");
@@ -109,6 +121,38 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             result.Username,
             IsInstanceAdmin: true,
             csrfToken));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> CompletePasswordResetAsync(
+        CompletePasswordResetRequest request,
+        HttpContext context,
+        [FromServices] PasswordResetService service,
+        CancellationToken cancellationToken)
+    {
+        SetNoStore(context);
+        PasswordResetStatus status = await service.CompleteAsync(
+            request.Credential,
+            request.Password,
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            cancellationToken);
+        if (status == PasswordResetStatus.RateLimited)
+        {
+            context.Response.Headers.RetryAfter = "60";
+            return Problem(
+                StatusCodes.Status429TooManyRequests,
+                "Too many password reset attempts.",
+                "legivum.identity.password_reset_rate_limited");
+        }
+        if (status != PasswordResetStatus.Success)
+        {
+            // Unknown, expired, replaced and used links are indistinguishable.
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The password could not be reset.",
+                "legivum.identity.password_reset_invalid");
+        }
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<Ok<AuthenticatedAccountResponse>, ProblemHttpResult>> LoginAsync(

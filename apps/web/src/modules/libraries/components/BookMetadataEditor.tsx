@@ -37,8 +37,7 @@ interface Fields {
   translators: string;
 }
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "input mt-1.5";
 
 export function BookMetadataEditor({
   client,
@@ -170,10 +169,10 @@ export function BookMetadataEditor({
       }}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent p-4 backdrop:bg-ink/35 sm:p-8"
     >
-      <section className="mx-auto w-full max-w-3xl rounded-2xl border border-line bg-paper p-5 shadow-xl sm:p-7">
+      <section className="panel mx-auto">
         <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
+            <p className="text-sm font-semibold text-brand">
               {t("books.edit.eyebrow")}
             </p>
             <h2
@@ -188,7 +187,7 @@ export function BookMetadataEditor({
             autoFocus
             disabled={pending}
             onClick={onClose}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
+            className="btn btn--secondary shrink-0"
           >
             {t("books.edit.close")}
           </button>
@@ -283,8 +282,8 @@ export function BookMetadataEditor({
                   </span>
                 </label>
               </div>
-              <details className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
-                <summary className="min-h-11 cursor-pointer content-center rounded-md text-sm font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <details className="panel mt-5">
+                <summary className="min-h-11 cursor-pointer content-center rounded-md text-sm font-semibold text-brand">
                   {t("books.add.moreDetails")}
                 </summary>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -380,7 +379,7 @@ export function BookMetadataEditor({
                 type="submit"
                 disabled={pending}
                 aria-busy={pending}
-                className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70 sm:w-auto"
+                className="btn btn--primary btn--block mt-6"
               >
                 {pending ? t("books.edit.saving") : t("books.edit.save")}
               </button>

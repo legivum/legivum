@@ -46,6 +46,7 @@ implementation.
 - Do not log secrets, credentials, request bodies, or user-authored content.
 - Keep frontend state ownership explicit and TypeScript strict.
 - Build responsive, keyboard-accessible interfaces targeting WCAG 2.2 AA.
+  Web UI work follows [docs/ui-guidelines.md](docs/ui-guidelines.md).
 - Add a dependency only for a concrete need and pin it through the repository's
   package management.
 

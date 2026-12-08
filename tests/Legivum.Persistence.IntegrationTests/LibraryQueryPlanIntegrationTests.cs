@@ -9,6 +9,7 @@ using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Listing;
+using Legivum.Modules.Media.Features.Covers;
 using Legivum.Modules.Reading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -113,7 +114,8 @@ public sealed class LibraryQueryPlanIntegrationTests
             commandRecorder);
         var service = new ListLibraryBooksService(
             context,
-            new CatalogBookProjectionReader(context));
+            new CatalogBookProjectionReader(context),
+            new LibraryCoverDesignReader(context));
 
         ListLibraryBooksResult result = await service.ListAsync(
             actorId,
@@ -126,7 +128,14 @@ public sealed class LibraryQueryPlanIntegrationTests
         Assert.Equal(ListLibraryBooksStatus.Found, result.Status);
         Assert.Equal(20, result.Response!.Items.Count);
         Assert.NotNull(result.Response.NextCursor);
-        Assert.Equal(2, commandRecorder.Commands.Count);
+        // Copies, their catalog projection, and the chosen cover designs: one
+        // bounded query each, whatever the page size.
+        Assert.Equal(3, commandRecorder.Commands.Count);
+        Assert.Single(
+            commandRecorder.Commands,
+            command => command.CommandText.Contains(
+                "media.book_covers",
+                StringComparison.Ordinal));
         CapturedCommand copyCommand = Assert.Single(
             commandRecorder.Commands,
             command => command.CommandText.Contains(

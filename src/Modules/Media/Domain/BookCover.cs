@@ -8,6 +8,7 @@ internal sealed class BookCover
     internal Guid CatalogEntryId { get; private set; }
     internal long Revision { get; private set; }
     internal Guid? ObjectId { get; private set; }
+    internal string? Design { get; private set; }
 
     internal static BookCover Create(Guid libraryId, Guid catalogEntryId)
     {
@@ -30,6 +31,21 @@ internal sealed class BookCover
         }
         Revision = checked(Revision + 1);
         ObjectId = objectId;
+        return true;
+    }
+
+    internal bool TrySetDesign(long expectedRevision, string? design)
+    {
+        if (expectedRevision < 0 || !CoverDesign.IsValid(design))
+        {
+            throw new ArgumentException("The book cover design is invalid.");
+        }
+        if (Revision != expectedRevision)
+        {
+            return false;
+        }
+        Revision = checked(Revision + 1);
+        Design = design;
         return true;
     }
 }

@@ -1,5 +1,6 @@
 import { expect, test, waitForLibrarySync } from "./fixtures";
 import { createCoverPng } from "./coverFixture";
+import { breadcrumb } from "./ui";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 
@@ -53,7 +54,7 @@ test("keeps visited libraries and books readable when the connection drops", asy
 
   await page.goto("/libraries");
   await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
-  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await page.getByRole("link", { name: "Istanbul", exact: true }).click();
   await expect(
     page.getByRole("article", { name: "A History of Philosophy" }),
   ).toBeVisible();
@@ -83,23 +84,20 @@ test("keeps visited libraries and books readable when the connection drops", asy
   libraries.available = false;
   books.available = false;
   await context.setOffline(true);
-  await page.getByRole("link", { name: "Back to libraries" }).click();
+  await breadcrumb(page, "Libraries").click();
   await expect(page.getByText("Offline saved copy")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Create a library" }),
   ).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await page.getByRole("link", { name: "Istanbul", exact: true }).click();
   await expect(page.getByText("Offline saved copy")).toBeVisible();
   await expect(
     page.getByRole("article", { name: "A History of Philosophy" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Add a book" })).toHaveCount(
-    0,
-  );
-  await expect(page.getByRole("link", { name: "Manage copy" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Manage cover" })).toHaveCount(
+  await expect(page.getByRole("button", { name: "Add book" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Actions for / })).toHaveCount(
     0,
   );
   await expect(page.locator("[data-book-cover] img")).toHaveCount(0);

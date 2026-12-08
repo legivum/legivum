@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { signOut } from "./ui";
 
 const setupToken = `v1.${"A".repeat(43)}`;
 
@@ -17,7 +18,9 @@ test("an unauthenticated visit is routed to sign in and can authenticate", async
   await page.getByLabel("Password").fill("correct horse battery staple");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.getByText(/signed in as FirstAdmin/i)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /hello, FirstAdmin/i }),
+  ).toBeVisible();
   await expect(page).toHaveURL("/");
 });
 
@@ -56,7 +59,9 @@ test("setup completes from a fragment token and the fragment is cleared", async 
   await page.getByLabel("Repeat password").fill("correct horse battery staple");
   await page.getByRole("button", { name: "Create administrator" }).click();
 
-  await expect(page.getByText(/signed in as FirstAdmin/i)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /hello, FirstAdmin/i }),
+  ).toBeVisible();
 
   const storage = await page.evaluate(() => ({
     local: JSON.stringify(window.localStorage),
@@ -96,7 +101,7 @@ test("the sign-in screen honors the dark color scheme", async ({
   const canvas = await page.evaluate(
     () => getComputedStyle(document.documentElement).backgroundColor,
   );
-  expect(canvas).toBe("rgb(17, 24, 21)");
+  expect(canvas).toBe("rgb(20, 25, 23)");
 });
 
 test("signing out revokes the session with the CSRF token", async ({
@@ -104,9 +109,11 @@ test("signing out revokes the session with the CSRF token", async ({
   identity,
 }) => {
   await page.goto("/");
-  await expect(page.getByText(/signed in as FirstAdmin/i)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /hello, FirstAdmin/i }),
+  ).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   expect(identity.logoutCsrf).toBe("csrf-token-value");

@@ -45,6 +45,8 @@ public sealed class CatalogBookProjectionReaderTests
         Assert.Contains("catalog.edition_promotions", sql, StringComparison.Ordinal);
         Assert.Contains("catalog.work_contributions", sql, StringComparison.Ordinal);
         Assert.Contains("catalog.edition_contributions", sql, StringComparison.Ordinal);
+        Assert.Contains("page_count", sql, StringComparison.Ordinal);
+        Assert.Contains("duration_seconds", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("catalog.contributors", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("catalog.contributor_names", sql, StringComparison.Ordinal);
     }
@@ -108,6 +110,51 @@ public sealed class CatalogBookProjectionReaderTests
                 Assert.Equal(promotedEditionId, projection.SharedEditionId?.Value);
                 Assert.Equal(["First author", "Second author"], projection.Authors);
                 Assert.Equal(["Translator"], projection.Translators);
+            });
+    }
+
+    [Fact]
+    public void Assemble_CarriesTheEditionExtent()
+    {
+        var print = new CatalogLibraryEditionId(Guid.CreateVersion7());
+        var audio = new CatalogLibraryEditionId(Guid.CreateVersion7());
+        var query = new CatalogProjectionQuery([print, audio]);
+        CatalogProjectionRow[] rows =
+        [
+            CatalogProjectionRow.Book(
+                print.Value,
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                "Long novel",
+                null,
+                null,
+                "Print",
+                pageCount: 912),
+            CatalogProjectionRow.Book(
+                audio.Value,
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                "Recording",
+                null,
+                null,
+                "Audiobook",
+                durationSeconds: 36_000),
+        ];
+
+        IReadOnlyList<CatalogBookProjection> result =
+            CatalogBookProjectionReader.Assemble(query, rows);
+
+        Assert.Collection(
+            result,
+            projection =>
+            {
+                Assert.Equal(912, projection.PageCount);
+                Assert.Null(projection.DurationSeconds);
+            },
+            projection =>
+            {
+                Assert.Null(projection.PageCount);
+                Assert.Equal(36_000, projection.DurationSeconds);
             });
     }
 

@@ -53,7 +53,7 @@ export function ContributorAutocomplete({
 
   return (
     <div>
-      <label className="block text-sm font-semibold" htmlFor={id}>
+      <label className="field__label grid gap-1.5" htmlFor={id}>
         {label}
       </label>
       <input
@@ -85,7 +85,7 @@ export function ContributorAutocomplete({
                   );
                   setResult({ query: "", items: [] });
                 }}
-                className="min-h-11 w-full px-3 text-left text-sm text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand"
+                className="menu__item"
               >
                 {suggestion}
               </button>

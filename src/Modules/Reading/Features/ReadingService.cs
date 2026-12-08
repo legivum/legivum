@@ -12,6 +12,7 @@ internal sealed class ReadingService(
     LegivumDbContext database,
     ICatalogReadingTargetReader catalogTargets,
     ILibraryReadingAccessReader libraryAccess,
+    ILibraryReadingBookLocator bookLocator,
     TimeProvider timeProvider) : IReadingProgressMutationPort
 {
     private const int MaximumPageSize = 50;
@@ -163,6 +164,12 @@ internal sealed class ReadingService(
                 cancellationToken);
         Dictionary<Guid, ReadingAttemptRow> attemptByReading = currentAttempts
             .ToDictionary(attempt => attempt.ReadingId);
+        IReadOnlyDictionary<Guid, ReadingBookLocation> books = await bookLocator.LocateAsync(
+            accountId,
+            [.. rows.Select(row => new ReadingBookCandidate(
+                row.WorkId,
+                attemptByReading.GetValueOrDefault(row.Id)?.CopyId))],
+            cancellationToken);
 
         IReadOnlyList<ReadingListItemResponse> items = [.. rows.Select(row =>
         {
@@ -174,7 +181,8 @@ internal sealed class ReadingService(
                 row.WorkId,
                 row.Title,
                 row.ActivityAt,
-                attempt);
+                attempt,
+                ToBookResponse(books.GetValueOrDefault(row.WorkId)));
         })];
         string? nextCursor = hasMore && rows.Count != 0
             ? ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
@@ -643,6 +651,13 @@ internal sealed class ReadingService(
                 progress,
                 progressTruncated);
         })];
+        Guid? preferredCopyId = attempts
+            .FirstOrDefault(attempt => attempt.TrashedAt == null && attempt.CopyId is not null)
+            ?.CopyId;
+        IReadOnlyDictionary<Guid, ReadingBookLocation> books = await bookLocator.LocateAsync(
+            accountId,
+            [new ReadingBookCandidate(reading.WorkId, preferredCopyId)],
+            cancellationToken);
         return new ReadingDetailResponse(
             reading.Id,
             reading.WorkId,
@@ -650,8 +665,14 @@ internal sealed class ReadingService(
             reading.CreatedAt,
             reading.UpdatedAt,
             responses,
-            truncated);
+            truncated,
+            ToBookResponse(books.GetValueOrDefault(reading.WorkId)));
     }
+
+    private static ReadingBookResponse? ToBookResponse(ReadingBookLocation? location) =>
+        location is null
+            ? null
+            : new ReadingBookResponse(location.LibraryId, location.CopyId, location.CatalogEntryId);
 
     private async Task<ReadingAttemptResponse?> ReadOwnedAttemptAsync(
         Guid accountId,

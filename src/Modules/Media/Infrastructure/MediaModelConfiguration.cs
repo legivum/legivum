@@ -26,12 +26,14 @@ internal sealed class BookCoverConfiguration : IEntityTypeConfiguration<BookCove
         builder.ToTable("book_covers", "media", table =>
         {
             table.HasCheckConstraint("ck_book_covers_revision", "revision > 0");
+            table.HasCheckConstraint("ck_book_covers_design", CoverDesign.CheckSql);
         });
         builder.HasKey(cover => new { cover.LibraryId, cover.CatalogEntryId }).HasName("pk_book_covers");
         builder.Property(cover => cover.LibraryId).HasColumnName("library_id").ValueGeneratedNever();
         builder.Property(cover => cover.CatalogEntryId).HasColumnName("catalog_entry_id").ValueGeneratedNever();
         builder.Property(cover => cover.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.Property(cover => cover.ObjectId).HasColumnName("object_id");
+        builder.Property(cover => cover.Design).HasColumnName("design").HasMaxLength(CoverDesign.MaximumLength);
         builder.HasOne<CoverObject>().WithMany().HasForeignKey(cover => cover.ObjectId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_book_covers_cover_objects_object_id");
         builder.HasIndex(cover => cover.ObjectId).IsUnique().HasDatabaseName("ux_book_covers_object_id");

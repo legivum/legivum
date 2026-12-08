@@ -61,34 +61,26 @@ export function ReadingHistoryPanel({
   };
 
   return (
-    <div className="mt-7 grid gap-8">
+    <div className="grid gap-8">
       <section aria-labelledby="reading-history-title">
-        <div className="flex items-end justify-between gap-4">
+        <div className="section__head">
           <div>
-            <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-              {t("reading.history.eyebrow")}
-            </p>
-            <h2
-              id="reading-history-title"
-              className="mt-2 font-display text-3xl font-semibold"
-            >
+            <h2 id="reading-history-title" className="t-h2">
               {t("reading.history.title")}
             </h2>
           </div>
           <span className="text-sm text-muted">{history.length}</span>
         </div>
         {history.length === 0 ? (
-          <p className="mt-5 rounded-2xl border border-dashed border-line p-6 text-muted">
-            {t("reading.history.empty")}
-          </p>
+          <p className="empty mt-2">{t("reading.history.empty")}</p>
         ) : (
           <ol className="mt-5 grid gap-4">
             {history.map((attempt) => (
               <li key={attempt.id}>
-                <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm">
+                <article className="panel">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <span className="rounded-full bg-canvas px-3 py-1 text-xs font-bold text-brand">
+                      <span className="marker">
                         {t(`reading.status.${attempt.status}`)}
                       </span>
                       <p className="mt-3 text-sm text-muted">
@@ -147,7 +139,7 @@ export function ReadingHistoryPanel({
                     <div
                       role="alertdialog"
                       aria-label={t("reading.history.confirmTrash")}
-                      className="mt-4 rounded-xl border border-line bg-canvas p-4"
+                      className="panel mt-4"
                     >
                       <p className="font-semibold">
                         {t("reading.history.confirmTrash")}
@@ -180,10 +172,7 @@ export function ReadingHistoryPanel({
       </section>
       {trash.length === 0 ? null : (
         <section aria-labelledby="reading-trash-title">
-          <h2
-            id="reading-trash-title"
-            className="font-display text-2xl font-semibold"
-          >
+          <h2 id="reading-trash-title" className="t-h2">
             {t("reading.history.trash")}
           </h2>
           <p className="mt-1 text-sm text-muted">
@@ -274,7 +263,7 @@ function HistoryEditForm({
           onChange={(event) => {
             setStatus(event.target.value as "Completed" | "Abandoned");
           }}
-          className="min-h-11 rounded-xl border border-line bg-canvas px-3"
+          className="input"
         >
           <option value="Completed">{t("reading.status.Completed")}</option>
           <option value="Abandoned">{t("reading.status.Abandoned")}</option>
@@ -288,7 +277,7 @@ function HistoryEditForm({
           onChange={(event) => {
             setStartedOn(event.target.value);
           }}
-          className="min-h-11 rounded-xl border border-line bg-canvas px-3"
+          className="input"
         />
       </label>
       <label className="grid gap-1 text-sm font-semibold">
@@ -300,15 +289,11 @@ function HistoryEditForm({
           onChange={(event) => {
             setFinishedOn(event.target.value);
           }}
-          className="min-h-11 rounded-xl border border-line bg-canvas px-3"
+          className="input"
         />
       </label>
       <div className="flex flex-wrap gap-2 sm:col-span-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className="min-h-10 rounded-full bg-brand px-4 text-sm font-bold text-brand-contrast disabled:opacity-60"
-        >
+        <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? t("reading.saving") : t("reading.history.save")}
         </button>
         <HistoryButton onClick={onCancel}>
@@ -338,7 +323,7 @@ function HistoryButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="min-h-10 rounded-full border border-line bg-paper px-4 text-sm font-bold text-ink disabled:opacity-60"
+      className="btn btn--secondary"
     >
       {children}
     </button>

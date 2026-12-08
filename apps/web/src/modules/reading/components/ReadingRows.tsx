@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { BookCover } from "../../../shared/ui/BookCover";
+import { Icon } from "../../../shared/ui/Icon";
+import {
+  listReadings,
+  type ReadingAttempt,
+  type ReadingListItem,
+} from "../api/readingApi";
+
+export function ReadingRows({
+  items,
+}: Readonly<{ items: readonly ReadingListItem[] }>) {
+  return (
+    <ul className="item-list">
+      {items.map((item) => (
+        <ReadingRow key={item.id} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+function ReadingRow({ item }: Readonly<{ item: ReadingListItem }>) {
+  const { t, i18n } = useTranslation();
+  const attempt = item.currentAttempt;
+  const progress = attempt === null ? null : formatProgress(attempt, t);
+  const date = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+  }).format(new Date(item.activityAt));
+  const readingPath = `/reading/${item.id}`;
+  // The title opens the book when one of the reader's libraries still holds
+  // it; the reading's own page (progress and history) stays one tap away.
+  const book = item.book ?? null;
+  const recordLabel =
+    attempt === null ? t("reading.row.history") : t("reading.row.progress");
+  return (
+    <li>
+      <div className="item-row item-row--link">
+        <span className="item-row__thumb">
+          <BookCover
+            seed={item.title}
+            title={item.title}
+            mark={attempt === null ? "read" : null}
+          />
+        </span>
+        <div className="min-w-0">
+          <h3 className="item-row__title">
+            <Link
+              to={
+                book === null
+                  ? readingPath
+                  : `/libraries/${book.libraryId}/copies/${book.copyId}`
+              }
+            >
+              {item.title}
+            </Link>
+          </h3>
+          <p className="item-row__meta flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              className={
+                attempt?.status === "Reading"
+                  ? "marker marker--brand"
+                  : "marker"
+              }
+            >
+              {attempt === null
+                ? t("reading.history.completed")
+                : t(`reading.status.${attempt.status}`)}
+            </span>
+            {progress === null || progress === "" ? null : (
+              <span className="font-semibold text-ink">{progress}</span>
+            )}
+            <span>{date}</span>
+          </p>
+        </div>
+        {book === null ? (
+          <span className="item-row__end text-muted" aria-hidden>
+            <Icon name="chevronRight" />
+          </span>
+        ) : (
+          <span className="item-row__end">
+            <Link
+              to={readingPath}
+              className="btn btn--secondary btn--sm"
+              aria-label={`${recordLabel}: ${item.title}`}
+            >
+              {recordLabel}
+            </Link>
+          </span>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function formatProgress(attempt: ReadingAttempt, t: TFunction): string {
+  const progress = attempt.latestProgress;
+  if (progress === null) return "";
+  return t(`reading.units.value.${progress.unit}`, { value: progress.value });
+}
+
+// The readings in progress, for the home screen.
+export function ContinueReading({
+  client,
+}: Readonly<{ client: LegivumApiClient }>) {
+  const { t } = useTranslation();
+  const [items, setItems] = useState<readonly ReadingListItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void listReadings(client).then((outcome) => {
+      if (!active) return;
+      if (outcome.kind !== "ok") {
+        setFailed(true);
+        return;
+      }
+      setItems(
+        outcome.items
+          .filter((item) => item.currentAttempt !== null)
+          .slice(0, 4),
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [client]);
+
+  if (failed) {
+    return <p className="status-text">{t("reading.error.description")}</p>;
+  }
+  if (items === null) {
+    return (
+      <p role="status" className="status-text">
+        {t("reading.loading")}
+      </p>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <div className="empty">
+        <h3 className="t-h3">{t("home.continueEmptyTitle")}</h3>
+        <p>{t("home.continueEmpty")}</p>
+        <Link to="/libraries" className="btn btn--secondary mt-2">
+          {t("reading.empty.openLibraries")}
+        </Link>
+      </div>
+    );
+  }
+  return <ReadingRows items={items} />;
+}

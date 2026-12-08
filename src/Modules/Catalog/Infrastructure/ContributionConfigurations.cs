@@ -1,3 +1,4 @@
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -41,7 +42,7 @@ internal sealed class WorkContributionConfiguration : IEntityTypeConfiguration<W
         builder.Property<string>("SearchCreditedAs")
             .HasColumnName("search_credited_as")
             .HasMaxLength(300)
-            .HasComputedColumnSql("lower(credited_as)", stored: true);
+            .HasComputedColumnSql(SearchKey.Sql("credited_as"), stored: true);
         builder.Property(value => value.Position).HasColumnName("position");
     }
 
@@ -75,7 +76,7 @@ internal sealed class EditionContributionConfiguration : IEntityTypeConfiguratio
         builder.Property<string>("SearchCreditedAs")
             .HasColumnName("search_credited_as")
             .HasMaxLength(300)
-            .HasComputedColumnSql("lower(credited_as)", stored: true);
+            .HasComputedColumnSql(SearchKey.Sql("credited_as"), stored: true);
         builder.Property(value => value.Position).HasColumnName("position");
         builder.HasOne<Edition>().WithMany()
             .HasForeignKey(value => new { value.EditionId, value.ScopeKey })

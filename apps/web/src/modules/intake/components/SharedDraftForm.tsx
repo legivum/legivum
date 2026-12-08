@@ -13,8 +13,7 @@ import {
 } from "../candidateToDraft";
 import { canonicalFormat, compatibleMedium } from "../intakeDrafts";
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "input mt-1.5";
 
 export function SharedDraftForm({
   client,
@@ -94,10 +93,8 @@ export function SharedDraftForm({
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm">
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("intake.shared.title")}
-      </h2>
+    <section className="panel">
+      <h2 className="t-h3 mb-3">{t("intake.shared.title")}</h2>
       <form
         role="search"
         onSubmit={(event) => {
@@ -107,7 +104,7 @@ export function SharedDraftForm({
         className="mt-4"
       >
         <label
-          className="block text-sm font-semibold"
+          className="field__label grid gap-1.5"
           htmlFor="intake-shared-query"
         >
           {t("books.shared.queryLabel")}
@@ -125,7 +122,7 @@ export function SharedDraftForm({
         <button
           type="submit"
           disabled={disabled || state === "loading"}
-          className="mt-4 inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-6 text-sm font-semibold text-ink disabled:opacity-70"
+          className="btn btn--secondary mt-4"
         >
           {state === "loading"
             ? t("books.shared.searching")
@@ -142,10 +139,7 @@ export function SharedDraftForm({
         ) : (
           <ul className="grid gap-2">
             {results.map((item) => (
-              <li
-                key={item.sharedEditionId}
-                className="rounded-xl border border-line bg-canvas p-3"
-              >
+              <li key={item.sharedEditionId} className="panel">
                 <p className="font-semibold text-ink">{item.title}</p>
                 <p className="mt-1 text-xs text-muted">
                   {[
@@ -161,7 +155,7 @@ export function SharedDraftForm({
                   onClick={() => {
                     void queue(item);
                   }}
-                  className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+                  className="btn btn--primary mt-3"
                 >
                   {t("intake.shared.queue")}
                 </button>

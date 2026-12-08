@@ -13,8 +13,7 @@ import {
 
 type InspectState = "loading" | "ready" | "invalid" | "rate-limited" | "error";
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "input mt-1.5";
 
 export function JoinRoute() {
   const { t, i18n } = useTranslation();
@@ -82,7 +81,7 @@ export function JoinRoute() {
   return (
     <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
       <div className="rounded-3xl border border-line bg-paper/90 p-6 shadow-lg sm:p-10">
-        <p className="text-sm font-semibold uppercase tracking-eyebrow text-brand">
+        <p className="text-sm font-semibold text-brand">
           {t("invitations.join.eyebrow")}
         </p>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
@@ -100,13 +99,13 @@ export function JoinRoute() {
           <>
             <div className="mt-6 grid gap-3 rounded-2xl bg-brand-soft/35 p-5 sm:grid-cols-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-eyebrow text-muted">
+                <p className="text-xs font-semibold text-muted">
                   {t("invitations.join.role")}
                 </p>
                 <p className="mt-1 font-semibold text-ink">{inspection.role}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-eyebrow text-muted">
+                <p className="text-xs font-semibold text-muted">
                   {t("invitations.join.expires")}
                 </p>
                 <p className="mt-1 font-semibold text-ink">
@@ -128,7 +127,7 @@ export function JoinRoute() {
                   type="button"
                   disabled={pending}
                   onClick={() => void acceptExisting()}
-                  className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70"
+                  className="btn btn--primary mt-4"
                 >
                   {pending
                     ? t("invitations.join.accepting")
@@ -158,7 +157,7 @@ export function JoinRoute() {
                   />
                 ) : (
                   <div>
-                    <h2 className="font-display text-2xl font-semibold text-ink">
+                    <h2 className="t-h2">
                       {t("invitations.join.existingOnlyTitle")}
                     </h2>
                     <p className="mt-2 text-sm leading-6 text-muted">
@@ -183,10 +182,7 @@ export function JoinRoute() {
             )}
           </>
         )}
-        <Link
-          to="/"
-          className="mt-8 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
+        <Link to="/" className="link t-small self-start mt-8">
           {t("actions.returnHome")}
         </Link>
       </div>
@@ -201,9 +197,7 @@ function InvitationUnavailable({ state }: { state: InspectState }) {
       role="alert"
       className="mt-7 rounded-2xl border border-line bg-canvas p-5"
     >
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("invitations.join.unavailableTitle")}
-      </h2>
+      <h2 className="t-h2">{t("invitations.join.unavailableTitle")}</h2>
       <p className="mt-2 leading-7 text-muted">
         {state === "rate-limited"
           ? t("invitations.join.rateLimited")
@@ -280,9 +274,7 @@ function NewAccountForm({
         void submit();
       }}
     >
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("invitations.join.newAccountTitle")}
-      </h2>
+      <h2 className="t-h2">{t("invitations.join.newAccountTitle")}</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
         {t("invitations.join.newAccountDescription")}
       </p>
@@ -312,7 +304,7 @@ function NewAccountForm({
       <button
         type="submit"
         disabled={pending}
-        className="mt-5 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+        className="btn btn--primary mt-5"
       >
         {pending
           ? t("invitations.join.accepting")
@@ -364,9 +356,7 @@ function ExistingAccountForm({
       }}
       className="md:border-l md:border-line md:pl-8"
     >
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("invitations.join.existingAccountTitle")}
-      </h2>
+      <h2 className="t-h2">{t("invitations.join.existingAccountTitle")}</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
         {t("invitations.join.existingAccountDescription")}
       </p>
@@ -388,7 +378,7 @@ function ExistingAccountForm({
       <button
         type="submit"
         disabled={pending}
-        className="mt-5 inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink disabled:opacity-70"
+        className="btn btn--secondary mt-5"
       >
         {pending ? t("auth.login.submitting") : t("auth.login.submit")}
       </button>

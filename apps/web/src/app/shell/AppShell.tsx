@@ -1,12 +1,24 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
 import { AuthProvider, useAuth } from "../../modules/identity-access";
 import { ReadingProgressSyncProvider } from "../../modules/reading";
 import { OfflineDataProvider } from "../../offline";
-import { LanguageSwitcher } from "../../shared/i18n/LanguageSwitcher";
+import {
+  LanguageMenuItems,
+  LanguageSwitcher,
+} from "../../shared/i18n/LanguageSwitcher";
 import { useDocumentLanguage } from "../../shared/i18n/useDocumentLanguage";
+import { Icon, type IconName } from "../../shared/ui/Icon";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../shared/ui/Menu";
+import {
+  readThemePreference,
+  storeThemePreference,
+  themePreferences,
+} from "../../shared/ui/themePreference";
+import { ToastProvider } from "../../shared/ui/toast";
+import { useToast } from "../../shared/ui/toastContext";
 
 export function AppShell() {
   return (
@@ -16,89 +28,202 @@ export function AppShell() {
   );
 }
 
+const destinations: readonly Readonly<{
+  to: string;
+  label: string;
+  icon: IconName;
+  end?: boolean;
+  desktop: boolean;
+}>[] = [
+  {
+    to: "/",
+    label: "navigation.home",
+    icon: "home",
+    end: true,
+    desktop: false,
+  },
+  {
+    to: "/libraries",
+    label: "navigation.libraries",
+    icon: "library",
+    desktop: true,
+  },
+  {
+    to: "/reading",
+    label: "navigation.reading",
+    icon: "bookmark",
+    desktop: true,
+  },
+  { to: "/search", label: "navigation.search", icon: "search", desktop: false },
+];
+
 function AuthenticatedAppShell() {
   const { t } = useTranslation();
   const { account, status, instanceOrigin, apiClient } = useAuth();
   useDocumentLanguage();
+  const signedIn = status === "authenticated";
 
   const scope = useMemo(
     () =>
-      status === "authenticated" && account !== null
+      signedIn && account !== null
         ? {
             accountId: account.accountId,
             instanceOrigin: instanceOrigin ?? window.location.origin,
           }
         : null,
-    [account, instanceOrigin, status],
+    [account, instanceOrigin, signedIn],
   );
 
   return (
     <OfflineDataProvider scope={scope} client={apiClient}>
       <ReadingProgressSyncProvider>
-        <div className="app-shell bg-canvas text-ink">
-          <a className="skip-link" href="#main-content">
-            {t("actions.skipToContent")}
-          </a>
+        <ToastProvider>
+          <div className="min-h-dvh">
+            <a className="skip-link" href="#main-content">
+              {t("actions.skipToContent")}
+            </a>
 
-          <header className="app-header">
-            <div className="app-header__inner">
-              <Link className="brand-lockup" to="/" aria-label="Legivum">
-                <span className="brand-mark" aria-hidden>
-                  L
-                </span>
-                <span className="brand-wordmark">Legivum</span>
-              </Link>
+            <header className="appbar">
+              <div className="appbar__inner">
+                <Link className="brand" to="/" aria-label="Legivum">
+                  <span className="brand__mark" aria-hidden>
+                    L
+                  </span>
+                  <span className="brand__name">Legivum</span>
+                </Link>
 
-              <nav className="app-nav" aria-label={t("navigation.utility")}>
-                {status === "authenticated" ? (
+                {signedIn ? (
                   <>
-                    <AppNavLink
-                      to="/libraries"
-                      accessibleName={t("libraries.title")}
+                    <nav
+                      className="appnav"
+                      aria-label={t("navigation.primary")}
                     >
-                      {t("home.openLibraries")}
-                    </AppNavLink>
-                    <AppNavLink
-                      to="/reading"
-                      accessibleName={t("reading.title")}
-                    >
-                      {t("home.openReading")}
-                    </AppNavLink>
-                    <AppNavLink to="/search">
-                      {t("navigation.search")}
-                    </AppNavLink>
+                      {destinations
+                        .filter((item) => item.desktop)
+                        .map((item) => (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            end={item.end ?? false}
+                          >
+                            {t(item.label)}
+                          </NavLink>
+                        ))}
+                    </nav>
+                    <HeaderSearch />
+                    <div className="appbar__end">
+                      <AccountMenu />
+                    </div>
                   </>
-                ) : null}
-                <LanguageSwitcher />
-              </nav>
-            </div>
-          </header>
+                ) : (
+                  <div className="appbar__end">
+                    <LanguageSwitcher />
+                  </div>
+                )}
+              </div>
+            </header>
 
-          <main id="main-content" className="focus:outline-none" tabIndex={-1}>
-            <Outlet />
-          </main>
-        </div>
+            <main
+              id="main-content"
+              className="focus:outline-none"
+              tabIndex={-1}
+            >
+              <Outlet />
+            </main>
+
+            {signedIn ? (
+              <nav className="tabbar" aria-label={t("navigation.primary")}>
+                {destinations.map((item) => (
+                  <NavLink key={item.to} to={item.to} end={item.end ?? false}>
+                    <Icon name={item.icon} size={22} />
+                    {t(item.label)}
+                  </NavLink>
+                ))}
+              </nav>
+            ) : null}
+          </div>
+        </ToastProvider>
       </ReadingProgressSyncProvider>
     </OfflineDataProvider>
   );
 }
 
-function AppNavLink({
-  to,
-  accessibleName,
-  children,
-}: {
-  to: string;
-  accessibleName?: string;
-  children: ReactNode;
-}) {
+function HeaderSearch() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const submit = (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = new FormData(event.currentTarget).get("q");
+    const value = typeof query === "string" ? query.trim() : "";
+    void navigate(
+      value.length >= 2 ? `/search?q=${encodeURIComponent(value)}` : "/search",
+    );
+  };
   return (
-    <NavLink
-      className="app-nav__link px-2 sm:px-3"
-      to={to}
-      aria-label={accessibleName}
+    <form role="search" className="appbar__search" onSubmit={submit}>
+      <Icon name="search" size={18} />
+      <input
+        name="q"
+        type="search"
+        className="input"
+        placeholder={t("ui.searchPlaceholder")}
+        aria-label={t("navigation.search")}
+        autoComplete="off"
+      />
+    </form>
+  );
+}
+
+function AccountMenu() {
+  const { t } = useTranslation();
+  const { account, signOut } = useAuth();
+  const notify = useToast();
+  const name = account?.username ?? "";
+  const [theme, setTheme] = useState(readThemePreference);
+
+  return (
+    <Menu
+      label={t("ui.account")}
+      icon="user"
+      buttonClassName="btn btn--ghost btn--icon"
     >
-      {children}
-    </NavLink>
+      <MenuLabel>
+        <span className="block font-semibold text-ink">{name}</span>
+        {account?.isInstanceAdmin === true ? t("auth.shell.adminBadge") : null}
+      </MenuLabel>
+      <MenuSeparator />
+      <LanguageMenuItems />
+      <MenuSeparator />
+      <MenuLabel>{t("ui.theme.label")}</MenuLabel>
+      {themePreferences.map((preference) => (
+        <MenuItem
+          key={preference}
+          icon={preference === theme ? "check" : undefined}
+          onSelect={() => {
+            storeThemePreference(preference);
+            setTheme(preference);
+          }}
+        >
+          <span className={preference === theme ? "" : "ps-7"}>
+            {t(`ui.theme.${preference}`)}
+          </span>
+        </MenuItem>
+      ))}
+      <MenuSeparator />
+      <MenuItem
+        icon="logout"
+        onSelect={() => {
+          void signOut().then((result) => {
+            // The session was not confirmed revoked; stay signed in so the user
+            // can retry rather than believe a shared device is signed out.
+            if (result === "error") {
+              notify(t("auth.shell.signOutError"), undefined, true);
+            }
+          });
+        }}
+      >
+        {t("auth.shell.signOut")}
+      </MenuItem>
+    </Menu>
   );
 }
