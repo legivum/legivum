@@ -7,7 +7,7 @@ namespace Legivum.Modules.Media.Infrastructure;
 
 internal sealed class MediaModelConfiguration : ILegivumModelConfiguration
 {
-    public int Order => 500;
+    public int Order => 600;
 
     public void Configure(ModelBuilder modelBuilder)
     {
