@@ -51,6 +51,22 @@ public sealed class PasswordResetManagementProcessTests
             StringSplitOptions.RemoveEmptyEntries));
         Assert.StartsWith("Admin\tadministrator\tactive\tcreated ", listing, StringComparison.Ordinal);
 
+        // A member-chosen name cannot drive the operator's terminal or forge rows.
+        await CreateAccountAsync(
+            connectionString,
+            "Mallory\u001b]52;c;cHduZWQ=\u0007\nAdmin\tadministrator\u202e",
+            "MALLORY-ESCAPE",
+            timeout.Token);
+        ProcessResult escaped = await RunAsync(connectionString, ["list-accounts"], timeout.Token);
+        string[] rows = escaped.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, rows.Length);
+        string mallory = Assert.Single(rows, row => row.StartsWith("Mallory", StringComparison.Ordinal));
+        Assert.StartsWith(
+            "Mallory\\u{001B}]52;c;cHduZWQ=\\u{0007}\\u{000A}Admin\\u{0009}administrator\\u{202E}\tmember\t",
+            mallory,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', escaped.StandardOutput);
+
         ProcessResult unknown = await RunAsync(
             connectionString,
             ["reset-link", "Nobody"],
@@ -119,16 +135,24 @@ public sealed class PasswordResetManagementProcessTests
         return services.BuildServiceProvider();
     }
 
+    private static Task<Guid> CreateAccountAsync(
+        string connectionString,
+        CancellationToken cancellationToken) =>
+        CreateAccountAsync(connectionString, "Admin", "ADMIN", cancellationToken, isAdmin: true);
+
     private static async Task<Guid> CreateAccountAsync(
         string connectionString,
-        CancellationToken cancellationToken)
+        string username,
+        string normalizedUsername,
+        CancellationToken cancellationToken,
+        bool isAdmin = false)
     {
         const string sql = """
             INSERT INTO identity.accounts
                 (id, username, normalized_username, status, is_instance_admin,
                  security_stamp, created_at, updated_at)
             VALUES
-                (@id, 'Admin', 'ADMIN', 'Active', TRUE,
+                (@id, @username, @normalized_username, 'Active', @is_admin,
                  @security_stamp, @now, @now);
             """;
         Guid accountId = Guid.CreateVersion7();
@@ -136,6 +160,9 @@ public sealed class PasswordResetManagementProcessTests
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", accountId);
+        command.Parameters.AddWithValue("username", username);
+        command.Parameters.AddWithValue("normalized_username", normalizedUsername);
+        command.Parameters.AddWithValue("is_admin", isAdmin);
         command.Parameters.AddWithValue("security_stamp", Guid.NewGuid());
         command.Parameters.AddWithValue("now", DateTimeOffset.UtcNow);
         Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));

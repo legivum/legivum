@@ -32,8 +32,15 @@ internal sealed class WebSession
 
     internal DateTimeOffset? RevokedAt { get; private set; }
 
+    // The account's security stamp when this session was created. A request
+    // is accepted only while it still matches, so rotating the stamp (a
+    // password reset) ends every session, including one created concurrently
+    // from the credential the reset replaced.
+    internal Guid SecurityStamp { get; private set; }
+
     internal static WebSession Create(
         Guid accountId,
+        Guid securityStamp,
         byte[] tokenHash,
         short tokenVersion,
         DateTimeOffset now,
@@ -41,7 +48,10 @@ internal sealed class WebSession
         DateTimeOffset absoluteExpiresAt)
     {
         ArgumentNullException.ThrowIfNull(tokenHash);
-        if (accountId == Guid.Empty || tokenHash.Length != 32 || tokenVersion <= 0)
+        if (accountId == Guid.Empty ||
+            securityStamp == Guid.Empty ||
+            tokenHash.Length != 32 ||
+            tokenVersion <= 0)
         {
             throw new ArgumentException("Session identity is invalid.");
         }
@@ -58,6 +68,7 @@ internal sealed class WebSession
         {
             Id = Guid.CreateVersion7(),
             AccountId = accountId,
+            SecurityStamp = securityStamp,
             TokenHash = [.. tokenHash],
             TokenVersion = tokenVersion,
             DeviceLabel = "Web",
@@ -76,6 +87,7 @@ internal sealed class WebSession
     // revoking this record revokes the device (D-057).
     internal static WebSession CreateForNativeGrant(
         Guid accountId,
+        Guid securityStamp,
         string deviceLabel,
         DateTimeOffset now,
         DateTimeOffset expiresAt)
@@ -86,6 +98,7 @@ internal sealed class WebSession
         {
             WebSession session = Create(
                 accountId,
+                securityStamp,
                 SHA256.HashData(unissuedSecret),
                 NativeTokenVersion,
                 now,

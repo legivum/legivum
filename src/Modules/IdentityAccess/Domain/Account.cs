@@ -80,7 +80,8 @@ internal sealed class Account
         return new Account(display, normalized, isInstanceAdmin: false, now);
     }
 
-    // Marks every credential-derived artifact issued before now as stale.
+    // Ends every session: each session records the stamp it was created under
+    // and is accepted only while that still matches.
     internal void RotateSecurityStamp(DateTimeOffset now)
     {
         if (now.Offset != TimeSpan.Zero)

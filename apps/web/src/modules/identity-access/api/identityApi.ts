@@ -127,19 +127,25 @@ export async function logout(csrfToken: string): Promise<LogoutResult> {
 }
 
 export type PasswordResetOutcome =
-  "reset" | "invalid" | "rate-limited" | "error";
+  "reset" | "invalid" | "weak-password" | "rate-limited" | "error";
 
 export async function completePasswordReset(
   credential: string,
   password: string,
 ): Promise<PasswordResetOutcome> {
   try {
-    const { response } = await getClient().POST(
+    const { response, error } = await getClient().POST(
       "/api/v1/password-reset/complete",
       { body: { credential, password } },
     );
     if (response.status === 204) return "reset";
-    if (response.status === 400) return "invalid";
+    if (response.status === 400) {
+      // The password is checked before the link, so this keeps the link usable.
+      const code = (error as { code?: unknown } | undefined)?.code;
+      return code === "legivum.identity.password_reset_password_invalid"
+        ? "weak-password"
+        : "invalid";
+    }
     if (response.status === 429) return "rate-limited";
     return "error";
   } catch {

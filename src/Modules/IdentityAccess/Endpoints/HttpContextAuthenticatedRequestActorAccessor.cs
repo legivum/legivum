@@ -84,7 +84,8 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
                 session.AccountId,
                 session.Username,
                 session.IsInstanceAdmin,
-                session.SessionId);
+                session.SessionId,
+                session.SecurityStamp);
     }
 
     private static bool HasApiScope(ClaimsPrincipal principal) =>

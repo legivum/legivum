@@ -100,7 +100,7 @@ internal static class ManagementApplication
             CanonicalOrigin.CreatePasswordResetLink(origin, credential));
         await Console.Error.WriteLineAsync(string.Create(
             CultureInfo.InvariantCulture,
-            $"Single-use link for {credential.Username}; expires {credential.ExpiresAt:yyyy-MM-dd HH:mm} UTC."));
+            $"Single-use link for {ConsoleText.Escape(credential.Username)}; expires {credential.ExpiresAt:yyyy-MM-dd HH:mm} UTC."));
         return 0;
     }
 
@@ -116,7 +116,7 @@ internal static class ManagementApplication
             string status = account.IsActive ? "active" : "disabled";
             await Console.Out.WriteLineAsync(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{account.Username}\t{role}\t{status}\tcreated {account.CreatedAt:yyyy-MM-dd}"));
+                $"{ConsoleText.Escape(account.Username)}\t{role}\t{status}\tcreated {account.CreatedAt:yyyy-MM-dd}"));
         }
         return 0;
     }

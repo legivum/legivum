@@ -62,10 +62,36 @@ public sealed class PasswordResetIntegrationTests(
             await CompleteAsync(client, replaced, NewPassword, timeout.Token),
             timeout.Token);
 
-        // A rejected password leaves the link usable.
-        await AssertInvalidAsync(
+        // A password outside the policy says so and leaves the link usable.
+        await AssertProblemAsync(
             await CompleteAsync(client, current, "too short", timeout.Token),
+            "legivum.identity.password_reset_password_invalid",
             timeout.Token);
+
+        // Malformed credentials spend no budget, and another credential's
+        // budget is separate: a stranger cannot rate limit the owner's link.
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            await AssertInvalidAsync(
+                await CompleteAsync(client, "v1.not-a-credential", NewPassword, timeout.Token),
+                timeout.Token);
+        }
+        string stranger = "v1." + Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(
+            System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            await AssertInvalidAsync(
+                await CompleteAsync(client, stranger, NewPassword, timeout.Token),
+                timeout.Token);
+        }
+        using (HttpResponseMessage strangerLimited = await CompleteAsync(
+            client,
+            stranger,
+            NewPassword,
+            timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, strangerLimited.StatusCode);
+        }
 
         string expired = await PasswordResetTestClient.IssueAsync(
             factory,
@@ -75,6 +101,27 @@ public sealed class PasswordResetIntegrationTests(
         await AssertInvalidAsync(
             await CompleteAsync(client, expired, NewPassword, timeout.Token),
             timeout.Token);
+
+        // A session that outlives the reset only because it was created from
+        // the old credential at the same moment is ended by the stamp.
+        string racingSession = await PasswordResetTestClient.LoginAsync(
+            client,
+            "ReaderAdmin",
+            OriginalPassword,
+            timeout.Token);
+        Guid accountId;
+        Guid stampBefore;
+        await using (var before = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await before.OpenAsync(timeout.Token);
+            await using var command = new NpgsqlCommand(
+                "SELECT id, security_stamp FROM identity.accounts;",
+                before);
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(timeout.Token);
+            Assert.True(await reader.ReadAsync(timeout.Token));
+            accountId = reader.GetGuid(0);
+            stampBefore = reader.GetGuid(1);
+        }
 
         string valid = await PasswordResetTestClient.IssueAsync(
             factory,
@@ -113,10 +160,51 @@ public sealed class PasswordResetIntegrationTests(
             HttpStatusCode.OK,
             await PasswordResetTestClient.MeAsync(client, renewed, timeout.Token));
 
-        // The credential is single-use; this is the fifth attempt in the window.
-        await AssertInvalidAsync(
-            await CompleteAsync(client, valid, "yet another password 2026", timeout.Token),
-            timeout.Token);
+        await using (var revive = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await revive.OpenAsync(timeout.Token);
+            await using var command = new NpgsqlCommand(
+                "UPDATE identity.web_sessions SET revoked_at = NULL " +
+                "WHERE security_stamp = @stamp AND token_version = 1;",
+                revive);
+            command.Parameters.AddWithValue("stamp", stampBefore);
+            Assert.True(await command.ExecuteNonQueryAsync(timeout.Token) >= 3);
+        }
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            await PasswordResetTestClient.MeAsync(client, racingSession, timeout.Token));
+        Assert.Equal(
+            HttpStatusCode.OK,
+            await PasswordResetTestClient.MeAsync(client, renewed, timeout.Token));
+
+        // Native device sessions follow the same rule.
+        await using (AsyncServiceScope scope = factory.Services.CreateAsyncScope())
+        {
+            var devices = scope.ServiceProvider
+                .GetRequiredService<Legivum.Modules.IdentityAccess.Features.NativeAuthorization.NativeGrantSessionStore>();
+            Guid staleDevice = await devices.CreateAsync(accountId, stampBefore, timeout.Token);
+            Assert.Null(await devices.FindActiveAsync(staleDevice, timeout.Token));
+            Guid stampAfter;
+            await using (var after = new NpgsqlConnection(factory.ConnectionString))
+            {
+                await after.OpenAsync(timeout.Token);
+                await using var command = new NpgsqlCommand(
+                    "SELECT security_stamp FROM identity.accounts;",
+                    after);
+                stampAfter = (Guid)(await command.ExecuteScalarAsync(timeout.Token))!;
+            }
+            Assert.NotEqual(stampBefore, stampAfter);
+            Guid currentDevice = await devices.CreateAsync(accountId, stampAfter, timeout.Token);
+            Assert.NotNull(await devices.FindActiveAsync(currentDevice, timeout.Token));
+        }
+
+        // The credential is single-use. Its budget is five attempts a minute.
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            await AssertInvalidAsync(
+                await CompleteAsync(client, valid, "yet another password 2026", timeout.Token),
+                timeout.Token);
+        }
         using (HttpResponseMessage limited = await CompleteAsync(
             client,
             valid,
@@ -161,8 +249,14 @@ public sealed class PasswordResetIntegrationTests(
             new { credential, password },
             cancellationToken);
 
-    private static async Task AssertInvalidAsync(
+    private static Task AssertInvalidAsync(
         HttpResponseMessage response,
+        CancellationToken cancellationToken) =>
+        AssertProblemAsync(response, "legivum.identity.password_reset_invalid", cancellationToken);
+
+    private static async Task AssertProblemAsync(
+        HttpResponseMessage response,
+        string code,
         CancellationToken cancellationToken)
     {
         using (response)
@@ -170,9 +264,7 @@ public sealed class PasswordResetIntegrationTests(
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             using JsonDocument body = JsonDocument.Parse(
                 await response.Content.ReadAsStringAsync(cancellationToken));
-            Assert.Equal(
-                "legivum.identity.password_reset_invalid",
-                body.RootElement.GetProperty("code").GetString());
+            Assert.Equal(code, body.RootElement.GetProperty("code").GetString());
         }
     }
 

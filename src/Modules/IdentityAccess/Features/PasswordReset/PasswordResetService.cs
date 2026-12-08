@@ -22,36 +22,42 @@ internal sealed class PasswordResetService(
     private const int MaximumPasswordLength = 128;
 
     internal async Task<PasswordResetStatus> CompleteAsync(
-        string credential,
-        string password,
-        string clientPartition,
+        string? credential,
+        string? password,
         CancellationToken cancellationToken)
     {
-        using PasswordResetAttemptLease permit = abuseGuard.Acquire(clientPartition);
-        if (!permit.IsAcquired)
-        {
-            return PasswordResetStatus.RateLimited;
-        }
-
-        if (!TryParseCredential(credential, out byte[]? resetHash) ||
-            password is null ||
-            password.Length is < MinimumPasswordLength or > MaximumPasswordLength)
+        // A malformed credential costs nothing and spends no budget.
+        if (!TryParseCredential(credential, out byte[]? resetHash))
         {
             return PasswordResetStatus.Invalid;
         }
 
         try
         {
+            if (password is null ||
+                password.Length is < MinimumPasswordLength or > MaximumPasswordLength)
+            {
+                return PasswordResetStatus.InvalidPassword;
+            }
+
+            using PasswordResetAttemptLease permit = abuseGuard.Acquire(resetHash);
+            if (!permit.IsAcquired)
+            {
+                return PasswordResetStatus.RateLimited;
+            }
+
             await using var transaction = await database.Database
                 .BeginTransactionAsync(cancellationToken);
-            DateTimeOffset now = timeProvider.GetUtcNow();
             PasswordResetEntity? reset = await database.Set<PasswordResetEntity>()
                 .FromSqlRaw(
                     "SELECT * FROM identity.password_resets WHERE credential_hash = {0} FOR UPDATE",
                     resetHash)
                 .SingleOrDefaultAsync(cancellationToken);
             if (reset is null ||
-                !reset.CanConsume(PasswordResetLinkIssuer.CredentialVersion, resetHash, now))
+                !reset.CanConsume(
+                    PasswordResetLinkIssuer.CredentialVersion,
+                    resetHash,
+                    timeProvider.GetUtcNow()))
             {
                 return PasswordResetStatus.Invalid;
             }
@@ -70,9 +76,14 @@ internal sealed class PasswordResetService(
                 return PasswordResetStatus.Invalid;
             }
 
-            localCredential.ReplacePassword(
-                passwordHasher.HashPassword(account, password),
-                now);
+            string passwordHash = passwordHasher.HashPassword(account, password);
+            // Read after the row lock and the slow hash, so no session touched
+            // meanwhile is "seen" after the moment it is revoked.
+            DateTimeOffset now = timeProvider.GetUtcNow();
+            localCredential.ReplacePassword(passwordHash, now);
+            // Sessions carry the stamp they were created under; rotating it ends
+            // every one of them, including any created by a login that raced
+            // this reset with the old password.
             account.RotateSecurityStamp(now);
 
             // Web and native device sessions share this table; every request
@@ -82,7 +93,8 @@ internal sealed class PasswordResetService(
                     session.AccountId == account.Id &&
                     session.RevokedAt == null)
                 .ToListAsync(cancellationToken);
-            int revoked = sessions.Count(session => session.Revoke(now));
+            int revoked = sessions.Count(session =>
+                session.Revoke(session.LastSeenAt > now ? session.LastSeenAt : now));
 
             database.Remove(reset);
             database.Add(SecurityAuditEvent.PasswordResetCompleted(
@@ -131,19 +143,22 @@ internal enum PasswordResetStatus
 {
     Success,
     Invalid,
+    InvalidPassword,
     RateLimited,
 }
 
-// Attempts share one budget per client, independent of the credential, so a
-// guessed credential cannot be tried at login-attempt speed.
+// A reset credential carries 256 random bits, so guessing is not the risk;
+// the budget bounds repeated attempts with one credential, and the shared
+// concurrency limit bounds total work. It is not keyed by client address:
+// behind a reverse proxy every client shares one, and a stranger could then
+// keep the owner's valid link rate limited.
 internal sealed class PasswordResetAbuseGuard(TimeProvider timeProvider) : IDisposable
 {
-    private static readonly byte[] ResetSubjectDigest =
-        SHA256.HashData("password-reset-completion"u8);
+    private const string Partition = "password-reset-completion";
     private readonly LoginAbuseGuard _budget = new(timeProvider);
 
-    internal PasswordResetAttemptLease Acquire(string clientPartition) =>
-        new(_budget.Acquire(ResetSubjectDigest, clientPartition));
+    internal PasswordResetAttemptLease Acquire(ReadOnlySpan<byte> credentialHash) =>
+        new(_budget.Acquire(credentialHash, Partition));
 
     public void Dispose() => _budget.Dispose();
 }

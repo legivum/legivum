@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -124,6 +124,37 @@ describe("password reset", () => {
     );
   });
 
+  it("asks for a longer password without spending the link", async () => {
+    let calls = 0;
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(false),
+      http.post("/api/v1/password-reset/complete", () => {
+        calls += 1;
+        return HttpResponse.json(
+          { code: "legivum.identity.password_reset_password_invalid" },
+          { status: 400 },
+        );
+      }),
+    );
+    await openResetLink(`#token=${validToken}`);
+    await screen.findByRole("heading", { name: "Choose a new password" });
+
+    // Too short: refused on the device, nothing is sent.
+    await choosePassword("short");
+    expect(await screen.findByText("Use 12 to 128 characters.")).toBeVisible();
+    expect(screen.getByLabelText("New password")).toHaveFocus();
+    expect(calls).toBe(0);
+
+    // The server's own check reads the same way, not as an expired link.
+    await choosePassword("long enough password 2026");
+    await waitFor(() => {
+      expect(calls).toBe(1);
+    });
+    expect(await screen.findByText("Use 12 to 128 characters.")).toBeVisible();
+    expect(screen.queryByText(/expired, was replaced/i)).toBeNull();
+  });
+
   it("shows how to get a link when none is present", async () => {
     apiWorker.use(unauthenticatedMe(), setupStatus(false));
     await openResetLink("#token=not-a-credential");
@@ -134,5 +165,9 @@ describe("password reset", () => {
       }),
     ).toBeVisible();
     expect(window.location.hash).toBe("");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
   });
 });

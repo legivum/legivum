@@ -133,7 +133,6 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
         PasswordResetStatus status = await service.CompleteAsync(
             request.Credential,
             request.Password,
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             cancellationToken);
         if (status == PasswordResetStatus.RateLimited)
         {
@@ -142,6 +141,15 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
                 StatusCodes.Status429TooManyRequests,
                 "Too many password reset attempts.",
                 "legivum.identity.password_reset_rate_limited");
+        }
+        if (status == PasswordResetStatus.InvalidPassword)
+        {
+            // Checked before the credential is looked up, so it reveals
+            // nothing about the link.
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The new password must be 12 to 128 characters.",
+                "legivum.identity.password_reset_password_invalid");
         }
         if (status != PasswordResetStatus.Success)
         {

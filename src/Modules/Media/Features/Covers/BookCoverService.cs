@@ -119,7 +119,7 @@ internal sealed class BookCoverService(
             if (replay is not null)
             {
                 return replay.Fingerprint == fingerprint
-                    ? new(BookCoverStatus.Ok, new(replay.ResultRevision, replay.ResultPresent, designChange?.Design))
+                    ? new(BookCoverStatus.Ok, new(replay.ResultRevision, replay.ResultPresent, replay.ResultDesign))
                     : new(BookCoverStatus.Conflict);
             }
             BookCover? cover = await FindCover(libraryId, catalogEntryId).SingleOrDefaultAsync(cancellationToken);

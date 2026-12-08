@@ -57,6 +57,7 @@ export const resources = {
           invalid:
             "This link has expired, was replaced, or was already used. Ask the server administrator for a new one.",
           rateLimited: "Too many attempts. Wait a minute, then try again.",
+          weakPassword: "Use 12 to 128 characters.",
           missing: {
             title: "This reset link is not valid.",
             description:
@@ -998,6 +999,7 @@ export const resources = {
             "Bu bağlantının süresi dolmuş, yerine yenisi üretilmiş ya da zaten kullanılmış. Sunucu yöneticisinden yeni bir bağlantı iste.",
           rateLimited:
             "Çok fazla deneme yapıldı. Bir dakika bekleyip tekrar dene.",
+          weakPassword: "12 ile 128 karakter arasında bir şifre kullan.",
           missing: {
             title: "Bu sıfırlama bağlantısı geçerli değil.",
             description:

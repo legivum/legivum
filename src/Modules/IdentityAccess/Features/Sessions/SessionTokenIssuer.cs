@@ -10,7 +10,10 @@ internal static class SessionTokenIssuer
     private static readonly TimeSpan IdleLifetime = TimeSpan.FromDays(30);
     private static readonly TimeSpan AbsoluteLifetime = TimeSpan.FromDays(90);
 
-    internal static IssuedSession Issue(Guid accountId, DateTimeOffset now)
+    internal static IssuedSession Issue(
+        Guid accountId,
+        Guid securityStamp,
+        DateTimeOffset now)
     {
         byte[] secret = RandomNumberGenerator.GetBytes(32);
         byte[] hash = SHA256.HashData(secret);
@@ -18,6 +21,7 @@ internal static class SessionTokenIssuer
         {
             var session = WebSession.Create(
                 accountId,
+                securityStamp,
                 hash,
                 TokenVersion,
                 now,

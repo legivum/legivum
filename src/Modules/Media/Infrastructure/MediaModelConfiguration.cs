@@ -83,6 +83,8 @@ internal sealed class CoverOperationConfiguration : IEntityTypeConfiguration<Cov
         builder.Property(item => item.CatalogEntryId).HasColumnName("catalog_entry_id");
         builder.Property(item => item.ResultRevision).HasColumnName("result_revision");
         builder.Property(item => item.ResultPresent).HasColumnName("result_present");
+        builder.Property(item => item.ResultDesign).HasColumnName("result_design")
+            .HasMaxLength(CoverDesign.MaximumLength);
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.HasOne<BookCover>().WithMany().HasForeignKey(item => new { item.LibraryId, item.CatalogEntryId })
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_cover_operations_book_covers_resource");

@@ -12,11 +12,17 @@ internal sealed class NativeGrantSessionStore(
     LegivumDbContext database,
     TimeProvider timeProvider)
 {
-    internal async Task<Guid> CreateAsync(Guid accountId, CancellationToken cancellationToken)
+    // The stamp comes from the web session that authorized the grant, so a
+    // password reset racing the authorization still ends the new device.
+    internal async Task<Guid> CreateAsync(
+        Guid accountId,
+        Guid securityStamp,
+        CancellationToken cancellationToken)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
         WebSession session = WebSession.CreateForNativeGrant(
             accountId,
+            securityStamp,
             NativeClientRegistry.DeviceLabel,
             now,
             now.Add(NativeClientRegistry.RefreshTokenLifetime));
@@ -42,12 +48,14 @@ internal sealed class NativeGrantSessionStore(
                 session.TokenVersion == WebSession.NativeTokenVersion &&
                 session.RevokedAt == null &&
                 session.AbsoluteExpiresAt > now &&
+                session.SecurityStamp == account.SecurityStamp &&
                 account.Status == AccountStatus.Active
             select new NativeGrantSession(
                 account.Id,
                 session.Id,
                 account.IsInstanceAdmin,
-                account.Username))
+                account.Username,
+                session.SecurityStamp))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -86,4 +94,5 @@ internal sealed record NativeGrantSession(
     Guid AccountId,
     Guid SessionId,
     bool IsInstanceAdmin,
-    string Username);
+    string Username,
+    Guid SecurityStamp);

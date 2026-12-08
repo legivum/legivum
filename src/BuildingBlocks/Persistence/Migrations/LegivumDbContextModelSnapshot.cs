@@ -1143,6 +1143,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("uuid")
+                        .HasColumnName("security_stamp");
+
                     b.Property<byte[]>("TokenHash")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -1167,6 +1171,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_web_sessions_expiry", "created_at <= last_seen_at AND last_seen_at < idle_expires_at AND idle_expires_at <= absolute_expires_at");
 
                             t.HasCheckConstraint("ck_web_sessions_revoked_at", "revoked_at IS NULL OR revoked_at >= created_at");
+
+                            t.HasCheckConstraint("ck_web_sessions_security_stamp", "security_stamp <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_web_sessions_token_hash", "octet_length(token_hash) = 32");
 
@@ -1898,6 +1904,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.Property<Guid>("LibraryId")
                         .HasColumnType("uuid")
                         .HasColumnName("library_id");
+
+                    b.Property<string>("ResultDesign")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("result_design");
 
                     b.Property<bool>("ResultPresent")
                         .HasColumnType("boolean")

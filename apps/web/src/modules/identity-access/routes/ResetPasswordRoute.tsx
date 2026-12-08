@@ -16,6 +16,8 @@ export function ResetPasswordRoute() {
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const [mismatch, setMismatch] = useState<string | undefined>();
+  const [weak, setWeak] = useState<string | undefined>();
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
   const [done, setDone] = useState(false);
@@ -42,11 +44,20 @@ export function ResetPasswordRoute() {
         subtitle={t("auth.reset.missing.description")}
       >
         <p className="field__hint">{t("auth.reset.missing.hint")}</p>
+        <a href="/login" className="btn btn--secondary btn--block mt-4">
+          {t("auth.reset.done.signIn")}
+        </a>
       </AuthScreen>
     );
   }
 
   const submit = async () => {
+    if (password.length < 12 || password.length > 128) {
+      setWeak(t("auth.reset.weakPassword"));
+      passwordRef.current?.focus();
+      return;
+    }
+    setWeak(undefined);
     if (password !== repeated) {
       setMismatch(t("auth.setup.passwordMismatch"));
       repeatedRef.current?.focus();
@@ -59,6 +70,12 @@ export function ResetPasswordRoute() {
     if (outcome === "reset") {
       clearResetToken();
       setDone(true);
+      return;
+    }
+    if (outcome === "weak-password") {
+      setWeak(t("auth.reset.weakPassword"));
+      passwordRef.current?.focus();
+      setPending(false);
       return;
     }
     setMessage(
@@ -94,9 +111,12 @@ export function ResetPasswordRoute() {
           hint={t("auth.setup.passwordHint")}
           disabled={pending}
           minLength={12}
+          error={weak}
+          inputRef={passwordRef}
           onChange={(value) => {
             setPassword(value);
             setMismatch(undefined);
+            setWeak(undefined);
           }}
         />
         <TextField

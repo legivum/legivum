@@ -48,7 +48,7 @@ internal sealed class InvitedAccountProvisioner(
             account.Id,
             passwordHash,
             now);
-        IssuedSession issuedSession = SessionTokenIssuer.Issue(account.Id, now);
+        IssuedSession issuedSession = SessionTokenIssuer.Issue(account.Id, account.SecurityStamp, now);
         database.AddRange(
             account,
             credential,

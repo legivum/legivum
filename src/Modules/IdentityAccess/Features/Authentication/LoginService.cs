@@ -70,7 +70,12 @@ internal sealed class LoginService(
                     now);
             }
 
-            IssuedSession issuedSession = SessionTokenIssuer.Issue(record.Account.Id, now);
+            // The stamp was read with the credential in one statement, so a
+            // password reset that commits after this point still ends the session.
+            IssuedSession issuedSession = SessionTokenIssuer.Issue(
+                record.Account.Id,
+                record.Account.SecurityStamp,
+                now);
             database.AddRange(
                 issuedSession.Session,
                 SecurityAuditEvent.LoginSucceeded(

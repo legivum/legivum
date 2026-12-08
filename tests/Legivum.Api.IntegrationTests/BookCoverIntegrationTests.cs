@@ -235,6 +235,36 @@ public sealed partial class BookCoverIntegrationTests : IAsyncLifetime
             Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("design").ValueKind);
         }
 
+        // A replayed upload answers with the design it was saved under.
+        using (HttpResponseMessage redesigned = await PutDesignAsync(client, path, cookie, csrf,
+                   Guid.NewGuid(), 4, "rules:2", timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, redesigned.StatusCode);
+        }
+        Guid photoId = Guid.NewGuid();
+        using (HttpResponseMessage photo = await PutAsync(client, path, cookie, csrf,
+                   photoId, 5, redPng, "image/png", timeout.Token))
+        {
+            using JsonDocument body = await ReadJsonAsync(photo, timeout.Token);
+            Assert.Equal(6, body.RootElement.GetProperty("revision").GetInt64());
+            Assert.Equal("rules:2", body.RootElement.GetProperty("design").GetString());
+        }
+        using (HttpResponseMessage photoReplay = await PutAsync(client, path, cookie, csrf,
+                   photoId, 5, redPng, "image/png", timeout.Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, photoReplay.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(photoReplay, timeout.Token);
+            Assert.Equal(6, body.RootElement.GetProperty("revision").GetInt64());
+            Assert.Equal("rules:2", body.RootElement.GetProperty("design").GetString());
+        }
+        using (HttpResponseMessage strangerDesign = await PutDesignAsync(client,
+                   $"/api/v1/libraries/{Guid.NewGuid():D}/catalog-entries/{entryId:D}/cover",
+                   cookie, csrf, Guid.NewGuid(), 0, "band:1", timeout.Token))
+        {
+            await AssertProblemAsync(strangerDesign, HttpStatusCode.NotFound,
+                "legivum.media.cover_not_found", timeout.Token);
+        }
+
         using (HttpResponseMessage hidden = await GetAsync(client,
                    $"/api/v1/libraries/{Guid.NewGuid():D}/catalog-entries/{entryId:D}/cover",
                    cookie, timeout.Token))

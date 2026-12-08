@@ -24,10 +24,14 @@ internal sealed class NativeAuthorizationService(
 
     internal async Task<ClaimsPrincipal> CreateGrantPrincipalAsync(
         Guid accountId,
+        Guid securityStamp,
         IEnumerable<string> scopes,
         CancellationToken cancellationToken)
     {
-        Guid sessionId = await sessions.CreateAsync(accountId, cancellationToken);
+        Guid sessionId = await sessions.CreateAsync(
+            accountId,
+            securityStamp,
+            cancellationToken);
         return BuildPrincipal(accountId, sessionId, scopes);
     }
 
