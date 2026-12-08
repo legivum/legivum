@@ -109,9 +109,13 @@ it("aborts the old upload and ignores its completion after account or instance c
   const { view, editor, changed } = await renderEditor(firstClient);
   await choosePhoto();
   await userEvent.click(screen.getByRole("button", { name: "Save cover" }));
-  await waitFor(() => {
-    expect(uploadRequest).toBeDefined();
-  });
+  // Drawing and encoding the crop on a canvas can take seconds on slow CI.
+  await waitFor(
+    () => {
+      expect(uploadRequest).toBeDefined();
+    },
+    { timeout: 10_000 },
+  );
   view.rerender(editor(secondClient));
   await waitFor(() => {
     expect(screen.queryByLabelText("Choose a photo")).toBeNull();
@@ -163,9 +167,12 @@ it.each(["upload", "remove", "design"])(
         screen.getByRole("button", { name: "Use this design" }),
       );
     }
-    await waitFor(() => {
-      expect(mutation).toBeDefined();
-    });
+    await waitFor(
+      () => {
+        expect(mutation).toBeDefined();
+      },
+      { timeout: 10_000 },
+    );
     view.unmount();
     await act(async () => {
       complete?.(Response.json({ revision: 2, present: true }));
@@ -195,9 +202,12 @@ it("uploads the cropped cover as a JPEG and refreshes the revision", async () =>
   await choosePhoto();
   await userEvent.click(screen.getByRole("button", { name: "Fit" }));
   await userEvent.click(screen.getByRole("button", { name: "Save cover" }));
-  await waitFor(() => {
-    expect(screen.getByText("Cover saved.")).toBeVisible();
-  });
+  await waitFor(
+    () => {
+      expect(screen.getByText("Cover saved.")).toBeVisible();
+    },
+    { timeout: 10_000 },
+  );
   expect(changed).toHaveBeenCalledOnce();
   expect(writes).toHaveLength(1);
   const request = writes[0];

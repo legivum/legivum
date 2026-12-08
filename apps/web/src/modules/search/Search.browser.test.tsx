@@ -94,7 +94,10 @@ describe("accessible book search", () => {
       "href",
       `/libraries/${libraryId}/copies/${searchItem.copyId}`,
     );
-    expect(requestedQuery?.get("query")).toBe("Republic");
+    // The screen first browses every book; wait for the typed search.
+    await waitFor(() => {
+      expect(requestedQuery?.get("query")).toBe("Republic");
+    });
     expect(requestedQuery?.get("state")).toBe("Active");
     expect(router.state.location.search).toBe("?q=Republic");
   });
