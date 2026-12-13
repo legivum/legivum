@@ -72,7 +72,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .WithName("searchAccessibleBooks")
             .WithSummary("Search accessible library books")
             .WithDescription(
-                "Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas. Bounded filters and cursor pagination.")
+                "Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas; sort is newest (default) or title. The first page reports the total count. Bounded filters and cursor pagination.")
             .WithTags("Search", "Libraries", "Catalog")
             .Produces<BookSearchResponse>()
             .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
@@ -827,6 +827,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
         [FromQuery] string? readingStatus,
         [FromQuery] int? limit,
         [FromQuery] string? cursor,
+        [FromQuery] string? sort,
         HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] AccessibleBookSearchService service,
@@ -848,7 +849,8 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 limit,
                 cursor,
                 out BookSearchQuery? search,
-                out BookSearchValidationError error))
+                out BookSearchValidationError error,
+                sort))
         {
             return error switch
             {

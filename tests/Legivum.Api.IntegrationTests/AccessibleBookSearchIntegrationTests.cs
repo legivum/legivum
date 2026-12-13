@@ -227,6 +227,53 @@ public sealed class AccessibleBookSearchIntegrationTests(
         Assert.Equal(
             [republicOffice],
             ReadIds(await SearchAsync(client, cookie, $"libraryId={office:D}", timeout.Token)));
+        // The first page reports how many books match in all.
+        using (JsonDocument counted = await SearchAsync(client, cookie, "limit=1", timeout.Token))
+        {
+            Assert.Equal(4, counted.RootElement.GetProperty("totalCount").GetInt32());
+        }
+
+        // Title order walks the folded titles with its own keyset cursor.
+        using JsonDocument byTitle = await SearchAsync(client, cookie, "sort=title&limit=2", timeout.Token);
+        Assert.Equal([inceMemed, kirmizi], ReadIds(byTitle));
+        Assert.Equal(4, byTitle.RootElement.GetProperty("totalCount").GetInt32());
+        string titleCursor = Assert.IsType<string>(
+            byTitle.RootElement.GetProperty("nextCursor").GetString());
+        using (JsonDocument byTitleNext = await SearchAsync(
+            client,
+            cookie,
+            $"sort=title&limit=2&cursor={Uri.EscapeDataString(titleCursor)}",
+            timeout.Token))
+        {
+            Assert.Equal([republicOffice, republic], ReadIds(byTitleNext));
+            Assert.Equal(JsonValueKind.Null, byTitleNext.RootElement.GetProperty("totalCount").ValueKind);
+            Assert.Equal(JsonValueKind.Null, byTitleNext.RootElement.GetProperty("nextCursor").ValueKind);
+        }
+        await AssertProblemAsync(
+            await GetAsync(client, "/api/v1/search/books?sort=random", cookie, timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.filter_invalid",
+            timeout.Token);
+        // A cursor only resumes the order it came from.
+        await AssertProblemAsync(
+            await GetAsync(
+                client,
+                $"/api/v1/search/books?cursor={Uri.EscapeDataString(titleCursor)}",
+                cookie,
+                timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.cursor_invalid",
+            timeout.Token);
+        await AssertProblemAsync(
+            await GetAsync(
+                client,
+                $"/api/v1/search/books?sort=title&cursor={Uri.EscapeDataString(titleCursor[..^2] + (titleCursor[^2] == 'A' ? "B" : "A") + titleCursor[^1])}",
+                cookie,
+                timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.cursor_invalid",
+            timeout.Token);
+
         foreach (string invalidStatus in new[] { "Completed,Completed", "Completed,", ",Reading", "Reading;Paused" })
         {
             await AssertProblemAsync(

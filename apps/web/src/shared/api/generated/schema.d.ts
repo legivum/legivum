@@ -228,7 +228,7 @@ export interface paths {
     };
     /**
      * Search accessible library books
-     * @description Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas. Bounded filters and cursor pagination.
+     * @description Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas; sort is newest (default) or title. The first page reports the total count. Bounded filters and cursor pagination.
      */
     get: operations["searchAccessibleBooks"];
     put?: never;
@@ -1100,6 +1100,8 @@ export interface components {
     BookSearchResponse: {
       items: components["schemas"]["BookSearchItemResponse"][];
       nextCursor: null | string;
+      /** Format: int32 */
+      totalCount?: null | number | string;
     };
     CatalogProblemDetails: {
       type?: null | string;
@@ -2153,6 +2155,7 @@ export interface operations {
         readingStatus?: string;
         limit?: number | string;
         cursor?: string;
+        sort?: string;
       };
       header?: never;
       path?: never;

@@ -12,7 +12,8 @@ internal sealed record BookSearchQuery(
     BookSearchCopyState State,
     IReadOnlyList<BookSearchReadingStatus>? ReadingStatuses,
     int Limit,
-    BookSearchCursor? Cursor)
+    BookSearchCursor? Cursor,
+    BookSearchSort Sort = BookSearchSort.Newest)
 {
     internal const int DefaultLimit = 20;
     internal const int MaximumLimit = 50;
@@ -32,7 +33,8 @@ internal sealed record BookSearchQuery(
         int? limit,
         string? cursor,
         out BookSearchQuery? result,
-        out BookSearchValidationError error)
+        out BookSearchValidationError error,
+        string? sort = null)
     {
         result = null;
         error = BookSearchValidationError.Query;
@@ -85,6 +87,21 @@ internal sealed record BookSearchQuery(
             }
         }
 
+        BookSearchSort order;
+        if (sort is null || string.Equals(sort, "newest", StringComparison.OrdinalIgnoreCase))
+        {
+            order = BookSearchSort.Newest;
+        }
+        else if (string.Equals(sort, "title", StringComparison.OrdinalIgnoreCase))
+        {
+            order = BookSearchSort.Title;
+        }
+        else
+        {
+            error = BookSearchValidationError.Filter;
+            return false;
+        }
+
         int pageSize = limit ?? DefaultLimit;
         if (pageSize is < 1 or > MaximumLimit)
         {
@@ -95,15 +112,27 @@ internal sealed record BookSearchQuery(
         BookSearchCursor? position = null;
         if (cursor is not null)
         {
-            if (!DescendingCursorTokenCodec.TryDecode(
-                    cursor,
-                    out DateTimeOffset createdAt,
-                    out Guid copyId))
+            if (order == BookSearchSort.Title)
             {
-                error = BookSearchValidationError.Cursor;
-                return false;
+                if (!TitleCursorTokenCodec.TryDecode(cursor, out string titleKey, out Guid titleCopyId))
+                {
+                    error = BookSearchValidationError.Cursor;
+                    return false;
+                }
+                position = new BookSearchCursor(null, titleKey, titleCopyId);
             }
-            position = new BookSearchCursor(createdAt, copyId);
+            else
+            {
+                if (!DescendingCursorTokenCodec.TryDecode(
+                        cursor,
+                        out DateTimeOffset createdAt,
+                        out Guid copyId))
+                {
+                    error = BookSearchValidationError.Cursor;
+                    return false;
+                }
+                position = new BookSearchCursor(createdAt, null, copyId);
+            }
         }
 
         result = new BookSearchQuery(
@@ -114,7 +143,8 @@ internal sealed record BookSearchQuery(
             copyState,
             parsedReadingStatuses,
             pageSize,
-            position);
+            position,
+            order);
         return true;
     }
 
@@ -170,7 +200,15 @@ internal sealed record BookSearchQuery(
             .Replace("_", "\\_", StringComparison.Ordinal);
 }
 
-internal readonly record struct BookSearchCursor(DateTimeOffset CreatedAt, Guid CopyId);
+// Newest order resumes after (CreatedAt, CopyId); title order after
+// (TitleKey, CopyId), where TitleKey is the folded search title.
+internal readonly record struct BookSearchCursor(DateTimeOffset? CreatedAt, string? TitleKey, Guid CopyId);
+
+internal enum BookSearchSort
+{
+    Newest,
+    Title,
+}
 
 internal enum BookSearchCopyState
 {

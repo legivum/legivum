@@ -26,4 +26,6 @@ public sealed record BookSearchItemResponse(
 
 public sealed record BookSearchResponse(
     IReadOnlyList<BookSearchItemResponse> Items,
-    string? NextCursor);
+    string? NextCursor,
+    // Matching copies in all; present on the first page only.
+    int? TotalCount = null);

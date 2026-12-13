@@ -57,6 +57,7 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   const [draftQuery, setDraftQuery] = useState(activeFilters.query);
   const [items, setItems] = useState<readonly BookSearchItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
   const [state, setState] = useState<SearchState>("loading");
   const [loadingMore, setLoadingMore] = useState(false);
   const [libraries, setLibraries] = useState<readonly LibraryListItem[]>([]);
@@ -104,6 +105,7 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
           ? {}
           : { state: activeFilters.state }),
         ...(shelf === null ? {} : { readingStatuses: shelves[shelf] }),
+        sort: activeFilters.sort ?? "newest",
         ...(cursor === undefined ? {} : { cursor }),
       });
       if (version !== requestVersion.current) return;
@@ -116,9 +118,11 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
         cursor === undefined ? outcome.items : [...current, ...outcome.items],
       );
       setNextCursor(outcome.nextCursor);
+      if (cursor === undefined) setTotal(outcome.totalCount);
       setState("ready");
     },
     [
+      activeFilters.sort,
       activeFilters.libraryId,
       activeFilters.locationId,
       activeFilters.query,
@@ -252,6 +256,16 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
             <option value="Active">{t("search.active")}</option>
             <option value="Archived">{t("search.archived")}</option>
           </SelectFilter>
+          <SelectFilter
+            label={t("search.sort")}
+            value={activeFilters.sort ?? "newest"}
+            onChange={(value) => {
+              updateFilter("sort", value === "newest" ? "" : value);
+            }}
+          >
+            <option value="newest">{t("search.sortNewest")}</option>
+            <option value="title">{t("search.sortTitle")}</option>
+          </SelectFilter>
         </fieldset>
       </form>
 
@@ -272,11 +286,11 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
         ) : null}
         {state === "ready" && items.length > 0 ? (
           <>
-            {activeFilters.query === "" ? (
+            {total === null ? null : (
               <p className="t-caption t-muted mb-3">
-                {t("search.browseCaption")}
+                {t("search.resultCount", { count: total })}
               </p>
-            ) : null}
+            )}
             <SearchResults items={items} client={client} />
           </>
         ) : null}
@@ -435,6 +449,7 @@ function SearchMessage({
 
 function readFilters(params: URLSearchParams): BookSearchFilters {
   const state = params.get("state");
+  const sort = params.get("sort");
   const libraryId = params.get("libraryId");
   const locationId = params.get("locationId");
   return {
@@ -442,6 +457,7 @@ function readFilters(params: URLSearchParams): BookSearchFilters {
     ...(libraryId === null ? {} : { libraryId }),
     ...(locationId === null ? {} : { locationId }),
     ...(state === "Archived" ? { state } : { state: "Active" as const }),
+    ...(sort === "title" ? { sort } : {}),
   };
 }
 

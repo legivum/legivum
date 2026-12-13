@@ -13,6 +13,7 @@ export type BookSearchFilters = Readonly<{
   locationId?: string;
   state?: "Active" | "Archived";
   readingStatuses?: readonly BookReadingStatus[];
+  sort?: "newest" | "title";
   cursor?: string;
 }>;
 
@@ -21,6 +22,8 @@ export type BookSearchOutcome =
       readonly kind: "ok";
       readonly items: readonly BookSearchItem[];
       readonly nextCursor: string | null;
+      // Present on the first page only.
+      readonly totalCount: number | null;
     }
   | { readonly kind: "invalid" | "unauthorized" | "error" };
 
@@ -44,12 +47,23 @@ export async function searchBooks(
           ...(filters.readingStatuses === undefined
             ? {}
             : { readingStatus: filters.readingStatuses.join(",") }),
+          ...(filters.sort === undefined || filters.sort === "newest"
+            ? {}
+            : { sort: filters.sort }),
           ...(filters.cursor === undefined ? {} : { cursor: filters.cursor }),
         },
       },
     });
     if (data !== undefined) {
-      return { kind: "ok", items: data.items, nextCursor: data.nextCursor };
+      return {
+        kind: "ok",
+        items: data.items,
+        nextCursor: data.nextCursor,
+        totalCount:
+          data.totalCount === null || data.totalCount === undefined
+            ? null
+            : Number(data.totalCount),
+      };
     }
     if (response.status === 400) return { kind: "invalid" };
     if (response.status === 401) return { kind: "unauthorized" };

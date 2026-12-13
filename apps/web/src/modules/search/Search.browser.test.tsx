@@ -174,14 +174,18 @@ describe("accessible book search", () => {
       ),
       http.get("/api/v1/search/books", ({ request }) => {
         requestedUrls.push(request.url);
-        return HttpResponse.json({ items: [searchItem], nextCursor: null });
+        return HttpResponse.json({
+          items: [searchItem],
+          nextCursor: null,
+          totalCount: 1,
+        });
       }),
     );
     const router = await renderApplication();
 
     // Opening the screen lists every book, newest first.
     expect(await screen.findByText("The Republic")).toBeVisible();
-    expect(screen.getByText("Newest additions first.")).toBeVisible();
+    expect(screen.getByText("1 book")).toBeVisible();
     expect(
       new URL(requestedUrls.at(-1) ?? "http://invalid").searchParams.has(
         "query",
@@ -223,5 +227,16 @@ describe("accessible book search", () => {
     await waitFor(() => {
       expect(router.state.location.search).toBe("");
     });
+
+    // Title order is a filter like the others: in the URL and the request.
+    await userEvent.selectOptions(screen.getByLabelText("Order"), "title");
+    await waitFor(() => {
+      expect(
+        new URL(requestedUrls.at(-1) ?? "http://invalid").searchParams.get(
+          "sort",
+        ),
+      ).toBe("title");
+    });
+    expect(router.state.location.search).toBe("?sort=title");
   });
 });

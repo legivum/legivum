@@ -633,7 +633,7 @@
       "get": {
         "tags": ["Search", "Libraries", "Catalog"],
         "summary": "Search accessible library books",
-        "description": "Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas. Bounded filters and cursor pagination.",
+        "description": "Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas; sort is newest (default) or title. The first page reports the total count. Bounded filters and cursor pagination.",
         "operationId": "searchAccessibleBooks",
         "parameters": [
           {
@@ -684,6 +684,13 @@
           },
           {
             "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
             "in": "query",
             "schema": {
               "type": "string"
@@ -5691,6 +5698,11 @@
           },
           "nextCursor": {
             "type": ["null", "string"]
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
