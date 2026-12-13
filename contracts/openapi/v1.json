@@ -6808,6 +6808,9 @@
           "catalogEntryId": {
             "type": "string",
             "format": "uuid"
+          },
+          "coverDesign": {
+            "type": ["null", "string"]
           }
         }
       },

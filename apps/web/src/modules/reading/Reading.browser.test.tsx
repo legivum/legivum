@@ -147,6 +147,7 @@ describe("reading", () => {
                 libraryId: "0198ba45-4b40-7d87-b299-5099e34e0b01",
                 copyId: "0198ba45-4b40-7d87-b299-5099e34e0b02",
                 catalogEntryId: "0198ba45-4b40-7d87-b299-5099e34e0b03",
+                coverDesign: "band:7",
               },
             },
             {
@@ -169,6 +170,13 @@ describe("reading", () => {
     ).toBeVisible();
     expect(screen.getByText("Page 42")).toBeVisible();
     expect(screen.queryByLabelText("Progress")).not.toBeInTheDocument();
+    // The library's chosen generated cover shows on the row.
+    expect(
+      screen
+        .getByRole("link", { name: "The Republic" })
+        .closest("li")
+        ?.querySelector("[data-book-cover]"),
+    ).toHaveClass("cover--band", "cloth-7");
     // The title opens the book; the reading's own page is a separate link.
     expect(screen.getByRole("link", { name: "The Republic" })).toHaveAttribute(
       "href",

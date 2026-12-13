@@ -111,6 +111,7 @@ function AuthenticatedReadingDetail({
           <span className="w-14 flex-none">
             <BookCover
               seed={reading.title}
+              design={reading.book?.coverDesign}
               title={reading.title}
               mark={status === null ? null : "reading"}
             />

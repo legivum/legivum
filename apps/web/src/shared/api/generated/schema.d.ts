@@ -1452,6 +1452,7 @@ export interface components {
       copyId: string;
       /** Format: uuid */
       catalogEntryId: string;
+      coverDesign?: null | string;
     };
     ReadingDetailResponse: {
       /** Format: uuid */

@@ -112,6 +112,33 @@ public sealed class ReadingIntegrationTests(
         Assert.Equal(libraryId, listedBook.GetProperty("libraryId").GetGuid());
         Assert.Equal(copyId, listedBook.GetProperty("copyId").GetGuid());
         Assert.Equal(catalogEntryId, listedBook.GetProperty("catalogEntryId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, listedBook.GetProperty("coverDesign").ValueKind);
+
+        // A generated cover the library chose follows the reading.
+        using (HttpResponseMessage design = await SendMutationAsync(
+            client,
+            HttpMethod.Put,
+            $"/api/v1/libraries/{libraryId:D}/catalog-entries/{catalogEntryId:D}/cover/design?expectedRevision=0",
+            new { design = "rules:5" },
+            cookie,
+            csrf,
+            timeout.Token,
+            includeIdempotencyKey: true))
+        {
+            Assert.Equal(HttpStatusCode.OK, design.StatusCode);
+        }
+        using (HttpResponseMessage designedList = await GetAsync(
+            client,
+            "/api/v1/readings?limit=20",
+            cookie,
+            timeout.Token))
+        {
+            using JsonDocument body = await ReadJsonAsync(designedList, timeout.Token);
+            Assert.Equal(
+                "rules:5",
+                body.RootElement.GetProperty("items")[0].GetProperty("book")
+                    .GetProperty("coverDesign").GetString());
+        }
 
         using HttpResponseMessage stale = await SendMutationAsync(
             client,

@@ -48,6 +48,7 @@ function ReadingRow({
         <span className="item-row__thumb">
           <BookCover
             seed={item.title}
+            design={book?.coverDesign}
             title={item.title}
             mark={attempt === null ? "read" : null}
           >

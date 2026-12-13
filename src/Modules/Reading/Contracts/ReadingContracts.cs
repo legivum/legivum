@@ -55,7 +55,9 @@ public sealed record ReadingAttemptResponse(
 public sealed record ReadingBookResponse(
     Guid LibraryId,
     Guid CopyId,
-    Guid CatalogEntryId);
+    Guid CatalogEntryId,
+    // The library's chosen generated cover, when it picked one.
+    string? CoverDesign = null);
 
 public sealed record ReadingListItemResponse(
     Guid Id,
