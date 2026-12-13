@@ -1077,9 +1077,12 @@ export interface components {
       title: string;
       subtitle: null | string;
       isbn: null | string;
-      format: string;
-      medium: string;
-      copyState: string;
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
+      /** @enum {string} */
+      medium: "Physical" | "Digital";
+      /** @enum {string} */
+      copyState: "Active" | "Archived";
       hideFromPublic: boolean;
       /** Format: uuid */
       libraryId: string;
@@ -1091,7 +1094,8 @@ export interface components {
       translators: string[];
       /** Format: uuid */
       readingId: null | string;
-      readingStatus: null | string;
+      /** @enum {null|string} */
+      readingStatus: "Reading" | "Paused" | "Completed" | "Abandoned" | null;
       hasCompleted: boolean;
       /** Format: date-time */
       createdAt: string;
@@ -1122,7 +1126,8 @@ export interface components {
       sharedWorkId: string;
     };
     ChangeLibraryMemberRoleRequest: {
-      role: string;
+      /** @enum {string} */
+      role: "Admin" | "Editor" | "Viewer";
     };
     ChangeReadingStatusRequest: {
       /** Format: int64 */
@@ -1347,7 +1352,8 @@ export interface components {
       /** Format: uuid */
       accountId: string;
       username: string;
-      role: string;
+      /** @enum {string} */
+      role: "Owner" | "Admin" | "Editor" | "Viewer";
       /** Format: date-time */
       joinedAt: string;
     };

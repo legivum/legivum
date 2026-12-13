@@ -5630,12 +5630,15 @@
             "type": ["null", "string"]
           },
           "format": {
+            "enum": ["Print", "EBook", "Audiobook"],
             "type": "string"
           },
           "medium": {
+            "enum": ["Physical", "Digital"],
             "type": "string"
           },
           "copyState": {
+            "enum": ["Active", "Archived"],
             "type": "string"
           },
           "hideFromPublic": {
@@ -5672,6 +5675,7 @@
             "format": "uuid"
           },
           "readingStatus": {
+            "enum": ["Reading", "Paused", "Completed", "Abandoned", null],
             "type": ["null", "string"]
           },
           "hasCompleted": {
@@ -5759,6 +5763,7 @@
           "role": {
             "maxLength": 16,
             "minLength": 5,
+            "enum": ["Admin", "Editor", "Viewer"],
             "type": "string"
           }
         }
@@ -6471,6 +6476,7 @@
             "type": "string"
           },
           "role": {
+            "enum": ["Owner", "Admin", "Editor", "Viewer"],
             "type": "string"
           },
           "joinedAt": {
