@@ -18,7 +18,7 @@ version, license expression, and upstream source used for notice verification.
 Published .NET application packages:
 
 - Microsoft.AspNetCore.OpenApi 10.0.4 | MIT | https://github.com/dotnet/aspnetcore
-- Microsoft.Bcl.Cryptography 10.0.2 | MIT | https://github.com/dotnet/runtime
+- Microsoft.Bcl.Cryptography 10.0.16 | MIT | https://github.com/dotnet/runtime
 - Microsoft.EntityFrameworkCore 10.0.11 | MIT | https://github.com/dotnet/efcore
 - Microsoft.EntityFrameworkCore.Abstractions 10.0.11 | MIT | https://github.com/dotnet/efcore
 - Microsoft.EntityFrameworkCore.Relational 10.0.11 | MIT | https://github.com/dotnet/efcore
@@ -140,7 +140,7 @@ Legivum also uses the following Microsoft components licensed under MIT:
 - Microsoft.IdentityModel.Abstractions, Microsoft.IdentityModel.JsonWebTokens,
   Microsoft.IdentityModel.Logging, Microsoft.IdentityModel.Protocols and
   Microsoft.IdentityModel.Tokens 8.19.2
-- Microsoft.Bcl.Cryptography 10.0.2
+- Microsoft.Bcl.Cryptography 10.0.16
 
 Copyright (c) Microsoft Corporation. All rights reserved.
 

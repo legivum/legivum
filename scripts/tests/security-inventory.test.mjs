@@ -16,7 +16,7 @@ import {
 
 const expectedNuget = [
   ["Microsoft.AspNetCore.OpenApi", "10.0.4", "MIT"],
-  ["Microsoft.Bcl.Cryptography", "10.0.2", "MIT"],
+  ["Microsoft.Bcl.Cryptography", "10.0.16", "MIT"],
   ["Microsoft.EntityFrameworkCore", "10.0.11", "MIT"],
   ["Microsoft.EntityFrameworkCore.Abstractions", "10.0.11", "MIT"],
   ["Microsoft.EntityFrameworkCore.Relational", "10.0.11", "MIT"],

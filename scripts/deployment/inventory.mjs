@@ -25,7 +25,7 @@ export const DISTRIBUTED_NUGET_PACKAGES = Object.freeze([
   ),
   dependency(
     "Microsoft.Bcl.Cryptography",
-    "10.0.2",
+    "10.0.16",
     "MIT",
     "https://github.com/dotnet/runtime",
   ),
@@ -717,7 +717,7 @@ function assertExpectedDependencies(results, expected, targetPredicate, label) {
 // only visible signal that the digest-pinned `aspnet:10.0` reference moved, so
 // it is asserted rather than merely counted: the inventory total itself is not
 // stable across environments and gates nothing.
-export const RUNTIME_FRAMEWORK_VERSION = "10.0.15";
+export const RUNTIME_FRAMEWORK_VERSION = "10.0.16";
 
 const RUNTIME_FRAMEWORK_TARGET =
   /^usr\/share\/dotnet\/shared\/(?:Microsoft\.AspNetCore\.App|Microsoft\.NETCore\.App)\/(\d+\.\d+\.\d+)\//;

@@ -67,7 +67,7 @@ RUN --mount=type=cache,id=legivum-nuget-packages,target=/root/.nuget/packages \
 # ---------------------------------------------------------------------------
 # Stage 3: the minimal runtime image. Default command starts the Host.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS runtime
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_URLS=http://+:8080 \
     DOTNET_NOLOGO=1
@@ -82,6 +82,14 @@ COPY --from=dotnet-build /publish/migrator ./migrator
 COPY --from=dotnet-build /publish/management ./management
 COPY LICENSE NOTICE /licenses/legivum/
 COPY LICENSES /licenses/legivum/LICENSES
+
+# glibc 2.39-0ubuntu8.13 fixes CVE-2026-136270 (high); the 10.0.16 runtime
+# image still ships 8.12. Exact versions keep the build reproducible. Remove
+# this step once the pinned base image includes the fix.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libc6=2.39-0ubuntu8.13 libc-bin=2.39-0ubuntu8.13 \
+    && rm -rf /var/lib/apt/lists/*
 
 # The Host persists its ASP.NET Core Data Protection key ring here. The read-only
 # rootfs makes this the mount point for a persistent named volume, so pre-create
