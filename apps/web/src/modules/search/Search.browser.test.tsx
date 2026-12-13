@@ -86,18 +86,20 @@ describe("accessible book search", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
 
-    expect(await screen.findByText("The Republic")).toBeVisible();
-    expect(screen.getByText("Plato")).toBeVisible();
-    expect(screen.getByText("Adana, Top shelf")).toBeVisible();
-    expect(screen.getByRole("img", { name: "Read" })).toBeVisible();
-    expect(screen.getByRole("link", { name: /The Republic/ })).toHaveAttribute(
-      "href",
-      `/libraries/${libraryId}/copies/${searchItem.copyId}`,
-    );
-    // The screen first browses every book; wait for the typed search.
+    // The screen first browses every book; wait for the typed search and its
+    // results, not the browse results it replaces.
     await waitFor(() => {
       expect(requestedQuery?.get("query")).toBe("Republic");
     });
+    expect(
+      await screen.findByRole("link", { name: /The Republic/ }),
+    ).toHaveAttribute(
+      "href",
+      `/libraries/${libraryId}/copies/${searchItem.copyId}`,
+    );
+    expect(screen.getByText("Plato")).toBeVisible();
+    expect(screen.getByText("Adana, Top shelf")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Read" })).toBeVisible();
     expect(requestedQuery?.get("state")).toBe("Active");
     expect(router.state.location.search).toBe("?q=Republic");
   });

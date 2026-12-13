@@ -328,8 +328,17 @@ describe("reading", () => {
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
         async ({ params, request }) => {
+          const body = (await request.json()) as { value?: unknown };
+          // Only this test's update counts: a drain left over from an earlier
+          // test must not take the conflict meant for it.
+          if (body.value !== 60) {
+            return HttpResponse.json({
+              outcome: "Applied",
+              resultingRevision: revision,
+            });
+          }
           operationIds.push(String(params.operationId));
-          requestBodies.push(await request.json());
+          requestBodies.push(body);
           if (operationIds.length === 1) {
             revision = 2;
             return HttpResponse.json(
