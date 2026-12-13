@@ -8,6 +8,9 @@ export async function openLibraries(page: Page): Promise<void> {
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Libraries", exact: true })
     .click();
+  // The home screen lists the same libraries as shortcuts; wait for the
+  // libraries page so a following click cannot land on the page being left.
+  await expect(page).toHaveURL(/\/libraries$/u);
 }
 
 export async function goHome(page: Page): Promise<void> {
@@ -119,15 +122,18 @@ export async function chooseLanguage(
 // the search page.
 export async function searchBooks(page: Page, query: string): Promise<void> {
   const bar = page.getByRole("search").getByRole("searchbox");
+  const link = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Search", exact: true });
+  // Wide screens search from the header, narrow ones from the tab bar; wait
+  // for the signed-in shell to show one of them before choosing.
+  await expect(bar.or(link).first()).toBeVisible();
   if (await bar.isVisible()) {
     await bar.fill(query);
     await bar.press("Enter");
     return;
   }
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Search", exact: true })
-    .click();
+  await link.click();
   await page.getByLabel("Search books").fill(query);
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
