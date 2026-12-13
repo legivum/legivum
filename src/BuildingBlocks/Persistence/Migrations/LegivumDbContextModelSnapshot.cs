@@ -316,7 +316,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("search_title")
-                        .HasComputedColumnSql("lower(translate(printed_title, 'İIı', 'iii'))", true);
+                        .HasComputedColumnSql("lower(translate(printed_title, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
 
                     b.Property<string>("Subtitle")
                         .HasMaxLength(500)
@@ -425,7 +425,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("search_credited_as")
-                        .HasComputedColumnSql("lower(translate(credited_as, 'İIı', 'iii'))", true);
+                        .HasComputedColumnSql("lower(translate(credited_as, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
 
                     b.HasKey("EditionId", "ContributorId", "Role")
                         .HasName("pk_edition_contributions");
@@ -638,7 +638,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("search_credited_as")
-                        .HasComputedColumnSql("lower(translate(credited_as, 'İIı', 'iii'))", true);
+                        .HasComputedColumnSql("lower(translate(credited_as, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
 
                     b.HasKey("WorkId", "ContributorId", "Role")
                         .HasName("pk_work_contributions");
@@ -699,7 +699,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("search_value")
-                        .HasComputedColumnSql("lower(translate(value, 'İIı', 'iii'))", true);
+                        .HasComputedColumnSql("lower(translate(value, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
 
                     b.Property<string>("Value")
                         .IsRequired()

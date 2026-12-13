@@ -168,7 +168,7 @@ public sealed class AccessibleBookSearchIntegrationTests(
         Assert.NotEqual(ReadIds(firstPage)[0], ReadIds(secondPage)[0]);
 
         // Turkish dotted and dotless i match in every case combination.
-        foreach (string query in new[] { "İnce", "ince", "INCE", "İNCE MEMED" })
+        foreach (string query in new[] { "İnce", "ince", "INCE", "İNCE MEMED", "yasar kemal" })
         {
             Assert.Equal(
                 [inceMemed],
@@ -178,7 +178,8 @@ public sealed class AccessibleBookSearchIntegrationTests(
                     $"query={Uri.EscapeDataString(query)}",
                     timeout.Token)));
         }
-        foreach (string query in new[] { "KIRMIZI", "kırmızı", "Kirmizi", "SAÇLI" })
+        // Accents fold too, so a keyboard without Turkish letters still finds it.
+        foreach (string query in new[] { "KIRMIZI", "kırmızı", "Kirmizi", "SAÇLI", "sacli kadin" })
         {
             Assert.Equal(
                 [kirmizi],
@@ -193,7 +194,7 @@ public sealed class AccessibleBookSearchIntegrationTests(
             await SuggestAsync(
                 client,
                 cookie,
-                $"kind=publishers&query={Uri.EscapeDataString("İŞ BANKASI")}",
+                $"kind=publishers&query={Uri.EscapeDataString("is bankasi kultur")}",
                 timeout.Token));
         Assert.Equal(
             ["Yaşar Kemal"],
