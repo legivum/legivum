@@ -5441,6 +5441,11 @@
           },
           "coverDesign": {
             "type": ["null", "string"]
+          },
+          "publicationYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },

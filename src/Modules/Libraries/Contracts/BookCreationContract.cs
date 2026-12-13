@@ -62,7 +62,8 @@ public sealed record BookListItemResponse(
     DateTimeOffset CreatedAt,
     int? PageCount,
     int? DurationSeconds,
-    string? CoverDesign = null);
+    string? CoverDesign = null,
+    int? PublicationYear = null);
 
 public sealed record BookListResponse(
     IReadOnlyList<BookListItemResponse> Items,

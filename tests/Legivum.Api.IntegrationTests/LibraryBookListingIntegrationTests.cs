@@ -70,7 +70,8 @@ public sealed class LibraryBookListingIntegrationTests(
             "Newest",
             "Author Three",
             timeout.Token,
-            pageCount: 416);
+            pageCount: 416,
+            publicationYear: 1993);
         Guid hidden = await AddBookAsync(
             client,
             hiddenLibraryId,
@@ -107,6 +108,10 @@ public sealed class LibraryBookListingIntegrationTests(
                 .Select(value => value.GetString()));
         // The edition's extent is listed so a shelf can size each spine.
         Assert.Equal(416, firstItems[0].GetProperty("pageCount").GetInt32());
+        Assert.Equal(1993, firstItems[0].GetProperty("publicationYear").GetInt32());
+        Assert.Equal(
+            JsonValueKind.Null,
+            firstItems[1].GetProperty("publicationYear").ValueKind);
         Assert.Equal(
             JsonValueKind.Null,
             firstItems[1].GetProperty("pageCount").ValueKind);
@@ -295,7 +300,8 @@ public sealed class LibraryBookListingIntegrationTests(
         string title,
         string author,
         CancellationToken cancellationToken,
-        int? pageCount = null)
+        int? pageCount = null,
+        int? publicationYear = null)
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -308,6 +314,7 @@ public sealed class LibraryBookListingIntegrationTests(
                 format = "Print",
                 copyMedium = "Physical",
                 pageCount,
+                publicationYear,
             }),
         };
         AddMutationHeaders(request, cookie, csrf);

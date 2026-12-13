@@ -1027,6 +1027,8 @@ export interface components {
       /** Format: int32 */
       durationSeconds: null | number | string;
       coverDesign?: null | string;
+      /** Format: int32 */
+      publicationYear?: null | number | string;
     };
     BookListResponse: {
       items: components["schemas"]["BookListItemResponse"][];

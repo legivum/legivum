@@ -106,7 +106,8 @@ internal sealed class ListLibraryBooksService(
                     row.CreatedAt,
                     catalog.PageCount,
                     catalog.DurationSeconds,
-                    designs.GetValueOrDefault(new LibraryBookKey(libraryId, row.CatalogEntryId)));
+                    designs.GetValueOrDefault(new LibraryBookKey(libraryId, row.CatalogEntryId)),
+                    catalog.PublicationYear);
             }),
         ];
         string? nextCursor = hasMore

@@ -218,7 +218,8 @@ public sealed record CatalogBookProjection(
     ImmutableArray<string> Authors,
     ImmutableArray<string> Translators,
     int? PageCount = null,
-    int? DurationSeconds = null);
+    int? DurationSeconds = null,
+    int? PublicationYear = null);
 
 public sealed record CatalogProjectionQuery
 {

@@ -89,6 +89,7 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                     : (Guid?)promotion.SharedEditionId,
                 edition.PageCount,
                 edition.DurationSeconds,
+                edition.PublicationYear,
                 Kind = CatalogProjectionRow.BookKind,
                 CreditedAs = (string?)null,
                 Position = -1,
@@ -144,6 +145,7 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 SharedEditionId = (Guid?)null,
                 PageCount = (int?)null,
                 DurationSeconds = (int?)null,
+                PublicationYear = (int?)null,
                 Kind = CatalogProjectionRow.Author,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -199,6 +201,7 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 SharedEditionId = (Guid?)null,
                 PageCount = (int?)null,
                 DurationSeconds = (int?)null,
+                PublicationYear = (int?)null,
                 Kind = CatalogProjectionRow.Translator,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -224,7 +227,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 row.CreditedAs,
                 row.Position,
                 row.PageCount,
-                row.DurationSeconds));
+                row.DurationSeconds,
+                row.PublicationYear));
     }
 
     internal static IReadOnlyList<CatalogBookProjection> Assemble(
@@ -264,7 +268,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 ContributorNames(entryRows, CatalogProjectionRow.Author),
                 ContributorNames(entryRows, CatalogProjectionRow.Translator),
                 book.PageCount,
-                book.DurationSeconds));
+                book.DurationSeconds,
+                book.PublicationYear));
         }
 
         return result;
@@ -315,7 +320,8 @@ internal sealed record CatalogProjectionRow(
     string? CreditedAs,
     int Position,
     int? PageCount = null,
-    int? DurationSeconds = null)
+    int? DurationSeconds = null,
+    int? PublicationYear = null)
 {
     internal const int BookKind = 0;
     internal const int Author = 1;
