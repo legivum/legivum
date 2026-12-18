@@ -65,12 +65,31 @@ internal sealed class LoginService(
 
             if (verification == PasswordVerificationResult.SuccessRehashNeeded)
             {
-                record.Credential.UpgradePasswordHash(
-                    passwordHasher.HashPassword(record.Account, candidatePassword),
-                    now);
+                // Only over the hash that was verified: a password reset that
+                // committed meanwhile wins, instead of the old password being
+                // written back in its upgraded form.
+                string verifiedHash = record.Credential.PasswordHash;
+                string upgradedHash = passwordHasher.HashPassword(record.Account, candidatePassword);
+                await database.Set<LocalCredential>()
+                    .Where(credential =>
+                        credential.AccountId == record.Account.Id &&
+                        credential.PasswordHash == verifiedHash &&
+                        credential.UpdatedAt <= now)
+                    .ExecuteUpdateAsync(
+                        update => update
+                            .SetProperty(credential => credential.PasswordHash, upgradedHash)
+                            .SetProperty(credential => credential.HashAlgorithm, LocalCredential.CurrentHashAlgorithm)
+                            .SetProperty(credential => credential.HashVersion, LocalCredential.CurrentHashVersion)
+                            .SetProperty(credential => credential.UpdatedAt, now),
+                        cancellationToken);
             }
 
-            IssuedSession issuedSession = SessionTokenIssuer.Issue(record.Account.Id, now);
+            // The stamp was read with the credential in one statement, so a
+            // password reset that commits after this point still ends the session.
+            IssuedSession issuedSession = SessionTokenIssuer.Issue(
+                record.Account.Id,
+                record.Account.SecurityStamp,
+                now);
             database.AddRange(
                 issuedSession.Session,
                 SecurityAuditEvent.LoginSucceeded(

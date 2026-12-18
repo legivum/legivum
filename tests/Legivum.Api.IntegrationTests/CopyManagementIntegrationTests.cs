@@ -103,6 +103,13 @@ public sealed class CopyManagementIntegrationTests(
         Assert.Equal(2, updated.RootElement.GetProperty("revision").GetInt64());
         Assert.True(updated.RootElement.GetProperty("hideFromPublic").GetBoolean());
         Assert.Equal(shelfId, updated.RootElement.GetProperty("location").GetProperty("id").GetGuid());
+        // The edition's details come with the copy, so the book page needs no
+        // second request.
+        JsonElement edition = updated.RootElement.GetProperty("edition");
+        Assert.Equal("Penguin Classics", edition.GetProperty("publisher").GetString());
+        Assert.Equal(2007, edition.GetProperty("publicationYear").GetInt32());
+        Assert.Equal(416, edition.GetProperty("pageCount").GetInt32());
+        Assert.Equal(["Plato"], edition.GetProperty("authors").EnumerateArray().Select(value => value.GetString()));
 
         using HttpResponseMessage stale = await SendMutationAsync(
             client,
@@ -246,6 +253,9 @@ public sealed class CopyManagementIntegrationTests(
             {
                 title = "The Republic",
                 authors = PlatoAuthor,
+                publisher = "Penguin Classics",
+                publicationYear = 2007,
+                pageCount = 416,
                 format = "Print",
                 copyMedium = "Physical",
             },

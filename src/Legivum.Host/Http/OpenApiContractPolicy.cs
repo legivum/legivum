@@ -323,9 +323,47 @@ internal static class OpenApiContractPolicy
                 schema,
                 invitationType.FullName,
                 invitationProperty);
+            ConfigureLibraryProperty(
+                schema,
+                invitationType.FullName,
+                invitationProperty);
         }
 
         return Task.CompletedTask;
+    }
+
+    // Values the API already returns as fixed strings, published as enums so
+    // clients get exact types instead of open strings.
+    private static void ConfigureLibraryProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        // LibraryListItemResponse.Role stays an open string: the same shape is
+        // synced into the offline store, which keeps roles from other server
+        // versions rather than rejecting the library.
+        switch (declaringType, propertyName)
+        {
+            case ("Legivum.Modules.Libraries.Contracts.LibraryMemberListItemResponse", "Role"):
+                SetStringEnum(schema, "Owner", "Admin", "Editor", "Viewer");
+                break;
+            case ("Legivum.Modules.Libraries.Contracts.ChangeLibraryMemberRoleRequest", "Role"):
+                SetStringEnum(schema, "Admin", "Editor", "Viewer");
+                break;
+            case ("Legivum.Modules.Libraries.Contracts.BookSearchItemResponse", "Format"):
+                SetStringEnum(schema, "Print", "EBook", "Audiobook");
+                break;
+            case ("Legivum.Modules.Libraries.Contracts.BookSearchItemResponse", "Medium"):
+                SetStringEnum(schema, "Physical", "Digital");
+                break;
+            case ("Legivum.Modules.Libraries.Contracts.BookSearchItemResponse", "CopyState"):
+                SetStringEnum(schema, "Active", "Archived");
+                break;
+            case ("Legivum.Modules.Libraries.Contracts.BookSearchItemResponse", "ReadingStatus"):
+                // The latest attempt's status; null before any reading.
+                SetNullableStringEnum(schema, "Reading", "Paused", "Completed", "Abandoned");
+                break;
+        }
     }
 
     private static void ConfigureInvitationProperty(
@@ -547,6 +585,11 @@ internal static class OpenApiContractPolicy
         OpenApiSchema schema,
         params string[] values) =>
         schema.Enum = [.. values.Select(value => JsonValue.Create(value))];
+
+    private static void SetNullableStringEnum(
+        OpenApiSchema schema,
+        params string[] values) =>
+        schema.Enum = [.. values.Select(value => (JsonNode)JsonValue.Create(value)), null!];
 
     private static void AddRequiredHeader(
         OpenApiOperation operation,

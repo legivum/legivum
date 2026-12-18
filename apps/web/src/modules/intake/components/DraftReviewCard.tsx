@@ -16,8 +16,7 @@ import { LocationPicker } from "./LocationPicker";
 import type { LibraryLocationsState } from "../locations/useLibraryLocations";
 import { ContributorAutocomplete } from "./ContributorAutocomplete";
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "input mt-1.5";
 
 export function DraftReviewCard({
   client,
@@ -82,19 +81,16 @@ export function DraftReviewCard({
 
   const options = mediumOptions(fields.format);
   return (
-    <article
-      aria-label={draft.book.title}
-      className="rounded-2xl border border-line bg-paper p-5 shadow-sm"
-    >
+    <article aria-label={draft.book.title} className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold uppercase tracking-eyebrow text-brand">
+        <span className="marker marker--brand self-start">
           {t(
             draft.source === "Manual"
               ? "intake.queue.manual"
               : "intake.queue.shared",
           )}
         </span>
-        <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-ink">
+        <span className="marker">
           {t(
             draft.status === "Added"
               ? "intake.queue.added"
@@ -175,7 +171,7 @@ export function DraftReviewCard({
         className={inputClass}
       />
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.formatLabel")}
           <select
             value={fields.format}
@@ -192,7 +188,7 @@ export function DraftReviewCard({
             <option value="Audiobook">{t("books.formats.audiobook")}</option>
           </select>
         </label>
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.mediumLabel")}
           <select
             value={fields.copyMedium}
@@ -249,7 +245,7 @@ export function DraftReviewCard({
             update("publisher", value);
           }}
         />
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.yearLabel")}
           <input
             value={fields.publicationYear}
@@ -261,7 +257,7 @@ export function DraftReviewCard({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.pagesLabel")}
           <input
             value={fields.pageCount}
@@ -273,7 +269,7 @@ export function DraftReviewCard({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.editionNumberLabel")}
           <input
             value={fields.editionNumber}
@@ -285,7 +281,7 @@ export function DraftReviewCard({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.editionStatementLabel")}
           <input
             value={fields.editionStatement}
@@ -296,7 +292,7 @@ export function DraftReviewCard({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.titleLanguageLabel")}
           <input
             value={fields.titleLanguage}
@@ -307,7 +303,7 @@ export function DraftReviewCard({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="field__label grid gap-1.5">
           {t("books.add.editionLanguageLabel")}
           <input
             value={fields.editionLanguage}
@@ -356,7 +352,7 @@ export function DraftReviewCard({
               onClick={() => {
                 void save();
               }}
-              className="min-h-11 rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink disabled:opacity-70"
+              className="btn btn--secondary"
             >
               {t("intake.queue.save")}
             </button>
@@ -366,7 +362,7 @@ export function DraftReviewCard({
               onClick={() => {
                 void submit();
               }}
-              className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+              className="btn btn--primary"
             >
               {pending ? t("intake.queue.adding") : t("intake.queue.add")}
             </button>
@@ -378,7 +374,7 @@ export function DraftReviewCard({
           onClick={() => {
             void onRemove(draft);
           }}
-          className="min-h-11 rounded-full px-3 text-sm font-semibold text-muted underline-offset-4 hover:underline disabled:opacity-70"
+          className="btn btn--ghost btn--sm"
         >
           {t("intake.queue.remove")}
         </button>

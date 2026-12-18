@@ -50,12 +50,22 @@ public sealed record ReadingAttemptResponse(
     IReadOnlyList<ReadingProgressResponse> Progress,
     bool IsProgressTruncated);
 
+// The copy this account can open for a reading; null when none of its
+// libraries holds the work any more.
+public sealed record ReadingBookResponse(
+    Guid LibraryId,
+    Guid CopyId,
+    Guid CatalogEntryId,
+    // The library's chosen generated cover, when it picked one.
+    string? CoverDesign = null);
+
 public sealed record ReadingListItemResponse(
     Guid Id,
     Guid WorkId,
     string Title,
     DateTimeOffset ActivityAt,
-    ReadingAttemptResponse? CurrentAttempt);
+    ReadingAttemptResponse? CurrentAttempt,
+    ReadingBookResponse? Book = null);
 
 public sealed record ReadingListResponse(
     IReadOnlyList<ReadingListItemResponse> Items,
@@ -77,7 +87,8 @@ public sealed record ReadingDetailResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<ReadingAttemptResponse> Attempts,
-    bool IsHistoryTruncated);
+    bool IsHistoryTruncated,
+    ReadingBookResponse? Book = null);
 
 public sealed record StartReadingSessionRequest(
     Guid? ReadingId,

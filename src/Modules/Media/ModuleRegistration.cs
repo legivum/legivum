@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Media.Features.Covers;
 using Legivum.Modules.Media.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +19,9 @@ public static class ModuleRegistration
         if (configuration is not null) services.Configure<CoverStorageOptions>(configuration.GetSection("Media"));
         services.TryAddSingleton<ICoverObjectStore, FileSystemCoverObjectStore>();
         services.AddScoped<BookCoverService>();
+        // Replaces the Libraries default, whichever module registers first.
+        services.RemoveAll<ILibraryCoverDesignReader>();
+        services.AddScoped<ILibraryCoverDesignReader, LibraryCoverDesignReader>();
         return services;
     }
 

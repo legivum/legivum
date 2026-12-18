@@ -57,6 +57,11 @@ export interface OfflineBookProjection {
   readonly canEditMetadata: boolean;
   readonly revision: number | string;
   readonly createdAt: string;
+  // Absent from pages saved before the API listed the edition's extent.
+  readonly pageCount?: number | string | null;
+  readonly durationSeconds?: number | string | null;
+  // The chosen generated cover ("style:colour"), when the library picked one.
+  readonly coverDesign?: string | null;
 }
 
 export interface OfflinePage<T> {

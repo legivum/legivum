@@ -145,3 +145,35 @@ export async function deleteBookCover(
     return "unavailable";
   }
 }
+
+// Chooses a generated design ("style:colour"), or null for the automatic one.
+export async function setBookCoverDesign(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+  revision: number | string,
+  design: string | null,
+  operationId: string,
+  signal?: AbortSignal,
+): Promise<"ok" | BookCoverFailure> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover/design",
+      {
+        ...(signal === undefined ? {} : { signal }),
+        params: {
+          path: { libraryId, catalogEntryId },
+          query: { expectedRevision: revision },
+          header: {
+            "Idempotency-Key": operationId,
+            "X-CSRF-Token": "managed-by-auth-provider",
+          },
+        },
+        body: { design },
+      },
+    );
+    return data === undefined ? failure(response.status) : "ok";
+  } catch {
+    return "unavailable";
+  }
+}

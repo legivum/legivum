@@ -66,6 +66,35 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
             node.TryGetProperty("Relation Name", out JsonElement relation) &&
             relation.GetString() == "editions");
 
+        // Browsing without a query walks accessible copies newest first and
+        // reaches editions by key, never by scanning the catalog.
+        Assert.True(BookSearchQuery.TryCreate(
+            null,
+            null,
+            null,
+            null,
+            "NotStarted,Reading,Paused",
+            10,
+            null,
+            out BookSearchQuery? browse,
+            out _));
+        Assert.True(browse!.IsBrowse);
+        var browsed = await search.SearchAsync(AccountId, browse, timeout.Token);
+        Assert.Equal(10, browsed.Items.Count);
+        Assert.NotNull(browsed.NextCursor);
+        string browsePlanJson = await ExplainAsync(connectionString, browse, timeout.Token);
+        using JsonDocument browsePlan = JsonDocument.Parse(browsePlanJson);
+        JsonElement browseRoot = browsePlan.RootElement[0];
+        JsonElement[] browseNodes = Traverse(browseRoot.GetProperty("Plan")).ToArray();
+        Assert.DoesNotContain(browseNodes, node =>
+            node.GetProperty("Node Type").GetString() == "Seq Scan" &&
+            node.TryGetProperty("Relation Name", out JsonElement relation) &&
+            relation.GetString() == "editions");
+        output.WriteLine(
+            "Browse: execution {0:F3} ms, shared hits {1}",
+            browseRoot.GetProperty("Execution Time").GetDouble(),
+            browseRoot.GetProperty("Plan").GetProperty("Shared Hit Blocks").GetInt32());
+
         MetadataSuggestionService suggestions = scope.ServiceProvider
             .GetRequiredService<MetadataSuggestionService>();
         Assert.True(MetadataSuggestionQuery.TryCreate("Authors", "Au", out MetadataSuggestionQuery? common));
@@ -232,7 +261,8 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
-            $"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n{AccessibleBookSearchService.SearchSql}",
+            "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n" +
+            (query.IsBrowse ? AccessibleBookSearchService.BrowseSql : AccessibleBookSearchService.SearchSql),
             connection)
         {
             CommandTimeout = 120,
@@ -241,7 +271,11 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         Add(command, "copy_state", "Active", NpgsqlDbType.Text);
         Add(command, "library_id", null, NpgsqlDbType.Uuid);
         Add(command, "location_id", null, NpgsqlDbType.Uuid);
-        Add(command, "reading_status", null, NpgsqlDbType.Text);
+        Add(
+            command,
+            "reading_statuses",
+            query.ReadingStatuses?.Select(status => status.ToString()).ToArray(),
+            NpgsqlDbType.Array | NpgsqlDbType.Text);
         Add(command, "cursor_at", null, NpgsqlDbType.TimestampTz);
         Add(command, "cursor_id", null, NpgsqlDbType.Uuid);
         Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);

@@ -146,6 +146,7 @@ describe("intake default location", () => {
       expect(select.value).toBe(shelfId);
     });
 
+    await userEvent.click(screen.getByRole("tab", { name: "Type it" }));
     await userEvent.type(screen.getByLabelText("Title"), "Placed manual book");
     await userEvent.click(
       screen.getByRole("button", { name: "Add to review" }),

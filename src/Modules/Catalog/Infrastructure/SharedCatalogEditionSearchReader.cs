@@ -69,7 +69,7 @@ internal sealed class SharedCatalogEditionSearchReader(LegivumDbContext database
             : sharedEditions.Where(edition =>
                 EF.Functions.Like(
                     EF.Property<string>(edition, "SearchTitle"),
-                    EscapeLikePattern(query.Value.ToLowerInvariant()) + "%",
+                    EscapeLikePattern(SearchKey.Fold(query.Value)) + "%",
                     "\\"));
 
         return matches

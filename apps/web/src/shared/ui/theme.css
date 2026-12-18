@@ -1,54 +1,139 @@
+/*
+ * Legivum design tokens.
+ *
+ * The interface stays quiet and neutral so the books carry the colour: covers
+ * and generated cloth bindings are the only saturated surfaces. One brand
+ * green marks primary actions, current location, and focus.
+ */
 @theme inline {
   --color-canvas: var(--canvas);
-  --color-paper: var(--paper);
-  --color-paper-warm: var(--paper-warm);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
   --color-brand-contrast: var(--brand-contrast);
   --color-brand-soft: var(--brand-soft);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --font-display: var(--font-display);
-  --font-sans: var(--font-body);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  /* Aliases kept for components that still use the earlier token names. */
+  --color-paper: var(--surface);
+  --color-paper-warm: var(--sunken);
+  --color-accent: var(--warn);
+  --color-accent-soft: var(--warn-soft);
+  --font-serif: var(--font-book);
+  --font-display: var(--font-book);
+  --font-sans: var(--font-ui);
   --radius-xl: 0.5rem;
-  --radius-2xl: 0.65rem;
-  --radius-3xl: 0.8rem;
-  --tracking-eyebrow: 0.04em;
-  --shadow-book: var(--shadow-book);
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
+  --tracking-eyebrow: 0.02em;
 }
 
 :root {
-  --canvas: #f2efe7;
-  --paper: #fbfaf5;
-  --paper-warm: #e6ddca;
-  --ink: #17211d;
-  --muted: #59615d;
-  --line: #d7d1c5;
-  --brand: #286653;
-  --brand-contrast: #f7fbf8;
-  --brand-soft: #c7ddd4;
-  --accent: #b36a32;
-  --accent-soft: #ead2b6;
-  --font-body: "Lato", "Avenir Next", "Segoe UI", sans-serif;
-  --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
-  --shadow-book: 0.75rem 1rem 2rem rgb(46 53 49 / 13%);
+  --canvas: #eceeea;
+  --surface: #f8f9f6;
+  --raised: #ffffff;
+  --sunken: #e2e5e0;
+  --ink: #1a2320;
+  --muted: #535e59;
+  --line: #cdd3cc;
+  --line-strong: #a3ada6;
+  --brand: #1e5a48;
+  --brand-hover: #164637;
+  --brand-contrast: #f3f8f5;
+  --brand-soft: #d3e4db;
+  --danger: #9b2f25;
+  --danger-soft: #f4dcd7;
+  --warn: #7c5110;
+  --warn-soft: #f3e6cc;
+  --ribbon: #e0b04a;
+  --ledge: #c9c1b2;
+  --ledge-edge: #a89f8e;
+
+  --font-ui:
+    "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next",
+    system-ui, sans-serif;
+  --font-book: "Literata Variable", "Literata", Georgia, serif;
+
+  --shadow-pop:
+    0 0.75rem 2rem rgb(16 26 22 / 18%), 0 0.125rem 0.375rem rgb(16 26 22 / 8%);
+  --shadow-book:
+    0 1px 1px rgb(16 26 22 / 14%), 0 0.5rem 1rem -0.375rem rgb(16 26 22 / 34%);
+
+  --gutter: clamp(1rem, 3vw, 2rem);
+  --page-max: 76rem;
+  --appbar-height: 3.5rem;
+  --tabbar-height: 0rem;
 }
 
+/* Dark tokens apply with the system preference unless the reader chose
+   light, or wherever an element opts in with data-theme="dark". */
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #141917;
+    --surface: #1c2320;
+    --raised: #2b3530;
+    --sunken: #101412;
+    --ink: #e6ebe7;
+    --muted: #a0aca6;
+    --line: #2e3833;
+    --line-strong: #4a5751;
+    --brand: #86c9ae;
+    --brand-hover: #a6dac4;
+    --brand-contrast: #0e1c16;
+    --brand-soft: #1f3d33;
+    --danger: #f0968b;
+    --danger-soft: #3d201c;
+    --warn: #e5b867;
+    --warn-soft: #3a2e17;
+    --ribbon: #e8bb57;
+    --ledge: #3b342b;
+    --ledge-edge: #574d40;
+    --shadow-pop:
+      0 0.75rem 2rem rgb(0 0 0 / 45%), 0 0.125rem 0.375rem rgb(0 0 0 / 30%);
+    --shadow-book:
+      0 1px 1px rgb(0 0 0 / 40%), 0 0.5rem 1rem -0.375rem rgb(0 0 0 / 60%);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #141917;
+  --surface: #1c2320;
+  --raised: #2b3530;
+  --sunken: #101412;
+  --ink: #e6ebe7;
+  --muted: #a0aca6;
+  --line: #2e3833;
+  --line-strong: #4a5751;
+  --brand: #86c9ae;
+  --brand-hover: #a6dac4;
+  --brand-contrast: #0e1c16;
+  --brand-soft: #1f3d33;
+  --danger: #f0968b;
+  --danger-soft: #3d201c;
+  --warn: #e5b867;
+  --warn-soft: #3a2e17;
+  --ribbon: #e8bb57;
+  --ledge: #3b342b;
+  --ledge-edge: #574d40;
+  --shadow-pop:
+    0 0.75rem 2rem rgb(0 0 0 / 45%), 0 0.125rem 0.375rem rgb(0 0 0 / 30%);
+  --shadow-book:
+    0 1px 1px rgb(0 0 0 / 40%), 0 0.5rem 1rem -0.375rem rgb(0 0 0 / 60%);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+@media (max-width: 47.99rem) {
   :root {
-    --canvas: #111815;
-    --paper: #19221e;
-    --paper-warm: #332e25;
-    --ink: #f1eee6;
-    --muted: #aeb8b2;
-    --line: #39423d;
-    --brand: #8bcbb6;
-    --brand-contrast: #10201a;
-    --brand-soft: #24493e;
-    --accent: #d99a61;
-    --accent-soft: #553a27;
-    --shadow-book: 0.75rem 1rem 2rem rgb(0 0 0 / 28%);
+    --tabbar-height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
   }
 }

@@ -24,7 +24,7 @@ export function SetupForm({
   return (
     <form
       noValidate
-      className="space-y-6"
+      className="stack"
       onSubmit={(event) => {
         event.preventDefault();
         if (password !== repeatedPassword) {

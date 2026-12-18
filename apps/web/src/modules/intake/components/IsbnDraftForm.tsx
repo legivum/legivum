@@ -17,8 +17,7 @@ import {
 } from "../candidateToDraft";
 import { createIsbnDetectionQueue } from "../isbnDetectionQueue";
 
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink shadow-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const inputClass = "input mt-1.5";
 
 type LookupState =
   | {
@@ -185,10 +184,8 @@ function ScopedIsbnDraftForm({
             : null;
 
   return (
-    <section className="rounded-2xl border border-brand/30 bg-brand-soft/30 p-5 shadow-sm">
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("intake.isbn.title")}
-      </h2>
+    <section className="panel">
+      <h2 className="t-h3 mb-3">{t("intake.isbn.title")}</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
         {t("intake.isbn.description")}
       </p>
@@ -201,7 +198,7 @@ function ScopedIsbnDraftForm({
         className="mt-4"
       >
         <label
-          className="block text-sm font-semibold"
+          className="field__label grid gap-1.5"
           htmlFor="intake-isbn-lookup"
         >
           {t("intake.isbn.label")}
@@ -229,7 +226,7 @@ function ScopedIsbnDraftForm({
           onClick={() => {
             setCameraOpen((open) => !open);
           }}
-          className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
+          className="btn btn--secondary mt-3"
         >
           {cameraOpen
             ? t("intake.isbn.camera.close")
@@ -250,7 +247,7 @@ function ScopedIsbnDraftForm({
         <button
           type="submit"
           disabled={disabled || state.kind === "loading"}
-          className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+          className="btn btn--primary btn--block mt-4"
         >
           {state.kind === "loading"
             ? t("intake.isbn.searching")
@@ -304,7 +301,7 @@ function ScopedIsbnDraftForm({
                       const canonical = canonicalizeIsbn(isbn);
                       if (canonical !== null) onPhotoOcrEntry(canonical);
                     }}
-                    className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast"
+                    className="btn btn--primary"
                   >
                     {t("intake.isbn.continueWithPhotos")}
                   </button>
@@ -316,7 +313,7 @@ function ScopedIsbnDraftForm({
                       const canonical = canonicalizeIsbn(isbn);
                       if (canonical !== null) onManualEntry(canonical);
                     }}
-                    className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-5 text-sm font-semibold text-ink"
+                    className="btn btn--secondary"
                   >
                     {t("intake.isbn.continueManually")}
                   </button>
@@ -484,18 +481,13 @@ function CandidatePreview({
     (value): value is string => typeof value === "string" && value.length > 0,
   );
   return (
-    <article
-      className="rounded-xl border border-line bg-paper p-4"
-      aria-label={candidate.title}
-    >
-      <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
+    <article className="panel" aria-label={candidate.title}>
+      <p className="marker marker--brand self-start">
         {candidate.sharedEditionId === null
           ? t("intake.isbn.catalogSuggestion", { provider: candidate.provider })
           : t("intake.isbn.localCatalog")}
       </p>
-      <h3 className="mt-2 font-display text-xl font-semibold text-ink">
-        {candidate.title}
-      </h3>
+      <h3 className="t-h3 serif mt-2">{candidate.title}</h3>
       {candidate.subtitle === null ? null : (
         <p className="mt-1 text-sm text-muted">{candidate.subtitle}</p>
       )}
@@ -507,7 +499,7 @@ function CandidatePreview({
           href={sourceUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline"
+          className="link t-small self-start mt-2"
         >
           {t("intake.isbn.source")}
         </a>
@@ -519,7 +511,7 @@ function CandidatePreview({
         type="button"
         disabled={disabled}
         onClick={() => void onQueue()}
-        className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-70"
+        className="btn btn--primary mt-3"
       >
         {duplicate ? t("intake.isbn.addAnotherCopy") : t("intake.isbn.queue")}
       </button>

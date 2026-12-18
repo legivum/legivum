@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { breadcrumb, openBookActions } from "./ui";
 
 const libraryId = "0198ba45-4b40-7d87-b299-5099e34e0a05";
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
@@ -210,8 +211,10 @@ test("start a reading, record progress, and keep the attempt in personal history
   });
 
   await page.goto(`/libraries/${libraryId}/books`);
-  const card = page.getByRole("article", { name: "The Republic" });
-  await card.getByRole("button", { name: "Set as currently reading" }).click();
+  const card = await openBookActions(page, "The Republic");
+  await card.getByRole("menuitem", { name: "Start reading" }).click();
+  await expect(page.getByText("Started reading The Republic.")).toBeVisible();
+  await page.getByRole("link", { name: "Open reading" }).click();
   await expect(page).toHaveURL(`/reading/${readingId}`);
   await expect(
     page.getByRole("heading", { name: "Current progress" }),
@@ -230,7 +233,7 @@ test("start a reading, record progress, and keep the attempt in personal history
   expect(sessionCsrf).toBe("csrf-token-value");
 
   await context.setOffline(true);
-  await page.getByLabel("Progress").fill("42");
+  await page.getByLabel("Progress", { exact: true }).fill("42");
   await page.getByRole("button", { name: "Save progress" }).click();
   const currentProgressCard = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: "Current progress" }),
@@ -269,7 +272,7 @@ test("start a reading, record progress, and keep the attempt in personal history
   await expect(
     page.getByRole("heading", { name: "Current progress" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Back to reading" }).click();
+  await breadcrumb(page, "Reading").click();
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "The Republic" }),

@@ -1,4 +1,13 @@
 import { expect, test } from "./fixtures";
+import {
+  addManualBook,
+  breadcrumb,
+  closeDialog,
+  createLibrary,
+  openAddBook,
+  openBookActions,
+  openLibraries,
+} from "./ui";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 
@@ -25,22 +34,24 @@ test("sign in, open a library, and keep books in all supported formats", async (
   await page.getByLabel("Username").fill("FirstAdmin");
   await page.getByLabel("Password").fill("correct horse battery staple");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("link", { name: "Open libraries" }).click();
-  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await openLibraries(page);
+  await page.getByRole("link", { name: "Istanbul", exact: true }).click();
 
   await expect(page).toHaveURL(`/libraries/${libraryId}/books`);
 
-  await page.getByLabel("Title", { exact: true }).fill("The Republic");
-  await page.getByLabel("Authors (optional)").fill("Plato");
-  await page.getByLabel("Publication year (optional)").fill("1992");
-  await page.getByLabel("Page count (optional)").fill("416");
-  await page.getByLabel("Format").selectOption({ label: "Print" });
-  await page.getByRole("button", { name: "Add book" }).click();
+  await addManualBook(page, {
+    title: "The Republic",
+    authors: "Plato",
+    year: "1992",
+    pages: "416",
+    format: "Print",
+  });
+  await closeDialog(page);
   await expect(
     page.getByRole("heading", { name: "The Republic" }),
   ).toBeVisible();
-  const republicCard = page.getByRole("article", { name: "The Republic" });
-  await republicCard.getByRole("button", { name: "Edit details" }).click();
+  const republicCard = await openBookActions(page, "The Republic");
+  await republicCard.getByRole("menuitem", { name: "Edit details" }).click();
   const editor = page.getByRole("dialog", { name: "Edit book details" });
   await expect(editor.getByLabel("Title", { exact: true })).toHaveValue(
     "The Republic",
@@ -61,19 +72,21 @@ test("sign in, open a library, and keep books in all supported formats", async (
     body: { expectedRevision: 1, title: "The Republic — Revised" },
   });
 
-  await page.getByLabel("Title", { exact: true }).fill("Meditations");
-  await page.getByLabel("Authors (optional)").fill("Marcus Aurelius");
-  await page.getByLabel("Format").selectOption({ label: "E-book" });
-  await page.getByRole("button", { name: "Add book" }).click();
+  await addManualBook(page, {
+    title: "Meditations",
+    authors: "Marcus Aurelius",
+    format: "E-book",
+  });
+  await addManualBook(page, {
+    title: "The Odyssey",
+    authors: "Homer",
+    format: "Audiobook",
+    medium: "Digital",
+  });
+  await closeDialog(page);
   await expect(
     page.getByRole("heading", { name: "Meditations" }),
   ).toBeVisible();
-
-  await page.getByLabel("Title", { exact: true }).fill("The Odyssey");
-  await page.getByLabel("Authors (optional)").fill("Homer");
-  await page.getByLabel("Format").selectOption({ label: "Audiobook" });
-  await page.getByLabel("Medium").selectOption({ label: "Digital" });
-  await page.getByRole("button", { name: "Add book" }).click();
   await expect(
     page.getByRole("heading", { name: "The Odyssey" }),
   ).toBeVisible();
@@ -129,75 +142,76 @@ test("promote a local edition and reuse it as an independent copy elsewhere", as
   catalog,
 }) => {
   await page.goto("/libraries");
-  await page.getByLabel("Library name").fill("Istanbul");
-  await page.getByRole("button", { name: "Create library" }).click();
+  await createLibrary(page, "Istanbul");
   await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
 
-  await page.getByLabel("Library name").fill("Ankara");
-  await page.getByRole("button", { name: "Create library" }).click();
+  await createLibrary(page, "Ankara");
   await expect(page.getByRole("heading", { name: "Ankara" })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Create library" }),
-  ).toBeEnabled();
   expect(libraries.items).toHaveLength(2);
 
   const [source, target] = libraries.items;
 
-  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await page.getByRole("link", { name: "Istanbul", exact: true }).click();
   await expect(page).toHaveURL(`/libraries/${source.id}/books`);
-  await page.getByLabel("Title", { exact: true }).fill("The Republic");
-  await page.getByLabel("Authors (optional)").fill("Plato");
-  await page.getByLabel("Format").selectOption({ label: "Print" });
-  await page.getByRole("button", { name: "Add book" }).click();
+  await addManualBook(page, {
+    title: "The Republic",
+    authors: "Plato",
+    format: "Print",
+  });
+  await closeDialog(page);
 
-  const sourceCard = page.getByRole("article", { name: "The Republic" });
-  await expect(sourceCard).toBeVisible();
+  const sourceCard = await openBookActions(page, "The Republic");
   await expect(
     sourceCard.getByText("Shared catalog", { exact: true }),
   ).toHaveCount(0);
 
-  await sourceCard.getByRole("button", { name: "Share with catalog" }).click();
+  await sourceCard
+    .getByRole("menuitem", { name: "Share with catalog" })
+    .click();
   await expect(
     page.getByText("This edition is now in the shared catalog."),
   ).toBeVisible();
+  await openBookActions(page, "The Republic");
   await expect(
     sourceCard.getByText("Shared catalog", { exact: true }),
   ).toBeVisible();
   await expect(
-    sourceCard.getByRole("button", { name: "Share with catalog" }),
-  ).toBeDisabled();
+    sourceCard.getByRole("menuitem", { name: "Share with catalog" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
   expect(catalog.promotions).toHaveLength(1);
   expect(catalog.promotions[0].libraryId).toBe(source.id);
   expect(catalog.promotions[0].csrf).toBe("csrf-token-value");
 
-  await page.getByRole("link", { name: "Back to libraries" }).click();
-  await page.getByRole("link", { name: "Open Ankara" }).click();
+  await breadcrumb(page, "Libraries").click();
+  await page.getByRole("link", { name: "Ankara", exact: true }).click();
   await expect(page).toHaveURL(`/libraries/${target.id}/books`);
   await expect(
     page.getByRole("heading", { name: "No books here yet" }),
   ).toBeVisible();
 
-  await page.getByRole("radio", { name: "Use shared catalog" }).click();
-  await page.getByLabel("Search the shared catalog").fill("Republic");
-  await page.getByRole("button", { name: "Search" }).click();
-  await page.getByRole("radio", { name: /Plato · Print/ }).click();
+  const shared = await openAddBook(page, "From the shared catalog");
+  await shared.getByLabel("Search the shared catalog").fill("Republic");
+  await shared.getByRole("button", { name: "Search" }).click();
+  await shared.getByRole("radio", { name: /Plato · Print/ }).click();
 
-  const medium = page.getByLabel("Medium");
+  const medium = shared.getByLabel("Medium");
   await expect(medium).toBeDisabled();
   await expect(medium).toHaveValue("Physical");
-  await page.getByRole("button", { name: "Add copy" }).click();
+  await shared.getByRole("button", { name: "Add copy" }).click();
 
   await expect(
-    page.getByText("Copy added from the shared catalog."),
+    shared.getByText("Copy added from the shared catalog."),
   ).toBeVisible();
-  const targetCard = page.getByRole("article", { name: "The Republic" });
-  await expect(targetCard).toBeVisible();
+  await closeDialog(page);
+  const targetCard = await openBookActions(page, "The Republic");
   await expect(
     targetCard.getByText("Shared catalog", { exact: true }),
   ).toBeVisible();
   await expect(
-    targetCard.getByRole("button", { name: "Share with catalog" }),
+    targetCard.getByRole("menuitem", { name: "Share with catalog" }),
   ).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   expect(catalog.searches).toEqual(["Republic"]);
   expect(catalog.reuses).toHaveLength(1);
@@ -220,8 +234,8 @@ test("promote a local edition and reuse it as an independent copy elsewhere", as
   expect(sourceCopies[0].id).not.toBe(targetCopies[0].id);
   expect(sourceCopies[0].sharedEditionId).toBe(targetCopies[0].sharedEditionId);
 
-  await page.getByRole("link", { name: "Back to libraries" }).click();
-  await page.getByRole("link", { name: "Open Istanbul" }).click();
+  await breadcrumb(page, "Libraries").click();
+  await page.getByRole("link", { name: "Istanbul", exact: true }).click();
   await expect(
     page.getByRole("article", { name: "The Republic" }),
   ).toBeVisible();
@@ -339,15 +353,20 @@ test("manage a copy location, metadata, and archive lifecycle", async ({
   );
 
   await page.goto(`/libraries/${libraryId}/books`);
-  await page.getByRole("link", { name: "Manage copy" }).click();
+  await page
+    .getByRole("article", { name: copy.title })
+    .getByRole("link")
+    .click();
   await expect(page).toHaveURL(`/libraries/${libraryId}/copies/${copy.id}`);
+  await page.getByRole("button", { name: "Edit copy" }).click();
   await page.locator("#copy-location").selectOption(location.id);
   await page.getByLabel("Condition").fill("Very good");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Copy details saved.")).toBeVisible();
-  await page.getByRole("button", { name: "Archive copy" }).click();
+  await page.getByRole("button", { name: "Book actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive copy" }).click();
   await expect(page.getByText("Copy archived.")).toBeVisible();
-  await page.getByRole("link", { name: "Back to books" }).click();
+  await breadcrumb(page, "Adana").click();
   await page.getByRole("button", { name: "Archived" }).click();
   await expect(page.getByRole("article", { name: copy.title })).toBeVisible();
 });

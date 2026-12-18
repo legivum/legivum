@@ -31,6 +31,13 @@ public static class MediaEndpointRouteBuilderExtensions
         Describe(endpoints.MapDelete(CoverPath, RemoveAsync).WithName("removeLibraryBookCover"))
             .WithSummary("Remove a library-private book cover")
             .Produces<BookCoverMutationResponse>();
+        Describe(endpoints.MapPut(CoverPath + "/design", SetDesignAsync).WithName("setLibraryBookCoverDesign"))
+            .WithSummary("Choose a generated cover design")
+            .WithDescription(
+                "Sets the generated cover drawn when there is no photo, written style:colour " +
+                "(classic, band, rules or minimal; colour 0-15). Null restores the default.")
+            .Accepts<SetBookCoverDesignRequest>("application/json")
+            .Produces<BookCoverMutationResponse>();
         return endpoints;
     }
 
@@ -101,6 +108,26 @@ public static class MediaEndpointRouteBuilderExtensions
         if (!TryOperation(expectedRevision, idempotencyKey, out Guid operationId)) return Problem(StatusCodes.Status400BadRequest, "request_invalid");
         BookCoverMutationResult result = await service.RemoveAsync(actor.AccountId, libraryId, catalogEntryId,
             expectedRevision, operationId, cancellationToken);
+        return result.Status == BookCoverStatus.Ok ? TypedResults.Ok(result.Cover) : Failure(context, result.Status);
+    }
+
+    private static async Task<IResult> SetDesignAsync(Guid libraryId, Guid catalogEntryId,
+        [FromQuery] long expectedRevision,
+        [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
+        [FromBody] SetBookCoverDesignRequest? request,
+        HttpContext context, [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] BookCoverService service, CancellationToken cancellationToken)
+    {
+        SetPrivateHeaders(context);
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null) return Problem(StatusCodes.Status401Unauthorized, "unauthorized");
+        if (!await ValidateCsrfAsync(context, antiforgery)) return Problem(StatusCodes.Status400BadRequest, "csrf_invalid");
+        if (request is null || !TryOperation(expectedRevision, idempotencyKey, out Guid operationId))
+            return Problem(StatusCodes.Status400BadRequest, "request_invalid");
+        BookCoverMutationResult result = await service.SetDesignAsync(actor.AccountId, libraryId, catalogEntryId,
+            expectedRevision, operationId, request.Design, cancellationToken);
+        if (result.Status == BookCoverStatus.Invalid) return Problem(StatusCodes.Status400BadRequest, "design_invalid");
         return result.Status == BookCoverStatus.Ok ? TypedResults.Ok(result.Cover) : Failure(context, result.Status);
     }
 

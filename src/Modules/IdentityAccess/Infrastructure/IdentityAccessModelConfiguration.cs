@@ -13,6 +13,7 @@ internal sealed class IdentityAccessModelConfiguration : ILegivumModelConfigurat
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
         modelBuilder.ApplyConfiguration(new LocalCredentialConfiguration());
         modelBuilder.ApplyConfiguration(new InstanceSetupConfiguration());
+        modelBuilder.ApplyConfiguration(new PasswordResetConfiguration());
         modelBuilder.ApplyConfiguration(new WebSessionConfiguration());
         modelBuilder.ApplyConfiguration(new SecurityAuditEventConfiguration());
         modelBuilder.ApplyConfiguration(new TokenProtectionKeySetConfiguration());

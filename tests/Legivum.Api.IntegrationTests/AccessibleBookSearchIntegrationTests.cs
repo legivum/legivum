@@ -72,6 +72,29 @@ public sealed class AccessibleBookSearchIntegrationTests(
             ["Hidden Author"],
             [],
             timeout.Token);
+        Guid inceMemed = await AddBookAsync(
+            client,
+            home,
+            cookie,
+            csrf,
+            "İnce Memed",
+            null,
+            null,
+            ["Yaşar Kemal"],
+            [],
+            timeout.Token,
+            "İş Bankası Kültür Yayınları");
+        Guid kirmizi = await AddBookAsync(
+            client,
+            home,
+            cookie,
+            csrf,
+            "Kırmızı Saçlı Kadın",
+            null,
+            null,
+            ["Orhan Pamuk"],
+            [],
+            timeout.Token);
         await SetCopyDetailsAndHideLibraryAsync(
             factory.ConnectionString,
             republic,
@@ -143,6 +166,126 @@ public sealed class AccessibleBookSearchIntegrationTests(
             timeout.Token);
         Assert.Single(ReadIds(secondPage));
         Assert.NotEqual(ReadIds(firstPage)[0], ReadIds(secondPage)[0]);
+
+        // Turkish dotted and dotless i match in every case combination.
+        foreach (string query in new[] { "İnce", "ince", "INCE", "İNCE MEMED", "yasar kemal" })
+        {
+            Assert.Equal(
+                [inceMemed],
+                ReadIds(await SearchAsync(
+                    client,
+                    cookie,
+                    $"query={Uri.EscapeDataString(query)}",
+                    timeout.Token)));
+        }
+        // Accents fold too, so a keyboard without Turkish letters still finds it.
+        foreach (string query in new[] { "KIRMIZI", "kırmızı", "Kirmizi", "SAÇLI", "sacli kadin" })
+        {
+            Assert.Equal(
+                [kirmizi],
+                ReadIds(await SearchAsync(
+                    client,
+                    cookie,
+                    $"query={Uri.EscapeDataString(query)}",
+                    timeout.Token)));
+        }
+        Assert.Equal(
+            ["İş Bankası Kültür Yayınları"],
+            await SuggestAsync(
+                client,
+                cookie,
+                $"kind=publishers&query={Uri.EscapeDataString("is bankasi kultur")}",
+                timeout.Token));
+        Assert.Equal(
+            ["Yaşar Kemal"],
+            await SuggestAsync(
+                client,
+                cookie,
+                $"kind=authors&query={Uri.EscapeDataString("YAŞAR")}",
+                timeout.Token));
+
+        // Without a query, the filters alone browse every accessible copy.
+        Assert.Equal(
+            [kirmizi, inceMemed, republicOffice, republic],
+            ReadIds(await SearchAsync(client, cookie, "limit=50", timeout.Token)));
+        Assert.Equal(
+            [kirmizi, inceMemed, republicOffice, republic],
+            ReadIds(await SearchAsync(client, cookie, "query=%20&limit=50", timeout.Token)));
+        Assert.Equal(
+            [kirmizi, inceMemed, republicOffice],
+            ReadIds(await SearchAsync(
+                client,
+                cookie,
+                "readingStatus=NotStarted,Reading,Paused,Abandoned",
+                timeout.Token)));
+        Assert.Equal(
+            [republic],
+            ReadIds(await SearchAsync(client, cookie, "readingStatus=Completed", timeout.Token)));
+        Assert.Equal(
+            [archived],
+            ReadIds(await SearchAsync(client, cookie, "state=Archived", timeout.Token)));
+        Assert.Equal(
+            [republicOffice],
+            ReadIds(await SearchAsync(client, cookie, $"libraryId={office:D}", timeout.Token)));
+        // The first page reports how many books match in all.
+        using (JsonDocument counted = await SearchAsync(client, cookie, "limit=1", timeout.Token))
+        {
+            Assert.Equal(4, counted.RootElement.GetProperty("totalCount").GetInt32());
+        }
+
+        // Title order walks the folded titles with its own keyset cursor.
+        using JsonDocument byTitle = await SearchAsync(client, cookie, "sort=title&limit=2", timeout.Token);
+        Assert.Equal([inceMemed, kirmizi], ReadIds(byTitle));
+        Assert.Equal(4, byTitle.RootElement.GetProperty("totalCount").GetInt32());
+        string titleCursor = Assert.IsType<string>(
+            byTitle.RootElement.GetProperty("nextCursor").GetString());
+        using (JsonDocument byTitleNext = await SearchAsync(
+            client,
+            cookie,
+            $"sort=title&limit=2&cursor={Uri.EscapeDataString(titleCursor)}",
+            timeout.Token))
+        {
+            Assert.Equal([republicOffice, republic], ReadIds(byTitleNext));
+            Assert.Equal(JsonValueKind.Null, byTitleNext.RootElement.GetProperty("totalCount").ValueKind);
+            Assert.Equal(JsonValueKind.Null, byTitleNext.RootElement.GetProperty("nextCursor").ValueKind);
+        }
+        await AssertProblemAsync(
+            await GetAsync(client, "/api/v1/search/books?sort=random", cookie, timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.filter_invalid",
+            timeout.Token);
+        // A cursor only resumes the order it came from.
+        await AssertProblemAsync(
+            await GetAsync(
+                client,
+                $"/api/v1/search/books?cursor={Uri.EscapeDataString(titleCursor)}",
+                cookie,
+                timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.cursor_invalid",
+            timeout.Token);
+        await AssertProblemAsync(
+            await GetAsync(
+                client,
+                $"/api/v1/search/books?sort=title&cursor={Uri.EscapeDataString(titleCursor[..^2] + (titleCursor[^2] == 'A' ? "B" : "A") + titleCursor[^1])}",
+                cookie,
+                timeout.Token),
+            HttpStatusCode.BadRequest,
+            "legivum.search.cursor_invalid",
+            timeout.Token);
+
+        foreach (string invalidStatus in new[] { "Completed,Completed", "Completed,", ",Reading", "Reading;Paused" })
+        {
+            await AssertProblemAsync(
+                await GetAsync(
+                    client,
+                    $"/api/v1/search/books?readingStatus={Uri.EscapeDataString(invalidStatus)}",
+                    cookie,
+                    timeout.Token),
+                HttpStatusCode.BadRequest,
+                "legivum.search.filter_invalid",
+                timeout.Token);
+        }
 
         await AssertProblemAsync(
             await GetAsync(client, "/api/v1/search/books?query=a", cookie, timeout.Token),

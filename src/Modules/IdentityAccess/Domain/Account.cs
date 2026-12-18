@@ -80,6 +80,19 @@ internal sealed class Account
         return new Account(display, normalized, isInstanceAdmin: false, now);
     }
 
+    // Ends every session: each session records the stamp it was created under
+    // and is accepted only while that still matches.
+    internal void RotateSecurityStamp(DateTimeOffset now)
+    {
+        if (now.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Timestamp must use UTC.", nameof(now));
+        }
+
+        SecurityStamp = Guid.NewGuid();
+        UpdatedAt = now;
+    }
+
     internal static bool TryNormalizeUsername(
         string? username,
         out string display,

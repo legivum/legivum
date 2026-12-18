@@ -74,6 +74,7 @@ describe("book intake", () => {
     );
 
     await renderApplication();
+    await chooseMethod("Type it");
     const authors = await screen.findByLabelText("Authors (optional)", {
       selector: "input",
     });
@@ -104,6 +105,7 @@ describe("book intake", () => {
     );
 
     await renderApplication();
+    await chooseMethod("Type it");
     const publisher = await screen.findByLabelText("Publisher (optional)", {
       selector: "input",
     });
@@ -142,6 +144,7 @@ describe("book intake", () => {
     );
 
     await renderApplication();
+    await chooseMethod("Type it");
     await userEvent.type(await screen.findByLabelText("Title"), "Poetics");
     await userEvent.type(
       await screen.findByLabelText("Authors (optional)"),
@@ -225,6 +228,7 @@ describe("book intake", () => {
     );
 
     await renderApplication("tr");
+    await chooseMethod("Katalog");
     await userEvent.type(
       await screen.findByLabelText("Ortak katalogda ara"),
       "Republic",
@@ -386,10 +390,13 @@ describe("book intake", () => {
     expect(
       within(ocrForm).getByText(/Starting from ISBN 9786253841423/),
     ).toBeVisible();
-    // The manual fallback stays available alongside the photo bridge.
-    expect(
-      screen.getByRole("button", { name: "Continue with this ISBN" }),
-    ).toBeVisible();
+    // The photo bridge opens its own tab; typing the details stays one tab
+    // away.
+    expect(screen.getByRole("tab", { name: "Photos" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Type it" })).toBeVisible();
   });
 
   it("offers OCR and manual options on a network error without calling it not found", async () => {
@@ -455,6 +462,7 @@ describe("book intake", () => {
       }),
     );
     await renderApplication();
+    await chooseMethod("Type it");
     const title = await screen.findByLabelText("Title");
     await userEvent.type(title, "First batch book");
     await userEvent.click(
@@ -486,6 +494,7 @@ describe("book intake", () => {
       }),
     );
     await renderApplication();
+    await chooseMethod("Type it");
     await userEvent.type(await screen.findByLabelText("Title"), "Old title");
     await userEvent.click(
       screen.getByRole("button", { name: "Add to review" }),
@@ -529,6 +538,7 @@ describe("book intake", () => {
       screen.getByLabelText("Default visibility"),
       "Private",
     );
+    await chooseMethod("Type it");
     await userEvent.selectOptions(screen.getByLabelText("Format"), "Audiobook");
     await userEvent.type(screen.getByLabelText("Title"), "Listening copy");
     await userEvent.click(
@@ -785,6 +795,11 @@ describe("book intake", () => {
     expect(screen.queryByText("Late camera book")).not.toBeInTheDocument();
   });
 });
+
+// Each way of adding a book has its own tab on the intake screen.
+async function chooseMethod(name: string) {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
 
 async function renderApplication(language?: "en" | "tr") {
   if (language !== undefined) {

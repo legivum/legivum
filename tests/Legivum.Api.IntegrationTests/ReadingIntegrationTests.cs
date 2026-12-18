@@ -107,6 +107,38 @@ public sealed class ReadingIntegrationTests(
         Assert.Equal(42, currentListBody.RootElement.GetProperty("items")[0]
             .GetProperty("currentAttempt").GetProperty("latestProgress")
             .GetProperty("value").GetDecimal());
+        JsonElement listedBook = currentListBody.RootElement.GetProperty("items")[0]
+            .GetProperty("book");
+        Assert.Equal(libraryId, listedBook.GetProperty("libraryId").GetGuid());
+        Assert.Equal(copyId, listedBook.GetProperty("copyId").GetGuid());
+        Assert.Equal(catalogEntryId, listedBook.GetProperty("catalogEntryId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, listedBook.GetProperty("coverDesign").ValueKind);
+
+        // A generated cover the library chose follows the reading.
+        using (HttpResponseMessage design = await SendMutationAsync(
+            client,
+            HttpMethod.Put,
+            $"/api/v1/libraries/{libraryId:D}/catalog-entries/{catalogEntryId:D}/cover/design?expectedRevision=0",
+            new { design = "rules:5" },
+            cookie,
+            csrf,
+            timeout.Token,
+            includeIdempotencyKey: true))
+        {
+            Assert.Equal(HttpStatusCode.OK, design.StatusCode);
+        }
+        using (HttpResponseMessage designedList = await GetAsync(
+            client,
+            "/api/v1/readings?limit=20",
+            cookie,
+            timeout.Token))
+        {
+            using JsonDocument body = await ReadJsonAsync(designedList, timeout.Token);
+            Assert.Equal(
+                "rules:5",
+                body.RootElement.GetProperty("items")[0].GetProperty("book")
+                    .GetProperty("coverDesign").GetString());
+        }
 
         using HttpResponseMessage stale = await SendMutationAsync(
             client,
@@ -296,6 +328,10 @@ public sealed class ReadingIntegrationTests(
             timeout.Token);
         Assert.Equal(HttpStatusCode.Created, activeReread.StatusCode);
         using JsonDocument activeRereadBody = await ReadJsonAsync(activeReread, timeout.Token);
+        // A reread through the promoted shared edition still opens the copy.
+        Assert.Equal(
+            copyId,
+            activeRereadBody.RootElement.GetProperty("book").GetProperty("copyId").GetGuid());
         JsonElement activeRereadAttempt = activeRereadBody.RootElement.GetProperty("attempts")
             .EnumerateArray()
             .Single(attempt => attempt.GetProperty("status").GetString() == "Reading");
@@ -511,6 +547,33 @@ public sealed class ReadingIntegrationTests(
             HttpStatusCode.NotFound,
             "legivum.reading.not_found",
             timeout.Token);
+
+        // The reading stays personal, but no longer points into the library.
+        using HttpResponseMessage listWithoutAccess = await GetAsync(
+            client,
+            "/api/v1/readings?limit=20",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, listWithoutAccess.StatusCode);
+        using JsonDocument listWithoutAccessBody = await ReadJsonAsync(
+            listWithoutAccess,
+            timeout.Token);
+        JsonElement ownReading = listWithoutAccessBody.RootElement.GetProperty("items")
+            .EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == readingId);
+        Assert.Equal(JsonValueKind.Null, ownReading.GetProperty("book").ValueKind);
+        using HttpResponseMessage detailWithoutAccess = await GetAsync(
+            client,
+            $"/api/v1/readings/{readingId:D}",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, detailWithoutAccess.StatusCode);
+        using JsonDocument detailWithoutAccessBody = await ReadJsonAsync(
+            detailWithoutAccess,
+            timeout.Token);
+        Assert.Equal(
+            JsonValueKind.Null,
+            detailWithoutAccessBody.RootElement.GetProperty("book").ValueKind);
     }
 
     private async Task<(Guid AccountId, string Cookie, string Csrf)> CompleteSetupAsync(

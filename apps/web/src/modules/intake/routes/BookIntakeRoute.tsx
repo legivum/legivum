@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Navigate, useLocation, useParams } from "react-router";
 
 import { useAuth } from "../../identity-access";
+import { useLibrarySummary } from "../../libraries";
 import { useLocalDataStore, type IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { Icon, type IconName } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { DraftReviewCard } from "../components/DraftReviewCard";
 import { ManualDraftForm } from "../components/ManualDraftForm";
@@ -18,6 +20,15 @@ import {
 } from "../candidateToDraft";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
+
+type Method = "isbn" | "photos" | "manual" | "shared";
+const methods: readonly Method[] = ["isbn", "photos", "manual", "shared"];
+const methodIcons: Record<Method, IconName> = {
+  isbn: "scan",
+  photos: "camera",
+  manual: "edit",
+  shared: "library",
+};
 
 export function BookIntakeRoute() {
   const { status, apiClient } = useAuth();
@@ -50,7 +61,7 @@ export function ScopedAuthenticatedBookIntake(
   props: Readonly<{
     client: LegivumApiClient;
     libraryId: string;
-    libraryName?: string;
+    libraryName?: string | undefined;
   }>,
 ) {
   return <AuthenticatedBookIntake key={props.libraryId} {...props} />;
@@ -63,9 +74,13 @@ function AuthenticatedBookIntake({
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
-  libraryName?: string;
+  libraryName?: string | undefined;
 }>) {
   const { t } = useTranslation();
+  const summary = useLibrarySummary(client, libraryId, libraryName);
+  const [method, setMethod] = useState<Method>(() =>
+    window.location.hash === "#photos" ? "photos" : "isbn",
+  );
   const { status: storeStatus, store } = useLocalDataStore();
   const [drafts, setDrafts] = useState<readonly IntakeDraftV1[]>([]);
   const [loading, setLoading] = useState(true);
@@ -169,150 +184,214 @@ function AuthenticatedBookIntake({
     setBatchPending(false);
   };
 
+  const libraryLabel = summary.name ?? t("books.title");
+  const showMethod = (next: Method) => {
+    setMethod(next);
+    if (window.location.hash !== "") {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname,
+      );
+    }
+  };
+
   return (
-    <section className="page-shell">
+    <section className="page">
       <PageHeader
-        context={t("intake.eyebrow")}
+        crumbs={[
+          { label: t("navigation.libraries"), to: "/libraries" },
+          {
+            label: libraryLabel,
+            to: `/libraries/${libraryId}/books`,
+            state: { libraryName: summary.name ?? undefined },
+          },
+        ]}
         title={t("intake.title")}
-        description={t("intake.description", {
-          library: libraryName ?? t("books.title"),
-        })}
-        actions={
-          <Link
-            to={`/libraries/${libraryId}/books`}
-            state={{ libraryName }}
-            className="button-secondary"
-          >
-            {t("intake.backToBooks")}
-          </Link>
-        }
+        meta={t("intake.description", { library: libraryLabel })}
       />
 
-      <fieldset className="editor-panel mt-6">
-        <legend className="px-2 font-display text-xl font-semibold text-ink">
-          {t("intake.defaults.title")}
-        </legend>
-        <p className="text-sm leading-6 text-muted">
-          {t("intake.defaults.description")}
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label
-            className="text-sm font-semibold"
-            htmlFor="intake-default-medium"
-          >
-            {t("intake.defaults.medium")}
-            <select
-              id="intake-default-medium"
-              value={defaults.copyMedium}
-              onChange={(event) => {
-                setDefaults((current) => ({
-                  ...current,
-                  copyMedium: event.target.value as "Physical" | "Digital",
-                }));
-              }}
-              className="field-control mt-2"
-            >
-              <option value="Physical">{t("books.media.physical")}</option>
-              <option value="Digital">{t("books.media.digital")}</option>
-            </select>
-          </label>
-          <label
-            className="text-sm font-semibold"
-            htmlFor="intake-default-visibility"
-          >
-            {t("intake.defaults.visibility")}
-            <select
-              id="intake-default-visibility"
-              value={defaults.hideFromPublic ? "Private" : "Public"}
-              onChange={(event) => {
-                setDefaults((current) => ({
-                  ...current,
-                  hideFromPublic: event.target.value === "Private",
-                }));
-              }}
-              className="field-control mt-2"
-            >
-              <option value="Public">{t("intake.defaults.public")}</option>
-              <option value="Private">{t("intake.defaults.private")}</option>
-            </select>
-          </label>
-        </div>
-        <div className="mt-4">
-          <LocationPicker
-            idPrefix="intake-default"
-            label={t("intake.location.label")}
-            value={defaults.locationId ?? ""}
-            digital={defaults.copyMedium === "Digital"}
-            locations={locations}
-            create={{ client, libraryId }}
-            onChange={(value) => {
-              setDefaults((current) => ({
-                ...current,
-                locationId: value === "" ? null : value,
-              }));
-            }}
-          />
-        </div>
-      </fieldset>
-
       {storageError || storeStatus === "error" ? (
-        <p
-          role="alert"
-          className="mt-6 rounded-xl border border-line bg-paper p-4 text-sm font-semibold text-ink"
-        >
-          {t("intake.storageError")}
+        <p role="alert" className="notice notice--error mb-5">
+          <span>{t("intake.storageError")}</span>
         </p>
       ) : null}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:items-start">
-        <div className="grid gap-5">
-          <IsbnDraftForm
-            key={libraryId}
-            client={client}
-            defaults={defaults}
-            disabled={store === null}
-            drafts={drafts}
-            libraryId={libraryId}
-            onManualEntry={(isbn) => {
-              setManualSeed({ isbn, requestId: Date.now() });
-            }}
-            onPhotoOcrEntry={(isbn) => {
-              setOcrSeed({ isbn, requestId: Date.now() });
-            }}
-            onSave={save}
-          />
-          <PhotoOcrDraftForm
-            key={`photo-ocr-${String(ocrSeed?.requestId ?? 0)}`}
-            defaults={defaults}
-            disabled={store === null}
-            libraryId={libraryId}
-            onSave={save}
-            {...(ocrSeed === undefined ? {} : { seed: ocrSeed })}
-          />
-          <ManualDraftForm
-            key={`manual-${String(manualSeed?.requestId ?? 0)}`}
-            client={client}
-            defaults={defaults}
-            disabled={store === null}
-            libraryId={libraryId}
-            onSave={save}
-            {...(manualSeed === undefined ? {} : { seed: manualSeed })}
-          />
-          <SharedDraftForm
-            client={client}
-            defaults={defaults}
-            disabled={store === null}
-            libraryId={libraryId}
-            onSave={save}
-          />
-        </div>
-        <div>
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="intake">
+        <div className="intake__entry">
+          <div
+            className="segmented mb-4"
+            role="tablist"
+            aria-label={t("intake.methods.label")}
+          >
+            {methods.map((value) => (
+              <button
+                key={value}
+                id={`intake-tab-${value}`}
+                type="button"
+                role="tab"
+                aria-selected={method === value}
+                aria-controls={`intake-panel-${value}`}
+                onClick={() => {
+                  showMethod(value);
+                }}
+              >
+                <Icon name={methodIcons[value]} size={18} />
+                {t(`intake.methods.${value}`)}
+              </button>
+            ))}
+          </div>
+          <div
+            id="intake-panel-isbn"
+            role="tabpanel"
+            aria-labelledby="intake-tab-isbn"
+            hidden={method !== "isbn"}
+          >
+            <IsbnDraftForm
+              key={libraryId}
+              client={client}
+              defaults={defaults}
+              disabled={store === null}
+              drafts={drafts}
+              libraryId={libraryId}
+              onManualEntry={(isbn) => {
+                setManualSeed({ isbn, requestId: Date.now() });
+                showMethod("manual");
+              }}
+              onPhotoOcrEntry={(isbn) => {
+                setOcrSeed({ isbn, requestId: Date.now() });
+                showMethod("photos");
+              }}
+              onSave={save}
+            />
+          </div>
+          <div
+            id="intake-panel-photos"
+            role="tabpanel"
+            aria-labelledby="intake-tab-photos"
+            hidden={method !== "photos"}
+          >
+            <PhotoOcrDraftForm
+              key={`photo-ocr-${String(ocrSeed?.requestId ?? 0)}`}
+              defaults={defaults}
+              disabled={store === null}
+              libraryId={libraryId}
+              onSave={save}
+              {...(ocrSeed === undefined ? {} : { seed: ocrSeed })}
+            />
+          </div>
+          <div
+            id="intake-panel-manual"
+            role="tabpanel"
+            aria-labelledby="intake-tab-manual"
+            hidden={method !== "manual"}
+          >
+            <ManualDraftForm
+              key={`manual-${String(manualSeed?.requestId ?? 0)}`}
+              client={client}
+              defaults={defaults}
+              disabled={store === null}
+              libraryId={libraryId}
+              onSave={save}
+              {...(manualSeed === undefined ? {} : { seed: manualSeed })}
+            />
+          </div>
+          <div
+            id="intake-panel-shared"
+            role="tabpanel"
+            aria-labelledby="intake-tab-shared"
+            hidden={method !== "shared"}
+          >
+            <SharedDraftForm
+              client={client}
+              defaults={defaults}
+              disabled={store === null}
+              libraryId={libraryId}
+              onSave={save}
+            />
+          </div>
+
+          <section
+            className="panel stack mt-4"
+            aria-labelledby="intake-defaults-title"
+          >
             <div>
-              <h2 className="font-display text-3xl font-semibold text-ink">
+              <h2 id="intake-defaults-title" className="t-h3">
+                {t("intake.defaults.title")}
+              </h2>
+              <p className="field__hint mt-1">
+                {t("intake.defaults.description")}
+              </p>
+            </div>
+            <div className="fields fields--2">
+              <div className="field">
+                <label className="field__label" htmlFor="intake-default-medium">
+                  {t("intake.defaults.medium")}
+                </label>
+                <select
+                  id="intake-default-medium"
+                  value={defaults.copyMedium}
+                  onChange={(event) => {
+                    setDefaults((current) => ({
+                      ...current,
+                      copyMedium: event.target.value as "Physical" | "Digital",
+                    }));
+                  }}
+                  className="input"
+                >
+                  <option value="Physical">{t("books.media.physical")}</option>
+                  <option value="Digital">{t("books.media.digital")}</option>
+                </select>
+              </div>
+              <div className="field">
+                <label
+                  className="field__label"
+                  htmlFor="intake-default-visibility"
+                >
+                  {t("intake.defaults.visibility")}
+                </label>
+                <select
+                  id="intake-default-visibility"
+                  value={defaults.hideFromPublic ? "Private" : "Public"}
+                  onChange={(event) => {
+                    setDefaults((current) => ({
+                      ...current,
+                      hideFromPublic: event.target.value === "Private",
+                    }));
+                  }}
+                  className="input"
+                >
+                  <option value="Public">{t("intake.defaults.public")}</option>
+                  <option value="Private">
+                    {t("intake.defaults.private")}
+                  </option>
+                </select>
+              </div>
+            </div>
+            <LocationPicker
+              idPrefix="intake-default"
+              label={t("intake.location.label")}
+              value={defaults.locationId ?? ""}
+              digital={defaults.copyMedium === "Digital"}
+              locations={locations}
+              create={{ client, libraryId }}
+              onChange={(value) => {
+                setDefaults((current) => ({
+                  ...current,
+                  locationId: value === "" ? null : value,
+                }));
+              }}
+            />
+          </section>
+        </div>
+
+        <section className="intake__queue" aria-labelledby="intake-queue-title">
+          <div className="section__head">
+            <div>
+              <h2 id="intake-queue-title" className="t-h2">
                 {t("intake.queue.title")}
               </h2>
-              <p className="mt-1 text-sm text-muted">
+              <p className="status-text">
                 {t("intake.queue.count", { count: drafts.length })}
               </p>
             </div>
@@ -323,7 +402,7 @@ function AuthenticatedBookIntake({
                 hasUnsavedReviews ? "intake-unsaved-reviews" : undefined
               }
               onClick={() => void addAll()}
-              className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-brand-contrast disabled:opacity-60"
+              className="btn btn--primary"
             >
               {batchPending
                 ? t("intake.queue.addingAll")
@@ -334,36 +413,34 @@ function AuthenticatedBookIntake({
             <p
               id="intake-unsaved-reviews"
               role="status"
-              className="mt-3 text-sm font-semibold text-ink"
+              className="notice notice--warn mb-3"
             >
-              {t("intake.queue.unsavedReviews")}
+              <span>{t("intake.queue.unsavedReviews")}</span>
             </p>
           ) : null}
           <div aria-live="polite" aria-atomic="true">
             {batchResult === null ? null : (
-              <p role="status" className="mt-3 text-sm font-semibold text-ink">
-                {t("intake.queue.batchResult", {
-                  added: batchResult.added,
-                  failed: batchResult.failed,
-                })}
+              <p role="status" className="notice notice--success mb-3">
+                <span>
+                  {t("intake.queue.batchResult", {
+                    added: batchResult.added,
+                    failed: batchResult.failed,
+                  })}
+                </span>
               </p>
             )}
           </div>
           {(loading && storeStatus !== "error") || storeStatus === "opening" ? (
             <IntakePending />
           ) : drafts.length === 0 ? (
-            <div className="mt-5 rounded-2xl border border-dashed border-line bg-paper/60 p-6">
-              <p className="font-semibold text-ink">
-                {t("intake.queue.emptyTitle")}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                {t("intake.queue.emptyDescription")}
-              </p>
+            <div className="empty">
+              <h3 className="t-h3">{t("intake.queue.emptyTitle")}</h3>
+              <p>{t("intake.queue.emptyDescription")}</p>
             </div>
           ) : (
-            <ol className="mt-5 grid gap-4">
+            <ol className="stack m-0 p-0">
               {drafts.map((draft) => (
-                <li key={draft.id}>
+                <li key={draft.id} className="list-none">
                   <DraftReviewCard
                     client={client}
                     draft={draft}
@@ -377,7 +454,7 @@ function AuthenticatedBookIntake({
               ))}
             </ol>
           )}
-        </div>
+        </section>
       </div>
     </section>
   );
@@ -395,7 +472,7 @@ function readLibraryName(state: unknown): string | undefined {
 function IntakePending() {
   const { t } = useTranslation();
   return (
-    <p role="status" className="py-8 text-muted">
+    <p role="status" className="pending-state">
       {t("intake.loading")}
     </p>
   );

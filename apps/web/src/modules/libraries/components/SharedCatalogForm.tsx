@@ -21,12 +21,10 @@ export function SharedCatalogForm({
   client,
   libraryId,
   onCreated,
-  inputClass,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   onCreated: () => Promise<boolean>;
-  inputClass: string;
 }>) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -172,7 +170,7 @@ export function SharedCatalogForm({
               ? "shared-catalog-query-hint"
               : "shared-catalog-query-hint shared-catalog-query-error"
           }
-          className={inputClass}
+          className="input mt-1.5"
         />
         {queryError === null ? null : (
           <p
@@ -187,7 +185,7 @@ export function SharedCatalogForm({
           type="submit"
           disabled={searchState === "loading"}
           aria-busy={searchState === "loading"}
-          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
+          className="btn btn--secondary mt-4"
         >
           {searchState === "loading"
             ? t("books.shared.searching")
@@ -244,7 +242,7 @@ export function SharedCatalogForm({
             onChange={(event) => {
               setMedium(event.target.value);
             }}
-            className={inputClass}
+            className="input mt-1.5"
           >
             {mediumOptions.map((option) => (
               <option key={option} value={option}>
@@ -258,7 +256,7 @@ export function SharedCatalogForm({
             type="submit"
             disabled={pending}
             aria-busy={pending}
-            className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:opacity-70"
+            className="btn btn--primary btn--block mt-5"
           >
             {pending ? t("books.shared.adding") : t("books.shared.add")}
           </button>
@@ -298,7 +296,7 @@ function SharedResultList({
       <ul className="mt-3 grid gap-2">
         {results.map((item) => (
           <li key={item.sharedEditionId} className="min-w-0">
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas p-3 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-soft/40">
+            <label className="panel">
               <input
                 type="radio"
                 name="shared-catalog-edition"
@@ -307,7 +305,7 @@ function SharedResultList({
                 onChange={() => {
                   onSelect(item);
                 }}
-                className="mt-1 size-4 shrink-0 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="mt-1 size-4 shrink-0 accent-brand"
               />
               <span className="min-w-0">
                 <span className="block font-semibold [overflow-wrap:anywhere] text-ink">

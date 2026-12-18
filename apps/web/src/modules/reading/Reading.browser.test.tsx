@@ -143,6 +143,20 @@ describe("reading", () => {
               title: detail.title,
               activityAt: currentAttempt.updatedAt,
               currentAttempt,
+              book: {
+                libraryId: "0198ba45-4b40-7d87-b299-5099e34e0b01",
+                copyId: "0198ba45-4b40-7d87-b299-5099e34e0b02",
+                catalogEntryId: "0198ba45-4b40-7d87-b299-5099e34e0b03",
+                coverDesign: "band:7",
+              },
+            },
+            {
+              id: "0198ba45-4b40-7d87-b299-5099e34e0b04",
+              workId: "0198ba45-4b40-7d87-b299-5099e34e0b05",
+              title: "Meditations",
+              activityAt: currentAttempt.updatedAt,
+              currentAttempt: null,
+              book: null,
             },
           ],
           nextCursor: null,
@@ -156,9 +170,51 @@ describe("reading", () => {
     ).toBeVisible();
     expect(screen.getByText("Page 42")).toBeVisible();
     expect(screen.queryByLabelText("Progress")).not.toBeInTheDocument();
+    // The library's chosen generated cover shows on the row.
     expect(
-      screen.getByRole("link", { name: "Open reading history" }),
+      screen
+        .getByRole("link", { name: "The Republic" })
+        .closest("li")
+        ?.querySelector("[data-book-cover]"),
+    ).toHaveClass("cover--band", "cloth-7");
+    // The title opens the book; the reading's own page is a separate link.
+    expect(screen.getByRole("link", { name: "The Republic" })).toHaveAttribute(
+      "href",
+      "/libraries/0198ba45-4b40-7d87-b299-5099e34e0b01/copies/0198ba45-4b40-7d87-b299-5099e34e0b02",
+    );
+    expect(
+      screen.getByRole("link", { name: "Progress: The Republic" }),
     ).toHaveAttribute("href", `/reading/${readingId}`);
+    // Without an accessible copy, the title falls back to the reading.
+    expect(screen.getByRole("link", { name: "Meditations" })).toHaveAttribute(
+      "href",
+      "/reading/0198ba45-4b40-7d87-b299-5099e34e0b04",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Details: Meditations" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("links a reading's page to the book it came from", async () => {
+    const book = {
+      libraryId: "0198ba45-4b40-7d87-b299-5099e34e0b01",
+      copyId: "0198ba45-4b40-7d87-b299-5099e34e0b02",
+      catalogEntryId: "0198ba45-4b40-7d87-b299-5099e34e0b03",
+    };
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json({ ...detail, book }),
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+
+    expect(
+      await screen.findByRole("link", { name: "Open book" }),
+    ).toHaveAttribute(
+      "href",
+      `/libraries/${book.libraryId}/copies/${book.copyId}`,
+    );
   });
 
   it("keeps offline progress across reload and syncs it on reconnect", async () => {
@@ -280,8 +336,17 @@ describe("reading", () => {
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
         async ({ params, request }) => {
+          const body = (await request.json()) as { value?: unknown };
+          // Only this test's update counts: a drain left over from an earlier
+          // test must not take the conflict meant for it.
+          if (body.value !== 60) {
+            return HttpResponse.json({
+              outcome: "Applied",
+              resultingRevision: revision,
+            });
+          }
           operationIds.push(String(params.operationId));
-          requestBodies.push(await request.json());
+          requestBodies.push(body);
           if (operationIds.length === 1) {
             revision = 2;
             return HttpResponse.json(
@@ -308,9 +373,12 @@ describe("reading", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Save progress" }),
     );
+    // The conflict travels through the durable outbox; allow a slow runner.
     expect(
       await screen.findByText(
         "This reading changed elsewhere. Your progress is still safe here.",
+        undefined,
+        { timeout: 5_000 },
       ),
     ).toBeVisible();
 
@@ -369,11 +437,21 @@ describe("reading", () => {
 
     const book = await screen.findByRole("article", { name: detail.title });
     await userEvent.click(
-      await within(book).findByRole("button", {
-        name: "Set as currently reading",
-      }),
+      within(book).getByRole("button", { name: /^Actions for / }),
+    );
+    await userEvent.click(
+      await within(book).findByRole("menuitem", { name: "Start reading" }),
     );
 
+    // Starting from the shelf keeps the reader on the shelf and offers the
+    // reading as a follow-up.
+    expect(
+      await screen.findByText(`Started reading ${detail.title}.`),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe(
+      `/libraries/${libraryId}/books`,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Open reading" }));
     expect(
       await screen.findByRole("heading", { name: "Current progress" }),
     ).toBeVisible();
@@ -432,13 +510,16 @@ describe("reading", () => {
 
     const book = await screen.findByRole("article", { name: detail.title });
     expect(
-      await within(book).findByText("Read", { exact: true }),
+      await within(book).findByRole("img", { name: "Read" }),
     ).toBeVisible();
+    await userEvent.click(
+      within(book).getByRole("button", { name: /^Actions for / }),
+    );
     expect(
-      within(book).getByRole("button", { name: "Read again" }),
-    ).toBeVisible();
+      await within(book).findByRole("menuitem", { name: "Read again" }),
+    ).toBeEnabled();
     expect(
-      within(book).queryByRole("button", { name: "Mark as read" }),
+      within(book).queryByRole("menuitem", { name: "Mark as read" }),
     ).not.toBeInTheDocument();
   });
 

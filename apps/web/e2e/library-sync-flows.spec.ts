@@ -201,7 +201,7 @@ test("removes a mounted offline book list and its private header after membershi
   ];
   await page.goto("/libraries");
   await waitForLibrarySync(page);
-  await page.getByRole("link", { name: `Open ${library.name}` }).click();
+  await page.getByRole("link", { name: library.name, exact: true }).click();
   await expect(
     page.getByRole("article", { name: "Private cached book" }),
   ).toBeVisible();

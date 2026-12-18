@@ -216,7 +216,10 @@ public sealed record CatalogBookProjection(
     CatalogRecordScope Scope,
     CatalogEditionId? SharedEditionId,
     ImmutableArray<string> Authors,
-    ImmutableArray<string> Translators);
+    ImmutableArray<string> Translators,
+    int? PageCount = null,
+    int? DurationSeconds = null,
+    int? PublicationYear = null);
 
 public sealed record CatalogProjectionQuery
 {

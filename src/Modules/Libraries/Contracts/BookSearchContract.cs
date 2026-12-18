@@ -21,8 +21,11 @@ public sealed record BookSearchItemResponse(
     Guid? ReadingId,
     string? ReadingStatus,
     bool HasCompleted,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? CoverDesign = null);
 
 public sealed record BookSearchResponse(
     IReadOnlyList<BookSearchItemResponse> Items,
-    string? NextCursor);
+    string? NextCursor,
+    // Matching copies in all; present on the first page only.
+    int? TotalCount = null);

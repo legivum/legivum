@@ -5,6 +5,7 @@
 // the setup-completion request body.
 
 const tokenParameter = "token";
+export const resetPasswordPath = "/reset-password";
 
 // 32 CSPRNG bytes encoded as unpadded base64url produce exactly 43 characters.
 const wellFormedToken = /^v1\.[A-Za-z0-9_-]{43}$/;
@@ -29,6 +30,12 @@ export function readSetupToken(): string | null {
   captured = true;
 
   if (typeof window === "undefined") {
+    return null;
+  }
+
+  // A password reset link carries a credential of the same shape; it belongs to
+  // the reset screen, which captures it under the same rules.
+  if (window.location.pathname === resetPasswordPath) {
     return null;
   }
 

@@ -13,6 +13,9 @@ internal sealed class WebSessionConfiguration : IEntityTypeConfiguration<WebSess
             table.HasCheckConstraint("ck_web_sessions_token_hash", "octet_length(token_hash) = 32");
             table.HasCheckConstraint("ck_web_sessions_token_version", "token_version > 0");
             table.HasCheckConstraint(
+                "ck_web_sessions_security_stamp",
+                "security_stamp <> '00000000-0000-0000-0000-000000000000'::uuid");
+            table.HasCheckConstraint(
                 "ck_web_sessions_expiry",
                 "created_at <= last_seen_at AND last_seen_at < idle_expires_at AND idle_expires_at <= absolute_expires_at");
             table.HasCheckConstraint(
@@ -26,6 +29,8 @@ internal sealed class WebSessionConfiguration : IEntityTypeConfiguration<WebSess
             .ValueGeneratedNever();
         builder.Property(session => session.AccountId)
             .HasColumnName("account_id");
+        builder.Property(session => session.SecurityStamp)
+            .HasColumnName("security_stamp");
         builder.Property(session => session.TokenHash)
             .HasColumnName("token_hash")
             .IsRequired();

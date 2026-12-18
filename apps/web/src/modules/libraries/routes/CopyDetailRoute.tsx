@@ -1,26 +1,38 @@
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { BookCover } from "../../../shared/ui/BookCover";
+import { Menu, MenuItem } from "../../../shared/ui/Menu";
+import { Breadcrumbs } from "../../../shared/ui/PageHeader";
+import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
+import { StartReadingActions, useReadingStates } from "../../reading";
 import {
   changeLibraryCopyState,
   createLibraryLocation,
   getLibraryCopy,
   listLibraryLocations,
   updateLibraryCopy,
+  type BookMetadata,
   type CopyDetail,
   type LibraryLocation,
 } from "../api/libraryApi";
+import { BookCoverEditor } from "../components/BookCoverEditor";
+import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import { PrivateBookCover } from "../../media";
+import { useLibrarySummary } from "../state/useLibrarySummary";
 
 type ViewState = "loading" | "ready" | "unavailable" | "error";
 
-const inputClass = "field-control mt-2 disabled:opacity-60";
+const inputClass = "input mt-1.5";
 
 export function CopyDetailRoute() {
   const { status, apiClient } = useAuth();
   const { libraryId, copyId } = useParams();
+  const location = useLocation();
+  const libraryName = readLibraryName(location.state);
 
   if (status === "loading") return <CopyPending />;
   if (status === "setup-required") return <Navigate to="/setup" replace />;
@@ -33,6 +45,7 @@ export function CopyDetailRoute() {
       client={apiClient}
       libraryId={libraryId}
       copyId={copyId}
+      {...(libraryName === undefined ? {} : { libraryName })}
     />
   );
 }
@@ -41,12 +54,19 @@ export function AuthenticatedCopyDetail({
   client,
   libraryId,
   copyId,
+  libraryName,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   copyId: string;
+  libraryName?: string | undefined;
 }>) {
   const { t } = useTranslation();
+  const notify = useToast();
+  const summary = useLibrarySummary(client, libraryId, libraryName);
+  const [editingCopy, setEditingCopy] = useState(false);
+  const [editor, setEditor] = useState<"cover" | "details" | null>(null);
+  const [coverVersion, setCoverVersion] = useState(0);
   const [viewState, setViewState] = useState<ViewState>("loading");
   const [copy, setCopy] = useState<CopyDetail | null>(null);
   const [locations, setLocations] = useState<readonly LibraryLocation[]>([]);
@@ -110,7 +130,8 @@ export function AuthenticatedCopyDetail({
     setPending(false);
     if (outcome.kind === "ok") {
       applyCopy(outcome.copy);
-      setMessage(t("copy.saveSuccess"));
+      setEditingCopy(false);
+      notify(t("copy.saveSuccess"));
       return;
     }
     setMessage(t(copyMutationMessage(outcome.kind)));
@@ -132,16 +153,23 @@ export function AuthenticatedCopyDetail({
     setPending(false);
     if (outcome.kind === "ok") {
       applyCopy(outcome.copy);
-      setMessage(
+      notify(
         target === "Archived"
           ? t("copy.archiveSuccess")
           : t("copy.restoreSuccess"),
       );
       return;
     }
-    setMessage(t(copyMutationMessage(outcome.kind)));
+    notify(t(copyMutationMessage(outcome.kind)));
     if (outcome.kind === "conflict") void load();
   }
+
+  // Edition facts come with the copy; without them the copy is still usable.
+  const metadata: BookMetadata | null = copy?.edition ?? null;
+  const readingStates = useReadingStates(
+    client,
+    metadata === null ? [] : [metadata.workId],
+  );
 
   if (viewState === "loading") return <CopyPending />;
   if (viewState === "unavailable") {
@@ -158,61 +186,175 @@ export function AuthenticatedCopyDetail({
     );
   }
 
-  const contributors =
+  const authors =
     copy.authors.length > 0
       ? copy.authors.join(", ")
       : t("books.unknownAuthor");
+  const name = summary.name ?? undefined;
   return (
-    <section className="page-shell page-shell--medium">
-      <Link to={`/libraries/${libraryId}/books`} className="text-link">
-        {t("copy.back")}
-      </Link>
-      <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(12rem,17rem)_1fr]">
-        <aside>
-          <div className="relative aspect-[2/3] overflow-hidden rounded-r-2xl rounded-l-sm border border-line bg-brand-soft shadow-lg">
-            <span className="absolute inset-y-0 left-0 w-3 border-r border-line/70 bg-ink/5" />
-            <div className="relative flex h-full flex-col justify-center p-7 text-center">
-              <p className="text-xs font-bold uppercase tracking-eyebrow text-muted">
-                {copy.format}
-              </p>
-              <h1 className="mt-5 [overflow-wrap:anywhere] font-display text-3xl font-semibold leading-tight text-ink">
-                {copy.title}
-              </h1>
-              <p className="mt-5 text-sm font-semibold text-ink">
-                {contributors}
-              </p>
+    <section className="page page--medium">
+      {editor === "cover" ? (
+        <BookCoverEditor
+          client={client}
+          libraryId={libraryId}
+          catalogEntryId={copy.catalogEntryId}
+          book={{ title: copy.title, author: authors }}
+          onClose={() => {
+            setEditor(null);
+          }}
+          onChanged={() => {
+            setCoverVersion((version) => version + 1);
+            void load();
+          }}
+        />
+      ) : null}
+      {editor === "details" ? (
+        <BookMetadataEditor
+          client={client}
+          libraryId={libraryId}
+          catalogEntryId={copy.catalogEntryId}
+          onClose={() => {
+            setEditor(null);
+          }}
+          onUpdated={async () => {
+            await load();
+            return true;
+          }}
+        />
+      ) : null}
+      <div className="page-head pb-0">
+        <Breadcrumbs
+          crumbs={[
+            { label: t("navigation.libraries"), to: "/libraries" },
+            {
+              label: name ?? t("books.title"),
+              to: `/libraries/${libraryId}/books`,
+              state: { libraryName: name },
+            },
+          ]}
+        />
+      </div>
+      <div className="book-page">
+        <div className="book-page__cover">
+          <BookCover
+            seed={copy.title}
+            design={copy.coverDesign}
+            title={copy.title}
+            author={authors}
+          >
+            <PrivateBookCover
+              client={client}
+              libraryId={libraryId}
+              catalogEntryId={copy.catalogEntryId}
+              refreshVersion={coverVersion}
+              offline={false}
+            />
+          </BookCover>
+        </div>
+        <div className="book-page__main">
+          <div className="book-page__head">
+            <div className="min-w-0">
+              <h1 className="t-title serif">{copy.title}</h1>
+              {copy.subtitle === null ? null : (
+                <p className="book-page__subtitle">{copy.subtitle}</p>
+              )}
+              <p className="book-page__byline">{authors}</p>
+              {metadata === null || metadata.translators.length === 0 ? null : (
+                <p className="t-muted m-0">
+                  {t("books.translatedBy", {
+                    names: metadata.translators.join(", "),
+                  })}
+                </p>
+              )}
             </div>
+            {copy.canEdit ? (
+              <Menu label={t("copy.actions")}>
+                <MenuItem
+                  icon="image"
+                  onSelect={() => {
+                    setEditor("cover");
+                  }}
+                >
+                  {t("books.cover.manage")}
+                </MenuItem>
+                <MenuItem
+                  icon="pencil"
+                  onSelect={() => {
+                    setEditor("details");
+                  }}
+                >
+                  {t("books.card.edit")}
+                </MenuItem>
+                <MenuItem
+                  icon={copy.state === "Active" ? "archive" : "restore"}
+                  disabled={pending}
+                  onSelect={() => void changeState()}
+                >
+                  {copy.state === "Active"
+                    ? t("copy.archive")
+                    : t("copy.restore")}
+                </MenuItem>
+              </Menu>
+            ) : null}
           </div>
-          <span className="mt-4 inline-flex rounded-full border border-line bg-paper px-3 py-1 text-xs font-bold text-muted">
-            {copy.state === "Archived" ? t("copy.archived") : t("copy.active")}
-          </span>
-        </aside>
+          {copy.state === "Archived" ? (
+            <p className="notice notice--warn">
+              <span>{t("copy.archived")}</span>
+            </p>
+          ) : null}
+          {metadata === null ? null : (
+            <StartReadingActions
+              client={client}
+              targetKind="LibraryCatalogEntry"
+              targetId={copy.catalogEntryId}
+              copyId={copy.id}
+              readingState={readingStates.byWorkId.get(metadata.workId) ?? null}
+              stateLoaded={readingStates.loaded}
+              stateAvailable={readingStates.available}
+            />
+          )}
+          <EditionFacts copy={copy} metadata={metadata} />
+        </div>
+      </div>
 
-        <div className="min-w-0">
-          <p className="page-context">{t("copy.eyebrow")}</p>
-          <h2 className="mt-2 font-display text-4xl font-semibold text-ink">
+      <section className="section" aria-labelledby="copy-title">
+        <div className="section__head">
+          <h2 id="copy-title" className="t-h2">
             {t("copy.details")}
           </h2>
-          {copy.canEdit ? (
+          {copy.canEdit && !editingCopy ? (
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => {
+                setEditingCopy(true);
+              }}
+            >
+              {t("copy.edit")}
+            </button>
+          ) : null}
+        </div>
+        {copy.canEdit && editingCopy ? (
+          <div className="panel stack">
             <form
+              id="copy-edit-form"
               onSubmit={(event) => {
                 void save(event);
               }}
-              className="editor-panel mt-7"
+              className="stack"
             >
-              <div className="grid gap-5 sm:grid-cols-2">
-                <label
-                  className="text-sm font-semibold"
-                  htmlFor="copy-location"
-                >
-                  {t("copy.location")}
+              <div className="fields fields--2">
+                <div className="field">
+                  <label className="field__label" htmlFor="copy-location">
+                    {t("copy.location")}
+                  </label>
                   <select
                     id="copy-location"
                     value={locationId}
                     onChange={(event) => {
                       setLocationId(event.target.value);
                     }}
-                    className={inputClass}
+                    className="input"
                   >
                     <option value="">{t("copy.noLocation")}</option>
                     {locations.map((location) => (
@@ -221,12 +363,11 @@ export function AuthenticatedCopyDetail({
                       </option>
                     ))}
                   </select>
-                </label>
-                <label
-                  className="text-sm font-semibold"
-                  htmlFor="copy-condition"
-                >
-                  {t("copy.condition")}
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="copy-condition">
+                    {t("copy.condition")}
+                  </label>
                   <input
                     id="copy-condition"
                     value={condition}
@@ -234,14 +375,13 @@ export function AuthenticatedCopyDetail({
                       setCondition(event.target.value);
                     }}
                     maxLength={80}
-                    className={inputClass}
+                    className="input"
                   />
-                </label>
-                <label
-                  className="text-sm font-semibold"
-                  htmlFor="copy-acquired-on"
-                >
-                  {t("copy.acquiredOn")}
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="copy-acquired-on">
+                    {t("copy.acquiredOn")}
+                  </label>
                   <input
                     id="copy-acquired-on"
                     type="date"
@@ -249,11 +389,13 @@ export function AuthenticatedCopyDetail({
                     onChange={(event) => {
                       setAcquiredOn(event.target.value);
                     }}
-                    className={inputClass}
+                    className="input"
                   />
-                </label>
-                <label className="text-sm font-semibold" htmlFor="copy-source">
-                  {t("copy.acquisitionSource")}
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="copy-source">
+                    {t("copy.acquisitionSource")}
+                  </label>
                   <input
                     id="copy-source"
                     value={acquisitionSource}
@@ -261,15 +403,14 @@ export function AuthenticatedCopyDetail({
                       setAcquisitionSource(event.target.value);
                     }}
                     maxLength={300}
-                    className={inputClass}
+                    className="input"
                   />
-                </label>
+                </div>
               </div>
-              <label
-                className="mt-5 block text-sm font-semibold"
-                htmlFor="copy-note"
-              >
-                {t("copy.note")}
+              <div className="field">
+                <label className="field__label" htmlFor="copy-note">
+                  {t("copy.note")}
+                </label>
                 <textarea
                   id="copy-note"
                   value={note}
@@ -277,38 +418,11 @@ export function AuthenticatedCopyDetail({
                     setNote(event.target.value);
                   }}
                   maxLength={5000}
-                  rows={5}
-                  className={`${inputClass} py-3`}
+                  rows={4}
+                  className="input"
                 />
-              </label>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="min-h-11 rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-60"
-                >
-                  {pending ? t("copy.saving") : t("copy.save")}
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => void changeState()}
-                  className="min-h-11 rounded-full border border-line bg-canvas px-6 text-sm font-semibold text-ink disabled:opacity-60"
-                >
-                  {copy.state === "Active"
-                    ? t("copy.archive")
-                    : t("copy.restore")}
-                </button>
               </div>
             </form>
-          ) : (
-            <div className="mt-7 rounded-2xl border border-line bg-paper p-6">
-              <p className="font-semibold text-ink">{t("copy.readOnly")}</p>
-              <CopyMetadata copy={copy} />
-            </div>
-          )}
-
-          {copy.canEdit ? (
             <LocationCreator
               client={client}
               libraryId={libraryId}
@@ -318,19 +432,106 @@ export function AuthenticatedCopyDetail({
                 setLocationId(location.id);
               }}
             />
-          ) : null}
-          {message === null ? null : (
-            <p
-              role="status"
-              className="mt-5 rounded-xl border border-line bg-paper px-4 py-3 text-sm font-semibold text-ink"
-            >
-              {message}
-            </p>
-          )}
-        </div>
-      </div>
+            {message === null ? null : (
+              <p role="status" className="status-text">
+                {message}
+              </p>
+            )}
+            <div className="row justify-end">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                disabled={pending}
+                onClick={() => {
+                  applyCopy(copy);
+                  setMessage(null);
+                  setEditingCopy(false);
+                }}
+              >
+                {t("copy.cancel")}
+              </button>
+              <button
+                type="submit"
+                form="copy-edit-form"
+                disabled={pending}
+                className="btn btn--primary"
+              >
+                {pending ? t("copy.saving") : t("copy.save")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {copy.canEdit ? null : (
+              <p className="status-text mb-3">{t("copy.readOnly")}</p>
+            )}
+            <CopyMetadata copy={copy} />
+          </>
+        )}
+      </section>
     </section>
   );
+}
+
+function EditionFacts({
+  copy,
+  metadata,
+}: Readonly<{ copy: CopyDetail; metadata: BookMetadata | null }>) {
+  const { t } = useTranslation();
+  const rows: [string, string][] = [
+    [
+      t("copy.facts.format"),
+      copy.format === "Audiobook"
+        ? `${t(formatKey(copy.format))}, ${
+            copy.medium === "Digital"
+              ? t("books.media.digital")
+              : t("books.media.physical")
+          }`
+        : t(formatKey(copy.format)),
+    ],
+  ];
+  const add = (label: string, value: string | number | null | undefined) => {
+    if (value !== null && value !== undefined && value !== "") {
+      rows.push([label, String(value)]);
+    }
+  };
+  add(t("copy.facts.publisher"), metadata?.publisher);
+  add(t("copy.facts.year"), metadata?.publicationYear);
+  add(
+    t("copy.facts.edition"),
+    metadata?.editionStatement ?? metadata?.editionNumber,
+  );
+  add(t("copy.facts.pages"), metadata?.pageCount);
+  add(t("copy.facts.isbn"), copy.isbn);
+  add(t("copy.facts.originalTitle"), metadata?.originalTitle);
+  return (
+    <dl className="facts">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function formatKey(format: CopyDetail["format"]): string {
+  if (format === "EBook") return "books.formats.ebook";
+  if (format === "Audiobook") return "books.formats.audiobook";
+  return "books.formats.print";
+}
+
+function readLibraryName(state: unknown): string | undefined {
+  if (
+    typeof state !== "object" ||
+    state === null ||
+    !("libraryName" in state) ||
+    typeof state.libraryName !== "string"
+  ) {
+    return undefined;
+  }
+  return state.libraryName;
 }
 
 function LocationCreator({
@@ -374,17 +575,15 @@ function LocationCreator({
   }
 
   return (
-    <details className="mt-6 rounded-2xl border border-line bg-paper/70 p-5">
-      <summary className="min-h-11 cursor-pointer content-center font-semibold text-brand">
-        {t("copy.addLocation")}
-      </summary>
+    <details className="disclosure">
+      <summary>{t("copy.addLocation")}</summary>
       <form
         onSubmit={(event) => {
           void submit(event);
         }}
-        className="mt-4 grid gap-4 sm:grid-cols-2"
+        className="fields fields--2 mt-2 items-end"
       >
-        <label className="text-sm font-semibold" htmlFor="location-name">
+        <label className="field__label" htmlFor="location-name">
           {t("copy.locationName")}
           <input
             id="location-name"
@@ -396,7 +595,7 @@ function LocationCreator({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-semibold" htmlFor="location-parent">
+        <label className="field__label" htmlFor="location-parent">
           {t("copy.parentLocation")}
           <select
             id="location-parent"
@@ -419,13 +618,13 @@ function LocationCreator({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
+          className="btn btn--secondary self-end"
         >
           {pending ? t("copy.creatingLocation") : t("copy.createLocation")}
         </button>
       </form>
       {message === null ? null : (
-        <p role="status" className="mt-3 text-sm text-muted">
+        <p role="status" className="status-text mt-2">
           {message}
         </p>
       )}
@@ -436,37 +635,17 @@ function LocationCreator({
 function CopyMetadata({ copy }: { copy: CopyDetail }) {
   const { t } = useTranslation();
   return (
-    <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-      <div>
-        <dt className="text-xs font-bold uppercase text-muted">
-          {t("copy.location")}
-        </dt>
-        <dd className="mt-1">{copy.location?.name ?? t("copy.noLocation")}</dd>
-      </div>
-      <div>
-        <dt className="text-xs font-bold uppercase text-muted">
-          {t("copy.condition")}
-        </dt>
-        <dd className="mt-1">{copy.condition ?? "—"}</dd>
-      </div>
-      <div>
-        <dt className="text-xs font-bold uppercase text-muted">
-          {t("copy.acquiredOn")}
-        </dt>
-        <dd className="mt-1">{copy.acquiredOn ?? "—"}</dd>
-      </div>
-      <div>
-        <dt className="text-xs font-bold uppercase text-muted">
-          {t("copy.acquisitionSource")}
-        </dt>
-        <dd className="mt-1">{copy.acquisitionSource ?? "—"}</dd>
-      </div>
-      <div className="sm:col-span-2">
-        <dt className="text-xs font-bold uppercase text-muted">
-          {t("copy.note")}
-        </dt>
-        <dd className="mt-1 whitespace-pre-wrap">{copy.note ?? "—"}</dd>
-      </div>
+    <dl className="facts">
+      <dt>{t("copy.location")}</dt>
+      <dd>{copy.location?.name ?? t("copy.noLocation")}</dd>
+      <dt>{t("copy.condition")}</dt>
+      <dd>{copy.condition ?? "—"}</dd>
+      <dt>{t("copy.acquiredOn")}</dt>
+      <dd>{copy.acquiredOn ?? "—"}</dd>
+      <dt>{t("copy.acquisitionSource")}</dt>
+      <dd>{copy.acquisitionSource ?? "—"}</dd>
+      <dt>{t("copy.note")}</dt>
+      <dd className="whitespace-pre-wrap">{copy.note ?? "—"}</dd>
     </dl>
   );
 }
@@ -474,10 +653,7 @@ function CopyMetadata({ copy }: { copy: CopyDetail }) {
 function CopyPending() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      className="mx-auto grid min-h-72 max-w-5xl place-items-center p-8 text-muted"
-    >
+    <div role="status" className="pending-state">
       {t("copy.loading")}
     </div>
   );
@@ -492,21 +668,24 @@ function CopyStatus({
 }) {
   const { t } = useTranslation();
   return (
-    <div
-      role="alert"
-      className="mx-auto mt-12 max-w-xl rounded-2xl border border-line bg-paper p-8 text-center"
-    >
-      <h1 className="font-display text-3xl font-semibold">{title}</h1>
-      {onRetry === null ? null : (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-6 min-h-11 rounded-full bg-brand px-6 font-semibold text-brand-contrast"
-        >
-          {t("copy.retry")}
-        </button>
-      )}
-    </div>
+    <section className="page page--narrow pt-8">
+      <div role="alert" className="error-state">
+        <h1 className="t-h2">{title}</h1>
+        {onRetry === null ? (
+          <Link to="/libraries" className="btn btn--secondary mt-3">
+            {t("navigation.libraries")}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="btn btn--primary mt-3"
+          >
+            {t("copy.retry")}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

@@ -12,9 +12,18 @@ const MEBIBYTE = 1024 * 1024;
 // any single dependency from being folded into one monolith.
 export const CSS_TOTAL_BUDGET_KIB = 30;
 // Durable library sync uses one lazy runtime boundary. Its measured total
-// is 341.1 KiB; allow a bounded 2 KiB increase over the previous 340 KiB
-// envelope while preserving the per-asset and native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 342;
+// was 341.1 KiB under a 342 KiB envelope. The shared UI system (accessible
+// menus, dialogs, toasts, the shelf view, theme choice and the signed-in home)
+// measures 343.5 KiB after removing the components and strings it replaced.
+// The password reset screen adds 1.0 KiB (344.5 KiB measured). Android back
+// handling, reading-to-book links and filter-only search browsing bring it to
+// 345.0 KiB. Generated cover designs (four layouts, sixteen colours, the
+// picker) and the on-device photo cropper measure 347.9 KiB; covers on
+// reading rows and the native service-worker cleanup bring it to 348.0 KiB,
+// and the react-router 8.5.2 security patch to 349.9 KiB. Allow a bounded
+// 9 KiB increase in total while preserving the per-asset and native-only gates
+// below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 351;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

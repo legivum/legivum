@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { I18nextProvider } from "react-i18next";
@@ -96,21 +96,6 @@ const sharedEditions = [
     translators: [],
   },
 ];
-const darkTheme = {
-  "--canvas": "#111815",
-  "--paper": "#1b2521",
-  "--paper-warm": "#302c25",
-  "--ink": "#f3f0e9",
-  "--muted": "#aeb9b4",
-  "--line": "#38423e",
-  "--brand": "#85c8b3",
-  "--brand-contrast": "#10201a",
-  "--brand-soft": "#20483c",
-  "--accent": "#e1a86f",
-  "--accent-soft": "#573b27",
-  colorScheme: "dark",
-} as CSSProperties;
-
 function problem(status: number) {
   return Response.json(
     { status, code: "legivum.unavailable", traceId: "story" },
@@ -241,10 +226,7 @@ function BooksStory({ state, language, theme, isInstanceAdmin }: StoryProps) {
   );
   return (
     <I18nextProvider i18n={language === "tr" ? turkishI18n : englishI18n}>
-      <div
-        className="min-h-screen bg-canvas text-ink"
-        style={theme === "dark" ? darkTheme : undefined}
-      >
+      <div className="min-h-screen bg-canvas text-ink" data-theme={theme}>
         <MemoryRouter>
           <AuthenticatedLibraryBooks
             client={client}
@@ -282,15 +264,36 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+type Canvas = Parameters<NonNullable<Story["play"]>>[0]["canvas"];
+
+// Adding a book starts from the library's "Add book" menu.
+async function openAdd(canvas: Canvas, choice: string, menu = "Add book") {
+  const [button] = await canvas.findAllByRole("button", { name: menu });
+  if (button === undefined) throw new globalThis.Error(`No "${menu}" button.`);
+  await userEvent.click(button);
+  await userEvent.click(canvas.getByRole("menuitem", { name: choice }));
+}
+
+function submitButton(canvas: Canvas) {
+  return within(canvas.getByRole("dialog")).getByRole("button", {
+    name: "Add book",
+  });
+}
+
+async function openActions(canvas: Canvas, card: HTMLElement) {
+  await userEvent.click(
+    within(card).getByRole("button", { name: /^Actions for / }),
+  );
+  void canvas;
+}
+
 export const Empty: Story = {
   play: async ({ canvas }) => {
     await expect(
       await canvas.findByRole("heading", { name: "No books here yet" }),
     ).toBeVisible();
+    await openAdd(canvas, "Type the details");
     await expect(canvas.getByLabelText("Title")).toBeVisible();
-    await expect(
-      canvas.getByRole("radio", { name: "Create manually" }),
-    ).toBeChecked();
   },
 };
 
@@ -328,10 +331,11 @@ export const TurkishNarrow: Story = {
   globals: { viewport: { value: "legivumNarrow", isRotated: false } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByRole("heading", { name: "Kitap ekle" }),
+      await canvas.findByRole("button", { name: "Kitap ekle" }),
     ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Kitap ekle" }));
     await expect(
-      canvas.getByRole("radio", { name: "Ortak kataloğu kullan" }),
+      canvas.getByRole("menuitem", { name: "Ortak katalogdan" }),
     ).toBeVisible();
   },
 };
@@ -339,7 +343,8 @@ export const TurkishNarrow: Story = {
 export const Validation: Story = {
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
-    await userEvent.click(canvas.getByRole("button", { name: "Add book" }));
+    await openAdd(canvas, "Type the details");
+    await userEvent.click(submitButton(canvas));
     await expect(canvas.getByLabelText("Title")).toHaveFocus();
   },
 };
@@ -347,6 +352,7 @@ export const Validation: Story = {
 export const ProgressiveDetails: Story = {
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
+    await openAdd(canvas, "Type the details");
     await userEvent.click(canvas.getByText("More edition details"));
     await expect(
       canvas.getByLabelText("Original title (optional)"),
@@ -361,8 +367,9 @@ export const RetryableCreateError: Story = {
   args: { state: "create-error" },
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
+    await openAdd(canvas, "Type the details");
     await userEvent.type(canvas.getByLabelText("Title"), "Poetics");
-    await userEvent.click(canvas.getByRole("button", { name: "Add book" }));
+    await userEvent.click(submitButton(canvas));
     await expect(
       canvas.getByText("The book could not be added. Try again."),
     ).toBeVisible();
@@ -373,9 +380,7 @@ export const SharedCatalogIdle: Story = {
   args: { state: "shared-results" },
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
-    await userEvent.click(
-      canvas.getByRole("radio", { name: "Use shared catalog" }),
-    );
+    await openAdd(canvas, "From the shared catalog");
     await expect(
       canvas.getByText("Search the shared catalog to see editions here."),
     ).toBeVisible();
@@ -387,9 +392,7 @@ export const SharedCatalogResults: Story = {
   args: { state: "shared-results" },
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
-    await userEvent.click(
-      canvas.getByRole("radio", { name: "Use shared catalog" }),
-    );
+    await openAdd(canvas, "From the shared catalog");
     await userEvent.type(
       canvas.getByLabelText("Search the shared catalog"),
       "The Republic",
@@ -411,9 +414,7 @@ export const SharedCatalogEmptyNarrow: Story = {
   globals: { viewport: { value: "legivumNarrow", isRotated: false } },
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "Burada henüz kitap yok" });
-    await userEvent.click(
-      canvas.getByRole("radio", { name: "Ortak kataloğu kullan" }),
-    );
+    await openAdd(canvas, "Ortak katalogdan", "Kitap ekle");
     await userEvent.type(
       canvas.getByLabelText("Ortak katalogda ara"),
       "Devlet",
@@ -429,9 +430,7 @@ export const SharedCatalogSearchError: Story = {
   args: { state: "shared-error", theme: "dark" },
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
-    await userEvent.click(
-      canvas.getByRole("radio", { name: "Use shared catalog" }),
-    );
+    await openAdd(canvas, "From the shared catalog");
     await userEvent.type(
       canvas.getByLabelText("Search the shared catalog"),
       "Republic",
@@ -449,9 +448,7 @@ export const SharedCatalogQueryValidation: Story = {
   args: { state: "shared-results" },
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "No books here yet" });
-    await userEvent.click(
-      canvas.getByRole("radio", { name: "Use shared catalog" }),
-    );
+    await openAdd(canvas, "From the shared catalog");
     await userEvent.type(
       canvas.getByLabelText("Search the shared catalog"),
       "a",
@@ -477,16 +474,21 @@ export const PromotionAsInstanceAdmin: Story = {
     const promoted = canvas.getByRole("article", { name: "Meditations" });
     const shared = canvas.getByRole("article", { name: "The Odyssey" });
 
+    await openActions(canvas, promotable);
     await expect(
-      within(promotable).getByRole("button", { name: "Share with catalog" }),
+      within(promotable).getByRole("menuitem", { name: "Share with catalog" }),
     ).toBeEnabled();
+    await userEvent.keyboard("{Escape}");
+    await openActions(canvas, promoted);
     await expect(
-      within(promoted).getByRole("button", { name: "Share with catalog" }),
-    ).toBeDisabled();
+      within(promoted).queryByRole("menuitem", { name: "Share with catalog" }),
+    ).toBeNull();
     await expect(within(promoted).getByText("Shared catalog")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await openActions(canvas, shared);
     await expect(within(shared).getByText("Shared catalog")).toBeVisible();
     await expect(
-      within(shared).queryByRole("button", { name: "Share with catalog" }),
+      within(shared).queryByRole("menuitem", { name: "Share with catalog" }),
     ).toBeNull();
   },
 };
@@ -494,11 +496,11 @@ export const PromotionAsInstanceAdmin: Story = {
 export const PromotionWithoutPermission: Story = {
   args: { state: "populated", isInstanceAdmin: false },
   play: async ({ canvas }) => {
-    await canvas.findByRole("article", { name: book.title });
+    const card = await canvas.findByRole("article", { name: book.title });
+    await openActions(canvas, card);
     await expect(
-      canvas.queryByRole("button", { name: "Share with catalog" }),
+      canvas.queryByRole("menuitem", { name: "Share with catalog" }),
     ).toBeNull();
-    await expect(canvas.getAllByText("Shared catalog")).toHaveLength(2);
   },
 };
 

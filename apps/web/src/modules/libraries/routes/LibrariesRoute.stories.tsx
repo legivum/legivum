@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { I18nextProvider } from "react-i18next";
@@ -43,21 +43,6 @@ const turkishItems = [
       "İlkçağ felsefesinden çağdaş düşünceye uzanan, farklı baskıları ve ayrıntılı notları birlikte tuttuğum koleksiyon.",
   },
 ] as const;
-
-const darkTheme = {
-  "--canvas": "#111815",
-  "--paper": "#1b2521",
-  "--paper-warm": "#302c25",
-  "--ink": "#f3f0e9",
-  "--muted": "#aeb9b4",
-  "--line": "#38423e",
-  "--brand": "#85c8b3",
-  "--brand-contrast": "#10201a",
-  "--brand-soft": "#20483c",
-  "--accent": "#e1a86f",
-  "--accent-soft": "#573b27",
-  colorScheme: "dark",
-} as CSSProperties;
 
 function createStoryFetch(
   state: StoryState,
@@ -112,10 +97,7 @@ function LibrariesStory({ state, language, theme }: LibrariesStoryProps) {
 
   return (
     <I18nextProvider i18n={language === "tr" ? turkishI18n : englishI18n}>
-      <div
-        className="min-h-screen bg-canvas text-ink"
-        style={theme === "dark" ? darkTheme : undefined}
-      >
+      <div className="min-h-screen bg-canvas text-ink" data-theme={theme}>
         {state === "loading" ? (
           <div className="mx-auto max-w-3xl p-8">
             <LibrariesPending />
@@ -151,13 +133,23 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+async function openCreateDialog(
+  canvas: Parameters<NonNullable<Story["play"]>>[0]["canvas"],
+  label = "New library",
+) {
+  const [button] = await canvas.findAllByRole("button", { name: label });
+  if (button === undefined) throw new globalThis.Error(`No "${label}" button.`);
+  await userEvent.click(button);
+}
+
 export const CreateForm: Story = {
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole("heading", { name: "Create a library" }),
-    ).toBeVisible();
-    await expect(
       await canvas.findByRole("heading", { name: "No libraries yet" }),
+    ).toBeVisible();
+    await openCreateDialog(canvas);
+    await expect(
+      canvas.getByRole("heading", { name: "Create a library" }),
     ).toBeVisible();
   },
 };
@@ -190,6 +182,7 @@ export const Validation: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "No libraries yet" }),
     ).toBeVisible();
+    await openCreateDialog(canvas);
     await userEvent.click(
       canvas.getByRole("button", { name: "Create library" }),
     );
@@ -209,6 +202,7 @@ export const RetryableCreateError: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "No libraries yet" }),
     ).toBeVisible();
+    await openCreateDialog(canvas);
     await userEvent.type(canvas.getByLabelText("Library name"), "Istanbul");
     await userEvent.click(
       canvas.getByRole("button", { name: "Create library" }),
@@ -235,7 +229,7 @@ export const TurkishNarrow: Story = {
       }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole("heading", { name: "Kütüphane oluştur" }),
+      canvas.getByRole("button", { name: "Yeni kütüphane" }),
     ).toBeVisible();
   },
 };

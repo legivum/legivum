@@ -10,8 +10,13 @@ account/instance-partitioned local store while connected to a private-LAN HTTP
 server only after the separate, explicit HTTP opt-in. Plain LAN HTTP in a
 normal browser is not a secure context and is not an installable offline PWA.
 
-The service worker caches only the versioned application shell and static build
-assets. It does not cache API, authentication, setup, health, or OpenAPI
+The Android APK does not use the service worker: its files are already
+packaged, and a worker would answer the first launch after an update with the
+previous shell. The app unregisters any worker left by an older build and
+deletes that worker's caches; the IndexedDB library store is unaffected.
+
+In browsers, the service worker caches only the versioned application shell and
+static build assets. It does not cache API, authentication, setup, health, or OpenAPI
 responses. Private library data is therefore never stored in the HTTP cache.
 
 While an authenticated app session is open, the client synchronizes library

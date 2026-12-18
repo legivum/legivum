@@ -8,7 +8,8 @@ namespace Legivum.Modules.Libraries.Features.Books;
 
 internal sealed class ListLibraryBooksService(
     LegivumDbContext database,
-    ICatalogBookProjectionReader catalogReader)
+    ICatalogBookProjectionReader catalogReader,
+    ILibraryCoverDesignReader coverDesigns)
 {
     internal async Task<ListLibraryBooksResult> ListAsync(
         Guid accountId,
@@ -73,6 +74,9 @@ internal sealed class ListLibraryBooksService(
 
         IReadOnlyDictionary<Guid, CatalogBookProjection> projections =
             await ReadCatalogAsync(rows, cancellationToken);
+        IReadOnlyDictionary<LibraryBookKey, string> designs = await coverDesigns.ReadAsync(
+            [.. rows.Select(row => new LibraryBookKey(libraryId, row.CatalogEntryId)).Distinct()],
+            cancellationToken);
         BookListItemResponse[] items =
         [
             .. rows.Select(row =>
@@ -99,7 +103,11 @@ internal sealed class ListLibraryBooksService(
                     row.HideFromPublic,
                     LibraryBookAccessPolicy.CanAdd(page.Role),
                     row.Revision,
-                    row.CreatedAt);
+                    row.CreatedAt,
+                    catalog.PageCount,
+                    catalog.DurationSeconds,
+                    designs.GetValueOrDefault(new LibraryBookKey(libraryId, row.CatalogEntryId)),
+                    catalog.PublicationYear);
             }),
         ];
         string? nextCursor = hasMore

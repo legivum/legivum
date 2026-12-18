@@ -12,7 +12,7 @@ export function SubmitButton({
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="button-primary w-full"
+      className="btn btn--primary btn--block"
     >
       {pending ? busy : idle}
     </button>

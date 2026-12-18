@@ -10,7 +10,7 @@ describe("browser test module bypass", () => {
   it.each([
     "/src/test/browserSetup.ts?import",
     `${workspace}/src/test/browserSetup.ts?import&browserv=2`,
-    "/src/modules/libraries/components/PrivateBookCover.tsx",
+    "/src/modules/media/components/PrivateBookCover.tsx",
     "/node_modules/.vite/vitest/deps/react.js?v=1",
     `${workspace}/node_modules/.vite/vitest/deps/react.js?v=1`,
   ])("allows same-workspace Vite modules: %s", (path) => {

@@ -9,7 +9,9 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import { PageHeader } from "../../../shared/ui/PageHeader";
+import { BookCover } from "../../../shared/ui/BookCover";
+import { Icon } from "../../../shared/ui/Icon";
+import { Breadcrumbs, PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
 import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
@@ -80,23 +82,15 @@ function AuthenticatedReadingDetail({
   if (state === "loading") return <DetailPending />;
   if (state !== "ready" || reading === null) {
     return (
-      <section className="mx-auto min-h-[calc(100dvh-5rem)] w-full max-w-3xl px-5 py-12 sm:px-8">
-        <Link
-          to="/reading"
-          className="text-sm font-semibold text-brand underline-offset-4 hover:underline"
-        >
-          {t("reading.detail.back")}
-        </Link>
-        <div
-          role="alert"
-          className="mt-6 rounded-2xl border border-line bg-paper p-8"
-        >
-          <h1 className="font-display text-2xl font-semibold">
-            {state === "unavailable"
+      <section className="page page--narrow">
+        <PageHeader
+          crumbs={[{ label: t("reading.title"), to: "/reading" }]}
+          title={
+            state === "unavailable"
               ? t("reading.detail.unavailable")
-              : t("reading.error.title")}
-          </h1>
-        </div>
+              : t("reading.error.title")
+          }
+        />
       </section>
     );
   }
@@ -108,21 +102,45 @@ function AuthenticatedReadingDetail({
         (attempt.status === "Reading" || attempt.status === "Paused"),
     ) ?? null;
 
+  const status = currentAttempt?.status ?? null;
   return (
-    <section className="page-shell page-shell--compact">
-      <PageHeader
-        context={t("reading.detail.eyebrow")}
-        title={reading.title}
-        actions={
-          <Link to="/reading" className="button-secondary">
-            {t("reading.detail.back")}
-          </Link>
-        }
-      />
+    <section className="page page--narrow">
+      <div className="page-head">
+        <Breadcrumbs crumbs={[{ label: t("reading.title"), to: "/reading" }]} />
+        <div className="flex items-center gap-4">
+          <span className="w-14 flex-none">
+            <BookCover
+              seed={reading.title}
+              design={reading.book?.coverDesign}
+              title={reading.title}
+              mark={status === null ? null : "reading"}
+            />
+          </span>
+          <div className="min-w-0">
+            <h1 className="t-title serif">{reading.title}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {status === null ? null : (
+                <span className="marker marker--brand">
+                  {t(`reading.status.${status}`)}
+                </span>
+              )}
+              {reading.book == null ? null : (
+                <Link
+                  to={`/libraries/${reading.book.libraryId}/copies/${reading.book.copyId}`}
+                  className="btn btn--ghost btn--sm"
+                >
+                  <Icon name="book" />
+                  {t("reading.detail.openBook")}
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
       <div
         role="tablist"
         aria-label={t("reading.detail.sections")}
-        className="mt-7 flex gap-2 border-b border-line"
+        className="segmented mb-5"
       >
         {tabs.map((tab, index) => (
           <button
@@ -142,7 +160,6 @@ function AuthenticatedReadingDetail({
             onKeyDown={(event) => {
               moveTabFocus(event, index);
             }}
-            className="min-h-12 border-b-2 border-transparent px-4 text-sm font-bold text-muted aria-selected:border-brand aria-selected:text-brand"
           >
             {t(`reading.detail.tabs.${tab}`)}
           </button>
@@ -153,38 +170,31 @@ function AuthenticatedReadingDetail({
         role="tabpanel"
         aria-labelledby="reading-detail-tab-reading"
         hidden={activeTab !== "reading"}
-        className="mt-7 grid gap-5"
+        className="stack"
       >
         {currentAttempt === null ? (
-          <article className="rounded-2xl border border-dashed border-line bg-paper/50 p-6">
-            <h2 className="font-display text-2xl font-semibold">
-              {t("reading.current.emptyTitle")}
-            </h2>
-            <p className="mt-2 text-sm text-muted">
-              {t("reading.current.emptyDescription")}
-            </p>
-          </article>
+          <div className="empty">
+            <h2>{t("reading.current.emptyTitle")}</h2>
+            <p>{t("reading.current.emptyDescription")}</p>
+          </div>
         ) : (
-          <article className="rounded-2xl border border-line bg-paper/80 p-5 shadow-sm sm:p-6">
-            <p className="text-xs font-bold uppercase tracking-eyebrow text-brand">
-              {t("reading.progress.eyebrow")}
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-semibold">
-              {t("reading.progress.current")}
-            </h2>
-            {currentAttempt.latestProgress === null ? (
-              <p className="mt-3 text-sm text-muted">
-                {t("reading.detail.noProgress")}
-              </p>
-            ) : (
-              <p className="mt-3 text-xl font-semibold text-ink">
-                {t(
-                  `reading.units.value.${currentAttempt.latestProgress.unit}`,
-                  { value: currentAttempt.latestProgress.value },
-                )}
-              </p>
-            )}
-            <div className="mt-5 border-t border-line pt-5">
+          <article className="panel" aria-labelledby="progress-title">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="progress-title" className="t-h3">
+                {t("reading.progress.current")}
+              </h2>
+              {currentAttempt.latestProgress === null ? (
+                <p className="status-text">{t("reading.detail.noProgress")}</p>
+              ) : (
+                <p className="m-0 text-xl font-semibold">
+                  {t(
+                    `reading.units.value.${currentAttempt.latestProgress.unit}`,
+                    { value: currentAttempt.latestProgress.value },
+                  )}
+                </p>
+              )}
+            </div>
+            <div className="mt-4">
               <ReadingProgressForm
                 attempt={currentAttempt}
                 readingId={reading.id}
@@ -224,9 +234,7 @@ function AuthenticatedReadingDetail({
         />
       </div>
       {reading.isHistoryTruncated ? (
-        <p className="mt-5 text-sm text-muted">
-          {t("reading.detail.truncated")}
-        </p>
+        <p className="status-text mt-5">{t("reading.detail.truncated")}</p>
       ) : null}
     </section>
   );
@@ -242,15 +250,13 @@ function ProgressHistory({
   const { t } = useTranslation();
   if (attempt.progress.length === 0) return null;
   return (
-    <details className="mt-4 rounded-xl border border-line bg-canvas/60 p-4">
-      <summary className="min-h-10 cursor-pointer content-center text-sm font-semibold text-brand">
-        {t("reading.detail.progressHistory")}
-      </summary>
-      <ol className="mt-3 grid gap-2">
+    <details className="disclosure mt-3">
+      <summary>{t("reading.detail.progressHistory")}</summary>
+      <ol className="mt-1 grid gap-2 p-0">
         {attempt.progress.map((progress) => (
           <li
             key={progress.id}
-            className="flex flex-wrap justify-between gap-2 border-t border-line pt-2 text-sm"
+            className="flex flex-wrap justify-between gap-2 border-t border-line pt-2 text-sm list-none"
           >
             <span className="font-semibold">
               {t(`reading.units.value.${progress.unit}`, {
@@ -276,10 +282,7 @@ function formatDate(value: string, locale: string): string {
 function DetailPending() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      className="mx-auto mt-12 grid min-h-52 max-w-3xl place-items-center rounded-2xl border border-line bg-paper/60 p-8 text-muted"
-    >
+    <div role="status" className="pending-state">
       {t("reading.loading")}
     </div>
   );

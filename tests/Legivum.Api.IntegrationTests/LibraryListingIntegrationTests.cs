@@ -104,6 +104,20 @@ public sealed class LibraryListingIntegrationTests(
             "legivum.libraries.limit_invalid",
             timeout.Token);
 
+        // Another account's library cannot be read directly either.
+        using (HttpResponseMessage foreign = await GetAsync(
+            client,
+            $"/api/v1/libraries/{hidden:D}",
+            cookie,
+            timeout.Token))
+        {
+            await AssertProblemAsync(
+                foreign,
+                HttpStatusCode.NotFound,
+                "legivum.libraries.not_found",
+                timeout.Token);
+        }
+
         using HttpResponseMessage anonymous = await GetAsync(
             client,
             "/api/v1/libraries",

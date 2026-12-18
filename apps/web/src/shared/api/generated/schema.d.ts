@@ -64,6 +64,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/password-reset/complete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set a new password with a reset link
+     * @description Consumes a one-time reset credential issued from the server console, replaces the account password and ends every session of the account.
+     */
+    post: operations["completePasswordReset"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -179,6 +199,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read one accessible library
+     * @description Returns the library, the caller's role and its active book count. Libraries the account is not a member of are reported as not found.
+     */
+    get: operations["getLibrary"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/search/books": {
     parameters: {
       query?: never;
@@ -188,7 +228,7 @@ export interface paths {
     };
     /**
      * Search accessible library books
-     * @description Searches copies in all libraries accessible to the current account, with bounded filters and cursor pagination.
+     * @description Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas; sort is newest (default) or title. The first page reports the total count. Bounded filters and cursor pagination.
      */
     get: operations["searchAccessibleBooks"];
     put?: never;
@@ -551,6 +591,26 @@ export interface paths {
     /** Read an authenticated private cover JPEG */
     get: operations["getLibraryBookCoverContent"];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover/design": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Choose a generated cover design
+     * @description Sets the generated cover drawn when there is no photo, written style:colour (classic, band, rules or minimal; colour 0-15). Null restores the default.
+     */
+    put: operations["setLibraryBookCoverDesign"];
     post?: never;
     delete?: never;
     options?: never;
@@ -922,6 +982,7 @@ export interface components {
       /** Format: int64 */
       revision: number | string;
       present: boolean;
+      design?: null | string;
     };
     BookCoverResponse: {
       /** Format: int64 */
@@ -932,6 +993,7 @@ export interface components {
       width: null | number | string;
       /** Format: int32 */
       height: null | number | string;
+      design?: null | string;
     };
     BookListItemResponse: {
       /** Format: uuid */
@@ -960,6 +1022,13 @@ export interface components {
       revision: number | string;
       /** Format: date-time */
       createdAt: string;
+      /** Format: int32 */
+      pageCount: null | number | string;
+      /** Format: int32 */
+      durationSeconds: null | number | string;
+      coverDesign?: null | string;
+      /** Format: int32 */
+      publicationYear?: null | number | string;
     };
     BookListResponse: {
       items: components["schemas"]["BookListItemResponse"][];
@@ -1008,9 +1077,12 @@ export interface components {
       title: string;
       subtitle: null | string;
       isbn: null | string;
-      format: string;
-      medium: string;
-      copyState: string;
+      /** @enum {string} */
+      format: "Print" | "EBook" | "Audiobook";
+      /** @enum {string} */
+      medium: "Physical" | "Digital";
+      /** @enum {string} */
+      copyState: "Active" | "Archived";
       hideFromPublic: boolean;
       /** Format: uuid */
       libraryId: string;
@@ -1022,14 +1094,18 @@ export interface components {
       translators: string[];
       /** Format: uuid */
       readingId: null | string;
-      readingStatus: null | string;
+      /** @enum {null|string} */
+      readingStatus: "Reading" | "Paused" | "Completed" | "Abandoned" | null;
       hasCompleted: boolean;
       /** Format: date-time */
       createdAt: string;
+      coverDesign?: null | string;
     };
     BookSearchResponse: {
       items: components["schemas"]["BookSearchItemResponse"][];
       nextCursor: null | string;
+      /** Format: int32 */
+      totalCount?: null | number | string;
     };
     CatalogProblemDetails: {
       type?: null | string;
@@ -1050,7 +1126,8 @@ export interface components {
       sharedWorkId: string;
     };
     ChangeLibraryMemberRoleRequest: {
-      role: string;
+      /** @enum {string} */
+      role: "Admin" | "Editor" | "Viewer";
     };
     ChangeReadingStatusRequest: {
       /** Format: int64 */
@@ -1059,6 +1136,10 @@ export interface components {
       status: "Reading" | "Paused" | "Completed" | "Abandoned";
       /** Format: date */
       finishedOn?: null | string;
+    };
+    CompletePasswordResetRequest: {
+      credential: string;
+      password: string;
     };
     CompleteSetupRequest: {
       credential: string;
@@ -1104,6 +1185,8 @@ export interface components {
       updatedAt: string;
       authors: string[];
       translators: string[];
+      coverDesign?: null | string;
+      edition?: null | components["schemas"]["BookMetadataResponse"];
     };
     CopyLifecycleRequest: {
       /** Format: int64 */
@@ -1258,6 +1341,8 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       joinedAt: string;
+      /** Format: int32 */
+      activeBookCount?: null | number | string;
     };
     LibraryListResponse: {
       items: components["schemas"]["LibraryListItemResponse"][];
@@ -1267,7 +1352,8 @@ export interface components {
       /** Format: uuid */
       accountId: string;
       username: string;
-      role: string;
+      /** @enum {string} */
+      role: "Owner" | "Admin" | "Editor" | "Viewer";
       /** Format: date-time */
       joinedAt: string;
     };
@@ -1365,6 +1451,15 @@ export interface components {
       /** Format: int64 */
       expectedRevision: number | string;
     };
+    ReadingBookResponse: {
+      /** Format: uuid */
+      libraryId: string;
+      /** Format: uuid */
+      copyId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      coverDesign?: null | string;
+    };
     ReadingDetailResponse: {
       /** Format: uuid */
       id: string;
@@ -1377,6 +1472,7 @@ export interface components {
       updatedAt: string;
       attempts: components["schemas"]["ReadingAttemptResponse"][];
       isHistoryTruncated: boolean;
+      book?: null | components["schemas"]["ReadingBookResponse"];
     };
     ReadingListItemResponse: {
       /** Format: uuid */
@@ -1387,6 +1483,7 @@ export interface components {
       /** Format: date-time */
       activityAt: string;
       currentAttempt: null | components["schemas"]["ReadingAttemptResponse"];
+      book?: null | components["schemas"]["ReadingBookResponse"];
     };
     ReadingListResponse: {
       items: components["schemas"]["ReadingListItemResponse"][];
@@ -1464,6 +1561,9 @@ export interface components {
     RevokeLibraryInvitationRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
+    };
+    SetBookCoverDesignRequest: {
+      design: null | string;
     };
     SetupStatusResponse: {
       setupRequired: boolean;
@@ -1643,6 +1743,55 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["CompleteSetupResponse"];
         };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  completePasswordReset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompletePasswordResetRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Bad Request */
       400: {
@@ -1963,6 +2112,46 @@ export interface operations {
       };
     };
   };
+  getLibrary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryListItemResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
   searchAccessibleBooks: {
     parameters: {
       query?: {
@@ -1973,6 +2162,7 @@ export interface operations {
         readingStatus?: string;
         limit?: number | string;
         cursor?: string;
+        sort?: string;
       };
       header?: never;
       path?: never;
@@ -3843,6 +4033,128 @@ export interface operations {
         };
         content: {
           "image/jpeg": string;
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Payload Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  setLibraryBookCoverDesign: {
+    parameters: {
+      query: {
+        expectedRevision: number | string;
+      };
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        libraryId: string;
+        catalogEntryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json":
+          null | components["schemas"]["SetBookCoverDesignRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCoverMutationResponse"];
         };
       };
       /** @description Bad Request */

@@ -21,7 +21,7 @@ export function LoginForm({
   return (
     <form
       noValidate
-      className="space-y-6"
+      className="stack"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(username.trim(), password);
@@ -53,6 +53,7 @@ export function LoginForm({
         idle={t("auth.login.submit")}
         busy={t("auth.login.submitting")}
       />
+      <p className="field__hint">{t("auth.login.forgot")}</p>
     </form>
   );
 }

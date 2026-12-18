@@ -8,6 +8,7 @@ using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.InvitedAccounts;
 using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
+using Legivum.Modules.IdentityAccess.Features.PasswordReset;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
 using Legivum.Modules.IdentityAccess.Features.SetupState;
@@ -61,6 +62,10 @@ public static class ModuleRegistration
         services.AddScoped<ISetupLinkIssuer, SetupLinkIssuer>();
         services.AddScoped<SetupStatusService>();
         services.AddScoped<SetupCompletionService>();
+        services.AddSingleton<PasswordResetAbuseGuard>();
+        services.AddScoped<IPasswordResetLinkIssuer, PasswordResetLinkIssuer>();
+        services.AddScoped<IAccountListing, AccountListing>();
+        services.AddScoped<PasswordResetService>();
         services.AddScoped<LoginService>();
         services.AddScoped<SessionService>();
         services.AddScoped<HttpContextAuthenticatedRequestActorAccessor>();

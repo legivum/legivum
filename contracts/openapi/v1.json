@@ -131,6 +131,59 @@
         }
       }
     },
+    "/api/v1/password-reset/complete": {
+      "post": {
+        "tags": ["Identity"],
+        "summary": "Set a new password with a reset link",
+        "description": "Consumes a one-time reset credential issued from the server console, replaces the account password and ends every session of the account.",
+        "operationId": "completePasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletePasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": ["Identity"],
@@ -525,11 +578,62 @@
         ]
       }
     },
+    "/api/v1/libraries/{libraryId}": {
+      "get": {
+        "tags": ["Libraries"],
+        "summary": "Read one accessible library",
+        "description": "Returns the library, the caller's role and its active book count. Libraries the account is not a member of are reported as not found.",
+        "operationId": "getLibrary",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryListItemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/books": {
       "get": {
         "tags": ["Search", "Libraries", "Catalog"],
         "summary": "Search accessible library books",
-        "description": "Searches copies in all libraries accessible to the current account, with bounded filters and cursor pagination.",
+        "description": "Searches copies in all libraries accessible to the current account, or browses them when the query is empty. readingStatus accepts one status or several separated by commas; sort is newest (default) or title. The first page reports the total count. Bounded filters and cursor pagination.",
         "operationId": "searchAccessibleBooks",
         "parameters": [
           {
@@ -580,6 +684,13 @@
           },
           {
             "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
             "in": "query",
             "schema": {
               "type": "string"
@@ -3372,6 +3483,180 @@
         ]
       }
     },
+    "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover/design": {
+      "put": {
+        "tags": ["Media"],
+        "summary": "Choose a generated cover design",
+        "description": "Sets the generated cover drawn when there is no photo, written style:colour (classic, band, rules or minimal; colour 0-15). Null restores the default.",
+        "operationId": "setLibraryBookCoverDesign",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "catalogEntryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetBookCoverDesignRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookCoverMutationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/readings": {
       "post": {
         "tags": ["Reading"],
@@ -5024,6 +5309,9 @@
           },
           "present": {
             "type": "boolean"
+          },
+          "design": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -5051,6 +5339,9 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["null", "integer", "string"],
             "format": "int32"
+          },
+          "design": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -5072,7 +5363,9 @@
           "hideFromPublic",
           "canEditMetadata",
           "revision",
-          "createdAt"
+          "createdAt",
+          "pageCount",
+          "durationSeconds"
         ],
         "type": "object",
         "properties": {
@@ -5142,6 +5435,24 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "coverDesign": {
+            "type": ["null", "string"]
+          },
+          "publicationYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -5319,12 +5630,15 @@
             "type": ["null", "string"]
           },
           "format": {
+            "enum": ["Print", "EBook", "Audiobook"],
             "type": "string"
           },
           "medium": {
+            "enum": ["Physical", "Digital"],
             "type": "string"
           },
           "copyState": {
+            "enum": ["Active", "Archived"],
             "type": "string"
           },
           "hideFromPublic": {
@@ -5361,6 +5675,7 @@
             "format": "uuid"
           },
           "readingStatus": {
+            "enum": ["Reading", "Paused", "Completed", "Abandoned", null],
             "type": ["null", "string"]
           },
           "hasCompleted": {
@@ -5369,6 +5684,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "coverDesign": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -5384,6 +5702,11 @@
           },
           "nextCursor": {
             "type": ["null", "string"]
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -5440,6 +5763,7 @@
           "role": {
             "maxLength": 16,
             "minLength": 5,
+            "enum": ["Admin", "Editor", "Viewer"],
             "type": "string"
           }
         }
@@ -5460,6 +5784,22 @@
           "finishedOn": {
             "type": ["null", "string"],
             "format": "date"
+          }
+        }
+      },
+      "CompletePasswordResetRequest": {
+        "required": ["credential", "password"],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "maxLength": 46,
+            "minLength": 46,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "type": "string"
           }
         }
       },
@@ -5615,6 +5955,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "coverDesign": {
+            "type": ["null", "string"]
+          },
+          "edition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BookMetadataResponse"
+              }
+            ]
           }
         }
       },
@@ -6088,6 +6441,11 @@
           "joinedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "activeBookCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -6118,6 +6476,7 @@
             "type": "string"
           },
           "role": {
+            "enum": ["Owner", "Admin", "Editor", "Viewer"],
             "type": "string"
           },
           "joinedAt": {
@@ -6440,6 +6799,27 @@
           }
         }
       },
+      "ReadingBookResponse": {
+        "required": ["libraryId", "copyId", "catalogEntryId"],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogEntryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coverDesign": {
+            "type": ["null", "string"]
+          }
+        }
+      },
       "ReadingDetailResponse": {
         "required": [
           "id",
@@ -6479,6 +6859,16 @@
           },
           "isHistoryTruncated": {
             "type": "boolean"
+          },
+          "book": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadingBookResponse"
+              }
+            ]
           }
         }
       },
@@ -6508,6 +6898,16 @@
               },
               {
                 "$ref": "#/components/schemas/ReadingAttemptResponse"
+              }
+            ]
+          },
+          "book": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadingBookResponse"
               }
             ]
           }
@@ -6742,6 +7142,15 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["integer", "string"],
             "format": "int64"
+          }
+        }
+      },
+      "SetBookCoverDesignRequest": {
+        "required": ["design"],
+        "type": "object",
+        "properties": {
+          "design": {
+            "type": ["null", "string"]
           }
         }
       },

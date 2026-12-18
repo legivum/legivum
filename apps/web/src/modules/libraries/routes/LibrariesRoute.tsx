@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate } from "react-router";
+import { Navigate } from "react-router";
 
 import { useAuth } from "../../identity-access";
 import {
@@ -15,7 +15,10 @@ import {
   useLocalDataStore,
 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { Dialog } from "../../../shared/ui/Dialog";
+import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
+import { useToast } from "../../../shared/ui/toastContext";
 import {
   createLibrary,
   listLibraries,
@@ -75,6 +78,8 @@ export function AuthenticatedLibraries({
   const [offline, setOffline] = useState(false);
   const [offlineFetchedAt, setOfflineFetchedAt] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const notify = useToast();
   const requestVersion = useRef(0);
   const {
     status: localStoreStatus,
@@ -193,48 +198,80 @@ export function AuthenticatedLibraries({
   }, [load]);
 
   return (
-    <section className="page-shell">
+    <section className="page page--medium">
+      {creating && !offline ? (
+        <Dialog
+          title={t("libraries.create.title")}
+          onClose={() => {
+            setCreating(false);
+          }}
+        >
+          <CreateLibraryForm
+            client={client}
+            onCreated={async () => {
+              const refreshed = await load();
+              setCreating(false);
+              notify(
+                refreshed
+                  ? t("libraries.create.success")
+                  : t("libraries.create.refreshError"),
+              );
+              return refreshed;
+            }}
+          />
+        </Dialog>
+      ) : null}
       <PageHeader
-        context={t("libraries.eyebrow")}
         title={t("libraries.title")}
-        description={t("libraries.description")}
         actions={
-          <Link to="/" className="button-secondary">
-            {t("libraries.backHome")}
-          </Link>
+          offline ? undefined : (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              <Icon name="plus" size={18} />
+              {t("libraries.create.open")}
+            </button>
+          )
         }
       />
 
-      <div
-        className={`mt-8 grid gap-8 lg:items-start ${offline ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(18rem,24rem)_1fr]"}`}
-      >
-        {offline ? null : (
-          <CreateLibraryForm client={client} onCreated={() => load()} />
+      <div aria-live="polite">
+        {offlineFetchedAt === null ? null : (
+          <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
         )}
-        <div aria-live="polite">
-          {offlineFetchedAt === null ? null : (
-            <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
-          )}
-          {listState === "loading" ? (
-            <LibrariesPending />
-          ) : listState === "error" ? (
-            <ListError
-              onRetry={() => {
-                void load();
-              }}
-            />
-          ) : listState === "offline-empty" ? (
-            <OfflineEmptyState
-              title={t("offline.librariesEmptyTitle")}
-              description={t("offline.librariesEmptyDescription")}
-              onRetry={() => void load()}
-            />
-          ) : items.length === 0 ? (
-            <EmptyLibraries />
-          ) : (
-            <LibraryList items={items} />
-          )}
-          {listState === "ready" && nextCursor !== null && !offline ? (
+        {listState === "loading" ? (
+          <LibrariesPending />
+        ) : listState === "error" ? (
+          <ListError
+            onRetry={() => {
+              void load();
+            }}
+          />
+        ) : listState === "offline-empty" ? (
+          <OfflineEmptyState
+            title={t("offline.librariesEmptyTitle")}
+            description={t("offline.librariesEmptyDescription")}
+            onRetry={() => void load()}
+          />
+        ) : items.length === 0 ? (
+          <EmptyLibraries
+            onCreate={
+              offline
+                ? undefined
+                : () => {
+                    setCreating(true);
+                  }
+            }
+          />
+        ) : (
+          <LibraryList items={items} />
+        )}
+        {listState === "ready" && nextCursor !== null && !offline ? (
+          <div className="mt-6 flex justify-center">
             <button
               type="button"
               disabled={loadingMore}
@@ -242,14 +279,14 @@ export function AuthenticatedLibraries({
               onClick={() => {
                 void load(nextCursor);
               }}
-              className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-6 text-sm font-semibold text-ink shadow-sm hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-70"
+              className="btn btn--secondary"
             >
               {loadingMore
                 ? t("libraries.list.loadingMore")
                 : t("libraries.list.loadMore")}
             </button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -346,93 +383,84 @@ function CreateLibraryForm({
         event.preventDefault();
         void submit();
       }}
-      className="editor-panel"
+      className="fields"
     >
-      <h2 className="font-display text-2xl font-semibold text-ink">
-        {t("libraries.create.title")}
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-muted">
-        {t("libraries.create.description")}
-      </p>
-      <label
-        className="mt-6 block text-sm font-semibold text-ink"
-        htmlFor="library-name"
-      >
-        {t("libraries.create.nameLabel")}
-      </label>
-      <input
-        id="library-name"
-        ref={nameInput}
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value);
-          setValidationErrors((current) => ({ ...current, name: null }));
-        }}
-        required
-        autoComplete="off"
-        aria-invalid={validationErrors.name !== null}
-        aria-describedby={
-          validationErrors.name === null ? undefined : "library-name-error"
-        }
-        className="field-control mt-2"
-      />
-      {validationErrors.name === null ? null : (
-        <p
-          id="library-name-error"
-          className="mt-2 text-sm leading-6 text-brand"
+      <p className="field__hint">{t("libraries.create.description")}</p>
+      <div className="field">
+        <label className="field__label" htmlFor="library-name">
+          {t("libraries.create.nameLabel")}
+        </label>
+        <input
+          id="library-name"
+          ref={nameInput}
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setValidationErrors((current) => ({ ...current, name: null }));
+          }}
+          required
+          autoComplete="off"
+          aria-invalid={validationErrors.name !== null}
+          aria-describedby={
+            validationErrors.name === null ? undefined : "library-name-error"
+          }
+          className="input"
+        />
+        {validationErrors.name === null ? null : (
+          <p id="library-name-error" className="field__error">
+            {validationErrors.name}
+          </p>
+        )}
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="library-description">
+          {t("libraries.create.descriptionLabel")}
+        </label>
+        <textarea
+          id="library-description"
+          ref={descriptionInput}
+          value={description}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            setValidationErrors((current) => ({
+              ...current,
+              description: null,
+            }));
+          }}
+          rows={3}
+          aria-invalid={validationErrors.description !== null}
+          aria-describedby={
+            validationErrors.description === null
+              ? undefined
+              : "library-description-error"
+          }
+          className="input"
+        />
+        {validationErrors.description === null ? null : (
+          <p id="library-description-error" className="field__error">
+            {validationErrors.description}
+          </p>
+        )}
+      </div>
+      <div className="row justify-between">
+        {message === null ? (
+          <span />
+        ) : (
+          <p className="status-text" role="status">
+            {message}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          aria-busy={pending}
+          className="btn btn--primary"
         >
-          {validationErrors.name}
-        </p>
-      )}
-      <label
-        className="mt-5 block text-sm font-semibold text-ink"
-        htmlFor="library-description"
-      >
-        {t("libraries.create.descriptionLabel")}
-      </label>
-      <textarea
-        id="library-description"
-        ref={descriptionInput}
-        value={description}
-        onChange={(event) => {
-          setDescription(event.target.value);
-          setValidationErrors((current) => ({
-            ...current,
-            description: null,
-          }));
-        }}
-        rows={4}
-        aria-invalid={validationErrors.description !== null}
-        aria-describedby={
-          validationErrors.description === null
-            ? undefined
-            : "library-description-error"
-        }
-        className="field-control mt-2 resize-y"
-      />
-      {validationErrors.description === null ? null : (
-        <p
-          id="library-description-error"
-          className="mt-2 text-sm leading-6 text-brand"
-        >
-          {validationErrors.description}
-        </p>
-      )}
-      {message === null ? null : (
-        <p className="mt-4 text-sm leading-6 text-muted" role="status">
-          {message}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={pending}
-        aria-busy={pending}
-        className="button-primary mt-6 w-full"
-      >
-        {pending
-          ? t("libraries.create.submitting")
-          : t("libraries.create.submit")}
-      </button>
+          {pending
+            ? t("libraries.create.submitting")
+            : t("libraries.create.submit")}
+        </button>
+      </div>
     </form>
   );
 }

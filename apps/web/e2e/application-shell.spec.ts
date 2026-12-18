@@ -1,13 +1,12 @@
 import { expect, test } from "./fixtures";
+import { chooseLanguage } from "./ui";
 
 test("signed-in shell starts in English without horizontal overflow", async ({
   page,
 }) => {
   await page.goto("/");
 
-  await expect(
-    page.getByRole("heading", { name: /keep the books/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^hello,/i })).toBeVisible();
   const skipLink = page.getByRole("link", { name: "Skip to content" });
   await skipLink.focus();
   await expect(skipLink).toBeVisible();
@@ -24,16 +23,12 @@ test("signed-in shell starts in English without horizontal overflow", async ({
 test("selected language persists across a reload", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByRole("combobox", { name: "Language" }).selectOption("tr");
-  await expect(
-    page.getByRole("heading", { name: /kitapları sakla/i }),
-  ).toBeVisible();
+  await chooseLanguage(page, "Türkçe");
+  await expect(page.getByRole("heading", { name: /^merhaba/i })).toBeVisible();
 
   await page.reload();
 
-  await expect(
-    page.getByRole("heading", { name: /kitapları sakla/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^merhaba/i })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
 });
 
@@ -46,9 +41,7 @@ test("unknown English route returns to the home route", async ({ page }) => {
   await page.getByRole("link", { name: "Return home" }).click();
 
   await expect(page).toHaveURL("/");
-  await expect(
-    page.getByRole("heading", { name: /keep the books/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^hello,/i })).toBeVisible();
 });
 
 test("browser journeys cannot contact an external origin", async ({ page }) => {

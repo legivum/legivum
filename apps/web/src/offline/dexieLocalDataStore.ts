@@ -1146,6 +1146,14 @@ function sanitizeBook(item: OfflineBookProjection): OfflineBookProjection {
     canEditMetadata: item.canEditMetadata,
     revision: item.revision,
     createdAt: item.createdAt,
+    // Pages saved before the API listed the edition's extent omit it.
+    ...(item.pageCount === undefined ? {} : { pageCount: item.pageCount }),
+    ...(item.durationSeconds === undefined
+      ? {}
+      : { durationSeconds: item.durationSeconds }),
+    ...(item.coverDesign === undefined
+      ? {}
+      : { coverDesign: item.coverDesign }),
   };
 }
 

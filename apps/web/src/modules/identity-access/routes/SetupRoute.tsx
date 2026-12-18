@@ -47,7 +47,7 @@ export function SetupRoute() {
         title={t("auth.setup.missing.title")}
         subtitle={t("auth.setup.missing.description")}
       >
-        <p className="text-sm text-muted">{t("auth.setup.missing.hint")}</p>
+        <p className="field__hint">{t("auth.setup.missing.hint")}</p>
       </AuthScreen>
     );
   }

@@ -42,6 +42,7 @@ public sealed class IdentityAccessSchemaTests
             "oauth_authorizations",
             "oauth_scopes",
             "oauth_tokens",
+            "password_resets",
             "security_audit_events",
             "token_protection_keys",
             "web_sessions",

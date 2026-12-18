@@ -98,6 +98,7 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
 
         ClaimsPrincipal principal = await authorization.CreateGrantPrincipalAsync(
             session.AccountId,
+            session.SecurityStamp,
             request.GetScopes(),
             cancellationToken);
         return Results.SignIn(

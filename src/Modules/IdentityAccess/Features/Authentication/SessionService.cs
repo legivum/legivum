@@ -36,6 +36,7 @@ internal sealed class SessionService(
                     session.RevokedAt == null &&
                     session.IdleExpiresAt > now &&
                     session.AbsoluteExpiresAt > now &&
+                    session.SecurityStamp == account.SecurityStamp &&
                     account.Status == AccountStatus.Active
                 select new SessionRecord(session, account))
                 .SingleOrDefaultAsync(cancellationToken);
@@ -55,7 +56,8 @@ internal sealed class SessionService(
                 record.Account.Id,
                 record.Account.Username,
                 record.Account.IsInstanceAdmin,
-                record.Session.Id);
+                record.Session.Id,
+                record.Session.SecurityStamp);
         }
         finally
         {
@@ -123,4 +125,5 @@ internal sealed record AuthenticatedSession(
     Guid AccountId,
     string Username,
     bool IsInstanceAdmin,
-    Guid SessionId);
+    Guid SessionId,
+    Guid SecurityStamp);

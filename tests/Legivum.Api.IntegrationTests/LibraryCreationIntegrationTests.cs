@@ -391,10 +391,10 @@ public sealed class LibraryCreationIntegrationTests(
                 (@account_id, 'SecondOwner', 'SECONDOWNER', 'Active', FALSE,
                  @security_stamp, @now, @now);
             INSERT INTO identity.web_sessions
-                (id, account_id, token_hash, token_version, device_label,
+                (id, account_id, security_stamp, token_hash, token_version, device_label,
                  created_at, last_seen_at, idle_expires_at, absolute_expires_at)
             VALUES
-                (@session_id, @account_id, @token_hash, 1, 'Web',
+                (@session_id, @account_id, @security_stamp, @token_hash, 1, 'Web',
                  @now, @now, @idle_expires_at, @absolute_expires_at);
             """;
         await using (var connection = new NpgsqlConnection(connectionString))

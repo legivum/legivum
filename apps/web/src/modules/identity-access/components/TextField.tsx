@@ -30,8 +30,8 @@ export function TextField({
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="block text-sm font-semibold text-ink">
+    <div className="field">
+      <label htmlFor={id} className="field__label">
         {label}
       </label>
       <input
@@ -49,19 +49,15 @@ export function TextField({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="field-control disabled:opacity-60"
+        className="input"
       />
       {hint === undefined ? null : (
-        <p id={hintId} className="text-sm text-muted">
+        <p id={hintId} className="field__hint">
           {hint}
         </p>
       )}
       {error === undefined ? null : (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-sm font-semibold text-red-700"
-        >
+        <p id={errorId} role="alert" className="field__error">
           {error}
         </p>
       )}

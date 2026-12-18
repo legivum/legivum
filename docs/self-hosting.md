@@ -174,6 +174,32 @@ The admin service uses the same immutable image and the same hardening
 (non-root UID 1654, read-only root filesystem, dropped capabilities,
 no-new-privileges, bounded tmpfs) as the application, and it publishes no port.
 
+## Reset a forgotten password
+
+The same admin service recovers access to any account. Find the username if it
+was forgotten:
+
+```bash
+docker compose run --rm admin list-accounts
+```
+
+This prints one line per account with its username, whether it is an
+administrator, whether it is active, and its creation date. Then create a reset
+link for that account:
+
+```bash
+docker compose run --rm admin reset-link <username>
+```
+
+The link opens `/reset-password` with a 15-minute, single-use credential in the
+URL fragment, exactly like the setup link. Issuing another link for the same
+account revokes the previous one. Choosing a new password ends every browser
+and device session of the account, including the Android app, so the reader
+signs in again everywhere with the new password. The database stores only a
+hash of the credential, and the security audit log records that a link was
+issued and used without recording the link itself. Treat the printed link as a
+secret and hand it only to the account's owner.
+
 ## Restart and stop
 
 Restart only the application without rerunning migrations:

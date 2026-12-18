@@ -1,4 +1,5 @@
 using System.Text;
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Libraries.Features.Listing;
 
 namespace Legivum.Modules.Libraries.Features.Search;
@@ -9,15 +10,19 @@ internal sealed record BookSearchQuery(
     Guid? LibraryId,
     Guid? LocationId,
     BookSearchCopyState State,
-    BookSearchReadingStatus? ReadingStatus,
+    IReadOnlyList<BookSearchReadingStatus>? ReadingStatuses,
     int Limit,
-    BookSearchCursor? Cursor)
+    BookSearchCursor? Cursor,
+    BookSearchSort Sort = BookSearchSort.Newest)
 {
     internal const int DefaultLimit = 20;
     internal const int MaximumLimit = 50;
     internal const int MaximumQueryScalarCount = 100;
 
-    internal string Pattern => "%" + EscapeLike(Value.ToLowerInvariant()) + "%";
+    internal string Pattern => "%" + EscapeLike(SearchKey.Fold(Value)) + "%";
+
+    // An empty query browses every accessible copy through the filters alone.
+    internal bool IsBrowse => Value.Length == 0;
 
     internal static bool TryCreate(
         string? query,
@@ -28,13 +33,15 @@ internal sealed record BookSearchQuery(
         int? limit,
         string? cursor,
         out BookSearchQuery? result,
-        out BookSearchValidationError error)
+        out BookSearchValidationError error,
+        string? sort = null)
     {
         result = null;
         error = BookSearchValidationError.Query;
         string value = query?.Trim() ?? string.Empty;
-        if (value.EnumerateRunes().Count() is < 2 or > MaximumQueryScalarCount ||
-            value.IndexOfAny('\r', '\n', '\0') >= 0)
+        if (value.Length != 0 &&
+            (value.EnumerateRunes().Count() is < 2 or > MaximumQueryScalarCount ||
+             value.IndexOfAny('\r', '\n', '\0') >= 0))
         {
             return false;
         }
@@ -59,19 +66,40 @@ internal sealed record BookSearchQuery(
             return false;
         }
 
-        BookSearchReadingStatus? parsedReadingStatus = null;
+        // One status, or several separated by commas ("NotStarted,Reading").
+        List<BookSearchReadingStatus>? parsedReadingStatuses = null;
         if (readingStatus is not null)
         {
-            if (!Enum.TryParse(
-                    readingStatus,
-                    ignoreCase: true,
-                    out BookSearchReadingStatus parsed) ||
-                !string.Equals(parsed.ToString(), readingStatus, StringComparison.OrdinalIgnoreCase))
+            parsedReadingStatuses = [];
+            foreach (string part in readingStatus.Split(','))
             {
-                error = BookSearchValidationError.Filter;
-                return false;
+                if (!Enum.TryParse(
+                        part,
+                        ignoreCase: true,
+                        out BookSearchReadingStatus parsed) ||
+                    !string.Equals(parsed.ToString(), part, StringComparison.OrdinalIgnoreCase) ||
+                    parsedReadingStatuses.Contains(parsed))
+                {
+                    error = BookSearchValidationError.Filter;
+                    return false;
+                }
+                parsedReadingStatuses.Add(parsed);
             }
-            parsedReadingStatus = parsed;
+        }
+
+        BookSearchSort order;
+        if (sort is null || string.Equals(sort, "newest", StringComparison.OrdinalIgnoreCase))
+        {
+            order = BookSearchSort.Newest;
+        }
+        else if (string.Equals(sort, "title", StringComparison.OrdinalIgnoreCase))
+        {
+            order = BookSearchSort.Title;
+        }
+        else
+        {
+            error = BookSearchValidationError.Filter;
+            return false;
         }
 
         int pageSize = limit ?? DefaultLimit;
@@ -84,26 +112,39 @@ internal sealed record BookSearchQuery(
         BookSearchCursor? position = null;
         if (cursor is not null)
         {
-            if (!DescendingCursorTokenCodec.TryDecode(
-                    cursor,
-                    out DateTimeOffset createdAt,
-                    out Guid copyId))
+            if (order == BookSearchSort.Title)
             {
-                error = BookSearchValidationError.Cursor;
-                return false;
+                if (!TitleCursorTokenCodec.TryDecode(cursor, out string titleKey, out Guid titleCopyId))
+                {
+                    error = BookSearchValidationError.Cursor;
+                    return false;
+                }
+                position = new BookSearchCursor(null, titleKey, titleCopyId);
             }
-            position = new BookSearchCursor(createdAt, copyId);
+            else
+            {
+                if (!DescendingCursorTokenCodec.TryDecode(
+                        cursor,
+                        out DateTimeOffset createdAt,
+                        out Guid copyId))
+                {
+                    error = BookSearchValidationError.Cursor;
+                    return false;
+                }
+                position = new BookSearchCursor(createdAt, null, copyId);
+            }
         }
 
         result = new BookSearchQuery(
             value,
-            TryCanonicalizeIsbn(value),
+            value.Length == 0 ? null : TryCanonicalizeIsbn(value),
             libraryId,
             locationId,
             copyState,
-            parsedReadingStatus,
+            parsedReadingStatuses,
             pageSize,
-            position);
+            position,
+            order);
         return true;
     }
 
@@ -159,7 +200,15 @@ internal sealed record BookSearchQuery(
             .Replace("_", "\\_", StringComparison.Ordinal);
 }
 
-internal readonly record struct BookSearchCursor(DateTimeOffset CreatedAt, Guid CopyId);
+// Newest order resumes after (CreatedAt, CopyId); title order after
+// (TitleKey, CopyId), where TitleKey is the folded search title.
+internal readonly record struct BookSearchCursor(DateTimeOffset? CreatedAt, string? TitleKey, Guid CopyId);
+
+internal enum BookSearchSort
+{
+    Newest,
+    Title,
+}
 
 internal enum BookSearchCopyState
 {

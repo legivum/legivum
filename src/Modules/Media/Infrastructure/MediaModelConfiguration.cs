@@ -7,7 +7,7 @@ namespace Legivum.Modules.Media.Infrastructure;
 
 internal sealed class MediaModelConfiguration : ILegivumModelConfiguration
 {
-    public int Order => 500;
+    public int Order => 600;
 
     public void Configure(ModelBuilder modelBuilder)
     {
@@ -26,12 +26,14 @@ internal sealed class BookCoverConfiguration : IEntityTypeConfiguration<BookCove
         builder.ToTable("book_covers", "media", table =>
         {
             table.HasCheckConstraint("ck_book_covers_revision", "revision > 0");
+            table.HasCheckConstraint("ck_book_covers_design", CoverDesign.CheckSql);
         });
         builder.HasKey(cover => new { cover.LibraryId, cover.CatalogEntryId }).HasName("pk_book_covers");
         builder.Property(cover => cover.LibraryId).HasColumnName("library_id").ValueGeneratedNever();
         builder.Property(cover => cover.CatalogEntryId).HasColumnName("catalog_entry_id").ValueGeneratedNever();
         builder.Property(cover => cover.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.Property(cover => cover.ObjectId).HasColumnName("object_id");
+        builder.Property(cover => cover.Design).HasColumnName("design").HasMaxLength(CoverDesign.MaximumLength);
         builder.HasOne<CoverObject>().WithMany().HasForeignKey(cover => cover.ObjectId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_book_covers_cover_objects_object_id");
         builder.HasIndex(cover => cover.ObjectId).IsUnique().HasDatabaseName("ux_book_covers_object_id");
@@ -72,6 +74,8 @@ internal sealed class CoverOperationConfiguration : IEntityTypeConfiguration<Cov
             table.HasCheckConstraint("ck_cover_operations_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
             table.HasCheckConstraint("ck_cover_operations_fingerprint", "fingerprint ~ '^[0-9a-f]{64}$'");
             table.HasCheckConstraint("ck_cover_operations_revision", "result_revision > 0");
+            table.HasCheckConstraint("ck_cover_operations_result_design",
+                CoverDesign.CheckSql.Replace("design", "result_design", StringComparison.Ordinal));
         });
         builder.HasKey(item => new { item.AccountId, item.OperationId }).HasName("pk_cover_operations");
         builder.Property(item => item.AccountId).HasColumnName("account_id").ValueGeneratedNever();
@@ -81,6 +85,8 @@ internal sealed class CoverOperationConfiguration : IEntityTypeConfiguration<Cov
         builder.Property(item => item.CatalogEntryId).HasColumnName("catalog_entry_id");
         builder.Property(item => item.ResultRevision).HasColumnName("result_revision");
         builder.Property(item => item.ResultPresent).HasColumnName("result_present");
+        builder.Property(item => item.ResultDesign).HasColumnName("result_design")
+            .HasMaxLength(CoverDesign.MaximumLength);
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.HasOne<BookCover>().WithMany().HasForeignKey(item => new { item.LibraryId, item.CatalogEntryId })
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_cover_operations_book_covers_resource");

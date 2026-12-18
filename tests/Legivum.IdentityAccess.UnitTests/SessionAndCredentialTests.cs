@@ -196,13 +196,24 @@ public sealed class SessionAndCredentialTests
     public void WebSession_TouchAndRevoke_EnforceLifecycle()
     {
         DateTimeOffset createdAt = new(2026, 8, 6, 12, 0, 0, TimeSpan.Zero);
+        Guid stamp = Guid.NewGuid();
         WebSession session = WebSession.Create(
             Guid.CreateVersion7(),
+            stamp,
             SHA256.HashData("session"u8),
             tokenVersion: 1,
             createdAt,
             createdAt.AddDays(30),
             createdAt.AddDays(90));
+        Assert.Equal(stamp, session.SecurityStamp);
+        Assert.Throws<ArgumentException>(() => WebSession.Create(
+            Guid.CreateVersion7(),
+            Guid.Empty,
+            SHA256.HashData("session"u8),
+            tokenVersion: 1,
+            createdAt,
+            createdAt.AddDays(30),
+            createdAt.AddDays(90)));
 
         DateTimeOffset activityAt = createdAt.AddMinutes(10);
         Assert.True(session.Touch(activityAt, TimeSpan.FromDays(30)));

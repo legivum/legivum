@@ -35,7 +35,7 @@ it("offers local instance recovery when the native server is unreachable", async
   render(
     <I18nextProvider i18n={i18n}>
       <AuthContext value={auth}>
-        <HomeRoute />
+        <HomeRoute authenticated={null} />
       </AuthContext>
     </I18nextProvider>,
   );

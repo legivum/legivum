@@ -71,7 +71,10 @@ describe("identity access bootstrap", () => {
     apiWorker.use(authenticatedMe());
     await renderApplication("/");
 
-    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
     expect(screen.getByText(/instance administrator/i)).toBeVisible();
   });
 
@@ -86,7 +89,9 @@ describe("identity access bootstrap", () => {
     apiWorker.use(authenticatedMe());
     await userEvent.click(screen.getByRole("button", { name: /try again/i }));
 
-    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
   });
 });
 
@@ -126,7 +131,9 @@ describe("first administrator setup", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /create administrator/i }),
     );
-    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
     expect(submitted).toBe(true);
   });
 
@@ -162,7 +169,9 @@ describe("first administrator setup", () => {
       screen.getByRole("button", { name: /create administrator/i }),
     );
 
-    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
     expect(sentCredential).toBe(validToken);
 
     // The token never lands in web storage.
@@ -190,7 +199,7 @@ describe("first administrator setup", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /create administrator/i }),
     );
-    await screen.findByText(/signed in as FirstAdmin/i);
+    await screen.findByRole("heading", { name: /hello, FirstAdmin/i });
 
     // Every retained in-process copy of the one-time credential is gone: the
     // module cache is null, the fragment stays cleared, and storage is empty.
@@ -258,7 +267,9 @@ describe("sign in", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByText(/signed in as FirstAdmin/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
   });
 
   it("shows a uniform error for invalid credentials", async () => {
@@ -307,6 +318,11 @@ describe("sign in", () => {
   });
 });
 
+async function signOutFromAccountMenu() {
+  await userEvent.click(screen.getByRole("button", { name: "Account" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /^sign out$/i }));
+}
+
 describe("sign out", () => {
   it("revokes the session with the memory-only CSRF token", async () => {
     let sentCsrf: string | null = "unset";
@@ -319,8 +335,8 @@ describe("sign out", () => {
     );
     await renderApplication("/");
 
-    await screen.findByText(/signed in as FirstAdmin/i);
-    await userEvent.click(screen.getByRole("button", { name: /sign out/i }));
+    await screen.findByRole("heading", { name: /hello, FirstAdmin/i });
+    await signOutFromAccountMenu();
 
     expect(
       await screen.findByRole("button", { name: /^sign in$/i }),
@@ -332,15 +348,18 @@ describe("sign out", () => {
     apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
     await renderApplication("/");
 
-    await screen.findByText(/signed in as FirstAdmin/i);
-    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await screen.findByRole("heading", { name: /hello, FirstAdmin/i });
+    await signOutFromAccountMenu();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /couldn.t sign you out/i,
     );
     // The valid server session is not falsely discarded on a transport failure.
-    expect(screen.getByText(/signed in as FirstAdmin/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /^sign out$/i })).toBeEnabled();
+    expect(
+      screen.getByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(screen.getByRole("menuitem", { name: /^sign out$/i })).toBeEnabled();
   });
 
   it("signs out after a failed attempt is retried", async () => {
@@ -348,8 +367,8 @@ describe("sign out", () => {
     apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
     await renderApplication("/");
 
-    await screen.findByText(/signed in as FirstAdmin/i);
-    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await screen.findByRole("heading", { name: /hello, FirstAdmin/i });
+    await signOutFromAccountMenu();
     await screen.findByRole("alert");
 
     // The retained CSRF token lets the retry succeed.
@@ -358,7 +377,7 @@ describe("sign out", () => {
         retryCsrf = csrf;
       }),
     );
-    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await signOutFromAccountMenu();
 
     expect(
       await screen.findByRole("button", { name: /^sign in$/i }),
