@@ -360,6 +360,8 @@ export function AccountMenu() {
             // Deleting ends an offline session and closes this dialog with it.
             if (offline && outcome.kind === "blocked")
               notify(t("auth.deleteData.blocked"), undefined, true);
+            if (offline && outcome.kind === "failed")
+              notify(t("auth.deleteData.failedOffline"), undefined, true);
             return outcome;
           }}
           onDeleted={() => {

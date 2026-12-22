@@ -85,10 +85,10 @@ account in that browser, and tells you first how many changes the server has
 not received. Your data on the server is not affected.
 
 Without a connection, deleting also closes the app on that device until the
-connection is back. Otherwise you stay signed in, but the app does not download the copy again and cannot
-save reading progress or drafts until you sign in again. If another Legivum tab
-still uses the data, deletion finishes when that tab closes; the banner says so
-until then.
+connection is back. Otherwise you stay signed in, but the app does not download
+the copy again and cannot save reading progress or drafts until you sign in
+again. If another Legivum tab still uses the data, deletion finishes when that
+tab closes; the banner says so until then.
 
 Clearing browser site data removes the saved partitions of every account.
 

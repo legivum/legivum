@@ -129,6 +129,8 @@ export const resources = {
           blocked:
             "Deletion finishes when your other Legivum tab closes. Please close that tab.",
           failed: "Your data couldn't be deleted. Please try again.",
+          failedOffline:
+            "Your data couldn't be deleted and is still on this device. Try again when the connection is back.",
           confirm: "Delete data",
           deleting: "Deleting…",
           cancel: "Cancel",
@@ -1120,6 +1122,8 @@ export const resources = {
           blocked:
             "Silme, diğer Legivum sekmesi kapandığında tamamlanacak. O sekmeyi kapat.",
           failed: "Verilerin silinemedi. Lütfen tekrar dene.",
+          failedOffline:
+            "Verilerin silinemedi ve hâlâ bu cihazda. Bağlantı gelince yeniden dene.",
           confirm: "Verileri sil",
           deleting: "Siliniyor…",
           cancel: "Vazgeç",

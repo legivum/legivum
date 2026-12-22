@@ -801,12 +801,17 @@ describe("a store the browser closed", () => {
   });
 
   it("asks about the session no more once it was stopped", async () => {
-    await seedPartition(scopeA);
+    const blocker = await blockingHandle(await seedPartition(scopeA));
     const tab = openTab({ verified: false });
     await becomes(tab, "ready");
     const erasing = tab.session.erase(1);
+    // Past the point of no return, but before the deletion has finished.
+    await waitFor(() => {
+      expect(records.readErased()).toMatchObject({ state: "deleting" });
+    });
     tab.session.stop();
-    await erasing;
+    blocker.close();
+    expect(await erasing).toEqual({ kind: "erased" });
     await lockIsFree();
     expect(tab.onLost).not.toHaveBeenCalled();
   });

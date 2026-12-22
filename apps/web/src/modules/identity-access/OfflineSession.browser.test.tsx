@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { appRoutes } from "../../app/router";
@@ -185,6 +185,37 @@ describe("a confirmed session", () => {
 });
 
 describe("deleting local data", () => {
+  it("says that the data is still there when an offline deletion fails", async () => {
+    await seedPartition(scope);
+    records.writeHint({
+      accountId: scope.accountId,
+      username: "Reader",
+      verifiedAt: 1,
+    });
+    apiWorker.use(
+      unreachableMe(),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+    );
+    await renderApplication("/libraries");
+    await screen.findByRole("heading", { name: "Saved shelf" });
+    await chooseFromAccountMenu("Delete my data on this device");
+    const remove = vi
+      .spyOn(IDBFactory.prototype, "deleteDatabase")
+      .mockImplementation(() => {
+        throw new Error("The disk is gone.");
+      });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Delete data" }),
+    );
+    expect(
+      await screen.findByText(
+        /couldn't be deleted and is still on this device/i,
+      ),
+    ).toBeVisible();
+    remove.mockRestore();
+    expect(await partitionNames()).toHaveLength(1);
+  });
+
   it("says what deleting means without a connection, and that it worked", async () => {
     await seedPartition(scope);
     records.writeHint({
