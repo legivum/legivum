@@ -271,7 +271,7 @@ function SessionBanner() {
   return null;
 }
 
-function AccountMenu() {
+export function AccountMenu() {
   const { t } = useTranslation();
   const { account, mode, signOut } = useAuth();
   const { status: storeStatus, store, eraseLocalData } = useLocalDataStore();

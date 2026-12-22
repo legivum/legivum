@@ -42,16 +42,68 @@ ID. Credentials, CSRF values, passwords, invitation links, and setup tokens are
 not written to it. Signing into another account or opening another instance
 does not expose the previous partition.
 
+## Opening the web app without a connection
+
+A browser that has shown your libraries before can open them again without a
+connection. The app starts from the saved copy only when all of these hold:
+
+- the server confirmed your session on this device earlier and you have not
+  signed out since;
+- your libraries finished downloading at least once;
+- the server's access lease has not ended, and the device clock was not set
+  back.
+
+A banner then says that you are looking at the saved copy. You can read it and
+save reading progress and book drafts; nothing is sent until the server has
+confirmed the session again, which the app keeps trying. If the server answers
+that the session is no longer valid, the app closes it and keeps the saved
+copy. When the lease ends, the app closes the copy too.
+
+This needs a browser that can list its databases (`indexedDB.databases()`);
+others show the connection error as before. An offline reload of the `/login`
+address itself is not supported; open `/` instead. The Android app does not
+start offline yet.
+
+## Signing out
+
 Signing out closes access to the active partition but does not erase its saved
 copy. The partition can be used again only after the same account signs in on
-the same instance. Clearing browser site data removes all saved partitions;
-an in-app deletion control is planned for a later milestone.
+the same instance.
+
+Signing out works without a connection. The device signs out at once; the
+server session is closed when the connection is back. Until then nobody can
+sign in in that browser, because a delayed sign-out could otherwise end the new
+session. If the server stays unreachable for good, clear the site's data in the
+browser: that also removes the session cookie.
+
+## Deleting your data from a device
+
+On a shared device, choose **Delete my data on this device** in the account
+menu and then sign out. Do it in this order: the action is available only while
+you are signed in. It deletes the saved libraries, books and drafts of your
+account in that browser, and tells you first how many changes the server has
+not received. Your data on the server is not affected.
+
+You stay signed in, but the app does not download the copy again and cannot
+save reading progress or drafts until you sign in again. If another Legivum tab
+still uses the data, deletion finishes when that tab closes; the banner says so
+until then.
+
+Clearing browser site data removes the saved partitions of every account.
+
+## Limits to know about
+
+- The browser stores your user name and account ID with the saved copy, without
+  encryption. Anyone who can use your browser profile can read the copy until
+  you delete it. Credentials are never stored there.
+- A tab still running a version from before this feature does not know about
+  offline sign-out or deletion. Reload old tabs after an update.
+- On plain HTTP, or in browsers without Web Locks, tabs cannot coordinate
+  signing in and out. Avoid doing both at the same time in two tabs there.
 
 Offline data remains browser-managed cache, not a backup. The browser may evict
 it, private-browsing modes may discard it, and clearing site data removes it.
-Launching or reloading when the authentication scope cannot be established
-still requires a connection: fully offline cold authentication is not supported.
-General offline bootstrap, native SQLite feed application, book-catalog pull,
-and broader conflict-aware mutation sync belong to later milestones. A library
-cache resync preserves pending reading-progress writes and intake drafts,
-including their operation and idempotency IDs.
+Native SQLite feed application, book-catalog pull, and broader conflict-aware
+mutation sync belong to later milestones. A library cache resync preserves
+pending reading-progress writes and intake drafts, including their operation
+and idempotency IDs.

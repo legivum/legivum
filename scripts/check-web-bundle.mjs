@@ -20,10 +20,12 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // 345.0 KiB. Generated cover designs (four layouts, sixteen colours, the
 // picker) and the on-device photo cropper measure 347.9 KiB; covers on
 // reading rows and the native service-worker cleanup bring it to 348.0 KiB,
-// and the react-router 8.5.2 security patch to 349.9 KiB. Allow a bounded
-// 9 KiB increase in total while preserving the per-asset and native-only gates
-// below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 351;
+// and the react-router 8.5.2 security patch to 349.9 KiB. Offline launches,
+// sign-out without a connection and deleting local data (session records, the
+// cross-tab lock, the partition lifecycle and their texts in two languages)
+// measure 356.9 KiB. Allow a bounded 15 KiB increase in total while preserving
+// the per-asset and native-only gates below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 357;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;
