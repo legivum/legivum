@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { HttpResponse, http } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
@@ -15,6 +16,7 @@ import {
   loginSucceeds,
   logoutFails,
   logoutSucceeds,
+  mockAccount,
   setupCompletes,
   setupRejected,
   setupStatus,
@@ -344,7 +346,7 @@ describe("sign out", () => {
     expect(sentCsrf).toBe("csrf-token-value");
   });
 
-  it("keeps the user signed in and reports a failed sign-out", async () => {
+  it("signs out on this device when the server cannot confirm it", async () => {
     apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
     await renderApplication("/");
 
@@ -352,37 +354,49 @@ describe("sign out", () => {
     await signOutFromAccountMenu();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /couldn.t sign you out/i,
+      /signed out on this device/i,
     );
-    // The valid server session is not falsely discarded on a transport failure.
-    expect(
-      screen.getByRole("heading", { name: /hello, FirstAdmin/i }),
-    ).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Account" }));
-    expect(screen.getByRole("menuitem", { name: /^sign out$/i })).toBeEnabled();
-  });
-
-  it("signs out after a failed attempt is retried", async () => {
-    let retryCsrf: string | null = "unset";
-    apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
-    await renderApplication("/");
-
-    await screen.findByRole("heading", { name: /hello, FirstAdmin/i });
-    await signOutFromAccountMenu();
-    await screen.findByRole("alert");
-
-    // The retained CSRF token lets the retry succeed.
-    apiWorker.use(
-      logoutSucceeds((csrf) => {
-        retryCsrf = csrf;
-      }),
-    );
-    await signOutFromAccountMenu();
-
     expect(
       await screen.findByRole("button", { name: /^sign in$/i }),
     ).toBeVisible();
-    expect(retryCsrf).toBe("csrf-token-value");
+    expect(
+      screen.getByText(/previous session isn.t closed on the server/i),
+    ).toBeVisible();
+  });
+
+  it("closes the earlier session before signing in again", async () => {
+    const order: string[] = [];
+    apiWorker.use(authenticatedMe(), setupStatus(false), logoutFails());
+    await renderApplication("/");
+    await screen.findByRole("heading", { name: /hello, FirstAdmin/i });
+    await signOutFromAccountMenu();
+    await screen.findByRole("button", { name: /^sign in$/i });
+
+    // Still failing: nothing is signed in and the reader learns why.
+    let logins = 0;
+    apiWorker.use(
+      http.post("/api/v1/auth/login", () => {
+        logins += 1;
+        order.push("login");
+        return HttpResponse.json(mockAccount);
+      }),
+    );
+    await userEvent.fill(screen.getByLabelText(/username/i), "FirstAdmin");
+    await userEvent.fill(screen.getByLabelText(/^password$/i), "a password");
+    await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+    expect(await screen.findByText(/so you can.t sign in/i)).toBeVisible();
+    expect(logins).toBe(0);
+
+    apiWorker.use(
+      logoutSucceeds((csrf) => {
+        order.push(`logout ${csrf ?? ""}`);
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+    expect(
+      await screen.findByRole("heading", { name: /hello, FirstAdmin/i }),
+    ).toBeVisible();
+    expect(order).toEqual(["logout csrf-token-value", "login"]);
   });
 });
 

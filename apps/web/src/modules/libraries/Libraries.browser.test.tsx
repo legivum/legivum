@@ -484,6 +484,7 @@ describe("libraries", () => {
   it("returns to sign in when the library session is rejected", async () => {
     apiWorker.use(
       authenticatedMe(),
+      setupStatus(false),
       http.get("/api/v1/libraries", () =>
         HttpResponse.json(
           {

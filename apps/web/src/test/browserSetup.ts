@@ -31,6 +31,8 @@ afterEach(() => {
   } finally {
     unhandledRequestGuard.reset();
     apiWorker.resetHandlers();
+    // A leftover session marker would change the next test's requests.
+    window.localStorage.clear();
     vi.restoreAllMocks();
   }
 });

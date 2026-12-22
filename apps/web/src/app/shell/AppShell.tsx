@@ -1,10 +1,14 @@
-import { useMemo, useState, type SyntheticEvent } from "react";
+import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
-import { AuthProvider, useAuth } from "../../modules/identity-access";
+import {
+  AuthProvider,
+  DeleteLocalDataDialog,
+  useAuth,
+} from "../../modules/identity-access";
 import { ReadingProgressSyncProvider } from "../../modules/reading";
-import { OfflineDataProvider } from "../../offline";
+import { OfflineDataProvider, useLocalDataStore } from "../../offline";
 import {
   LanguageMenuItems,
   LanguageSwitcher,
@@ -59,25 +63,40 @@ const destinations: readonly Readonly<{
 
 function AuthenticatedAppShell() {
   const { t } = useTranslation();
-  const { account, status, instanceOrigin, apiClient } = useAuth();
+  const {
+    account,
+    status,
+    instanceOrigin,
+    apiClient,
+    sessionVerification,
+    confirmLocalData,
+  } = useAuth();
   useDocumentLanguage();
   const signedIn = status === "authenticated";
 
+  // Keyed by value: confirming an offline session keeps its open partition.
+  const accountId = signedIn ? account?.accountId : undefined;
   const scope = useMemo(
     () =>
-      signedIn && account !== null
-        ? {
-            accountId: account.accountId,
+      accountId === undefined
+        ? null
+        : {
+            accountId,
             instanceOrigin: instanceOrigin ?? window.location.origin,
-          }
-        : null,
-    [account, instanceOrigin, signedIn],
+          },
+    [accountId, instanceOrigin],
   );
 
   return (
-    <OfflineDataProvider scope={scope} client={apiClient}>
+    <OfflineDataProvider
+      scope={scope}
+      client={apiClient}
+      pullEnabled={sessionVerification === "verified"}
+      onLost={confirmLocalData}
+    >
       <ReadingProgressSyncProvider>
         <ToastProvider>
+          <SessionNotices />
           <div className="min-h-dvh">
             <a className="skip-link" href="#main-content">
               {t("actions.skipToContent")}
@@ -122,6 +141,8 @@ function AuthenticatedAppShell() {
                 )}
               </div>
             </header>
+
+            {signedIn ? <SessionBanner /> : null}
 
             <main
               id="main-content"
@@ -174,56 +195,170 @@ function HeaderSearch() {
   );
 }
 
+/** Turns one-time session messages into toasts. */
+function SessionNotices() {
+  const { t } = useTranslation();
+  const { account, sessionNotice, dismissSessionNotice } = useAuth();
+  const notify = useToast();
+  const username = account?.username ?? "";
+  useEffect(() => {
+    if (sessionNotice === null) return;
+    notify(
+      sessionNotice === "local-sign-out"
+        ? t("auth.session.localSignOut")
+        : t("auth.session.accountSwitched", { username }),
+      undefined,
+      true,
+    );
+    dismissSessionNotice();
+  }, [dismissSessionNotice, notify, sessionNotice, t, username]);
+  return null;
+}
+
+/** States that change what the whole app can do right now. */
+function SessionBanner() {
+  const { t } = useTranslation();
+  const { sessionVerification, signOut } = useAuth();
+  const { status, erasure, eraseLocalData } = useLocalDataStore();
+  const notify = useToast();
+  const [retrying, setRetrying] = useState(false);
+
+  if (status === "erased" && erasure !== undefined)
+    return (
+      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] px-[var(--gutter)]">
+        <div className="notice notice--warn" role="status">
+          <span>{t(`auth.session.erased.${erasure}`)}</span>
+          <span className="flex flex-wrap gap-2">
+            {erasure === "pending" ? (
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                disabled={retrying}
+                onClick={() => {
+                  setRetrying(true);
+                  void eraseLocalData?.(0)
+                    .then((outcome) => {
+                      if (outcome.kind === "failed")
+                        notify(t("auth.deleteData.failed"), undefined, true);
+                    })
+                    .finally(() => {
+                      setRetrying(false);
+                    });
+                }}
+              >
+                {t("auth.session.erased.retry")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => void signOut()}
+            >
+              {t("auth.shell.signOut")}
+            </button>
+          </span>
+        </div>
+      </div>
+    );
+  if (sessionVerification === "offline-unverified")
+    return (
+      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] px-[var(--gutter)]">
+        <p className="notice notice--warn" role="status">
+          <span>{t("auth.session.offline")}</span>
+        </p>
+      </div>
+    );
+  return null;
+}
+
 function AccountMenu() {
   const { t } = useTranslation();
-  const { account, signOut } = useAuth();
+  const { account, mode, signOut } = useAuth();
+  const { status: storeStatus, store, eraseLocalData } = useLocalDataStore();
   const notify = useToast();
+  const [deletingCount, setDeletingCount] = useState<number | null>(null);
   const name = account?.username ?? "";
   const [theme, setTheme] = useState(readThemePreference);
 
+  const askToDelete = async () => {
+    try {
+      setDeletingCount((await store?.countUnsyncedInput()) ?? null);
+    } catch {
+      notify(t("auth.deleteData.failed"), undefined, true);
+    }
+  };
+
   return (
-    <Menu
-      label={t("ui.account")}
-      icon="user"
-      buttonClassName="btn btn--ghost btn--icon"
-    >
-      <MenuLabel>
-        <span className="block font-semibold text-ink">{name}</span>
-        {account?.isInstanceAdmin === true ? t("auth.shell.adminBadge") : null}
-      </MenuLabel>
-      <MenuSeparator />
-      <LanguageMenuItems />
-      <MenuSeparator />
-      <MenuLabel>{t("ui.theme.label")}</MenuLabel>
-      {themePreferences.map((preference) => (
+    <>
+      <Menu
+        label={t("ui.account")}
+        icon="user"
+        buttonClassName="btn btn--ghost btn--icon"
+      >
+        <MenuLabel>
+          <span className="block font-semibold text-ink">{name}</span>
+          {account?.isInstanceAdmin === true
+            ? t("auth.shell.adminBadge")
+            : null}
+        </MenuLabel>
+        <MenuSeparator />
+        <LanguageMenuItems />
+        <MenuSeparator />
+        <MenuLabel>{t("ui.theme.label")}</MenuLabel>
+        {themePreferences.map((preference) => (
+          <MenuItem
+            key={preference}
+            icon={preference === theme ? "check" : undefined}
+            onSelect={() => {
+              storeThemePreference(preference);
+              setTheme(preference);
+            }}
+          >
+            <span className={preference === theme ? "" : "ps-7"}>
+              {t(`ui.theme.${preference}`)}
+            </span>
+          </MenuItem>
+        ))}
+        <MenuSeparator />
+        {mode === "web" ? (
+          <MenuItem
+            danger
+            disabled={storeStatus !== "ready"}
+            onSelect={() => void askToDelete()}
+          >
+            <span className="ps-7">{t("auth.deleteData.action")}</span>
+          </MenuItem>
+        ) : null}
         <MenuItem
-          key={preference}
-          icon={preference === theme ? "check" : undefined}
+          icon="logout"
           onSelect={() => {
-            storeThemePreference(preference);
-            setTheme(preference);
+            void signOut().then((result) => {
+              // The session was not confirmed revoked; stay signed in so the user
+              // can retry rather than believe a shared device is signed out.
+              if (result === "error") {
+                notify(t("auth.shell.signOutError"), undefined, true);
+              }
+            });
           }}
         >
-          <span className={preference === theme ? "" : "ps-7"}>
-            {t(`ui.theme.${preference}`)}
-          </span>
+          {t("auth.shell.signOut")}
         </MenuItem>
-      ))}
-      <MenuSeparator />
-      <MenuItem
-        icon="logout"
-        onSelect={() => {
-          void signOut().then((result) => {
-            // The session was not confirmed revoked; stay signed in so the user
-            // can retry rather than believe a shared device is signed out.
-            if (result === "error") {
-              notify(t("auth.shell.signOutError"), undefined, true);
-            }
-          });
-        }}
-      >
-        {t("auth.shell.signOut")}
-      </MenuItem>
-    </Menu>
+      </Menu>
+      {deletingCount === null ? null : (
+        <DeleteLocalDataDialog
+          unsyncedCount={deletingCount}
+          onClose={() => {
+            setDeletingCount(null);
+          }}
+          onConfirm={(count) =>
+            eraseLocalData?.(count) ?? Promise.resolve({ kind: "failed" })
+          }
+          onDeleted={() => {
+            setDeletingCount(null);
+            notify(t("auth.deleteData.done"));
+          }}
+        />
+      )}
+    </>
   );
 }

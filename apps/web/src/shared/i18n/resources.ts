@@ -90,6 +90,48 @@ export const resources = {
           nativeOpening: "Opening browser…",
           nativeError: "Sign-in was cancelled or could not be completed.",
         },
+        session: {
+          offline:
+            "You're offline. This is the copy saved on this device; changes are sent when the connection is back.",
+          localSignOut:
+            "You're signed out on this device. The server session will be closed when the connection is back.",
+          accountSwitched: "You're now signed in as {{username}}.",
+          revocationFailed:
+            "Your previous session couldn't be closed on the server yet, so you can't sign in. We'll try again when the connection is back. If this keeps happening, clear this site's data in your browser.",
+          revocation: {
+            pending:
+              "Your previous session isn't closed on the server yet. It will be closed when the connection is back.",
+            revoking: "Closing your previous session…",
+          },
+          erased: {
+            complete:
+              "Your data on this device was deleted. Saving reading progress and book drafts works again after you sign in again.",
+            pending:
+              "Deletion isn't finished yet. Close Legivum in your other tabs.",
+            unknown:
+              "We couldn't check the data saved on this device. Saving on this device works again after you sign in again.",
+            retry: "Try again",
+          },
+        },
+        deleteData: {
+          action: "Delete my data on this device",
+          title: "Delete your data on this device?",
+          description:
+            "This deletes the libraries, books and drafts saved in this browser. Your data on the server stays. You stay signed in, but reading progress and book drafts can't be saved until you sign in again.",
+          unsynced_one:
+            "{{count}} change hasn't been sent to the server and will be lost.",
+          unsynced_other:
+            "{{count}} changes haven't been sent to the server and will be lost.",
+          changed:
+            "There is new unsent input since you opened this. Nothing was deleted; check the number and confirm again.",
+          blocked:
+            "Deletion finishes when your other Legivum tab closes. Please close that tab.",
+          failed: "Your data couldn't be deleted. Please try again.",
+          confirm: "Delete data",
+          deleting: "Deleting…",
+          cancel: "Cancel",
+          done: "Your data on this device was deleted.",
+        },
         shell: {
           adminBadge: "Instance administrator",
           signOut: "Sign out",
@@ -1037,6 +1079,47 @@ export const resources = {
           nativeSubmit: "Tarayıcıda devam et",
           nativeOpening: "Tarayıcı açılıyor…",
           nativeError: "Giriş iptal edildi veya tamamlanamadı.",
+        },
+        session: {
+          offline:
+            "Çevrimdışısın. Bu cihazda kayıtlı kopyayı görüyorsun; değişiklikler bağlantı gelince gönderilir.",
+          localSignOut:
+            "Bu cihazda çıkış yaptın. Sunucudaki oturum henüz kapanmadı; bağlandığında kapatılacak.",
+          accountSwitched: "Başka bir hesapla oturum açık: {{username}}.",
+          revocationFailed:
+            "Önceki oturumun sunucuda henüz kapatılamadı, bu yüzden giriş yapamıyorsun. Bağlantı gelince yeniden denenecek. Sorun sürerse tarayıcından bu sitenin verilerini temizle.",
+          revocation: {
+            pending:
+              "Önceki oturumun sunucuda henüz kapatılamadı. Bağlantı gelince kapatılacak.",
+            revoking: "Önceki oturum kapatılıyor…",
+          },
+          erased: {
+            complete:
+              "Bu cihazdaki verilerin silindi. İlerleme kaydı ve taslaklar yeniden giriş yaptığında açılır.",
+            pending: "Silme henüz tamamlanmadı; diğer sekmeleri kapat.",
+            unknown:
+              "Bu cihazdaki yerel veri durumu okunamadı; yerel kayıt yeniden giriş yaptığında açılır.",
+            retry: "Yeniden dene",
+          },
+        },
+        deleteData: {
+          action: "Bu cihazdaki verimi sil",
+          title: "Bu cihazdaki verilerin silinsin mi?",
+          description:
+            "Bu tarayıcıda kayıtlı kitaplıklar, kitaplar ve taslaklar silinir. Sunucudaki verilerin kalır. Oturumun açık kalır, ama yeniden giriş yapana kadar okuma ilerlemesi ve kitap taslakları kaydedilemez.",
+          unsynced_one:
+            "{{count}} değişiklik sunucuya gönderilmedi ve kaybolacak.",
+          unsynced_other:
+            "{{count}} değişiklik sunucuya gönderilmedi ve kaybolacak.",
+          changed:
+            "Bu pencere açıldıktan sonra gönderilmemiş yeni kayıt eklendi. Hiçbir şey silinmedi; sayıyı kontrol edip yeniden onayla.",
+          blocked:
+            "Silme, diğer Legivum sekmesi kapandığında tamamlanacak. O sekmeyi kapat.",
+          failed: "Verilerin silinemedi. Lütfen tekrar dene.",
+          confirm: "Verileri sil",
+          deleting: "Siliniyor…",
+          cancel: "Vazgeç",
+          done: "Bu cihazdaki verilerin silindi.",
         },
         shell: {
           adminBadge: "Örnek yöneticisi",

@@ -1,160 +1,137 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import type { LegivumApiClient } from "../shared/api/apiClient";
-import type { LocalDataScope, LocalDataStore } from "./localDataStore";
-import type { LibraryPullSession } from "./libraryPullSession";
+import type { LocalDataScope } from "./localDataStore";
 import {
   disabledOfflineDataValue,
   OfflineDataContext,
+  type EraseLocalDataOutcome,
   type OfflineDataContextValue,
 } from "./offlineDataContext";
+import type { PartitionSession, PartitionState } from "./partitionSession";
 
-interface OpenedPartition {
-  readonly scope: LocalDataScope;
-  readonly store: LocalDataStore;
-  readonly name: string;
-  readonly authorityGeneration: string;
-  readonly revision: number;
-  readonly leaseRevision: number;
-}
-
-export function OfflineDataProvider({
-  children,
-  scope,
-  client,
-}: {
+interface OfflineDataProviderProps {
   readonly children: ReactNode;
   readonly scope: LocalDataScope | null;
   readonly client: LegivumApiClient;
-}) {
+  /** `false` keeps the partition read-by-lease and starts no library pull. */
+  readonly pullEnabled?: boolean;
+  readonly now?: () => number;
+  readonly onLost?: () => Promise<"reopen" | "closed">;
+  /** Bounds how long an open or blocked deletion keeps other tabs waiting. */
+  readonly holdLimitMs?: number;
+}
+
+export function OfflineDataProvider({
+  scope,
+  ...props
+}: OfflineDataProviderProps) {
   if (scope === null)
     return (
       <OfflineDataContext value={disabledOfflineDataValue}>
-        {children}
+        {props.children}
       </OfflineDataContext>
     );
   return (
     <OpenedOfflineDataProvider
       key={`${scope.instanceOrigin}\n${scope.accountId}`}
       scope={scope}
-      client={client}
-    >
-      {children}
-    </OpenedOfflineDataProvider>
+      {...props}
+    />
   );
 }
+
+const opening: PartitionState = { kind: "opening" };
 
 function OpenedOfflineDataProvider({
   children,
   scope,
   client,
-}: {
-  readonly children: ReactNode;
-  readonly scope: LocalDataScope;
-  readonly client: LegivumApiClient;
-}) {
-  const [partition, setPartition] = useState<OpenedPartition | null>(null);
-  const [errorScope, setErrorScope] = useState<LocalDataScope | null>(null);
-  const current = partition?.scope === scope ? partition : null;
-  const store = current?.store ?? null;
-  const name = current?.name ?? null;
-  const authorityGeneration = current?.authorityGeneration ?? null;
+  pullEnabled = true,
+  now = Date.now,
+  onLost,
+  holdLimitMs,
+}: OfflineDataProviderProps & { readonly scope: LocalDataScope }) {
+  const [current, setCurrent] = useState<{
+    readonly scope: LocalDataScope;
+    readonly state: PartitionState;
+  } | null>(null);
+  const state = current?.scope === scope ? current.state : opening;
+  const session = useRef<PartitionSession | null>(null);
+  const latest = useRef({ pullEnabled, onLost });
+
+  useEffect(() => {
+    latest.current = { pullEnabled, onLost };
+    session.current?.setVerified(pullEnabled);
+  }, [onLost, pullEnabled]);
 
   useEffect(() => {
     let active = true;
     const isActive = () => active;
-    let opened: LocalDataStore | null = null;
-    void (async () => {
-      const { openDexieLocalDataStore, deriveLocalPartitionName } =
-        await import("./libraryPullRuntime");
-      const name = await deriveLocalPartitionName(scope);
-      if (!isActive()) return;
-      const candidate = await openDexieLocalDataStore(scope, {
-        databaseName: name,
-      });
-      opened = candidate;
-      if (!isActive()) {
-        candidate.close();
-        return;
-      }
-      // Publish no legacy store window: initialization and the auth fence commit first.
-      const checkpoint = await candidate.beginLibrarySyncSession(Date.now());
-      if (isActive())
-        setPartition({
-          scope,
-          store: candidate,
-          name,
-          authorityGeneration: checkpoint.authorityGeneration,
-          revision: 0,
-          leaseRevision: 0,
-        });
-      else candidate.close();
-    })().catch(() => {
-      opened?.close();
-      if (isActive()) setErrorScope(scope);
-    });
-    return () => {
-      active = false;
-      opened?.close();
-    };
-  }, [scope]);
-
-  useEffect(() => {
-    if (store === null || name === null || authorityGeneration === null) return;
-    let active = true;
-    const isActive = () => active;
-    let session: LibraryPullSession | null = null;
+    let started: PartitionSession | null = null;
+    // One lazy boundary keeps Dexie and the sync implementation out of the entry.
     void import("./libraryPullRuntime")
       .then((runtime) => {
         if (!isActive()) return;
-        session = runtime.startLibraryPullSession({
-          store,
-          authorityGeneration,
-          channelName: `${name}:library-sync`,
-          transport: runtime.createLibraryPullTransport(client),
-          onChange: (change) => {
-            if (!isActive()) return;
-            setPartition((current) =>
-              current?.scope === scope && current.store === store
-                ? {
-                    ...current,
-                    revision: current.revision + (change === "data" ? 1 : 0),
-                    leaseRevision:
-                      current.leaseRevision + (change === "lease" ? 1 : 0),
-                  }
-                : current,
-            );
+        started = runtime.startPartitionSession({
+          scope,
+          client,
+          verified: latest.current.pullEnabled,
+          now,
+          onState: (next) => {
+            if (isActive()) setCurrent({ scope, state: next });
           },
-          onUnauthorized: () => {
-            if (!isActive()) return;
-            setErrorScope(scope);
-            setPartition((current) =>
-              current?.scope === scope && current.store === store
-                ? null
-                : current,
-            );
-            store.close();
-          },
+          onLost: () =>
+            latest.current.onLost?.() ?? Promise.resolve("closed" as const),
+          holdLimitMs,
         });
+        session.current = started;
       })
       .catch(() => {
-        if (isActive()) setErrorScope(scope);
+        if (isActive()) setCurrent({ scope, state: { kind: "error" } });
       });
     return () => {
       active = false;
-      session?.stop();
+      started?.stop();
+      if (session.current === started) session.current = null;
     };
-  }, [authorityGeneration, client, name, scope, store]);
+  }, [client, holdLimitMs, now, scope]);
+
+  const eraseLocalData = useCallback(
+    (confirmedCount: number): Promise<EraseLocalDataOutcome> =>
+      session.current?.erase(confirmedCount) ??
+      Promise.resolve({ kind: "failed" as const }),
+    [],
+  );
 
   const value = useMemo<OfflineDataContextValue>(() => {
-    if (errorScope === scope) return { status: "error", store: null };
-    if (current === null) return { status: "opening", store: null };
-    return {
-      status: "ready",
-      store: current.store,
-      revision: current.revision,
-      leaseRevision: current.leaseRevision,
-    };
-  }, [current, errorScope, scope]);
+    const shared = {
+      serverMutations: pullEnabled ? "allowed" : "blocked",
+      eraseLocalData,
+    } as const;
+    if (state.kind === "ready")
+      return {
+        ...shared,
+        status: "ready",
+        store: state.store,
+        revision: state.revision,
+        leaseRevision: state.leaseRevision,
+      };
+    if (state.kind === "erased")
+      return {
+        ...shared,
+        status: "erased",
+        store: null,
+        erasure: state.erasure,
+      };
+    return { ...shared, status: state.kind, store: null };
+  }, [eraseLocalData, pullEnabled, state]);
   return <OfflineDataContext value={value}>{children}</OfflineDataContext>;
 }

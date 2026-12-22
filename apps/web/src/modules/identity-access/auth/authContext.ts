@@ -18,12 +18,20 @@ export type AuthAccount = Readonly<{
 
 export type EstablishedSession = AuthAccount & Readonly<{ csrfToken: string }>;
 
+// `revocation-pending`: an earlier sign-out has not reached the server yet, so
+// no new session was requested.
 export type LoginResultKind =
-  "authenticated" | "invalid" | "rateLimited" | "error";
+  "authenticated" | "invalid" | "rateLimited" | "revocation-pending" | "error";
 
-export type SetupResultKind = "authenticated" | "invalid" | "error";
+export type SetupResultKind =
+  "authenticated" | "invalid" | "revocation-pending" | "error";
 
-export type SignOutResultKind = "success" | "error";
+// `local`: signed out on this device; the server session is revoked later.
+export type SignOutResultKind = "success" | "local" | "error";
+
+export type SessionVerification = "verified" | "offline-unverified";
+
+export type SessionNotice = "local-sign-out" | "account-switched";
 
 export interface AuthContextValue {
   readonly status: AuthStatus;
@@ -48,7 +56,24 @@ export interface AuthContextValue {
     password: string,
   ) => Promise<SetupResultKind>;
   readonly signOut: () => Promise<SignOutResultKind>;
-  readonly adoptSession: (session: EstablishedSession) => void;
+  /** `offline-unverified`: opened from saved data; the server has not answered. */
+  readonly sessionVerification: SessionVerification;
+  /** Whether an earlier session still has to be revoked before signing in. */
+  readonly pendingRevocation: "none" | "pending" | "revoking";
+  /** A one-time message for the shell to show and dismiss. */
+  readonly sessionNotice: SessionNotice | null;
+  readonly dismissSessionNotice: () => void;
+  /**
+   * The only way to start a session: revokes a pending one first, then sends
+   * the request and adopts the account it returns, without another tab
+   * signing in or out in between.
+   */
+  readonly runSessionTransition: <T>(
+    request: () => Promise<T>,
+    accountOf: (result: T) => EstablishedSession | null,
+  ) => Promise<T | { readonly kind: "revocation-pending" }>;
+  /** Rechecks the session after the local partition disappeared. */
+  readonly confirmLocalData: () => Promise<"reopen" | "closed">;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

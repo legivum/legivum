@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from "react-router";
 
 import { AuthPending } from "../components/AuthPending";
 import { AuthScreen } from "../components/AuthScreen";
+import { PendingRevocationNote } from "../components/PendingRevocationNote";
 import { SetupForm } from "../components/SetupForm";
 import { useAuth } from "../auth/authContext";
 
@@ -27,7 +28,9 @@ export function SetupRoute() {
     setErrorMessage(
       kind === "invalid"
         ? t("auth.setup.invalid")
-        : t("auth.setup.genericError"),
+        : kind === "revocation-pending"
+          ? t("auth.session.revocationFailed")
+          : t("auth.setup.genericError"),
     );
     setPending(false);
   };
@@ -57,6 +60,7 @@ export function SetupRoute() {
       title={t("auth.setup.title")}
       subtitle={t("auth.setup.subtitle")}
     >
+      <PendingRevocationNote />
       <SetupForm
         pending={pending}
         errorMessage={errorMessage}

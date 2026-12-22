@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 
 import { AuthPending } from "../components/AuthPending";
 import { AuthScreen } from "../components/AuthScreen";
+import { PendingRevocationNote } from "../components/PendingRevocationNote";
 import { LoginForm } from "../components/LoginForm";
 import { useAuth } from "../auth/authContext";
 import { readAuthorizationReturnUrl } from "../auth/authorizationReturnUrl";
@@ -47,7 +48,9 @@ export function LoginRoute() {
         ? t("auth.login.invalid")
         : kind === "rateLimited"
           ? t("auth.login.rateLimited")
-          : t("auth.login.genericError"),
+          : kind === "revocation-pending"
+            ? t("auth.session.revocationFailed")
+            : t("auth.login.genericError"),
     );
     setPending(false);
   };
@@ -69,6 +72,7 @@ export function LoginRoute() {
       title={t("auth.login.title")}
       subtitle={t("auth.login.subtitle")}
     >
+      <PendingRevocationNote />
       <LoginForm
         pending={pending}
         errorMessage={errorMessage}

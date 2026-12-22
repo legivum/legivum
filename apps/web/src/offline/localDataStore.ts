@@ -198,7 +198,28 @@ export type ReplaceTerminalReadingProgressOutcome =
     }
   | { readonly kind: "unavailable" };
 
+/**
+ * `lease`: outbox and intake writes also need a valid offline access lease.
+ * `closing` pauses those writes until `resume` restores the previous mode.
+ */
+export type LocalWriteGate = "open" | "lease" | "closing" | "resume";
+
+/** Writes are paused while a tab deletes this partition. */
+export class LocalStorePausedError extends Error {
+  override readonly name = "LocalStorePausedError";
+}
+
+/** The offline access lease no longer allows writing. */
+export class LocalAccessExpiredError extends Error {
+  override readonly name = "LocalAccessExpiredError";
+}
+
 export interface LocalDataStore {
+  /** Fail-closed lease check; a partition without a checkpoint is denied. */
+  readOfflineAccess(now: number): Promise<boolean>;
+  /** Reading progress and ready drafts that the server does not have yet. */
+  countUnsyncedInput(): Promise<number>;
+  setWriteGate(mode: LocalWriteGate): void;
   initializeLibrarySync(now: number): Promise<LibrarySyncCheckpoint>;
   beginLibrarySyncSession(now: number): Promise<LibrarySyncCheckpoint>;
   readLibrarySyncCheckpoint(

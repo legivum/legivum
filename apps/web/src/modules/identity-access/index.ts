@@ -1,4 +1,5 @@
 export { AuthProvider } from "./auth/AuthProvider";
+export { DeleteLocalDataDialog } from "./components/DeleteLocalDataDialog";
 export { useAuth, useAuthenticatedApiClient } from "./auth/authContext";
 export { HomeRoute } from "./routes/HomeRoute";
 export { LoginRoute } from "./routes/LoginRoute";

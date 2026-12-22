@@ -17,23 +17,53 @@ function getClient(): LegivumApiClient {
   return client;
 }
 
+/** Bounds session checks so a stalled network falls back to offline access. */
+export const SESSION_REQUEST_TIMEOUT_MS = 8_000;
+
 export type CurrentAccountResult =
   | { readonly kind: "authenticated"; readonly account: AuthenticatedAccount }
   | { readonly kind: "unauthenticated" }
+  // The instance did not answer: no network, a timeout, a gateway error, or
+  // something else (such as a captive portal) answering in its place.
+  | { readonly kind: "unreachable" }
   | { readonly kind: "error" };
 
-export async function fetchCurrentAccount(): Promise<CurrentAccountResult> {
+function isGatewayFailure(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+function isAuthenticatedAccount(value: unknown): value is AuthenticatedAccount {
+  if (typeof value !== "object" || value === null) return false;
+  const account = value as Record<string, unknown>;
+  return (
+    typeof account.accountId === "string" &&
+    account.accountId.length > 0 &&
+    typeof account.username === "string" &&
+    typeof account.isInstanceAdmin === "boolean" &&
+    typeof account.csrfToken === "string" &&
+    account.csrfToken.length > 0
+  );
+}
+
+export async function fetchCurrentAccount(
+  timeoutMs = SESSION_REQUEST_TIMEOUT_MS,
+): Promise<CurrentAccountResult> {
   try {
-    const { data, response } = await getClient().GET("/api/v1/auth/me");
-    if (data !== undefined) {
-      return { kind: "authenticated", account: data };
+    const { data, response } = await getClient().GET("/api/v1/auth/me", {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.ok) {
+      return isAuthenticatedAccount(data)
+        ? { kind: "authenticated", account: data }
+        : { kind: "unreachable" };
     }
-    if (response.status === 401) {
-      return { kind: "unauthenticated" };
-    }
-    return { kind: "error" };
+    if (response.status === 401) return { kind: "unauthenticated" };
+    return {
+      kind: isGatewayFailure(response.status) ? "unreachable" : "error",
+    };
   } catch {
-    return { kind: "error" };
+    // A network failure, a timeout, or a success body that is not JSON.
+    return { kind: "unreachable" };
   }
 }
 
@@ -111,18 +141,25 @@ export async function completeSetup(
   }
 }
 
-export type LogoutResult = "success" | "error";
+export type LogoutResult =
+  "revoked" | "csrf-rejected" | "unreachable" | "error";
 
-export async function logout(csrfToken: string): Promise<LogoutResult> {
+export async function logout(
+  csrfToken: string,
+  timeoutMs = SESSION_REQUEST_TIMEOUT_MS,
+): Promise<LogoutResult> {
   try {
     const { response } = await getClient().POST("/api/v1/auth/logout", {
       params: {
         header: { "X-CSRF-Token": csrfToken },
       },
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    return response.status === 204 ? "success" : "error";
+    if (response.status === 204) return "revoked";
+    if (response.status === 400) return "csrf-rejected";
+    return isGatewayFailure(response.status) ? "unreachable" : "error";
   } catch {
-    return "error";
+    return "unreachable";
   }
 }
 

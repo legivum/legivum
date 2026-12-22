@@ -5,3 +5,5 @@ export {
 } from "./dexieLocalDataStore";
 export { createLibraryPullTransport } from "./libraryPull";
 export { startLibraryPullSession } from "./libraryPullSession";
+export { isPartitionErased, probeOfflineAccess } from "./offlineAccessProbe";
+export { startPartitionSession } from "./partitionSession";
