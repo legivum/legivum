@@ -1,6 +1,6 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   deferred,
@@ -62,6 +62,8 @@ function markRevocation() {
   records.writePendingRevocation({ accountId: accountA, requestedAt: 1 });
 }
 
+// Files share one origin, and other suites leave their partitions behind.
+beforeEach(deletePartitions);
 afterEach(async () => {
   cleanup();
   await deletePartitions();

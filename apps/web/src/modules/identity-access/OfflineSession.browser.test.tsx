@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { appRoutes } from "../../app/router";
@@ -36,6 +36,8 @@ const records = createSessionRecords(
   window.location.origin,
 );
 
+// Files share one origin, and other suites leave their partitions behind.
+beforeEach(deletePartitions);
 afterEach(async () => {
   cleanup();
   await deletePartitions();

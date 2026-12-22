@@ -181,7 +181,9 @@ function returnToPage() {
 const lockIsFree = () =>
   withSessionLock("exclusive", () => Promise.resolve(true));
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Files share one origin, and other suites leave their partitions behind.
+  await deletePartitions();
   hint();
 });
 afterEach(async () => {

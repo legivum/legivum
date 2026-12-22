@@ -336,7 +336,13 @@ describe("reading", () => {
     expect(
       screen.getByRole("button", { name: "Save progress" }),
     ).toBeDisabled();
-    expect(await indexedDB.databases()).toEqual([]);
+    const name = await deriveLocalPartitionName({
+      accountId: readingTestAccountId,
+      instanceOrigin: window.location.origin,
+    });
+    expect(
+      (await indexedDB.databases()).map((database) => database.name),
+    ).not.toContain(name);
   });
 
   it("recovers a conflict with a fresh revision and operation ID", async () => {
