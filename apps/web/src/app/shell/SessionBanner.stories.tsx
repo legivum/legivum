@@ -10,7 +10,7 @@ import {
 import {
   AuthContext,
   type AuthContextValue,
-} from "../../modules/identity-access/auth/authContext";
+} from "../../modules/identity-access";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { ToastProvider } from "../../shared/ui/toast";
 import { SessionBanner } from "./AppShell";
