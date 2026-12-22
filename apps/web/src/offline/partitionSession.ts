@@ -265,12 +265,18 @@ export function startPartitionSession({
   };
 
   const onClosed = (reason: "lost" | "deleted" | "upgraded") => {
+    closeStore();
     if (reason === "lost") {
-      if (leaving) lostWhileLeaving = true;
-      else reopen();
+      if (kind() === "ready") publish({ kind: "opening" });
+      // Dexie's own pagehide listener may run before ours: a window runs its
+      // listeners in registration order. Decide after all of them.
+      window.setTimeout(() => {
+        if (stopped || kind() !== "opening" || opened !== null) return;
+        if (leaving) lostWhileLeaving = true;
+        else reopen();
+      });
       return;
     }
-    closeStore();
     if (reason === "upgraded") {
       publish({ kind: "error" });
       return;
@@ -452,7 +458,6 @@ export function startPartitionSession({
   const onStorage = (event: StorageEvent) => {
     if (event.key === LOCAL_DATA_ERASED_KEY || event.key === null) reevaluate();
   };
-  // Registered on capture so it runs before Dexie closes for the page cache.
   const onPageHide = () => {
     leaving = true;
   };
@@ -465,7 +470,7 @@ export function startPartitionSession({
     }
   };
   window.addEventListener("storage", onStorage);
-  window.addEventListener("pagehide", onPageHide, { capture: true });
+  window.addEventListener("pagehide", onPageHide);
   window.addEventListener("pageshow", onPageShow);
 
   void open({ create: verified, needsHint: false });
@@ -488,7 +493,7 @@ export function startPartitionSession({
       closeStore();
       channel.close();
       window.removeEventListener("storage", onStorage);
-      window.removeEventListener("pagehide", onPageHide, { capture: true });
+      window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
     },
   };
