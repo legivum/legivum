@@ -105,7 +105,10 @@ test.describe("without a connection", () => {
     // page would never hear that the connection is back.
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.getByText(/so you can.t sign in/i)).toBeHidden();
-    expect(identity.requests.slice(0, 2)).toEqual(["me", "logout"]);
+    // The message goes when closing starts, so wait for the requests themselves.
+    await expect
+      .poll(() => identity.requests.slice(0, 2))
+      .toEqual(["me", "logout"]);
     expect(identity.logoutCsrf).toBe("fresh-csrf-token");
 
     // Someone else signs in and sees nothing of the first reader's copy.
