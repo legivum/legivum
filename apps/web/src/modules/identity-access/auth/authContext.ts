@@ -66,10 +66,10 @@ export interface AuthContextValue {
   /**
    * The only way to start a session: revokes a pending one first, then sends
    * the request and adopts the account it returns, without another tab
-   * signing in or out in between.
+   * signing in or out in between. The signal bounds how long that may take.
    */
   readonly runSessionTransition: <T>(
-    request: () => Promise<T>,
+    request: (signal: AbortSignal | null) => Promise<T>,
     accountOf: (result: T) => EstablishedSession | null,
   ) => Promise<T | { readonly kind: "revocation-pending" }>;
   /** Rechecks the session after the local partition disappeared. */

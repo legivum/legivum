@@ -766,4 +766,85 @@ describe("a store the browser closed", () => {
     expect(records.readErased()).toBeNull();
     expect(tab.onLost).not.toHaveBeenCalled();
   });
+
+  it.each([0, 1, 2, 4, 6, 10, 15, 25])(
+    "recovers when the page leaves %i ms into opening",
+    async (wait) => {
+      await seedPartition(scopeA);
+      const tab = openTab();
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      leavePage();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      returnToPage();
+      await becomes(tab, "ready");
+      await waitFor(async () => {
+        expect(await tab.store().countUnsyncedInput()).toBe(1);
+      });
+      expect(tab.onLost).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ends an offline session whose site data was cleared", async () => {
+    const tracked = trackConnections();
+    await seedPartition(scopeA);
+    const tab = openTab({ verified: false });
+    await becomes(tab, "ready");
+    tracked.connections.at(-1)?.close();
+    await deletePartitions();
+    window.localStorage.clear();
+    tracked.connections.at(-1)?.dispatchEvent(new Event("close"));
+    await waitFor(() => {
+      expect(tab.onLost).toHaveBeenCalledTimes(1);
+    });
+    expect(tab.kind()).toBe("error");
+    expect(await partitionNames()).toEqual([]);
+  });
+
+  it("asks about the session no more once it was stopped", async () => {
+    await seedPartition(scopeA);
+    const tab = openTab({ verified: false });
+    await becomes(tab, "ready");
+    const erasing = tab.session.erase(1);
+    tab.session.stop();
+    await erasing;
+    await lockIsFree();
+    expect(tab.onLost).not.toHaveBeenCalled();
+  });
+});
+
+describe("without Web Locks", () => {
+  beforeEach(() => {
+    vi.spyOn(Navigator.prototype, "locks", "get").mockReturnValue(
+      undefined as never,
+    );
+  });
+
+  it("reopens a paused tab after a deletion and a new sign-in", async () => {
+    await seedPartition(scopeA);
+    const tab = openTab();
+    const other = openTab();
+    await becomes(tab, "ready");
+    await becomes(other, "ready");
+    expect(await tab.session.erase(1)).toEqual({ kind: "erased" });
+    await becomes(other, "erased");
+    records.clearErased();
+    hint();
+    const channel = new BroadcastChannel("legivum-session");
+    channel.postMessage("erasure-changed");
+    channel.close();
+    await becomes(other, "ready");
+    await other.store().putIntakeDraft(draft);
+  });
+
+  it("stops waiting for a tab that never finished deleting", async () => {
+    await seedPartition(scopeA);
+    const tab = openTab({ holdLimitMs: 50 });
+    await becomes(tab, "ready");
+    const channel = new BroadcastChannel("legivum-session");
+    channel.postMessage("partition-closing");
+    channel.close();
+    await becomes(tab, "opening");
+    await becomes(tab, "ready");
+    await tab.store().putIntakeDraft(draft);
+  });
 });

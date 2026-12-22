@@ -92,10 +92,12 @@ export type LoginOutcome =
 export async function login(
   username: string,
   password: string,
+  signal: AbortSignal | null = null,
 ): Promise<LoginOutcome> {
   try {
     const { data, response } = await getClient().POST("/api/v1/auth/login", {
       body: { username, password },
+      signal,
     });
     if (data !== undefined) {
       return { kind: "authenticated", account: data };
@@ -121,12 +123,14 @@ export async function completeSetup(
   credential: string,
   username: string,
   password: string,
+  signal: AbortSignal | null = null,
 ): Promise<SetupOutcome> {
   try {
     const { data, response } = await getClient().POST(
       "/api/v1/setup/complete",
       {
         body: { credential, username, password },
+        signal,
       },
     );
     if (data !== undefined) {

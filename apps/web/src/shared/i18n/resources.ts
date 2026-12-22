@@ -118,6 +118,8 @@ export const resources = {
           title: "Delete your data on this device?",
           description:
             "This deletes the libraries, books and drafts saved in this browser. Your data on the server stays. You stay signed in, but reading progress and book drafts can't be saved until you sign in again.",
+          descriptionOffline:
+            "This deletes the libraries, books and drafts saved in this browser. Your data on the server stays. You're offline, so you can't use Legivum here until the connection is back.",
           unsynced_one:
             "{{count}} change hasn't been sent to the server and will be lost.",
           unsynced_other:
@@ -1106,7 +1108,9 @@ export const resources = {
           action: "Bu cihazdaki verimi sil",
           title: "Bu cihazdaki verilerin silinsin mi?",
           description:
-            "Bu tarayıcıda kayıtlı kitaplıklar, kitaplar ve taslaklar silinir. Sunucudaki verilerin kalır. Oturumun açık kalır, ama yeniden giriş yapana kadar okuma ilerlemesi ve kitap taslakları kaydedilemez.",
+            "Bu tarayıcıda kayıtlı kütüphaneler, kitaplar ve taslaklar silinir. Sunucudaki verilerin kalır. Oturumun açık kalır, ama yeniden giriş yapana kadar okuma ilerlemesi ve kitap taslakları kaydedilemez.",
+          descriptionOffline:
+            "Bu tarayıcıda kayıtlı kütüphaneler, kitaplar ve taslaklar silinir. Sunucudaki verilerin kalır. Çevrimdışı olduğun için bağlantı gelene kadar Legivum'u burada kullanamazsın.",
           unsynced_one:
             "{{count}} değişiklik sunucuya gönderilmedi ve kaybolacak.",
           unsynced_other:

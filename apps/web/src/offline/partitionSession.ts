@@ -93,6 +93,7 @@ export function startPartitionSession({
   let state: PartitionState = { kind: "opening" };
   let paused = false;
   let leaving = false;
+  let departures = 0;
   let lostWhileLeaving = false;
   let openAttempt = 0;
   let retriedDeletion = false;
@@ -139,6 +140,7 @@ export function startPartitionSession({
   };
 
   const confirmLoss = async () => {
+    if (stopped) return;
     closeStore();
     if (kind() !== "erased") publish({ kind: "error" });
     const outcome = (await onLost?.()) ?? "closed";
@@ -148,12 +150,18 @@ export function startPartitionSession({
 
   const enterErased = async () => {
     closeStore();
+    const attempt = openAttempt;
     const marker = records.readErased();
     if (name === null || marker === null) return;
     let exists: boolean | undefined;
     if (marker.kind === "known")
       exists = await localPartitionExists(name).catch(() => undefined);
-    if (stopped) return;
+    if (stopped || attempt !== openAttempt) return;
+    if (!erasedMarkerBlocks(records.readErased(), name)) {
+      // A sign-in lifted the marker meanwhile.
+      void open({ create: verified, needsHint: false });
+      return;
+    }
     if (marker.kind === "unknown" || exists === undefined) {
       publish({ kind: "erased", erasure: "unknown" });
       return;
@@ -181,6 +189,8 @@ export function startPartitionSession({
     const attempt = ++openAttempt;
     const isCurrent = () => !stopped && attempt === openAttempt;
     let store: LocalDataStore | null = null;
+    const departure = departures;
+    const connection = { lost: false };
     try {
       const partition = (name ??= await deriveLocalPartitionName(scope));
       if (!isCurrent()) return;
@@ -199,6 +209,7 @@ export function startPartitionSession({
             now,
             onClosed: (reason) => {
               if (opened?.store === candidate) onClosed(reason);
+              else if (reason === "lost") connection.lost = true;
             },
           });
           if (!erasedMarkerBlocks(records.readErased(), partition))
@@ -230,6 +241,7 @@ export function startPartitionSession({
         result.close();
         return;
       }
+      if (connection.lost) throw new Error("The partition was closed.");
       opened = {
         store: result,
         authorityGeneration: checkpoint.authorityGeneration,
@@ -249,6 +261,14 @@ export function startPartitionSession({
         await enterErased();
         return;
       }
+      // Closed while opening: retry after the page returns, or once.
+      if (
+        !(error instanceof LocalPartitionMissingError) &&
+        (departure !== departures || (connection.lost && !needsHint))
+      ) {
+        recover();
+        return;
+      }
       if (error instanceof LocalPartitionMissingError || !verified) {
         await confirmLoss();
         return;
@@ -264,19 +284,26 @@ export function startPartitionSession({
     void open({ create: false, needsHint: true });
   };
 
-  const onClosed = (reason: "lost" | "deleted" | "upgraded") => {
+  /** Reopens a partition the browser closed, but not while leaving the page. */
+  const recover = () => {
     closeStore();
+    const attempt = openAttempt;
+    if (kind() === "ready") publish({ kind: "opening" });
+    // Dexie's own pagehide listener may run before ours: a window runs its
+    // listeners in registration order. Decide after all of them.
+    window.setTimeout(() => {
+      if (stopped || kind() !== "opening" || attempt !== openAttempt) return;
+      if (leaving) lostWhileLeaving = true;
+      else reopen();
+    });
+  };
+
+  const onClosed = (reason: "lost" | "deleted" | "upgraded") => {
     if (reason === "lost") {
-      if (kind() === "ready") publish({ kind: "opening" });
-      // Dexie's own pagehide listener may run before ours: a window runs its
-      // listeners in registration order. Decide after all of them.
-      window.setTimeout(() => {
-        if (stopped || kind() !== "opening" || opened !== null) return;
-        if (leaving) lostWhileLeaving = true;
-        else reopen();
-      });
+      recover();
       return;
     }
+    closeStore();
     if (reason === "upgraded") {
       publish({ kind: "error" });
       return;
@@ -333,8 +360,13 @@ export function startPartitionSession({
           resume();
           return Promise.resolve();
         });
+      // Without locks nothing tells when that tab is gone, so stop waiting.
+      else window.setTimeout(resume, holdLimitMs);
     } else if (message === "partition-resumed") resume();
-    else if (message === "erasure-changed") reevaluate();
+    else if (message === "erasure-changed") {
+      if (paused && !hasSessionLocks()) resume();
+      else reevaluate();
+    }
   };
   const channel = openSessionChannel(onMessage);
 
@@ -459,6 +491,7 @@ export function startPartitionSession({
     if (event.key === LOCAL_DATA_ERASED_KEY || event.key === null) reevaluate();
   };
   const onPageHide = () => {
+    departures += 1;
     leaving = true;
   };
   const onPageShow = () => {

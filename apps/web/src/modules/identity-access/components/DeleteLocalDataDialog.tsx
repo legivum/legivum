@@ -9,11 +9,14 @@ import { Dialog } from "../../../shared/ui/Dialog";
 // the reader is asked again.
 export function DeleteLocalDataDialog({
   unsyncedCount,
+  offline = false,
   onClose,
   onConfirm,
   onDeleted,
 }: Readonly<{
   unsyncedCount: number;
+  /** Without a confirmed session, deleting the copy also ends it. */
+  offline?: boolean;
   onClose: () => void;
   onConfirm: (confirmedCount: number) => Promise<EraseLocalDataOutcome>;
   onDeleted: () => void;
@@ -47,7 +50,13 @@ export function DeleteLocalDataDialog({
       closeDisabled={pending}
     >
       <div className="stack">
-        <p className="m-0">{t("auth.deleteData.description")}</p>
+        <p className="m-0">
+          {t(
+            offline
+              ? "auth.deleteData.descriptionOffline"
+              : "auth.deleteData.description",
+          )}
+        </p>
         {count > 0 ? (
           <p className="notice notice--warn">
             <span>{t("auth.deleteData.unsynced", { count })}</span>

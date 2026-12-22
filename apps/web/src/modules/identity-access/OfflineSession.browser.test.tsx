@@ -108,7 +108,112 @@ describe("an offline launch", () => {
   });
 });
 
+describe("a confirmed session", () => {
+  it("continues the saved copy when the same reader signs in again", async () => {
+    await seedPartition(scope);
+    const cursors: (string | null)[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+      http.put("/api/v1/sync/operations/:operationId/reading-progress", () =>
+        HttpResponse.error(),
+      ),
+      http.get("/api/v1/sync/libraries", ({ request }) => {
+        cursors.push(new URL(request.url).searchParams.get("cursor"));
+        return HttpResponse.error();
+      }),
+      logoutSucceeds(),
+      loginSucceeds(),
+      setupStatus(false),
+    );
+    await renderApplication("/libraries");
+    await waitFor(() => {
+      expect(cursors.length).toBeGreaterThan(0);
+    });
+    await chooseFromAccountMenu("Sign out");
+    await userEvent.fill(
+      await screen.findByLabelText("Username"),
+      "FirstAdmin",
+    );
+    await userEvent.fill(screen.getByLabelText("Password"), "a password");
+    cursors.length = 0;
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => {
+      expect(cursors.length).toBeGreaterThan(0);
+    });
+    // No new baseline, and the unsent change is still there.
+    expect(new Set(cursors)).toEqual(new Set(["seed_changes"]));
+    await chooseFromAccountMenu("Delete my data on this device");
+    expect(
+      await screen.findByText(/1 change hasn't been sent to the server/i),
+    ).toBeInTheDocument();
+  });
+
+  it("closes the previous reader's copy when the account changed", async () => {
+    await seedPartition(scope);
+    records.writeHint({
+      accountId: scope.accountId,
+      username: "Reader",
+      verifiedAt: 1,
+    });
+    countPulls();
+    apiWorker.use(
+      unreachableMe(),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+    );
+    await renderApplication("/libraries");
+    expect(
+      await screen.findByRole("heading", { name: "Saved shelf" }),
+    ).toBeVisible();
+    apiWorker.use(
+      authenticatedMe({
+        accountId: "00000000-0000-0000-0000-0000000000b2" as never,
+        username: "SecondReader" as never,
+      }),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    window.dispatchEvent(new Event("online"));
+    expect(
+      await screen.findByText("You're now signed in as SecondReader."),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByText("Saved shelf")).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe("deleting local data", () => {
+  it("says what deleting means without a connection, and that it worked", async () => {
+    await seedPartition(scope);
+    records.writeHint({
+      accountId: scope.accountId,
+      username: "Reader",
+      verifiedAt: 1,
+    });
+    apiWorker.use(
+      unreachableMe(),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+    );
+    await renderApplication("/libraries");
+    await screen.findByRole("heading", { name: "Saved shelf" });
+    await chooseFromAccountMenu("Delete my data on this device");
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          /can't use Legivum here until the connection is back/i,
+        ),
+      ).toBeVisible();
+    });
+    expect(screen.queryByText(/you stay signed in/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Delete data" }));
+    expect(
+      await screen.findByText("Your data on this device was deleted."),
+    ).toBeVisible();
+    expect(await partitionNames()).toEqual([]);
+  });
+
   it("asks first, deletes, and stays empty until the next sign-in", async () => {
     await seedPartition(scope);
     const network = countPulls();
@@ -123,9 +228,12 @@ describe("deleting local data", () => {
       expect(network.pulls).toBeGreaterThan(0);
     });
     await chooseFromAccountMenu("Delete my data on this device");
-    expect(
-      await screen.findByText(/1 change hasn't been sent to the server/i),
-    ).toBeVisible();
+    // The text exists a moment before the dialog is shown.
+    await waitFor(() => {
+      expect(
+        screen.getByText(/1 change hasn't been sent to the server/i),
+      ).toBeVisible();
+    });
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await partitionNames()).toHaveLength(1);
 

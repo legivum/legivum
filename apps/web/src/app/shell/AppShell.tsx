@@ -88,14 +88,15 @@ function AuthenticatedAppShell() {
   );
 
   return (
-    <OfflineDataProvider
-      scope={scope}
-      client={apiClient}
-      pullEnabled={sessionVerification === "verified"}
-      onLost={confirmLocalData}
-    >
-      <ReadingProgressSyncProvider>
-        <ToastProvider>
+    // Outside the partition, so a message outlives the session it is about.
+    <ToastProvider>
+      <OfflineDataProvider
+        scope={scope}
+        client={apiClient}
+        pullEnabled={sessionVerification === "verified"}
+        onLost={confirmLocalData}
+      >
+        <ReadingProgressSyncProvider>
           <SessionNotices />
           <div className="min-h-dvh">
             <a className="skip-link" href="#main-content">
@@ -163,9 +164,9 @@ function AuthenticatedAppShell() {
               </nav>
             ) : null}
           </div>
-        </ToastProvider>
-      </ReadingProgressSyncProvider>
-    </OfflineDataProvider>
+        </ReadingProgressSyncProvider>
+      </OfflineDataProvider>
+    </ToastProvider>
   );
 }
 
@@ -216,7 +217,7 @@ function SessionNotices() {
 }
 
 /** States that change what the whole app can do right now. */
-function SessionBanner() {
+export function SessionBanner() {
   const { t } = useTranslation();
   const { sessionVerification, signOut } = useAuth();
   const { status, erasure, eraseLocalData } = useLocalDataStore();
@@ -273,7 +274,8 @@ function SessionBanner() {
 
 export function AccountMenu() {
   const { t } = useTranslation();
-  const { account, mode, signOut } = useAuth();
+  const { account, mode, signOut, sessionVerification } = useAuth();
+  const offline = sessionVerification === "offline-unverified";
   const { status: storeStatus, store, eraseLocalData } = useLocalDataStore();
   const notify = useToast();
   const [deletingCount, setDeletingCount] = useState<number | null>(null);
@@ -347,12 +349,19 @@ export function AccountMenu() {
       {deletingCount === null ? null : (
         <DeleteLocalDataDialog
           unsyncedCount={deletingCount}
+          offline={offline}
           onClose={() => {
             setDeletingCount(null);
           }}
-          onConfirm={(count) =>
-            eraseLocalData?.(count) ?? Promise.resolve({ kind: "failed" })
-          }
+          onConfirm={async (count) => {
+            const outcome = (await eraseLocalData?.(count)) ?? {
+              kind: "failed" as const,
+            };
+            // Deleting ends an offline session and closes this dialog with it.
+            if (offline && outcome.kind === "blocked")
+              notify(t("auth.deleteData.blocked"), undefined, true);
+            return outcome;
+          }}
           onDeleted={() => {
             setDeletingCount(null);
             notify(t("auth.deleteData.done"));

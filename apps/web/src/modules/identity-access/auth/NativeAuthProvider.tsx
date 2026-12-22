@@ -204,7 +204,9 @@ export function NativeAuthProvider({ children }: { children: ReactNode }) {
       pendingRevocation: "none" as const,
       sessionNotice: null,
       dismissSessionNotice: () => undefined,
-      runSessionTransition: <T,>(request: () => Promise<T>) => request(),
+      runSessionTransition: <T,>(
+        request: (signal: AbortSignal | null) => Promise<T>,
+      ) => request(null),
       confirmLocalData: () => Promise.resolve("reopen" as const),
     }),
     [

@@ -142,9 +142,13 @@ export function JoinRoute() {
                     onPending={setPending}
                     accept={(username, password) =>
                       runSessionTransition(
-                        () =>
+                        (signal) =>
                           acceptNewAccountInvitation(
-                            publicClient,
+                            createLegivumApiClient({
+                              baseUrl: window.location.origin,
+                              fetch: (input, init) =>
+                                fetch(input, { ...init, signal }),
+                            }),
                             activeCredential,
                             username,
                             password,

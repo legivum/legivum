@@ -1,6 +1,6 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { delay, HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   deferred,
@@ -19,11 +19,13 @@ import {
   logoutSucceeds,
   meAnswers,
   mockAccount,
+  setupCompletes,
   setupStatus,
   unauthenticatedMe,
   unreachableMe,
 } from "../../../test/mocks/identityHandlers";
 import { AuthProvider } from "./AuthProvider";
+import { resetSetupTokenForTesting } from "./setupToken";
 import { useAuth, type AuthContextValue } from "./authContext";
 
 const accountA = "01989d56-e1db-7d8f-8f38-4f4b5ec04001";
@@ -419,6 +421,25 @@ describe("sign-out", () => {
     expect(records.readPendingRevocation()?.accountId).toBe(accountA);
   });
 
+  it("ends the session once however often it is asked", async () => {
+    const auth = await signedIn();
+    let logouts = 0;
+    apiWorker.use(
+      logoutSucceeds(() => {
+        logouts += 1;
+      }),
+    );
+    await act(async () => {
+      expect(await Promise.all([auth().signOut(), auth().signOut()])).toEqual([
+        "success",
+        "success",
+      ]);
+    });
+    expect(logouts).toBe(1);
+    expect(records.readPendingRevocation()).toBeNull();
+    expect(auth().sessionNotice).toBeNull();
+  });
+
   it("retries once with a fresh token after 400", async () => {
     const auth = await signedIn();
     const tokens: (string | null)[] = [];
@@ -576,5 +597,283 @@ describe("an open session", () => {
     await waitFor(() => {
       expect(auth().status).toBe("unauthenticated");
     });
+  });
+
+  it("never comes back after signing out, whatever checks were pending", async () => {
+    await seedPartition(scopeA);
+    records.writeHint(hintA);
+    apiWorker.use(unreachableMe());
+    const timers = new Map<number, () => void>();
+    const set = window.setTimeout.bind(window);
+    const clear = window.clearTimeout.bind(window);
+    vi.spyOn(window, "setTimeout").mockImplementation(((
+      callback: () => void,
+      delay?: number,
+    ) => {
+      const id = set(callback, delay);
+      if ((delay ?? 0) >= 5_000) timers.set(id, callback);
+      return id;
+    }) as typeof window.setTimeout);
+    vi.spyOn(window, "clearTimeout").mockImplementation((id) => {
+      if (typeof id === "number") timers.delete(id);
+      clear(id);
+    });
+    const auth = start();
+    await waitFor(() => {
+      expect(auth().sessionVerification).toBe("offline-unverified");
+    });
+    // Returning to a tab wakes it twice within one check.
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => {
+      expect(timers.size).toBe(1);
+    });
+    await withSessionLock("exclusive", () => Promise.resolve());
+    expect(timers.size).toBe(1);
+    const pending = [...timers.values()];
+
+    let checks = 0;
+    apiWorker.use(
+      http.get("/api/v1/auth/me", () => {
+        checks += 1;
+        return HttpResponse.json(mockAccount);
+      }),
+    );
+    await act(async () => {
+      expect(await auth().signOut()).toBe("local");
+    });
+    expect(timers.size).toBe(0);
+    // Even a check that is somehow started late changes nothing.
+    await act(async () => {
+      for (const callback of pending) callback();
+      expect(await auth().confirmLocalData()).toBe("closed");
+    });
+    expect(checks).toBe(0);
+    expect(auth().status).toBe("unauthenticated");
+    expect(records.readHint()).toBeNull();
+    expect(records.readPendingRevocation()).not.toBeNull();
+  });
+
+  it("yields to a sign-out in another tab that a check overlapped", async () => {
+    await seedPartition(scopeA);
+    records.writeHint(hintA);
+    apiWorker.use(unreachableMe());
+    const auth = start();
+    await waitFor(() => {
+      expect(auth().sessionVerification).toBe("offline-unverified");
+    });
+    const seen: string[] = [];
+    const statuses = () => `${auth().status} ${auth().sessionVerification}`;
+    apiWorker.use(
+      http.get("/api/v1/auth/me", () => {
+        seen.push("me");
+        return HttpResponse.json({ ...mockAccount, accountId: accountA });
+      }),
+      http.post("/api/v1/auth/logout", () => {
+        seen.push("logout");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      setupStatus(false),
+    );
+    // The other tab holds the lock and has not told anyone yet.
+    await withSessionLock("exclusive", async () => {
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await waitFor(() => {
+        expect(seen).toEqual(["me"]);
+      });
+      markRevocation();
+      records.clearHint();
+    });
+    await waitFor(() => {
+      expect(auth().status).toBe("unauthenticated");
+      expect(auth().pendingRevocation).toBe("none");
+    });
+    expect(statuses()).not.toBe("authenticated verified");
+    expect(seen).toEqual(["me", "me", "logout"]);
+    expect(records.readHint()).toBeNull();
+
+    // The next offline launch shows nothing of that account.
+    cleanup();
+    apiWorker.use(unreachableMe());
+    const next = start();
+    await waitFor(() => {
+      expect(next().status).toBe("error");
+    });
+  });
+
+  it("drops a hint left behind once the old session is revoked", async () => {
+    records.writeHint(hintA);
+    markRevocation();
+    apiWorker.use(unauthenticatedMe(), setupStatus(false));
+    const auth = start();
+    await waitFor(() => {
+      expect(auth().status).toBe("unauthenticated");
+    });
+    expect(records.readHint()).toBeNull();
+  });
+
+  it("follows a sign-out elsewhere while it is still starting", async () => {
+    const answer = deferred();
+    let checks = 0;
+    apiWorker.use(
+      http.get("/api/v1/auth/me", async () => {
+        checks += 1;
+        if (checks > 1) return new HttpResponse(null, { status: 401 });
+        await answer.promise;
+        return HttpResponse.json(mockAccount);
+      }),
+      setupStatus(false),
+    );
+    const auth = start();
+    await waitFor(() => {
+      expect(checks).toBe(1);
+    });
+    const otherTab = new BroadcastChannel("legivum-session");
+    otherTab.postMessage("signed-out");
+    otherTab.close();
+    await waitFor(() => {
+      expect(auth().status).toBe("unauthenticated");
+    });
+    answer.resolve();
+    await withSessionLock("exclusive", () => Promise.resolve());
+    expect(auth().status).toBe("unauthenticated");
+    expect(records.readHint()).toBeNull();
+  });
+
+  it("moves to another account the server confirms", async () => {
+    await seedPartition(scopeA);
+    records.writeHint(hintA);
+    apiWorker.use(unreachableMe());
+    const auth = start();
+    await waitFor(() => {
+      expect(auth().sessionVerification).toBe("offline-unverified");
+    });
+    apiWorker.use(authenticatedMe({ accountId: accountB as never }));
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => {
+      expect(auth().account?.accountId).toBe(accountB);
+    });
+    expect(auth().sessionVerification).toBe("verified");
+    expect(auth().sessionNotice).toBe("account-switched");
+    expect(records.readHint()?.accountId).toBe(accountB);
+  });
+});
+
+describe("requests that start a session", () => {
+  it("revokes the earlier session before completing setup", async () => {
+    resetSetupTokenForTesting();
+    window.location.hash = `#token=v1.${"A".repeat(43)}`;
+    markRevocation();
+    const order: string[] = [];
+    apiWorker.use(
+      unreachableMe(),
+      setupCompletes(() => order.push("setup")),
+    );
+    const auth = start();
+    await waitFor(() => {
+      expect(auth().pendingRevocation).toBe("pending");
+    });
+    await act(async () => {
+      expect(await auth().completeSetup("Reader", "password")).toBe(
+        "revocation-pending",
+      );
+    });
+    expect(order).toEqual([]);
+    expect(auth().setupTokenPresent).toBe(true);
+    apiWorker.use(
+      authenticatedMe(),
+      logoutSucceeds(() => order.push("logout")),
+    );
+    await act(async () => {
+      expect(await auth().completeSetup("Reader", "password")).toBe(
+        "authenticated",
+      );
+    });
+    expect(order).toEqual(["logout", "setup"]);
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  it("gives the lock back when a sign-in stalls, then settles it first", async () => {
+    apiWorker.use(
+      unauthenticatedMe(),
+      setupStatus(false),
+      http.post("/api/v1/auth/login", async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+    const auth = start({ requestTimeoutMs: 300 });
+    await waitFor(() => {
+      expect(auth().status).toBe("unauthenticated");
+    });
+    await act(async () => {
+      expect(await auth().signIn("Reader", "password")).toBe("error");
+    });
+    // The server may have started that session, so it is closed before another.
+    expect(records.readPendingRevocation()).not.toBeNull();
+    expect(auth().pendingRevocation).toBe("pending");
+    const order: string[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      logoutSucceeds(() => order.push("logout")),
+      http.post("/api/v1/auth/login", () => {
+        order.push("login");
+        return HttpResponse.json(mockAccount);
+      }),
+    );
+    await act(async () => {
+      expect(await auth().signIn("Reader", "password")).toBe("authenticated");
+    });
+    expect(order).toEqual(["logout", "login"]);
+  });
+
+  it("keeps a sign-in that waited for another tab's sign-out", async () => {
+    apiWorker.use(authenticatedMe({ accountId: accountA as never }));
+    const first = start();
+    await waitFor(() => {
+      expect(records.readHint()).not.toBeNull();
+    });
+    const second = start();
+    await waitFor(() => {
+      expect(second().status).toBe("authenticated");
+    });
+    const release = deferred();
+    const order: string[] = [];
+    apiWorker.use(
+      http.post("/api/v1/auth/logout", async () => {
+        order.push("logout");
+        await release.promise;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("/api/v1/auth/login", () => {
+        order.push("login");
+        return HttpResponse.json(mockAccount);
+      }),
+      authenticatedMe(),
+      setupStatus(false),
+    );
+    await act(async () => {
+      const leaving = first().signOut();
+      const entering = second().signIn("FirstAdmin", "password");
+      await waitFor(() => {
+        expect(order).toEqual(["logout"]);
+      });
+      release.resolve();
+      expect(await leaving).toBe("success");
+      expect(await entering).toBe("authenticated");
+    });
+    expect(order).toEqual(["logout", "login"]);
+    await waitFor(() => {
+      expect(second().status).toBe("authenticated");
+      expect(records.readHint()?.accountId).toBe(mockAccount.accountId);
+    });
+    expect(records.readPendingRevocation()).toBeNull();
+    expect(first().status).toBe("unauthenticated");
   });
 });

@@ -36,6 +36,7 @@ import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
 import {
   browserLocalStorage,
   createSessionRecords,
+  PENDING_REVOCATION_KEY,
   SESSION_HINT_KEY,
 } from "../../../offline/sessionHint";
 import {
@@ -47,6 +48,9 @@ import {
 const FIRST_RECHECK_DELAY_MS = 5_000;
 const MAX_RECHECK_DELAY_MS = 60_000;
 const LEASE_CHECK_INTERVAL_MS = 60_000;
+// Signing in holds the session lock, so a stalled request must end. Generous,
+// because password hashing is slow on small servers.
+const TRANSITION_TIMEOUT_MS = 20_000;
 
 const NativeAuthProvider = lazy(async () => {
   const module = await import("./NativeAuthProvider");
@@ -218,6 +222,7 @@ function WebAuthProvider({
 
   const writeHint = useCallback(
     async (account: AuthenticatedAccount) => {
+      if (records.readPendingRevocation() !== null) return;
       // Erased data must not come back through a hint before the next sign-in.
       const erased = records.readErased();
       if (erased?.kind === "unknown") return;
@@ -259,6 +264,8 @@ function WebAuthProvider({
       setPendingRevocation("none");
       return true;
     }
+    // Whoever signed out must not come back through an offline launch.
+    records.clearHint();
     setPendingRevocation("revoking");
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const me = await fetchCurrentAccount(requestTimeoutMs);
@@ -372,10 +379,17 @@ function WebAuthProvider({
   const revalidate = useCallback((): Promise<"reopen" | "closed"> => {
     recheck.current ??= (async () => {
       const checked = stateRef.current;
+      if (checked.status !== "authenticated") return "closed" as const;
       const me = await fetchCurrentAccount(requestTimeoutMs);
       // Waits for a running deletion or sign-out before changing the session.
       return withSessionLock("shared", async () => {
         if (stateRef.current !== checked) return "closed" as const;
+        // Another tab signed out while the request ran: its marker wins.
+        if (records.readPendingRevocation() !== null) {
+          csrfToken.clear();
+          bootstrap();
+          return "closed" as const;
+        }
         if (me.kind === "authenticated") {
           await confirmSession(me.account);
           return "reopen" as const;
@@ -390,7 +404,15 @@ function WebAuthProvider({
       recheck.current = null;
     });
     return recheck.current;
-  }, [closeRejected, confirmSession, requestTimeoutMs, resolveSignedOut]);
+  }, [
+    bootstrap,
+    closeRejected,
+    confirmSession,
+    csrfToken,
+    records,
+    requestTimeoutMs,
+    resolveSignedOut,
+  ]);
 
   const offlineAccountId =
     state.verification === "offline-unverified"
@@ -406,6 +428,8 @@ function WebAuthProvider({
       window.clearTimeout(retryTimer);
       void revalidate().finally(() => {
         if (!active) return;
+        // Several wake-ups can share one check; keep a single timer.
+        window.clearTimeout(retryTimer);
         retryTimer = window.setTimeout(checkServer, delay);
         delay = Math.min(delay * 2, MAX_RECHECK_DELAY_MS);
       });
@@ -467,18 +491,26 @@ function WebAuthProvider({
   }, [ensureRevoked, mustRevoke]);
 
   useEffect(() => {
+    const followSignOut = () => {
+      const { status } = stateRef.current;
+      if (status !== "authenticated" && status !== "loading") return;
+      csrfToken.clear();
+      // This tab may have confirmed the old session just now; if a new one
+      // exists, the next check writes its hint again.
+      records.clearHint();
+      bootstrap();
+    };
     const opened = openSessionChannel((message) => {
-      if (
-        message === "signed-out" &&
-        stateRef.current.status === "authenticated"
-      ) {
-        csrfToken.clear();
-        bootstrap();
-      }
+      if (message === "signed-out") followSignOut();
     });
     channel.current = opened;
     // Another tab signed in as someone else: this tab's cookie changed too.
     const onStorage = (event: StorageEvent) => {
+      if (
+        event.key === PENDING_REVOCATION_KEY &&
+        records.readPendingRevocation() !== null
+      )
+        followSignOut();
       if (event.key !== SESSION_HINT_KEY) return;
       const hint = records.readHint();
       const account = stateRef.current.account;
@@ -509,14 +541,27 @@ function WebAuthProvider({
 
   const runSessionTransition = useCallback(
     <T,>(
-      request: () => Promise<T>,
+      request: (signal: AbortSignal) => Promise<T>,
       accountOf: (result: T) => EstablishedSession | null,
     ): Promise<T | { readonly kind: "revocation-pending" }> =>
       withSessionLock("exclusive", async () => {
         if (!(await ensureRevoked()))
           return { kind: "revocation-pending" as const };
-        const result = await request();
+        const signal = AbortSignal.timeout(
+          requestTimeoutMs ?? TRANSITION_TIMEOUT_MS,
+        );
+        const result = await request(signal);
         const account = accountOf(result);
+        if (
+          account === null &&
+          signal.aborted &&
+          // The server may have started a session nobody here has seen.
+          records.writePendingRevocation({
+            accountId: null,
+            requestedAt: now(),
+          })
+        )
+          setPendingRevocation("pending");
         if (account !== null) {
           records.clearErased();
           records.writeHint({
@@ -530,13 +575,13 @@ function WebAuthProvider({
         }
         return result;
       }),
-    [ensureRevoked, now, publishVerified, records],
+    [ensureRevoked, now, publishVerified, records, requestTimeoutMs],
   );
 
   const signIn = useCallback(
     async (username: string, password: string): Promise<LoginResultKind> => {
       const outcome = await runSessionTransition(
-        () => loginRequest(username, password),
+        (signal) => loginRequest(username, password, signal),
         (result) => (result.kind === "authenticated" ? result.account : null),
       );
       return outcome.kind;
@@ -550,7 +595,8 @@ function WebAuthProvider({
         return "invalid";
       }
       const outcome = await runSessionTransition(
-        () => completeSetupRequest(setupToken, username, password),
+        (signal) =>
+          completeSetupRequest(setupToken, username, password, signal),
         (result) => (result.kind === "authenticated" ? result.account : null),
       );
       if (outcome.kind === "authenticated") {
@@ -568,6 +614,9 @@ function WebAuthProvider({
   const signOut = useCallback(
     (): Promise<SignOutResultKind> =>
       withSessionLock("exclusive", async () => {
+        // A second click, or another path, already ended this session.
+        if (stateRef.current.status !== "authenticated")
+          return records.readPendingRevocation() === null ? "success" : "local";
         const token = csrfToken.read();
         let outcome: LogoutResult =
           token === null
