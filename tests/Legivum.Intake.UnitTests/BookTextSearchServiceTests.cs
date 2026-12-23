@@ -119,6 +119,22 @@ public sealed class BookTextSearchServiceTests
     }
 
     [Fact]
+    public async Task Search_ListsTheAuthorsBooksWhenOnlyTheAuthorIsLegible()
+    {
+        var ranked = new RankedSource(
+        [
+            Book("Simyacı", "Paulo Coelho"),
+            Book("Portekiz Tarihi", "Başka Biri"),
+            Book("Hac", "Paulo Coelho"),
+        ]);
+
+        BookTextSearchResponse response = await Service(ranked).SearchAsync(
+            "PAuro COELHO", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Simyacı", "Hac"], response.Candidates.Select(book => book.Title));
+    }
+
+    [Fact]
     public async Task Search_FindsASharedBookByTheTitleOthersRecognized()
     {
         var shared = new SharedCatalog("Tutunamayanlar", "Oğuz Atay");

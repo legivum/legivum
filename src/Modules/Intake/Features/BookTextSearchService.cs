@@ -24,7 +24,7 @@ internal sealed class BookTextSearchService(
     private const int MaximumExactWords = 6;
     private const int MaximumSharedQueries = 4;
     private const double MinimumTitleCoverage = 0.6;
-    private const double MinimumTinyTitleAuthor = 0.8;
+    private const double MinimumAuthorCoverage = 0.8;
 
     private readonly IBookTextSearchSource[] exact =
         [.. sources.Where(source => source is not IRankedBookTextSearchSource)];
@@ -145,13 +145,18 @@ internal sealed class BookTextSearchService(
     // Best match first; equal matches keep the order of their sources.
     private static IntakeBookCandidate[] Order(
         IReadOnlyList<string> seen,
-        IEnumerable<IntakeBookCandidate> candidates) =>
-        [.. candidates
-            .Select(candidate => (Candidate: candidate, Match: Match.Of(seen, candidate)))
-            .Where(item => item.Match.IsPlausible)
+        IEnumerable<IntakeBookCandidate> candidates)
+    {
+        (IntakeBookCandidate Candidate, Match Match)[] matches = [.. candidates
+            .Select(candidate => (candidate, Match.Of(seen, candidate)))];
+        // Only the author may be legible, or typed: then any of their books.
+        bool titleSeen = matches.Any(item => item.Match.IsPlausible);
+        return [.. matches
+            .Where(item => titleSeen ? item.Match.IsPlausible : item.Match.IsByAuthor)
             .OrderByDescending(item => item.Match.Score)
             .ThenByDescending(item => item.Match.TitleWords)
             .Select(item => item.Candidate)];
+    }
 
     // One number may cover many printings; a record that names its printing says
     // more than one with the same number that does not.
@@ -184,7 +189,7 @@ internal sealed class BookTextSearchService(
         candidate.EditionNumber?.ToString(CultureInfo.InvariantCulture) ??
         BookText.Fold(candidate.EditionStatement ?? string.Empty);
 
-    private readonly record struct Match(bool IsPlausible, double Score, int TitleWords)
+    private readonly record struct Match(bool IsPlausible, bool IsByAuthor, double Score, int TitleWords)
     {
         internal static Match Of(IReadOnlyList<string> seen, IntakeBookCandidate candidate)
         {
@@ -197,7 +202,8 @@ internal sealed class BookTextSearchService(
             // "O" is easily missed on a cover; then only its author can tell.
             bool tinyTitle = titleWords.Sum(word => word.Length) <= 2;
             return new Match(
-                title >= MinimumTitleCoverage || (tinyTitle && author >= MinimumTinyTitleAuthor),
+                title >= MinimumTitleCoverage || (tinyTitle && author >= MinimumAuthorCoverage),
+                author >= MinimumAuthorCoverage,
                 Math.Round((title * 2) + author + (translator * 0.3) + (publisher * 0.2), 2),
                 titleWords.Count(word => seen.Any(input => BookText.Similar(input, word))));
         }
