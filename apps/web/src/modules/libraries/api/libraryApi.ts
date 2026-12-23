@@ -687,7 +687,7 @@ function copyMutationOutcome(
 }
 
 export type AddLibraryBookOutcome =
-  | { readonly kind: "created" }
+  | { readonly kind: "created"; readonly catalogEntryId: string }
   | {
       readonly kind:
         | "invalid"
@@ -718,7 +718,8 @@ export async function addLibraryBook(
         },
       },
     );
-    if (data !== undefined) return { kind: "created" };
+    if (data !== undefined)
+      return { kind: "created", catalogEntryId: data.catalogEntryId };
     if (response.status === 400) return { kind: "invalid" };
     if (response.status === 401) return { kind: "unauthorized" };
     if (response.status === 403) return { kind: "forbidden" };
@@ -756,7 +757,7 @@ export async function searchSharedEditions(
 }
 
 export type ReuseSharedBookOutcome =
-  | { readonly kind: "created" }
+  | { readonly kind: "created"; readonly catalogEntryId: string }
   | {
       readonly kind:
         | "invalid"
@@ -785,7 +786,8 @@ export async function reuseSharedBook(
         },
       },
     );
-    if (data !== undefined) return { kind: "created" };
+    if (data !== undefined)
+      return { kind: "created", catalogEntryId: data.catalogEntryId };
     if (response.status === 400) return { kind: "invalid" };
     if (response.status === 401) return { kind: "unauthorized" };
     if (response.status === 403) return { kind: "forbidden" };

@@ -1,19 +1,59 @@
-import { createWorker, OEM } from "tesseract.js";
+import { createWorker, OEM, PSM, type Page } from "tesseract.js";
 
-import type { OcrWorker } from "./photoOcrEngine";
+import type { CoverWord } from "../find/coverText";
+import type { PageText } from "../find/pageDetails";
 
-export async function loadTesseractWorker(
-  paths: Readonly<{
-    corePath: string;
-    langPath: string;
-    workerPath: string;
-  }>,
-  onProgress: (
-    progress: Readonly<{ progress: number; status: string }>,
-  ) => void,
-): Promise<OcrWorker> {
-  return createWorker(["tur", "eng"], OEM.LSTM_ONLY, {
-    ...paths,
-    logger: onProgress,
-  });
+export interface CoverWorker {
+  readonly words: (image: Blob) => Promise<readonly CoverWord[]>;
+  readonly page: (image: Blob) => Promise<PageText>;
+  readonly terminate: () => Promise<unknown>;
+}
+
+// Everything the reader needs is served by the instance itself.
+function ownAssets(origin: string) {
+  const base = new URL(origin).origin;
+  return {
+    corePath: `${base}/ocr/core`,
+    langPath: `${base}/ocr/lang`,
+    workerPath: `${base}/ocr/worker.min.js`,
+  } as const;
+}
+
+export async function loadCoverWorker(origin: string): Promise<CoverWorker> {
+  const worker = await createWorker(
+    ["tur", "eng"],
+    OEM.LSTM_ONLY,
+    ownAssets(origin),
+  );
+  const read = async (image: Blob, mode: PSM) => {
+    await worker.setParameters({ tessedit_pageseg_mode: mode });
+    const { data } = await worker.recognize(image, {}, { blocks: true });
+    return wordsOf(data);
+  };
+  return {
+    // Covers scatter their text. Looking for loose words and for blocks of
+    // text finds different ones, and each pass takes well under a second.
+    words: async (image) => [
+      ...(await read(image, PSM.SPARSE_TEXT)),
+      ...(await read(image, PSM.AUTO)),
+    ],
+    page: async (image) => {
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
+      const { data } = await worker.recognize(image);
+      return { text: data.text };
+    },
+    terminate: () => worker.terminate(),
+  };
+}
+
+function wordsOf(page: Page): readonly CoverWord[] {
+  return (page.blocks ?? [])
+    .flatMap((block) => block.paragraphs)
+    .flatMap((paragraph) => paragraph.lines)
+    .flatMap((line) => line.words)
+    .map(({ bbox, confidence, text }) => ({
+      text,
+      confidence,
+      height: bbox.y1 - bbox.y0,
+    }));
 }

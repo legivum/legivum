@@ -303,6 +303,7 @@ describe("book intake", () => {
     );
 
     await renderApplication();
+    await chooseMethod("Barcode or ISBN");
     const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
     await userEvent.type(lookup, "invalid");
     await userEvent.click(screen.getByRole("button", { name: "Find book" }));
@@ -372,7 +373,7 @@ describe("book intake", () => {
     ).toBeVisible();
   });
 
-  it("bridges a not-found ISBN to guided photo OCR with the ISBN carried over", async () => {
+  it("leads from an unknown ISBN to the cover search", async () => {
     apiWorker.use(
       authenticatedMe(),
       http.get("/api/v1/intake/isbn/:isbn", () =>
@@ -381,38 +382,29 @@ describe("book intake", () => {
     );
 
     await renderApplication();
+    await chooseMethod("Barcode or ISBN");
     const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
     await userEvent.type(lookup, "9786253841423");
     await userEvent.click(screen.getByRole("button", { name: "Find book" }));
     expect(await screen.findByText(/No edition was found/i)).toBeVisible();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Continue with photos" }),
+      screen.getByRole("button", { name: "Photograph the cover" }),
     );
-    const ocrForm = screen
-      .getByRole("heading", { name: "Create a draft from photos" })
-      .closest("section");
-    expect(ocrForm).not.toBeNull();
-    if (ocrForm === null) throw new Error("Photo OCR form was not rendered.");
-    expect(
-      within(ocrForm).getByText(/Starting from ISBN 9786253841423/),
-    ).toBeVisible();
-    // The photo bridge opens its own tab; typing the details stays one tab
-    // away.
-    expect(screen.getByRole("tab", { name: "Photos" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Photo or name" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByRole("tab", { name: "Type it" })).toBeVisible();
   });
 
-  it("offers OCR and manual options on a network error without calling it not found", async () => {
+  it("offers other ways on a network error without calling it not found", async () => {
     apiWorker.use(
       authenticatedMe(),
       http.get("/api/v1/intake/isbn/:isbn", () => HttpResponse.error()),
     );
 
     await renderApplication();
+    await chooseMethod("Barcode or ISBN");
     const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
     await userEvent.type(lookup, "9786253841423");
     await userEvent.click(screen.getByRole("button", { name: "Find book" }));
@@ -420,7 +412,7 @@ describe("book intake", () => {
     expect(await screen.findByText(/could not connect/i)).toBeVisible();
     expect(screen.queryByText(/No edition was found/i)).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Continue with photos" }),
+      screen.getByRole("button", { name: "Photograph the cover" }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Continue with this ISBN" }),
@@ -439,6 +431,7 @@ describe("book intake", () => {
     });
     try {
       await renderApplication();
+      await chooseMethod("Barcode or ISBN");
       await userEvent.click(
         await screen.findByRole("button", { name: "Scan barcode" }),
       );
@@ -598,6 +591,7 @@ describe("book intake", () => {
       ),
     );
     await renderApplication();
+    await chooseMethod("Barcode or ISBN");
     const lookup = await screen.findByLabelText("ISBN", { selector: "input" });
     await userEvent.type(lookup, "9780140449143");
     await userEvent.click(screen.getByRole("button", { name: "Find book" }));

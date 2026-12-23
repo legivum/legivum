@@ -349,18 +349,18 @@ export function AuthenticatedLibraryBooks({
                 buttonClassName="btn btn--primary"
               >
                 <MenuLink
-                  icon="scan"
+                  icon="camera"
                   to={`/libraries/${libraryId}/intake`}
                   state={navigationState}
                 >
-                  {t("books.add.scan")}
+                  {t("books.add.photos")}
                 </MenuLink>
                 <MenuLink
-                  icon="camera"
-                  to={`/libraries/${libraryId}/intake#photos`}
+                  icon="scan"
+                  to={`/libraries/${libraryId}/intake#isbn`}
                   state={navigationState}
                 >
-                  {t("books.add.photos")}
+                  {t("books.add.scan")}
                 </MenuLink>
                 <MenuSeparator />
                 <MenuItem

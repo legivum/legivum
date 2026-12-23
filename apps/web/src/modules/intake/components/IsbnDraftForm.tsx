@@ -42,8 +42,8 @@ type IsbnDraftFormProps = Readonly<{
   defaults?: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
+  onCoverEntry?: () => void;
   onManualEntry?: (isbn: string) => void;
-  onPhotoOcrEntry?: (isbn: string) => void;
   createCameraScanner?: typeof createIsbnCameraScanner;
 }>;
 
@@ -58,8 +58,8 @@ function ScopedIsbnDraftForm({
   drafts,
   defaults = defaultIntakeSessionDefaults,
   libraryId,
+  onCoverEntry,
   onManualEntry,
-  onPhotoOcrEntry,
   onSave,
 }: IsbnDraftFormProps) {
   const { t } = useTranslation();
@@ -294,16 +294,13 @@ function ScopedIsbnDraftForm({
             state.kind === "unavailable" ||
             state.kind === "network" ? (
               <div className="mt-3 flex flex-wrap gap-3">
-                {onPhotoOcrEntry === undefined ? null : (
+                {onCoverEntry === undefined ? null : (
                   <button
                     type="button"
-                    onClick={() => {
-                      const canonical = canonicalizeIsbn(isbn);
-                      if (canonical !== null) onPhotoOcrEntry(canonical);
-                    }}
+                    onClick={onCoverEntry}
                     className="btn btn--primary"
                   >
-                    {t("intake.isbn.continueWithPhotos")}
+                    {t("intake.find.photograph")}
                   </button>
                 )}
                 {onManualEntry === undefined ? null : (

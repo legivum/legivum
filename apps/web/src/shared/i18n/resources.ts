@@ -527,7 +527,7 @@ export const resources = {
         add: {
           menu: "Add book",
           scan: "Scan barcode or type ISBN",
-          photos: "From photos",
+          photos: "Photograph the cover or search",
           sharedTitle: "Add from the shared catalog",
           contributorsHint: "Separate several names with commas.",
           title: "Add a book",
@@ -574,10 +574,70 @@ export const resources = {
           "Books wait in the review queue until you add them to {{library}}. The queue survives a reload.",
         methods: {
           label: "How to add",
+          find: "Photo or name",
           isbn: "Barcode or ISBN",
-          photos: "Photos",
           manual: "Type it",
           shared: "Catalog",
+        },
+        find: {
+          title: "Photograph the cover",
+          description:
+            "Legivum reads the title, finds the book and fills in its details. Your photo becomes the cover.",
+          photograph: "Photograph the cover",
+          again: "Take another photo",
+          words: "Or type the title or author",
+          placeholder: "Title, author",
+          search: "Search",
+          photoAlt: "Your photo of the cover",
+          keepPhoto: "Use this photo as the book's cover",
+          page: {
+            add: "Photograph the copyright page",
+            more: "Photograph another page",
+            hint: "Optional. The printing, year, page count, translator and ISBN are often only printed inside. The photo is not kept.",
+            reading: "Reading the page…",
+            unread:
+              "Nothing usable could be read. Hold the phone closer, in good light.",
+            read: "Read from the page: {{details}}",
+            clear: "Don't use these",
+          },
+          which: "Which one is it?",
+          translatedBy: "translated by {{names}}",
+          add: "Add",
+          adding: "Adding…",
+          review: "Edit first",
+          manual: "It isn't listed: type the details",
+          more: "Show {{count}} more",
+          state: {
+            reading: "Reading the cover…",
+            searching: "Searching the catalogues…",
+            unread:
+              "No text could be read. Type the title or author, or take another photo in better light.",
+            "not-found":
+              "No book was found. Correct the words and search again.",
+            unavailable:
+              "The book catalogues are not answering. Try again shortly.",
+            network: "The search could not connect. Check your connection.",
+          },
+          result: {
+            added: "“{{title}}” was added. Photograph the next book.",
+            "added-without-cover":
+              "“{{title}}” was added, but the photo could not be saved. You can add it from the book's menu.",
+            queued: "“{{title}}” is waiting in the review queue.",
+            failed: "“{{title}}” could not be added. Try again.",
+          },
+          camera: {
+            title: "Photograph the cover",
+            preview: "Camera preview",
+            starting: "Starting the camera…",
+            active: "Fit the cover inside the frame.",
+            denied:
+              "Camera permission was denied. Allow access, or choose a photo.",
+            unavailable: "The camera could not start. Choose a photo instead.",
+            failed: "That photo could not be used. Try another one.",
+            take: "Take photo",
+            usePicked: "Use this photo",
+            pick: "Choose a photo",
+          },
         },
         loading: "Opening intake queue…",
         storageError:
@@ -625,7 +685,6 @@ export const resources = {
           storage:
             "Could not save the book to your review queue on this device. Close the camera and retry adding it to review.",
           continueManually: "Continue with this ISBN",
-          continueWithPhotos: "Continue with photos",
           localCatalog: "Your shared catalog",
           catalogSuggestion: "{{provider}} catalog suggestion",
           pages: "{{count}} pages",
@@ -652,49 +711,6 @@ export const resources = {
               "Camera permission was denied. Allow access or type the ISBN instead.",
             unavailable:
               "The camera could not start. Type the ISBN or try again.",
-          },
-        },
-        ocr: {
-          title: "Create a draft from photos",
-          description:
-            "Photograph the cover, copyright page, or back cover. Legivum will suggest fields for you to review.",
-          privacy:
-            "Private by design: photos are processed on this device, are not uploaded, and are discarded when you leave or finish.",
-          seededIsbn:
-            "Starting from ISBN {{isbn}}. Add cover and copyright-page photos so Legivum can suggest the rest.",
-          takePhoto: "Take photo",
-          choosePhotos: "Choose photos",
-          photoLimit: "{{count}} of {{maximum}} photos selected",
-          selectedPhotos: "Selected book photos",
-          photoAlt: "Selected book photo {{number}}",
-          removePhoto: "Remove photo",
-          roleFor: "Role for photo {{number}}",
-          roles: {
-            "front-cover": "Front cover",
-            "title-page": "Title page",
-            imprint: "Imprint / copyright",
-            "back-cover": "Back cover",
-            other: "Other",
-          },
-          extract: "Read photos",
-          processing: "Reading photos…",
-          cancel: "Cancel",
-          progress: "Photo {{current}} of {{total}} · {{percent}}%",
-          reviewTitle: "Review photo suggestions",
-          reviewDescription:
-            "OCR can make mistakes. Correct every field you need before adding this draft to review.",
-          uncertain: "Check these uncertain or conflicting fields: {{fields}}.",
-          rawText: "Show recognized text",
-          queue: "Add photo draft to review",
-          errors: {
-            "too-many": "Choose no more than four photos for one book.",
-            unsupported: "Use a JPEG, PNG, or WebP image.",
-            "too-large":
-              "Each photo must be non-empty and no larger than 12 MiB.",
-            failed:
-              "The photos could not be read. Your photos were not uploaded; try clearer images or enter the book manually.",
-            validation:
-              "Enter a title and check the optional ISBN, year, page count, and single-line fields.",
           },
         },
         manual: {
@@ -1518,7 +1534,7 @@ export const resources = {
         add: {
           menu: "Kitap ekle",
           scan: "Barkod tara veya ISBN yaz",
-          photos: "Fotoğraflardan",
+          photos: "Kapağı çek veya ara",
           sharedTitle: "Ortak katalogdan ekle",
           contributorsHint: "Birden fazla adı virgülle ayır.",
           title: "Kitap ekle",
@@ -1565,10 +1581,68 @@ export const resources = {
           "Kitaplar, {{library}} kütüphanesine ekleyene kadar inceleme kuyruğunda bekler. Kuyruk sayfa yenilense de korunur.",
         methods: {
           label: "Ekleme yolu",
+          find: "Fotoğraf / ad",
           isbn: "Barkod / ISBN",
-          photos: "Fotoğraf",
           manual: "Elle",
           shared: "Katalog",
+        },
+        find: {
+          title: "Kapağın fotoğrafını çek",
+          description:
+            "Legivum başlığı okur, kitabı bulur ve bilgilerini doldurur. Çektiğin fotoğraf kapak olur.",
+          photograph: "Kapağın fotoğrafını çek",
+          again: "Yeniden çek",
+          words: "Ya da kitap adını veya yazarı yaz",
+          placeholder: "Kitap adı, yazar",
+          search: "Ara",
+          photoAlt: "Çektiğin kapak fotoğrafı",
+          keepPhoto: "Bu fotoğrafı kitabın kapağı yap",
+          page: {
+            add: "Künye sayfasını çek",
+            more: "Başka bir sayfa çek",
+            hint: "İsteğe bağlı. Kaçıncı baskı olduğu, yılı, sayfa sayısı, çevirmeni ve ISBN çoğu zaman yalnızca içeride yazar. Bu fotoğraf saklanmaz.",
+            reading: "Sayfa okunuyor…",
+            unread:
+              "Kullanılabilir bir bilgi okunamadı. Telefonu yaklaştırıp aydınlıkta yeniden çek.",
+            read: "Sayfadan okunan: {{details}}",
+            clear: "Bunları kullanma",
+          },
+          which: "Hangisi?",
+          translatedBy: "çeviren {{names}}",
+          add: "Ekle",
+          adding: "Ekleniyor…",
+          review: "Önce düzenle",
+          manual: "Listede yok: bilgileri elle gir",
+          more: "{{count}} sonuç daha göster",
+          state: {
+            reading: "Kapak okunuyor…",
+            searching: "Kataloglarda aranıyor…",
+            unread:
+              "Yazı okunamadı. Kitap adını veya yazarı yaz ya da daha aydınlık bir yerde yeniden çek.",
+            "not-found": "Kitap bulunamadı. Kelimeleri düzeltip yeniden ara.",
+            unavailable:
+              "Kitap katalogları yanıt vermiyor. Birazdan yeniden dene.",
+            network: "Arama bağlanamadı. Bağlantını kontrol et.",
+          },
+          result: {
+            added: "“{{title}}” eklendi. Sıradaki kitabı çekebilirsin.",
+            "added-without-cover":
+              "“{{title}}” eklendi ama fotoğraf kaydedilemedi. Kitabın menüsünden ekleyebilirsin.",
+            queued: "“{{title}}” inceleme kuyruğunda bekliyor.",
+            failed: "“{{title}}” eklenemedi. Yeniden dene.",
+          },
+          camera: {
+            title: "Kapağın fotoğrafını çek",
+            preview: "Kamera önizlemesi",
+            starting: "Kamera açılıyor…",
+            active: "Kapağı çerçevenin içine yerleştir.",
+            denied: "Kamera izni verilmedi. İzin ver ya da bir fotoğraf seç.",
+            unavailable: "Kamera açılamadı. Bunun yerine bir fotoğraf seç.",
+            failed: "Bu fotoğraf kullanılamadı. Başka birini dene.",
+            take: "Fotoğrafı çek",
+            usePicked: "Bu fotoğrafı kullan",
+            pick: "Fotoğraf seç",
+          },
         },
         loading: "Giriş kuyruğu açılıyor…",
         storageError:
@@ -1617,7 +1691,6 @@ export const resources = {
           storage:
             "Kitap bu cihazdaki inceleme kuyruğuna kaydedilemedi. Kamerayı kapatıp incelemeye eklemeyi tekrar dene.",
           continueManually: "Bu ISBN ile elle devam et",
-          continueWithPhotos: "Fotoğraflarla devam et",
           localCatalog: "Ortak kataloğun",
           catalogSuggestion: "{{provider}} katalog önerisi",
           pages: "{{count}} sayfa",
@@ -1644,49 +1717,6 @@ export const resources = {
               "Kamera izni verilmedi. İzin verebilir veya ISBN'i elle yazabilirsin.",
             unavailable:
               "Kamera başlatılamadı. ISBN'i elle yaz veya yeniden dene.",
-          },
-        },
-        ocr: {
-          title: "Fotoğraflardan taslak oluştur",
-          description:
-            "Kapağı, künye sayfasını veya arka kapağı fotoğrafla. Legivum incelemen için alan önerileri çıkarır.",
-          privacy:
-            "Gizlilik varsayılandır: fotoğraflar bu cihazda işlenir, yüklenmez ve ayrıldığında ya da bitirdiğinde atılır.",
-          seededIsbn:
-            "ISBN {{isbn}} ile başlıyorsun. Kapak ve künye sayfası fotoğrafları ekle ki Legivum gerisini önersin.",
-          takePhoto: "Fotoğraf çek",
-          choosePhotos: "Fotoğraf seç",
-          photoLimit: "{{maximum}} fotoğraftan {{count}} tanesi seçildi",
-          selectedPhotos: "Seçilen kitap fotoğrafları",
-          photoAlt: "Seçilen {{number}} numaralı kitap fotoğrafı",
-          removePhoto: "Fotoğrafı kaldır",
-          roleFor: "{{number}} numaralı fotoğrafın rolü",
-          roles: {
-            "front-cover": "Ön kapak",
-            "title-page": "İç kapak",
-            imprint: "Künye / telif",
-            "back-cover": "Arka kapak",
-            other: "Diğer",
-          },
-          extract: "Fotoğrafları oku",
-          processing: "Fotoğraflar okunuyor…",
-          cancel: "İptal",
-          progress: "{{total}} fotoğraftan {{current}} · %{{percent}}",
-          reviewTitle: "Fotoğraf önerilerini incele",
-          reviewDescription:
-            "OCR hata yapabilir. Taslağı incelemeye eklemeden önce gereken bütün alanları düzelt.",
-          uncertain:
-            "Belirsiz veya çelişen şu alanları kontrol et: {{fields}}.",
-          rawText: "Algılanan metni göster",
-          queue: "Fotoğraf taslağını incelemeye ekle",
-          errors: {
-            "too-many": "Bir kitap için en fazla dört fotoğraf seç.",
-            unsupported: "JPEG, PNG veya WebP görsel kullan.",
-            "too-large": "Her fotoğraf boş olmamalı ve en fazla 12 MiB olmalı.",
-            failed:
-              "Fotoğraflar okunamadı. Fotoğrafların yüklenmedi; daha net görseller dene veya kitabı elle gir.",
-            validation:
-              "Bir başlık gir; isteğe bağlı ISBN, yıl, sayfa ve tek satırlı alanları kontrol et.",
           },
         },
         manual: {

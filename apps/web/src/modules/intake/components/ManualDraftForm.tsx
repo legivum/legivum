@@ -29,10 +29,10 @@ export function ManualDraftForm({
   defaults: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
-  seed?: Readonly<{ isbn: string; requestId: number }>;
+  seed?: Readonly<{ isbn: string; title?: string; requestId: number }>;
 }>) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(seed?.title ?? "");
   const [authors, setAuthors] = useState("");
   const [publisher, setPublisher] = useState("");
   const [isbn, setIsbn] = useState(seed?.isbn ?? "");
