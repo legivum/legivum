@@ -42,14 +42,13 @@ internal sealed class MarcRecord
         var fields = new List<Field>();
         int remaining = data.Length - baseAddress;
         for (int entry = LeaderLength;
-            entry + DirectoryEntryLength < baseAddress;
+            entry + DirectoryEntryLength < baseAddress && fields.Count < MaximumFields;
             entry += DirectoryEntryLength)
         {
             ReadOnlySpan<byte> directory = data.Slice(entry, DirectoryEntryLength);
             if (!TryNumber(directory[3..7], out int length) ||
                 !TryNumber(directory[7..12], out int start) ||
-                baseAddress + start + length > data.Length ||
-                fields.Count == MaximumFields)
+                baseAddress + start + length > data.Length)
             {
                 return null;
             }

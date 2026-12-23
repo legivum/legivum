@@ -1,3 +1,4 @@
+using System.Text;
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Intake.Contracts;
 using Legivum.Modules.Intake.Features;
@@ -108,17 +109,6 @@ public sealed class BookTextSearchServiceTests
     }
 
     [Fact]
-    public async Task Search_FindsATinyTitleByItsAuthor()
-    {
-        var ranked = new RankedSource([Book("O", "Stephen King"), Book("Mahşer", "Stephen King")]);
-
-        BookTextSearchResponse response = await Service(ranked).SearchAsync(
-            "STEPHEN KING", TestContext.Current.CancellationToken);
-
-        Assert.Equal("O", Assert.Single(response.Candidates).Title);
-    }
-
-    [Fact]
     public async Task Search_ListsTheAuthorsBooksWhenOnlyTheAuthorIsLegible()
     {
         var ranked = new RankedSource(
@@ -145,6 +135,47 @@ public sealed class BookTextSearchServiceTests
             "Oğuz ATAY\nTUTUNAMAYANLAR", TestContext.Current.CancellationToken);
 
         Assert.Equal(shared.Id, response.Candidates[0].SharedEditionId);
+    }
+
+    [Fact]
+    public async Task Search_PutsTheSharedEditionBeforeManyPrintings()
+    {
+        var shared = new SharedCatalog("Simyacı", "Paulo Coelho");
+        var service = new BookTextSearchService(shared, [new RankedSource(
+            [.. Enumerable.Range(1, 15).Select(printing => Book("Simyacı", "Paulo Coelho") with
+            {
+                Publisher = "Can Yayınları",
+                EditionNumber = printing,
+            })])]);
+
+        BookTextSearchResponse response = await service.SearchAsync(
+            "PAULO COELHO SİMYACI CAN YAYINLARI", TestContext.Current.CancellationToken);
+
+        Assert.Equal(shared.Id, response.Candidates[0].SharedEditionId);
+        Assert.Equal(BookTextSearchService.MaximumCandidates, response.Candidates.Count);
+    }
+
+    [Fact]
+    public async Task Search_SurvivesATitleWithMeaninglessCodePoints()
+    {
+        var service = new BookTextSearchService(
+            new SharedCatalog("Simyacı", "Paulo Coelho"),
+            [new RankedSource([Book("Simyacı\uFFFE", "Paulo Coelho")])]);
+
+        Assert.Equal("Found", (await service.SearchAsync(
+            "simyacı", TestContext.Current.CancellationToken)).Status);
+    }
+
+    [Fact]
+    public async Task Search_KeepsUnnumberedPrintingsOfDifferentYears()
+    {
+        IntakeBookCandidate old = Book("Simyacı", "Paulo Coelho", isbn: "9789755106823") with
+        {
+            PublicationYear = 1996,
+        };
+
+        Assert.Equal(2, (await Service(new RankedSource([old, old with { PublicationYear = 2021 }]))
+            .SearchAsync("simyacı", TestContext.Current.CancellationToken)).Candidates.Count);
     }
 
     [Fact]
@@ -198,7 +229,8 @@ public sealed class BookTextSearchServiceTests
             SharedCatalogEditionSearchQuery query,
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SharedCatalogEditionSearchItem>>(
-                title.StartsWith(query.Value, StringComparison.OrdinalIgnoreCase)
+                // The database key is made the same way, and just as strict.
+                title.StartsWith(query.Value.Normalize(NormalizationForm.FormD).Normalize(), StringComparison.OrdinalIgnoreCase)
                     ? [new(Id, Guid.CreateVersion7(), title, null, null, "Print", [author], [])]
                     : []);
     }

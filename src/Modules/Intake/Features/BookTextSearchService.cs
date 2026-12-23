@@ -124,7 +124,7 @@ internal sealed class BookTextSearchService(
     {
         try
         {
-            return SharedCatalogEditionSearchQuery.Create(title, limit: 5);
+            return SharedCatalogEditionSearchQuery.Create(BookText.Normalize(title), limit: 5);
         }
         catch (ArgumentException)
         {
@@ -154,27 +154,37 @@ internal sealed class BookTextSearchService(
         return [.. matches
             .Where(item => titleSeen ? item.Match.IsPlausible : item.Match.IsByAuthor)
             .OrderByDescending(item => item.Match.Score)
+            // Already in the instance's own catalog: using it avoids a duplicate.
+            .ThenByDescending(item => item.Candidate.SharedEditionId is not null)
+            .ThenByDescending(item => item.Match.PrintingScore)
             .ThenByDescending(item => item.Match.TitleWords)
             .Select(item => item.Candidate)];
     }
 
-    // One number may cover many printings; a record that names its printing says
-    // more than one with the same number that does not.
+    // One number may cover many printings. A record that names its printing, or
+    // is in the shared catalog, makes one with the same number that does not
+    // superfluous.
     private static IEnumerable<IntakeBookCandidate> WithoutRepeats(
         IReadOnlyList<IntakeBookCandidate> candidates)
     {
-        HashSet<string> withPrinting = [.. candidates
-            .Where(candidate => candidate.Isbn is not null && Printing(candidate).Length > 0)
+        HashSet<string> betterKnown = [.. candidates
+            .Where(candidate => candidate.Isbn is not null &&
+                (candidate.SharedEditionId is not null || Printing(candidate).Length > 0))
             .Select(candidate => BookIsbn.Key(candidate.Isbn!))];
         return candidates
             .Where(candidate => candidate.SharedEditionId is not null ||
                 candidate.Isbn is null ||
                 Printing(candidate).Length > 0 ||
-                !withPrinting.Contains(BookIsbn.Key(candidate.Isbn)))
+                !betterKnown.Contains(BookIsbn.Key(candidate.Isbn)))
             .DistinctBy(candidate => candidate switch
             {
                 { SharedEditionId: Guid shared } => shared.ToString(),
-                { Isbn: string isbn } => $"{BookIsbn.Key(isbn)}\n{Printing(candidate)}",
+                { Isbn: string isbn } => string.Join(
+                    '\n',
+                    BookIsbn.Key(isbn),
+                    Printing(candidate) is { Length: > 0 } printing
+                        ? printing
+                        : candidate.PublicationYear),
                 _ => string.Join(
                     '\n',
                     BookText.Fold(candidate.Title),
@@ -189,7 +199,12 @@ internal sealed class BookTextSearchService(
         candidate.EditionNumber?.ToString(CultureInfo.InvariantCulture) ??
         BookText.Fold(candidate.EditionStatement ?? string.Empty);
 
-    private readonly record struct Match(bool IsPlausible, bool IsByAuthor, double Score, int TitleWords)
+    private readonly record struct Match(
+        bool IsPlausible,
+        bool IsByAuthor,
+        double Score,
+        double PrintingScore,
+        int TitleWords)
     {
         internal static Match Of(IReadOnlyList<string> seen, IntakeBookCandidate candidate)
         {
@@ -198,14 +213,13 @@ internal sealed class BookTextSearchService(
             // Covers name these too, which tells printings of one book apart.
             double translator = BookText.Coverage(seen, string.Join(' ', candidate.Translators.Take(1)));
             double publisher = BookText.Coverage(seen, candidate.Publisher ?? string.Empty);
-            IReadOnlyList<string> titleWords = BookText.ComparedWords(candidate.Title);
-            // "O" is easily missed on a cover; then only its author can tell.
-            bool tinyTitle = titleWords.Sum(word => word.Length) <= 2;
             return new Match(
-                title >= MinimumTitleCoverage || (tinyTitle && author >= MinimumAuthorCoverage),
+                title >= MinimumTitleCoverage,
                 author >= MinimumAuthorCoverage,
-                Math.Round((title * 2) + author + (translator * 0.3) + (publisher * 0.2), 2),
-                titleWords.Count(word => seen.Any(input => BookText.Similar(input, word))));
+                Math.Round((title * 2) + author, 1),
+                Math.Round((translator * 1.5) + publisher, 2),
+                BookText.ComparedWords(candidate.Title)
+                    .Count(word => seen.Any(input => BookText.Similar(input, word))));
         }
     }
 }
