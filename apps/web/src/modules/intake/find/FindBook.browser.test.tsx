@@ -304,8 +304,13 @@ describe("finding a book by its cover", () => {
     await userEvent.click(
       await within(dialog).findByRole("button", { name: "Use this photo" }),
     );
+    // Drawing and encoding a photo can take seconds on slow CI.
     expect(
-      await screen.findByRole("article", { name: "Simyacı" }),
+      await screen.findByRole(
+        "article",
+        { name: "Simyacı" },
+        { timeout: 10_000 },
+      ),
     ).toBeVisible();
   });
 });

@@ -334,9 +334,13 @@ describe("library provider", () => {
     };
     scopes.push(scope);
     const seen = vi.fn();
+    const askedForSetup = vi.fn();
     apiWorker.use(
       authenticatedMe(),
-      setupStatus(false),
+      http.get("/api/v1/setup/status", () => {
+        askedForSetup();
+        return HttpResponse.json({ setupRequired: false });
+      }),
       http.get("/api/v1/sync/libraries", () => {
         seen();
         return new HttpResponse("unauthorized HTML", { status: 401 });
@@ -376,6 +380,11 @@ describe("library provider", () => {
     // Wait for the authenticated feed request and its auth callback, not initial loading.
     await waitFor(() => {
       expect(screen.getByLabelText("offline names")).toHaveTextContent("none");
+    });
+    // Signing out asks for the setup state; left open, the request would reach
+    // the next test.
+    await waitFor(() => {
+      expect(askedForSetup).toHaveBeenCalled();
     });
   });
   it("keeps a new auth scope when an old authenticated request returns 401", async () => {
