@@ -3,6 +3,7 @@ using Legivum.Modules.Intake.Features;
 using Legivum.Modules.Intake.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Legivum.Modules.Intake;
 
@@ -54,8 +55,49 @@ public static class ModuleRegistration
                     System.Net.DecompressionMethods.Deflate,
                 ConnectTimeout = TimeSpan.FromSeconds(12),
             });
-        services.AddTransient<IIsbnMetadataSource>(provider =>
-            provider.GetRequiredService<KygmIsbnMetadataProvider>());
+        // A source that is off must not make every answer look incomplete.
+        if (configuration.GetSection(KygmCatalogOptions.SectionName)
+            .GetValue(nameof(KygmCatalogOptions.Enabled), new KygmCatalogOptions().Enabled))
+        {
+            services.AddTransient<IIsbnMetadataSource>(provider =>
+                provider.GetRequiredService<KygmIsbnMetadataProvider>());
+        }
+        AddTextSearch(services, configuration);
         return services;
+    }
+
+    private static void AddTextSearch(
+        IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddScoped<BookTextSearchService>();
+        services.AddTransient<IBookTextSearchSource>(provider =>
+            provider.GetRequiredService<OpenLibraryIsbnMetadataProvider>());
+
+        IConfigurationSection section = configuration.GetSection(LibraryCatalogOptions.SectionName);
+        services.AddOptions<LibraryCatalogOptions>()
+            .Bind(section)
+            .Validate(
+                LibraryCatalogOptions.IsValid,
+                "Intake:LibraryCatalog needs a Host, a Port, a Database and a Name.")
+            .ValidateOnStart();
+        if (section.Get<LibraryCatalogOptions>() is not { IsConfigured: true })
+        {
+            return;
+        }
+        services.AddSingleton(LibraryCatalogRequestGate.OneRequestPerSecond());
+        services.AddTransient(provider =>
+        {
+            LibraryCatalogOptions options =
+                provider.GetRequiredService<IOptions<LibraryCatalogOptions>>().Value;
+            return new LibraryCatalogSource(
+                new Z3950Client(options),
+                options,
+                provider.GetRequiredService<LibraryCatalogRequestGate>());
+        });
+        services.AddTransient<IIsbnMetadataSource>(provider =>
+            provider.GetRequiredService<LibraryCatalogSource>());
+        services.AddTransient<IBookTextSearchSource>(provider =>
+            provider.GetRequiredService<LibraryCatalogSource>());
     }
 }

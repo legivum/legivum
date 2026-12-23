@@ -175,6 +175,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/intake/books": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Find books by words from their cover
+     * @description Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written.
+     */
+    get: operations["searchIntakeBooks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries": {
     parameters: {
       query?: never;
@@ -1107,6 +1127,10 @@ export interface components {
       /** Format: int32 */
       totalCount?: null | number | string;
     };
+    BookTextSearchResponse: {
+      status: string;
+      candidates: components["schemas"]["IntakeBookCandidate"][];
+    };
     CatalogProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -1263,6 +1287,27 @@ export interface components {
       /** Format: date-time */
       expiresAt: string;
       allowsAccountCreation: boolean;
+    };
+    IntakeBookCandidate: {
+      isbn: null | string;
+      title: string;
+      subtitle: null | string;
+      editionLanguage: null | string;
+      publisher: null | string;
+      /** Format: int32 */
+      publicationYear: null | number | string;
+      /** Format: int32 */
+      pageCount: null | number | string;
+      /** Format: int32 */
+      editionNumber: null | number | string;
+      editionStatement: null | string;
+      authors: string[];
+      translators: string[];
+      format: string;
+      /** Format: uuid */
+      sharedEditionId: null | string;
+      provider: string;
+      sourceUrl: null | string;
     };
     IntakeFieldSource: {
       field: string;
@@ -1982,6 +2027,47 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["IsbnIntakeLookupResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  searchIntakeBooks: {
+    parameters: {
+      query: {
+        /** @description Words read off the cover or typed: title, author, publisher. */
+        text: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookTextSearchResponse"];
         };
       };
       /** @description Bad Request */

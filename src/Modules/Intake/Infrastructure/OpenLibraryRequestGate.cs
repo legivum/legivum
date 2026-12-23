@@ -148,3 +148,23 @@ internal sealed class GoogleBooksGdataRequestGate : MetadataSourceRequestGate
     internal static GoogleBooksGdataRequestGate UnthrottledForTests() =>
         new(TimeSpan.Zero, TimeSpan.FromMilliseconds(250), maximumConcurrentLookups: 16);
 }
+
+internal sealed class LibraryCatalogRequestGate : MetadataSourceRequestGate
+{
+    private LibraryCatalogRequestGate(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups)
+        : base(minimumInterval, totalLookupTimeout, maximumConcurrentLookups)
+    {
+    }
+
+    internal static LibraryCatalogRequestGate OneRequestPerSecond() =>
+        new(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(5),
+            maximumConcurrentLookups: 4);
+
+    internal static LibraryCatalogRequestGate UnthrottledForTests() =>
+        new(TimeSpan.Zero, TimeSpan.FromSeconds(2), maximumConcurrentLookups: 16);
+}

@@ -395,6 +395,40 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
         recovered.Dispose();
     }
 
+    [Fact]
+    public async Task Search_AsksForAnyWordAndReadsTheClosestEdition()
+    {
+        var handler = new StubHandler(_ => Response(
+            """
+            {"docs":[{"title":"O Alquimista","author_name":["Paulo Coelho"],"editions":{"docs":[{
+              "title":"Simyacı.","isbn":["9755106820","9789755106823"],"publisher":["Can Yayınları"],
+              "publish_date":["January 1, 1996"],"language":["tur"]}]}},
+             {"title":null}]}
+            """));
+        OpenLibraryIsbnMetadataProvider provider = CreateProvider(handler);
+
+        IReadOnlyList<IntakeBookCandidate>? found = await provider.SearchAsync(
+            ["SİMYACI", "Coelho"],
+            TestContext.Current.CancellationToken);
+
+        IntakeBookCandidate book = Assert.Single(found!);
+        Assert.Equal("Simyacı", book.Title);
+        Assert.Equal("9789755106823", book.Isbn);
+        Assert.Equal("Can Yayınları", book.Publisher);
+        Assert.Equal(1996, book.PublicationYear);
+        Assert.Equal(["Paulo Coelho"], book.Authors);
+        Assert.Contains("q=simyaci%20OR%20coelho&", handler.LastRequestUri!.AbsoluteUri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Search_ReturnsNothingUsableWhenOpenLibraryFails()
+    {
+        OpenLibraryIsbnMetadataProvider provider = CreateProvider(
+            new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+
+        Assert.Null(await provider.SearchAsync(["x"], TestContext.Current.CancellationToken));
+    }
+
     private static OpenLibraryIsbnMetadataProvider CreateProvider(
         HttpMessageHandler handler,
         OpenLibraryRequestGate? requestGate = null)

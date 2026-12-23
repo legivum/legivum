@@ -101,3 +101,6 @@ security boundary, secret-file setup, and lifecycle commands.
 The production web build is installable as a Progressive Web App. Its current
 offline behavior and privacy boundary are documented in
 [docs/offline.md](docs/offline.md).
+
+Where book details come from, and how to connect a library catalogue, is
+documented in [docs/book-sources.md](docs/book-sources.md).

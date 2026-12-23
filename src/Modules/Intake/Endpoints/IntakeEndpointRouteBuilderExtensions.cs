@@ -24,7 +24,41 @@ public static class IntakeEndpointRouteBuilderExtensions
             .Produces<IsbnIntakeLookupResponse>()
             .Produces<IntakeProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<IntakeProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapGet("/api/v1/intake/books", SearchBooksAsync)
+            .WithName("searchIntakeBooks")
+            .WithSummary("Find books by words from their cover")
+            .WithDescription(
+                "Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written.")
+            .WithTags("Intake")
+            .Produces<BookTextSearchResponse>()
+            .Produces<IntakeProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<IntakeProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
         return endpoints;
+    }
+
+    private static async Task<IResult> SearchBooksAsync(
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] BookTextSearchService search,
+        CancellationToken cancellationToken,
+        [FromQuery(Name = "text")] string text = "")
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (await actorAccessor.GetCurrentAsync(cancellationToken) is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+        if (string.IsNullOrWhiteSpace(text) || text.Length > BookText.MaximumInputLength)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The search text is invalid.",
+                "legivum.intake.text_invalid");
+        }
+        return TypedResults.Ok(await search.SearchAsync(text, cancellationToken));
     }
 
     private static async Task<IResult> LookupIsbnAsync(
