@@ -10,3 +10,6 @@ export {
   type BookCoverFailure,
   type BookCoverMetadata,
 } from "./api/bookCoverApi";
+export type { BookSide } from "./photo/corners";
+export { PhotoCorners } from "./photo/PhotoCorners";
+export { flatPhoto, markCorners, type CornerPhoto } from "./photo/findCorners";

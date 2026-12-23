@@ -534,42 +534,111 @@
     }
   }
 
-  .cropper {
+  .corners {
     display: grid;
-    justify-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
   }
 
-  .cropper__frame {
+  .corners__photo {
     position: relative;
     container-type: inline-size;
-    width: min(100%, 15rem);
-    aspect-ratio: 2 / 3;
-    overflow: hidden;
-    border-radius: 0.25rem;
-    background: var(--sunken);
-    box-shadow: var(--shadow-book);
-    cursor: grab;
-    touch-action: none;
-  }
-
-  .cropper__frame:active {
-    cursor: grabbing;
-  }
-
-  .cropper__frame > img {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    max-width: none;
-    pointer-events: none;
+    /* Leaves room for the touch areas that reach outside the photo. */
+    width: min(100% - 1.75rem, 56dvh * var(--ratio));
+    margin-inline: auto;
+    aspect-ratio: var(--ratio);
     user-select: none;
   }
 
-  .cropper__controls {
-    display: grid;
+  .corners__photo > img,
+  .corners__photo > svg {
+    position: absolute;
     width: 100%;
-    gap: 0.75rem;
+    height: 100%;
+    inset: 0;
+  }
+
+  .corners__photo path {
+    fill: rgb(0 0 0 / 50%);
+    fill-rule: evenodd;
+  }
+
+  .corners__photo polygon {
+    fill: none;
+    stroke: white;
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .corners__handle {
+    position: absolute;
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: grab;
+    place-items: center;
+    touch-action: none;
+    translate: -50% -50%;
+  }
+
+  /* On a narrow spine two corners are close together, so most of each touch
+     area lies outside the book. */
+  .corners__handle--left {
+    padding-left: 1.375rem;
+    translate: -75% -50%;
+  }
+
+  .corners__handle--right {
+    padding-right: 1.375rem;
+    translate: -25% -50%;
+  }
+
+  .corners__handle::before {
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: var(--brand);
+    box-shadow: 0 0 4px rgb(0 0 0 / 60%);
+    content: "";
+  }
+
+  .corners__loupe {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    width: 6.5rem;
+    height: 6.5rem;
+    overflow: hidden;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: black;
+    pointer-events: none;
+  }
+
+  .corners__loupe--right {
+    right: 0.5rem;
+    left: auto;
+  }
+
+  .corners__loupe > img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 250cqi;
+    max-width: none;
+  }
+
+  .corners__loupe::after {
+    position: absolute;
+    background:
+      linear-gradient(white, white) center / 1px 1rem no-repeat,
+      linear-gradient(white, white) center / 1rem 1px no-repeat;
+    inset: 0;
+    mix-blend-mode: difference;
+    content: "";
   }
 
   /* ---------------------------------------------------------- fields */
@@ -1064,6 +1133,10 @@
     border-radius: 0.25rem;
     aspect-ratio: 2 / 3;
     box-shadow: 0 0 0 100vmax rgb(0 0 0 / 50%);
+  }
+
+  .cover-camera__frame--spine {
+    aspect-ratio: 1 / 6;
   }
 
   .dialog::backdrop {
@@ -1795,6 +1868,7 @@
 
   .spine__ribbon {
     position: absolute;
+    z-index: 11;
     top: 0;
     right: 22%;
     width: 0.3125rem;

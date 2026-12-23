@@ -496,6 +496,7 @@ function EditionFacts({
     }
   };
   add(t("copy.facts.publisher"), metadata?.publisher);
+  add(t("copy.facts.place"), metadata?.publicationPlace);
   add(t("copy.facts.year"), metadata?.publicationYear);
   add(
     t("copy.facts.edition"),

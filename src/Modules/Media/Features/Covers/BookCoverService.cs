@@ -22,7 +22,7 @@ internal sealed class BookCoverService(
     TimeProvider clock)
 {
     internal async Task<BookCoverReadResult> ReadAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
-        bool includeContent, CancellationToken cancellationToken)
+        CoverSide? content, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         if (!await CoverStorageBarrier.TryAcquireReadAsync(database, cancellationToken)) return new(BookCoverStatus.Unavailable);
@@ -30,20 +30,23 @@ internal sealed class BookCoverService(
         if (access == LibraryBookAccess.NotFound) return new(BookCoverStatus.NotFound);
         CoverSnapshot? current = await (
             from cover in FindCover(libraryId, catalogEntryId).AsNoTracking()
-            join item in database.Set<CoverObject>().AsNoTracking() on cover.ObjectId equals item.Id into matches
-            from item in matches.DefaultIfEmpty()
-            select new CoverSnapshot(cover.Revision, (Guid?)item.Id, (CoverObjectState?)item.State,
-                (int?)item.Bytes, item.Sha256, (int?)item.Width, (int?)item.Height, cover.Design))
+            join front in database.Set<CoverObject>().AsNoTracking() on cover.ObjectId equals front.Id into fronts
+            from front in fronts.DefaultIfEmpty()
+            join spine in database.Set<CoverObject>().AsNoTracking() on cover.SpineObjectId equals spine.Id into spines
+            from spine in spines.DefaultIfEmpty()
+            select new CoverSnapshot(cover.Revision, front, spine, cover.Design))
             .SingleOrDefaultAsync(cancellationToken);
-        var metadata = new BookCoverResponse(current?.Revision ?? 0, current?.ObjectId is not null,
-            access == LibraryBookAccess.Edit, current?.Width, current?.Height, current?.Design);
-        if (!includeContent) return new(BookCoverStatus.Ok, metadata);
-        if (current?.ObjectId is not Guid objectId) return new(BookCoverStatus.NotFound);
-        if (current.State != CoverObjectState.Ready) return new(BookCoverStatus.Unavailable);
+        var metadata = new BookCoverResponse(current?.Revision ?? 0, current?.Front is not null,
+            access == LibraryBookAccess.Edit, current?.Front?.Width, current?.Front?.Height, current?.Design,
+            current?.Spine is not null);
+        if (content is null) return new(BookCoverStatus.Ok, metadata);
+        CoverObject? photo = content == CoverSide.Spine ? current?.Spine : current?.Front;
+        if (photo is null) return new(BookCoverStatus.NotFound);
+        if (photo.State != CoverObjectState.Ready) return new(BookCoverStatus.Unavailable);
         try
         {
-            byte[] content = await objects.ReadAsync(objectId, current.Bytes.GetValueOrDefault(), current.Sha256 ?? string.Empty, cancellationToken);
-            return new(BookCoverStatus.Ok, metadata, content);
+            byte[] bytes = await objects.ReadAsync(photo.Id, photo.Bytes, photo.Sha256, cancellationToken);
+            return new(BookCoverStatus.Ok, metadata, bytes);
         }
         catch (IOException)
         {
@@ -51,10 +54,9 @@ internal sealed class BookCoverService(
         }
     }
 
-    private sealed record CoverSnapshot(long Revision, Guid? ObjectId, CoverObjectState? State,
-        int? Bytes, string? Sha256, int? Width, int? Height, string? Design);
+    private sealed record CoverSnapshot(long Revision, CoverObject? Front, CoverObject? Spine, string? Design);
 
-    internal async Task<BookCoverMutationResult> UploadAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
+    internal async Task<BookCoverMutationResult> UploadAsync(Guid accountId, Guid libraryId, Guid catalogEntryId, CoverSide side,
         long expectedRevision, Guid operationId, Stream input, CancellationToken cancellationToken)
     {
         BookCoverStatus? denied = await CheckEditAsync(accountId, libraryId, catalogEntryId, false, cancellationToken);
@@ -82,14 +84,16 @@ internal sealed class BookCoverService(
         string inputHash = Convert.ToHexStringLower(SHA256.HashData(inputBytes));
         EncodedCover? encoded = await Task.Run(() => CoverImageProcessor.Encode(inputBytes, cancellationToken), cancellationToken);
         if (encoded is null) return new(BookCoverStatus.Invalid);
+        // A spine stands upright on the shelf; anything wider is a mistake.
+        if (side == CoverSide.Spine && encoded.Width > encoded.Height) return new(BookCoverStatus.Invalid);
         return await MutateAsync(accountId, libraryId, catalogEntryId, expectedRevision, operationId,
-            Fingerprint(libraryId, catalogEntryId, expectedRevision, "PUT", inputHash), encoded, inputBytes.Length, cancellationToken);
+            Fingerprint(libraryId, catalogEntryId, expectedRevision, Action("PUT", side), inputHash), side, encoded, inputBytes.Length, cancellationToken);
     }
 
-    internal Task<BookCoverMutationResult> RemoveAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
+    internal Task<BookCoverMutationResult> RemoveAsync(Guid accountId, Guid libraryId, Guid catalogEntryId, CoverSide side,
         long expectedRevision, Guid operationId, CancellationToken cancellationToken) =>
         MutateAsync(accountId, libraryId, catalogEntryId, expectedRevision, operationId,
-            Fingerprint(libraryId, catalogEntryId, expectedRevision, "DELETE", string.Empty), null, 0, cancellationToken);
+            Fingerprint(libraryId, catalogEntryId, expectedRevision, Action("DELETE", side), string.Empty), side, null, 0, cancellationToken);
 
     // The design is independent of the photo: the photo shows on the front
     // when present, the design everywhere else (and on the front without one).
@@ -99,12 +103,12 @@ internal sealed class BookCoverService(
             ? Task.FromResult(new BookCoverMutationResult(BookCoverStatus.Invalid))
             : MutateAsync(accountId, libraryId, catalogEntryId, expectedRevision, operationId,
                 Fingerprint(libraryId, catalogEntryId, expectedRevision, "DESIGN", design ?? string.Empty),
-                null, 0, cancellationToken, new DesignChange(design));
+                CoverSide.Front, null, 0, cancellationToken, new DesignChange(design));
 
     private sealed record DesignChange(string? Design);
 
     private async Task<BookCoverMutationResult> MutateAsync(Guid accountId, Guid libraryId, Guid catalogEntryId,
-        long expectedRevision, Guid operationId, string fingerprint, EncodedCover? encoded, int inputBytes,
+        long expectedRevision, Guid operationId, string fingerprint, CoverSide side, EncodedCover? encoded, int inputBytes,
         CancellationToken cancellationToken, DesignChange? designChange = null)
     {
         if (expectedRevision < 0 || operationId == Guid.Empty) return new(BookCoverStatus.Invalid);
@@ -119,7 +123,7 @@ internal sealed class BookCoverService(
             if (replay is not null)
             {
                 return replay.Fingerprint == fingerprint
-                    ? new(BookCoverStatus.Ok, new(replay.ResultRevision, replay.ResultPresent, replay.ResultDesign))
+                    ? new(BookCoverStatus.Ok, new(replay.ResultRevision, replay.ResultPresent, replay.ResultDesign, replay.ResultSpinePresent))
                     : new(BookCoverStatus.Conflict);
             }
             BookCover? cover = await FindCover(libraryId, catalogEntryId).SingleOrDefaultAsync(cancellationToken);
@@ -135,9 +139,9 @@ internal sealed class BookCoverService(
                 database.Add(CoverOperation.Create(accountId, operationId, fingerprint, cover, clock.GetUtcNow()));
                 await database.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
-                return new(BookCoverStatus.Ok, new(cover.Revision, cover.ObjectId is not null, cover.Design));
+                return new(BookCoverStatus.Ok, Describe(cover));
             }
-            CoverObject? previous = cover?.ObjectId is Guid previousId
+            CoverObject? previous = cover?.ObjectOf(side) is Guid previousId
                 ? await database.Set<CoverObject>().SingleAsync(item => item.Id == previousId, cancellationToken)
                 : null;
             Guid? nextId = null;
@@ -153,12 +157,12 @@ internal sealed class BookCoverService(
                 cover = BookCover.Create(libraryId, catalogEntryId);
                 database.Add(cover);
             }
-            if (!cover.TryReplace(expectedRevision, nextId)) return new(BookCoverStatus.Conflict);
+            if (!cover.TryReplace(expectedRevision, side, nextId)) return new(BookCoverStatus.Conflict);
             previous?.Retire();
             database.Add(CoverOperation.Create(accountId, operationId, fingerprint, cover, clock.GetUtcNow()));
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return new(BookCoverStatus.Ok, new(cover.Revision, cover.ObjectId is not null, cover.Design));
+            return new(BookCoverStatus.Ok, Describe(cover));
         }
         catch (IOException)
         {
@@ -183,6 +187,12 @@ internal sealed class BookCoverService(
             LibraryBookAccess.Read => BookCoverStatus.Forbidden,
             _ => null,
         };
+
+    private static BookCoverMutationResponse Describe(BookCover cover) =>
+        new(cover.Revision, cover.ObjectId is not null, cover.Design, cover.SpineObjectId is not null);
+
+    private static string Action(string verb, CoverSide side) =>
+        side == CoverSide.Spine ? verb + "-SPINE" : verb;
 
     private static string Fingerprint(Guid libraryId, Guid catalogEntryId, long revision, string action, string inputHash) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(

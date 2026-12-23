@@ -35,6 +35,7 @@ export function ManualDraftForm({
   const [title, setTitle] = useState(seed?.title ?? "");
   const [authors, setAuthors] = useState("");
   const [publisher, setPublisher] = useState("");
+  const [place, setPlace] = useState("");
   const [isbn, setIsbn] = useState(seed?.isbn ?? "");
   const [editionNumber, setEditionNumber] = useState("");
   const [editionStatement, setEditionStatement] = useState("");
@@ -55,6 +56,7 @@ export function ManualDraftForm({
     const canonicalTitle = title.trim();
     const canonicalAuthors = parseAuthors(authors);
     const canonicalPublisher = publisher.trim();
+    const canonicalPlace = place.trim();
     const canonicalIsbn = isbn.trim();
     const canonicalEditionStatement = editionStatement.trim();
     const canonicalEditionNumber = parseEditionNumber(editionNumber);
@@ -62,6 +64,7 @@ export function ManualDraftForm({
       !validManualFields(canonicalTitle, canonicalAuthors, canonicalIsbn) ||
       Array.from(canonicalPublisher).length > 300 ||
       /[\0\r\n]/u.test(canonicalPublisher) ||
+      Array.from(canonicalPlace).length > 200 ||
       canonicalEditionNumber === undefined ||
       Array.from(canonicalEditionStatement).length > 120 ||
       /[\0\r\n]/u.test(canonicalEditionStatement)
@@ -85,6 +88,7 @@ export function ManualDraftForm({
         title: canonicalTitle,
         authors: canonicalAuthors,
         publisher: canonicalPublisher || null,
+        publicationPlace: canonicalPlace || null,
         isbn: canonicalIsbn || null,
         editionNumber: canonicalEditionNumber,
         editionStatement: canonicalEditionStatement || null,
@@ -101,6 +105,7 @@ export function ManualDraftForm({
       setTitle("");
       setAuthors("");
       setPublisher("");
+      setPlace("");
       setIsbn("");
       setEditionNumber("");
       setEditionStatement("");
@@ -201,6 +206,18 @@ export function ManualDraftForm({
         <option value="Audiobook">{t("books.formats.audiobook")}</option>
       </select>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="field__label grid gap-1.5">
+          {t("books.add.placeLabel")}
+          <input
+            value={place}
+            onChange={(event) => {
+              setPlace(event.target.value);
+              setValidationError(false);
+            }}
+            autoComplete="off"
+            className={inputClass}
+          />
+        </label>
         <label
           className="field__label grid gap-1.5"
           htmlFor="intake-edition-number"

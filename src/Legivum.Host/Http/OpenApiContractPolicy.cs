@@ -65,6 +65,9 @@ internal static class OpenApiContractPolicy
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
                 "getLibraryBookCoverContent" or
+                "getLibraryBookSpineContent" or
+                "uploadLibraryBookSpine" or
+                "removeLibraryBookSpine" or
                 "uploadLibraryBookCover" or
                 "removeLibraryBookCover" or
                 "createLibraryLocation" or
@@ -131,6 +134,8 @@ internal static class OpenApiContractPolicy
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "updateLibraryBookMetadata" or
+                "uploadLibraryBookSpine" or
+                "removeLibraryBookSpine" or
                 "uploadLibraryBookCover" or
                 "removeLibraryBookCover" or
                 "createLibraryLocation" or
@@ -159,6 +164,8 @@ internal static class OpenApiContractPolicy
                 "createLibraryInvitation" or
                 "addLibraryBook" or
                 "createLibraryLocation" or
+                "uploadLibraryBookSpine" or
+                "removeLibraryBookSpine" or
                 "uploadLibraryBookCover" or
                 "removeLibraryBookCover")
             {
@@ -438,6 +445,9 @@ internal static class OpenApiContractPolicy
                 break;
             case "Publisher":
                 schema.MaxLength = 300;
+                break;
+            case "PublicationPlace":
+                schema.MaxLength = 200;
                 break;
             case "EditionStatement":
                 schema.MaxLength = 120;

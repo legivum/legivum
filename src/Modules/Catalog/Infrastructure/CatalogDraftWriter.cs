@@ -36,6 +36,7 @@ internal sealed class CatalogDraftWriter(
             draft.Subtitle,
             draft.EditionLanguage,
             draft.Publisher,
+            draft.PublicationPlace,
             draft.PublicationYear,
             draft.EditionNumber,
             draft.EditionStatement);

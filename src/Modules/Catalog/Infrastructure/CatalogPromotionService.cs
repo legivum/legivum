@@ -121,6 +121,7 @@ internal sealed class CatalogPromotionService(
             localEdition.Subtitle,
             localEdition.Language,
             localEdition.Publisher,
+            localEdition.PublicationPlace,
             localEdition.PublicationYear,
             localEdition.EditionNumber,
             localEdition.EditionStatement);

@@ -20,6 +20,11 @@ export default defineConfig({
         ),
     },
     rollupOptions: {
+      treeshake: {
+        // The barcode library does not say that its modules only define
+        // things, so unused formats would be shipped with the one in use.
+        moduleSideEffects: (id) => !id.includes("/node_modules/@zxing/"),
+      },
       output: {
         // Keep the Tesseract dependency tree and its lazy loader in a single,
         // deterministically named chunk so the bundle budget check can account

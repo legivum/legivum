@@ -169,6 +169,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             Clean(edition?.Subtitle, 500),
             Clean(FirstOrNull(edition?.Languages), 30),
             Clean(FirstOrNull(edition?.Publishers), 300),
+            null,
             ParsePublicationYear(FirstOrNull(edition?.PublishDates)),
             null,
             null,
@@ -258,7 +259,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             null,
             $"https://openlibrary.org/isbn/{canonicalIsbn}",
             "OpenLibrary",
-            []);
+            [],
+            Clean(FirstOrNull(edition.PublishPlaces), 200));
 
         // The exact-edition endpoint commonly contains only author keys. The
         // bounded Search API exposes display names for the same exact ISBN, so
@@ -390,7 +392,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             null,
             $"https://openlibrary.org/isbn/{canonicalIsbn}",
             "OpenLibrary",
-            []);
+            [],
+            Clean(book.PublishPlaces is { Count: > 0 } places ? places[0].Name : null, 200));
     }
 
     private static IReadOnlyList<string> CleanList(
@@ -468,6 +471,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         [property: JsonPropertyName("subtitle")] string? Subtitle,
         [property: JsonPropertyName("authors")] IReadOnlyList<OpenLibraryNamedValue>? Authors,
         [property: JsonPropertyName("publishers")] IReadOnlyList<OpenLibraryNamedValue>? Publishers,
+        [property: JsonPropertyName("publish_places")] IReadOnlyList<OpenLibraryNamedValue>? PublishPlaces,
         [property: JsonPropertyName("publish_date")] string? PublishDate,
         [property: JsonPropertyName("number_of_pages")] int? PageCount);
 
@@ -475,6 +479,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         [property: JsonPropertyName("title")] string? Title,
         [property: JsonPropertyName("subtitle")] string? Subtitle,
         [property: JsonPropertyName("publishers")] IReadOnlyList<string>? Publishers,
+        [property: JsonPropertyName("publish_places")] IReadOnlyList<string>? PublishPlaces,
         [property: JsonPropertyName("publish_date")] string? PublishDate,
         [property: JsonPropertyName("number_of_pages")] int? PageCount,
         [property: JsonPropertyName("isbn_13")] IReadOnlyList<string>? Isbn13,

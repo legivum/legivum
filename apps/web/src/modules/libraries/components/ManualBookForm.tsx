@@ -34,6 +34,7 @@ export function ManualBookForm({
   const [subtitle, setSubtitle] = useState("");
   const [editionLanguage, setEditionLanguage] = useState("");
   const [publisher, setPublisher] = useState("");
+  const [place, setPlace] = useState("");
   const [editionNumber, setEditionNumber] = useState("");
   const [editionStatement, setEditionStatement] = useState("");
   const [durationSeconds, setDurationSeconds] = useState("");
@@ -80,6 +81,7 @@ export function ManualBookForm({
     const canonicalSubtitle = optionalText(subtitle);
     const canonicalEditionLanguage = optionalLanguage(editionLanguage);
     const canonicalPublisher = optionalText(publisher);
+    const canonicalPlace = optionalText(place);
     const canonicalEditionStatement = optionalText(editionStatement);
     const contributorsAreInvalid =
       !contributorsAreValid(canonicalAuthors) ||
@@ -95,6 +97,7 @@ export function ManualBookForm({
       canonicalSubtitle === undefined ||
       canonicalEditionLanguage === undefined ||
       canonicalPublisher === undefined ||
+      canonicalPlace === undefined ||
       canonicalEditionStatement === undefined ||
       (canonicalOriginalTitle === null &&
         canonicalOriginalTitleLanguage !== null) ||
@@ -102,6 +105,7 @@ export function ManualBookForm({
       !optionalTextWithin(canonicalOriginalTitle, 500) ||
       !optionalTextWithin(canonicalSubtitle, 500) ||
       !optionalTextWithin(canonicalPublisher, 300) ||
+      !optionalTextWithin(canonicalPlace, 200) ||
       !optionalTextWithin(canonicalEditionStatement, 120) ||
       contributorsAreInvalid ||
       /[\r\n\0]/u.test(canonicalIsbn)
@@ -119,6 +123,7 @@ export function ManualBookForm({
       subtitle: canonicalSubtitle,
       editionLanguage: canonicalEditionLanguage,
       publisher: canonicalPublisher,
+      publicationPlace: canonicalPlace,
       publicationYear: year,
       editionNumber: edition,
       editionStatement: canonicalEditionStatement,
@@ -357,6 +362,12 @@ export function ManualBookForm({
             label={t("books.add.publisherLabel")}
             value={publisher}
             onChange={setPublisher}
+          />
+          <TextInput
+            id="book-place"
+            label={t("books.add.placeLabel")}
+            value={place}
+            onChange={setPlace}
           />
           <TextInput
             id="book-edition-language"

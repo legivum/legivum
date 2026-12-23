@@ -12,7 +12,7 @@ internal sealed class CopyManagementService(
     LegivumDbContext database,
     ICatalogBookProjectionReader catalogReader,
     ICatalogLocalMetadataStore metadataStore,
-    ILibraryCoverDesignReader coverDesigns,
+    ILibraryBookLookReader bookLooks,
     TimeProvider timeProvider)
 {
     internal async Task<CopyManagementResult> GetAsync(
@@ -325,10 +325,10 @@ internal sealed class CopyManagementService(
             copy.UpdatedAt,
             catalog.Authors,
             catalog.Translators,
-            (await coverDesigns.ReadAsync(
+            (await bookLooks.ReadAsync(
                 [new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId)],
                 cancellationToken)).GetValueOrDefault(
-                    new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId)),
+                    new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId))?.CoverDesign,
             edition is null ? null : LibraryBookMetadataService.ToResponse(edition));
     }
 }

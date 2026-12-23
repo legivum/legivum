@@ -32,13 +32,18 @@ async function photo(): Promise<File> {
   return new File([blob], "private-cover.png", { type: "image/png" });
 }
 
-async function choosePhoto() {
-  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+async function choosePhoto(side: "Photo" | "Spine" = "Photo") {
+  await userEvent.click(await screen.findByRole("button", { name: side }));
   fireEvent.change(screen.getByLabelText("Choose a photo"), {
     target: { files: [await photo()] },
   });
   expect(
-    await screen.findByRole("group", { name: /^Cover area/u }),
+    await screen.findByRole(
+      "button",
+      { name: "Top left corner" },
+      // The first photo a browser opens can take seconds on slow CI.
+      { timeout: 10_000 },
+    ),
   ).toBeVisible();
 }
 
@@ -48,6 +53,7 @@ function metadata(
     present: boolean;
     canEdit: boolean;
     design: string | null;
+    spinePresent: boolean;
   }> = {},
 ) {
   const present = overrides.present ?? false;
@@ -200,7 +206,7 @@ it("uploads the cropped cover as a JPEG and refreshes the revision", async () =>
   });
   const { changed } = await renderEditor(apiClient);
   await choosePhoto();
-  await userEvent.click(screen.getByRole("button", { name: "Fit" }));
+  await userEvent.click(screen.getByRole("button", { name: "Whole photo" }));
   await userEvent.click(screen.getByRole("button", { name: "Save cover" }));
   await waitFor(
     () => {
@@ -218,8 +224,46 @@ it("uploads the cropped cover as a JPEG and refreshes the revision", async () =>
   const bytes = new Uint8Array(await request.arrayBuffer());
   expect([bytes[0], bytes[1]]).toEqual([0xff, 0xd8]);
   expect(request.url).not.toContain("private-cover");
-  // The crop stage closes once the cover is saved.
-  expect(screen.queryByRole("group", { name: /^Cover area/u })).toBeNull();
+  // The corners go once the cover is saved.
+  expect(screen.queryByRole("button", { name: "Top left corner" })).toBeNull();
+});
+
+it("saves and removes the spine without touching the cover", async () => {
+  let revision = 1;
+  let spinePresent = false;
+  const writes: string[] = [];
+  const apiClient = createLegivumApiClient({
+    baseUrl: window.location.origin,
+    fetch: (input) => {
+      const request = new Request(input);
+      if (request.method !== "GET") {
+        writes.push(
+          `${request.method} ${new URL(request.url).pathname.split("/").slice(-2).join("/")}`,
+        );
+        revision += 1;
+        spinePresent = request.method === "PUT";
+        return Promise.resolve(
+          Response.json({ revision, present: true, spinePresent }),
+        );
+      }
+      return Promise.resolve(
+        metadata({ revision, present: true, spinePresent }),
+      );
+    },
+  });
+  await renderEditor(apiClient);
+  await choosePhoto("Spine");
+  await userEvent.click(screen.getByRole("button", { name: "Save spine" }));
+  await userEvent.click(
+    await screen.findByRole(
+      "button",
+      { name: "Remove spine" },
+      { timeout: 10_000 },
+    ),
+  );
+  await waitFor(() => {
+    expect(writes).toEqual(["PUT cover/spine", "DELETE cover/spine"]);
+  });
 });
 
 it("saves a chosen design and can return to the automatic one", async () => {
@@ -285,4 +329,41 @@ it("refuses a file the device cannot open as an image", async () => {
     ),
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save cover" })).toBeNull();
+});
+
+it("does not offer a front photo that opens late as the spine", async () => {
+  const open = globalThis.createImageBitmap.bind(globalThis);
+  let release: (() => void) | undefined;
+  const slow = vi
+    .spyOn(globalThis, "createImageBitmap")
+    .mockImplementation(async (source: ImageBitmapSource) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return open(source);
+    });
+  await renderEditor(
+    createLegivumApiClient({
+      baseUrl: window.location.origin,
+      fetch: () => Promise.resolve(metadata()),
+    }),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+  fireEvent.change(screen.getByLabelText("Choose a photo"), {
+    target: { files: [await photo()] },
+  });
+  await waitFor(() => {
+    expect(release).toBeDefined();
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Spine" }));
+  const revoked = vi.spyOn(URL, "revokeObjectURL");
+  release?.();
+  await waitFor(
+    () => {
+      expect(revoked).toHaveBeenCalled();
+    },
+    { timeout: 10_000 },
+  );
+  expect(screen.queryByRole("button", { name: "Save spine" })).toBeNull();
+  slow.mockRestore();
 });

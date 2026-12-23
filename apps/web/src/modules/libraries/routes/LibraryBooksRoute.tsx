@@ -126,12 +126,14 @@ export function AuthenticatedLibraryBooks({
   const load = useCallback(
     async (
       cursor?: string,
-      preserveVisibleItems = false,
+      // What happens to the books on screen: gone at once, kept until there is
+      // an answer, or kept even when the answer is a failure.
+      visible: "replace" | "until-answered" | "keep" = "replace",
       localOnly = false,
     ) => {
       const version = ++requestVersion.current;
       if (cursor === undefined) {
-        if (!preserveVisibleItems) setListState("loading");
+        if (visible === "replace") setListState("loading");
       } else {
         setLoadingMore(true);
       }
@@ -157,7 +159,7 @@ export function AuthenticatedLibraryBooks({
             setListState("ready");
             return true;
           }
-          if (cursor === undefined && !preserveVisibleItems) {
+          if (cursor === undefined && visible !== "keep") {
             setItems([]);
             setNextCursor(null);
             setOfflineFetchedAt(null);
@@ -167,7 +169,7 @@ export function AuthenticatedLibraryBooks({
           }
           return false;
         }
-        if (outcome.kind !== "unauthorized" && !preserveVisibleItems) {
+        if (outcome.kind !== "unauthorized" && visible !== "keep") {
           setListState(
             outcome.kind === "forbidden" || outcome.kind === "not-found"
               ? "unavailable"
@@ -202,7 +204,7 @@ export function AuthenticatedLibraryBooks({
   );
 
   const refreshOffline = useEffectEvent(() => {
-    if (offline) void load(undefined, false, true);
+    if (offline) void load(undefined, "replace", true);
   });
   useEffect(() => {
     queueMicrotask(() => {
@@ -211,7 +213,13 @@ export function AuthenticatedLibraryBooks({
   }, [localLeaseRevision]);
 
   const refreshChangedData = useEffectEvent(() => {
-    void load(undefined, false, offline);
+    // Going back to "loading" would close an open menu or editor, and lose
+    // what was being edited, whenever a background sync finishes.
+    void load(
+      undefined,
+      listState === "ready" && !offline ? "until-answered" : "replace",
+      offline,
+    );
   });
   useEffect(() => {
     if (localRevision !== undefined && localRevision > 0)
@@ -238,7 +246,10 @@ export function AuthenticatedLibraryBooks({
     };
   }, [load]);
 
-  const refreshVisibleItems = useCallback(() => load(undefined, true), [load]);
+  const refreshVisibleItems = useCallback(
+    () => load(undefined, "keep"),
+    [load],
+  );
 
   const chooseView = (next: View) => {
     setView(next);
@@ -636,10 +647,22 @@ function BookCollection({
           const label = `${book.title}, ${authorLine(book, unknownAuthor)}${
             mark === null ? "" : `, ${t(`ui.mark.${mark}`)}`
           }`;
+          const aspect =
+            book.spineAspect == null ? null : Number(book.spineAspect);
           const spine = (
             <>
               <span className="spine__title">{book.title}</span>
               <span className="spine__author">{book.authors[0] ?? ""}</span>
+              {aspect === null ? null : (
+                <PrivateBookCover
+                  client={client}
+                  libraryId={libraryId}
+                  catalogEntryId={book.catalogEntryId}
+                  refreshVersion={coverRefreshVersion}
+                  offline={readOnly}
+                  side="spine"
+                />
+              )}
               {mark === "reading" ? <span className="spine__ribbon" /> : null}
             </>
           );
@@ -648,7 +671,7 @@ function BookCollection({
               {readOnly ? (
                 <span
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
-                  style={spineStyle(book.id, bookExtent(book))}
+                  style={spineStyle(book.id, bookExtent(book), aspect)}
                   role="img"
                   aria-label={label}
                 >
@@ -659,7 +682,7 @@ function BookCollection({
                   to={`/libraries/${libraryId}/copies/${book.id}`}
                   state={{ libraryName }}
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
-                  style={spineStyle(book.id, bookExtent(book))}
+                  style={spineStyle(book.id, bookExtent(book), aspect)}
                   aria-label={label}
                   title={label}
                 >

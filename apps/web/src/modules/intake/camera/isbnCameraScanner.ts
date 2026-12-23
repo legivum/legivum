@@ -185,26 +185,8 @@ export function canonicalIsbn13(value: string): string | null {
 }
 
 async function loadZxingDecoder(): Promise<CameraDecoder> {
-  const { BarcodeFormat, BrowserMultiFormatReader } =
-    await import("@zxing/browser");
-  const reader = new BrowserMultiFormatReader();
-  reader.possibleFormats = [BarcodeFormat.EAN_13];
-  return {
-    async decode(constraints, preview, onValue) {
-      const controls = await reader.decodeFromConstraints(
-        constraints,
-        preview,
-        (result) => {
-          if (result !== undefined) onValue(result.getText());
-        },
-      );
-      return {
-        stop: () => {
-          controls.stop();
-        },
-      };
-    },
-  };
+  const { createZxingDecoder } = await import("./zxingDecoder");
+  return createZxingDecoder();
 }
 
 function supportsCamera(): boolean {

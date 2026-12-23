@@ -68,6 +68,18 @@ internal sealed class BookTextSearchService(
         }
 
         found = Order(seen, [.. Found(exactAnswers), .. found]);
+        if (found.Length == 0 && ClearWords(words) is { Length: > 0 } clear)
+        {
+            // A decorated title is often lost and leaves scraps beside the
+            // author's name: "COELHO 164 can". Ask once more without them.
+            IReadOnlyList<IntakeBookCandidate>?[][] again = await Task.WhenAll(
+                AskAsync(Answering(ranked, rankedAnswers), clear, cancellationToken),
+                AskAsync(
+                    Answering(exact, exactAnswers),
+                    [.. clear.Take(MaximumExactWords)],
+                    cancellationToken));
+            found = Order(seen, again.SelectMany(Found));
+        }
         IReadOnlyList<IntakeBookCandidate> local = await SearchSharedCatalogAsync(
             text,
             found,
@@ -81,6 +93,19 @@ internal sealed class BookTextSearchService(
         bool answered = rankedAnswers.Concat(exactAnswers).Any(answer => answer is not null);
         return new BookTextSearchResponse(answered ? "NotFound" : "Unavailable", []);
     }
+
+    // Empty when leaving out the scraps would change nothing.
+    private static string[] ClearWords(IReadOnlyList<string> words)
+    {
+        string[] clear = [.. words.Where(word => word.Length >= 4 && word.All(char.IsLetter))];
+        return clear.Length < words.Count ? clear : [];
+    }
+
+    // Sources that failed are left alone; those not asked yet are included.
+    private static IEnumerable<IBookTextSearchSource> Answering(
+        IReadOnlyList<IBookTextSearchSource> asked,
+        IReadOnlyList<IntakeBookCandidate>?[] answers) =>
+        asked.Where((_, index) => index >= answers.Length || answers[index] is not null);
 
     // The shared catalog matches the beginning of a title, so it is asked for
     // the text itself and for the titles the other sources recognized in it.
@@ -106,6 +131,7 @@ internal sealed class BookTextSearchService(
             item.Isbn,
             item.Title,
             item.Subtitle,
+            null,
             null,
             null,
             null,
@@ -215,11 +241,17 @@ internal sealed class BookTextSearchService(
             double publisher = BookText.Coverage(seen, candidate.Publisher ?? string.Empty);
             return new Match(
                 title >= MinimumTitleCoverage,
-                author >= MinimumAuthorCoverage,
+                author >= MinimumAuthorCoverage || candidate.Authors.Take(2).Any(name => IsSurnameSeen(seen, name)),
                 Math.Round((title * 2) + author, 1),
                 Math.Round((translator * 1.5) + publisher, 2),
                 BookText.ComparedWords(candidate.Title)
                     .Count(word => seen.Any(input => BookText.Similar(input, word))));
         }
+
+        // Covers set the surname larger, and readers type it alone.
+        private static bool IsSurnameSeen(IReadOnlyList<string> seen, string name) =>
+            BookText.Words(name) is [.., string surname] &&
+            surname.Length >= 4 &&
+            seen.Contains(BookText.Fold(surname));
     }
 }

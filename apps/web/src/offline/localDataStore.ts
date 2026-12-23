@@ -93,6 +93,7 @@ export interface IntakeManualBookV1 {
   readonly titleLanguage?: string | null;
   readonly editionLanguage?: string | null;
   readonly publisher?: string | null;
+  readonly publicationPlace?: string | null;
   readonly publicationYear?: number | null;
   readonly editionNumber?: number | null;
   readonly editionStatement?: string | null;
@@ -113,6 +114,7 @@ export interface IntakeSharedBookV1 {
   readonly titleLanguage?: string | null;
   readonly editionLanguage?: string | null;
   readonly publisher?: string | null;
+  readonly publicationPlace?: string | null;
   readonly publicationYear?: number | null;
   readonly editionNumber?: number | null;
   readonly editionStatement?: string | null;

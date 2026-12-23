@@ -86,7 +86,7 @@ test("an editor adds and removes a private cover through the authenticated book 
     card.locator("[data-book-cover].cover--band.cloth-7"),
   ).toBeVisible();
 
-  // A photo is cropped on the device and uploaded as a JPEG.
+  // A photo is straightened on the device and uploaded as a JPEG.
   await page.getByRole("button", { name: "Photo", exact: true }).click();
   const pixels = await createCoverPng(page);
   await page.getByLabel("Choose a photo").setInputFiles({
@@ -94,7 +94,9 @@ test("an editor adds and removes a private cover through the authenticated book 
     mimeType: "image/png",
     buffer: pixels,
   });
-  await expect(page.getByRole("group", { name: /^Cover area/u })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Top left corner" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save cover" }).click();
   await expect(page.getByText("Cover saved.")).toBeVisible();
   await expect(card.locator("[data-book-cover] img")).toBeVisible();

@@ -115,7 +115,7 @@ public sealed class LibraryQueryPlanIntegrationTests
         var service = new ListLibraryBooksService(
             context,
             new CatalogBookProjectionReader(context),
-            new LibraryCoverDesignReader(context));
+            new LibraryBookLookReader(context));
 
         ListLibraryBooksResult result = await service.ListAsync(
             actorId,

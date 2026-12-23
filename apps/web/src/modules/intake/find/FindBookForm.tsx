@@ -4,9 +4,14 @@ import { useTranslation } from "react-i18next";
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
+import type { BookSide } from "../../media";
 import type { IntakeSessionDefaults } from "../candidateToDraft";
 import { lookupIsbn } from "../isbnLookupApi";
-import { addFoundBook, foundBookToDraft } from "./addFoundBook";
+import {
+  addFoundBook,
+  foundBookToDraft,
+  type BookPhotos,
+} from "./addFoundBook";
 import {
   MAX_SEARCH_TEXT,
   searchBooksByText,
@@ -37,6 +42,7 @@ type SearchState =
         | "idle"
         | "reading"
         | "unread"
+        | "untitled"
         | "searching"
         | "not-found"
         | "unavailable"
@@ -64,14 +70,15 @@ export function FindBookForm({
   defaults: IntakeSessionDefaults;
   disabled: boolean;
   libraryId: string;
-  onManualEntry: (title: string, photo: Blob | null) => void;
-  /** Keeps a book for review; its photo stays with it until it is added. */
-  onSave: (draft: IntakeDraftV1, photo: Blob | null) => Promise<boolean>;
+  onManualEntry: (title: string, photos: BookPhotos) => void;
+  /** Keeps a book for review; its photos stay with it until it is added. */
+  onSave: (draft: IntakeDraftV1, photos: BookPhotos) => Promise<boolean>;
   createReader?: () => Promise<BookReader>;
 }>) {
   const { t } = useTranslation();
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const [camera, setCamera] = useState<BookSide | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
+  const [spine, setSpine] = useState<Photo | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(true);
   const [page, setPage] = useState<PageDetails | null>(null);
   // The edition whose number is on that page, when a catalogue knows it.
@@ -108,8 +115,15 @@ export function FindBookForm({
     },
     [photo],
   );
+  useEffect(
+    () => () => {
+      if (spine !== null) URL.revokeObjectURL(spine.url);
+    },
+    [spine],
+  );
 
   // On a phone the results start below the photo and the search box.
+  const titleInput = useRef<HTMLInputElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const resultsShown = state.kind === "found" || exact !== null;
   useEffect(() => {
@@ -177,8 +191,16 @@ export function FindBookForm({
   };
 
   const readPhoto = async (blob: Blob) => {
-    setCameraOpen(false);
+    setCamera(null);
     const signal = startRun();
+    if (photo !== null) {
+      // Another cover may be another book; its spine and page would be wrong.
+      bookNumber.current += 1;
+      setSpine(null);
+      setPage(null);
+      setExact(null);
+      setPageState("idle");
+    }
     setPhoto({ blob, url: URL.createObjectURL(blob) });
     setKeepPhoto(true);
     setText("");
@@ -195,32 +217,37 @@ export function FindBookForm({
     else await search(words, signal);
   };
 
-  const reset = (next: AddResult) => {
+  const reset = (next: AddResult | null) => {
     running.current?.abort();
     bookNumber.current += 1;
+    setCamera(null);
     setResult(next);
     setExact(null);
     setPhoto(null);
+    setSpine(null);
     setPage(null);
     setPageState("idle");
     setText("");
     setState({ kind: "idle" });
   };
 
-  const cover = keepPhoto ? (photo?.blob ?? null) : null;
+  const photos: BookPhotos = {
+    front: keepPhoto ? (photo?.blob ?? null) : null,
+    spine: spine?.blob ?? null,
+  };
 
   const add = async (candidate: BookCandidate, index: number) => {
     setAddingIndex(index);
     setResult(null);
     const draft = foundBookToDraft(candidate, libraryId, defaults);
-    const outcome = await addFoundBook(client, draft, cover);
+    const outcome = await addFoundBook(client, draft, photos);
     if (outcome.kind === "added") {
       reset({
         title: candidate.title,
-        kind: outcome.cover === false ? "added-without-cover" : "added",
+        kind: outcome.photos ? "added" : "added-without-cover",
       });
     } else {
-      const queued = await onSave(outcome.draft, cover);
+      const queued = await onSave(outcome.draft, photos);
       const next = { title: candidate.title } as const;
       if (queued) reset({ ...next, kind: "queued" });
       else setResult({ ...next, kind: "failed" });
@@ -231,7 +258,7 @@ export function FindBookForm({
   const review = async (candidate: BookCandidate, index: number) => {
     setAddingIndex(index);
     const draft = foundBookToDraft(candidate, libraryId, defaults);
-    if (await onSave(draft, cover))
+    if (await onSave(draft, photos))
       reset({ title: candidate.title, kind: "queued" });
     else setResult({ title: candidate.title, kind: "failed" });
     setAddingIndex(null);
@@ -239,8 +266,15 @@ export function FindBookForm({
 
   const describeByHand = async () => {
     const title = text.trim();
-    if (page === null || title === "") {
-      onManualEntry(title, cover);
+    if (page !== null && title === "") {
+      // Leaving now would lose what was read from the page.
+      setState({ kind: "untitled" });
+      titleInput.current?.focus();
+      return;
+    }
+    if (page === null) {
+      onManualEntry(title, photos);
+      reset(null);
       return;
     }
     // Enough is known for a draft; the queue has every field to correct.
@@ -255,6 +289,7 @@ export function FindBookForm({
   ).map((candidate) => withPageDetails(candidate, page));
 
   const busy = state.kind === "reading" || state.kind === "searching";
+  const adding = addingIndex !== null;
 
   return (
     <section className="panel stack">
@@ -265,9 +300,9 @@ export function FindBookForm({
       <button
         type="button"
         className="btn btn--primary"
-        disabled={disabled}
+        disabled={disabled || adding}
         onClick={() => {
-          setCameraOpen(true);
+          setCamera("front");
         }}
       >
         <Icon name="camera" />
@@ -291,6 +326,7 @@ export function FindBookForm({
         <label className="field min-w-0 flex-1">
           <span className="field__label">{t("intake.find.words")}</span>
           <input
+            ref={titleInput}
             type="search"
             className="input"
             value={text}
@@ -325,10 +361,21 @@ export function FindBookForm({
         </label>
       )}
 
+      <SpinePart
+        photo={spine}
+        disabled={disabled || adding}
+        onOpen={() => {
+          setCamera("spine");
+        }}
+        onClear={() => {
+          setSpine(null);
+        }}
+      />
+
       <PagePart
         details={page}
         state={pageState}
-        disabled={disabled || state.kind === "reading"}
+        disabled={disabled || adding || state.kind === "reading"}
         onPhoto={(blob) => void readPage(blob)}
         onClear={() => {
           setPage(null);
@@ -375,7 +422,7 @@ export function FindBookForm({
                 <li key={candidateKey(candidate, index)}>
                   <FoundBook
                     candidate={candidate}
-                    disabled={disabled || addingIndex !== null}
+                    disabled={disabled || adding}
                     adding={addingIndex === index}
                     onAdd={() => void add(candidate, index)}
                     onReview={() => void review(candidate, index)}
@@ -399,11 +446,14 @@ export function FindBookForm({
         </>
       ) : null}
 
-      {photo !== null || page !== null || (!busy && state.kind !== "idle") ? (
+      {photo !== null ||
+      spine !== null ||
+      page !== null ||
+      (!busy && state.kind !== "idle") ? (
         <button
           type="button"
           className="link self-start"
-          disabled={disabled}
+          disabled={disabled || adding}
           onClick={() => {
             void describeByHand();
           }}
@@ -412,15 +462,75 @@ export function FindBookForm({
         </button>
       ) : null}
 
-      {cameraOpen ? (
+      {camera === null ? null : (
         <CoverCamera
-          onCapture={(blob) => void readPhoto(blob)}
+          side={camera}
+          onCapture={(blob) => {
+            if (camera === "front") {
+              void readPhoto(blob);
+              return;
+            }
+            setCamera(null);
+            setSpine({ blob, url: URL.createObjectURL(blob) });
+          }}
           onClose={() => {
-            setCameraOpen(false);
+            setCamera(null);
           }}
         />
-      ) : null}
+      )}
     </section>
+  );
+}
+
+function SpinePart({
+  photo,
+  disabled,
+  onOpen,
+  onClear,
+}: Readonly<{
+  photo: Photo | null;
+  disabled: boolean;
+  onOpen: () => void;
+  onClear: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-center gap-3">
+      {photo === null ? null : (
+        <img
+          src={photo.url}
+          alt={t("intake.find.spine.alt")}
+          className="h-24 max-w-16 flex-none rounded-sm shadow-sm"
+        />
+      )}
+      <div className="grid gap-1.5">
+        <button
+          type="button"
+          className="btn btn--secondary justify-self-start"
+          disabled={disabled}
+          onClick={onOpen}
+        >
+          <Icon name="camera" />
+          {t(
+            photo === null
+              ? "intake.find.spine.add"
+              : "intake.find.spine.again",
+          )}
+        </button>
+        {photo === null ? (
+          <p className="field__hint m-0">{t("intake.find.spine.hint")}</p>
+        ) : (
+          <button
+            type="button"
+            className="link t-small justify-self-start"
+            disabled={disabled}
+            onClick={onClear}
+          >
+            {t("intake.find.spine.clear")}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -445,6 +555,7 @@ function PagePart({
           details.editionStatement,
           details.publicationYear?.toString(),
           details.publisher,
+          details.publicationPlace,
           details.pageCount === null
             ? null
             : t("intake.isbn.pages", { count: details.pageCount }),
@@ -518,6 +629,7 @@ function FoundBook({
   const { t } = useTranslation();
   const details = [
     candidate.publisher,
+    candidate.publicationPlace,
     candidate.publicationYear?.toString(),
     candidate.editionStatement,
     candidate.pageCount === null

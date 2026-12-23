@@ -1,5 +1,13 @@
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import type { components } from "../../../shared/api/generated/schema";
+import type { BookSide } from "../photo/corners";
+
+const coverPath =
+  "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover";
+const paths = {
+  front: coverPath,
+  spine: `${coverPath}/spine`,
+} as const;
 
 export type BookCoverMetadata = components["schemas"]["BookCoverResponse"];
 export type BookCoverFailure =
@@ -32,13 +40,10 @@ export async function getBookCover(
   { kind: "ok"; metadata: BookCoverMetadata } | { kind: BookCoverFailure }
 > {
   try {
-    const { data, response } = await client.GET(
-      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover",
-      {
-        params: { path: { libraryId, catalogEntryId } },
-        ...(signal === undefined ? {} : { signal }),
-      },
-    );
+    const { data, response } = await client.GET(coverPath, {
+      params: { path: { libraryId, catalogEntryId } },
+      ...(signal === undefined ? {} : { signal }),
+    });
     return data === undefined
       ? { kind: failure(response.status) }
       : { kind: "ok", metadata: data };
@@ -51,17 +56,15 @@ export async function getBookCoverBytes(
   client: LegivumApiClient,
   libraryId: string,
   catalogEntryId: string,
+  side: BookSide,
   signal: AbortSignal,
 ): Promise<{ kind: "ok"; blob: Blob } | { kind: BookCoverFailure }> {
   try {
-    const { data, response } = await client.GET(
-      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover/content",
-      {
-        params: { path: { libraryId, catalogEntryId } },
-        parseAs: "blob",
-        signal,
-      },
-    );
+    const { data, response } = await client.GET(`${paths[side]}/content`, {
+      params: { path: { libraryId, catalogEntryId } },
+      parseAs: "blob",
+      signal,
+    });
     if (data === undefined) return { kind: failure(response.status) };
     if (
       response.headers.get("Content-Type")?.split(";", 1)[0]?.trim() !==
@@ -81,6 +84,7 @@ export async function putBookCover(
   client: LegivumApiClient,
   libraryId: string,
   catalogEntryId: string,
+  side: BookSide,
   revision: number | string,
   file: File,
   operationId: string,
@@ -94,23 +98,20 @@ export async function putBookCover(
     return "invalid";
   }
   try {
-    const { data, response } = await client.PUT(
-      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover",
-      {
-        params: {
-          path: { libraryId, catalogEntryId },
-          query: { expectedRevision: revision },
-          header: {
-            "Idempotency-Key": operationId,
-            "X-CSRF-Token": "managed-by-auth-provider",
-          },
+    const { data, response } = await client.PUT(paths[side], {
+      params: {
+        path: { libraryId, catalogEntryId },
+        query: { expectedRevision: revision },
+        header: {
+          "Idempotency-Key": operationId,
+          "X-CSRF-Token": "managed-by-auth-provider",
         },
-        headers: { "Content-Type": file.type },
-        body: file as unknown as string,
-        bodySerializer: () => file,
-        ...(signal === undefined ? {} : { signal }),
       },
-    );
+      headers: { "Content-Type": file.type },
+      body: file as unknown as string,
+      bodySerializer: () => file,
+      ...(signal === undefined ? {} : { signal }),
+    });
     return data === undefined ? failure(response.status) : "ok";
   } catch {
     return "unavailable";
@@ -121,25 +122,23 @@ export async function deleteBookCover(
   client: LegivumApiClient,
   libraryId: string,
   catalogEntryId: string,
+  side: BookSide,
   revision: number | string,
   operationId: string,
   signal?: AbortSignal,
 ): Promise<"ok" | BookCoverFailure> {
   try {
-    const { data, response } = await client.DELETE(
-      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/cover",
-      {
-        ...(signal === undefined ? {} : { signal }),
-        params: {
-          path: { libraryId, catalogEntryId },
-          query: { expectedRevision: revision },
-          header: {
-            "Idempotency-Key": operationId,
-            "X-CSRF-Token": "managed-by-auth-provider",
-          },
+    const { data, response } = await client.DELETE(paths[side], {
+      ...(signal === undefined ? {} : { signal }),
+      params: {
+        path: { libraryId, catalogEntryId },
+        query: { expectedRevision: revision },
+        header: {
+          "Idempotency-Key": operationId,
+          "X-CSRF-Token": "managed-by-auth-provider",
         },
       },
-    );
+    });
     return data === undefined ? failure(response.status) : "ok";
   } catch {
     return "unavailable";

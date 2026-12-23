@@ -125,6 +125,32 @@ public sealed class BookTextSearchServiceTests
     }
 
     [Fact]
+    public async Task Search_AsksAgainWithoutTheScrapsAroundASurname()
+    {
+        var library = new ExactSource(words => words.Count == 1
+            ? [Book("Simyacı", "Paulo Coelho"), Book("Portekiz Tarihi", "Başka Biri")]
+            : []);
+        var unreachable = new ExactSource(_ => null);
+
+        BookTextSearchResponse response = await Service(library, unreachable).SearchAsync(
+            "COELHO 164 can", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Simyacı"], response.Candidates.Select(book => book.Title));
+        Assert.Equal([["COELHO", "164", "can"], ["COELHO"]], library.Requests);
+        Assert.Single(unreachable.Requests);
+    }
+
+    [Fact]
+    public async Task Search_DoesNotRepeatAQuestionThatWouldNotChange()
+    {
+        var library = new ExactSource(_ => []);
+
+        Assert.Equal("NotFound", (await Service(library).SearchAsync(
+            "coelho simyacı", TestContext.Current.CancellationToken)).Status);
+        Assert.Single(library.Requests);
+    }
+
+    [Fact]
     public async Task Search_FindsASharedBookByTheTitleOthersRecognized()
     {
         var shared = new SharedCatalog("Tutunamayanlar", "Oğuz Atay");
@@ -197,7 +223,7 @@ public sealed class BookTextSearchServiceTests
         string author,
         string provider = "OpenLibrary",
         string? isbn = null) =>
-        new(isbn, title, null, null, null, null, null, null, null, [author], [], "Print", null, provider, null);
+        new(isbn, title, null, null, null, null, null, null, null, null, [author], [], "Print", null, provider, null);
 
     private sealed class RankedSource(IReadOnlyList<IntakeBookCandidate>? books) : IRankedBookTextSearchSource
     {

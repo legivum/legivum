@@ -1,12 +1,20 @@
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import { getBookCover, putBookCover } from "../../media";
+import { getBookCover, putBookCover, type BookSide } from "../../media";
 import {
   candidateToDraft,
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
 import { submitIntakeDraft } from "../batchIntake";
 import type { BookCandidate } from "./bookSearchApi";
+
+/** The reader's own photos of a book, kept until it is added. */
+export interface BookPhotos {
+  readonly front: Blob | null;
+  readonly spine: Blob | null;
+}
+
+export const noPhotos: BookPhotos = { front: null, spine: null };
 
 const BUSY_DELAYS_MS = [700, 2_000, 4_000];
 
@@ -22,11 +30,29 @@ export function foundBookToDraft(
   );
 }
 
-/** Stores the reader's photo as the cover of a book that was just added. */
-export async function saveCoverPhoto(
+/** Stores the reader's photos of a book that was just added. */
+export async function saveBookPhotos(
   client: LegivumApiClient,
   libraryId: string,
   catalogEntryId: string,
+  photos: BookPhotos,
+): Promise<boolean> {
+  let saved = true;
+  for (const side of ["front", "spine"] as const) {
+    const photo = photos[side];
+    if (photo !== null)
+      saved =
+        (await savePhoto(client, libraryId, catalogEntryId, side, photo)) &&
+        saved;
+  }
+  return saved;
+}
+
+async function savePhoto(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+  side: BookSide,
   photo: Blob,
 ): Promise<boolean> {
   const current = await getBookCover(client, libraryId, catalogEntryId);
@@ -41,6 +67,7 @@ export async function saveCoverPhoto(
       client,
       libraryId,
       catalogEntryId,
+      side,
       current.metadata.revision,
       file,
       operationId,
@@ -51,29 +78,26 @@ export async function saveCoverPhoto(
 }
 
 export type AddFoundBookOutcome =
-  /** `cover`: whether the photo was stored too; `null` without a photo. */
-  | { readonly kind: "added"; readonly cover: boolean | null }
+  /** `photos`: whether the photos, if any, were stored too. */
+  | { readonly kind: "added"; readonly photos: boolean }
   /** Not added; the draft carries the reason and can be kept for later. */
   | { readonly kind: "failed"; readonly draft: IntakeDraftV1 };
 
 export async function addFoundBook(
   client: LegivumApiClient,
   draft: IntakeDraftV1,
-  photo: Blob | null,
+  photos: BookPhotos,
 ): Promise<AddFoundBookOutcome> {
   const result = await submitIntakeDraft(client, draft);
   if (result.catalogEntryId === null)
     return { kind: "failed", draft: result.draft };
   return {
     kind: "added",
-    cover:
-      photo === null
-        ? null
-        : await saveCoverPhoto(
-            client,
-            draft.libraryId,
-            result.catalogEntryId,
-            photo,
-          ),
+    photos: await saveBookPhotos(
+      client,
+      draft.libraryId,
+      result.catalogEntryId,
+      photos,
+    ),
   };
 }

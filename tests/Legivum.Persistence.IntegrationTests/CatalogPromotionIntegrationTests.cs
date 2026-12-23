@@ -166,6 +166,7 @@ public sealed class CatalogPromotionIntegrationTests
             "Yeni çeviri",
             "tr",
             "Yeni Basım",
+            "Ankara",
             2025,
             2,
             "İkinci baskı",
@@ -188,6 +189,7 @@ public sealed class CatalogPromotionIntegrationTests
                 updated.Metadata);
             Assert.Equal(2, updatedMetadata.Revision);
             Assert.Equal("Devlet", updatedMetadata.Title);
+            Assert.Equal("Ankara", updatedMetadata.PublicationPlace);
             Assert.Equal(["Platon", "İkinci yazar"], updatedMetadata.Authors);
         }
 
@@ -266,6 +268,7 @@ public sealed class CatalogPromotionIntegrationTests
             "A dialogue",
             "en",
             "Legivum Press",
+            "London",
             2026,
             1,
             "First edition",

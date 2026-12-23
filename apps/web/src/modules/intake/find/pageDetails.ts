@@ -6,6 +6,7 @@ export interface PageDetails {
   readonly isbn: string | null;
   readonly translators: readonly string[];
   readonly publisher: string | null;
+  readonly publicationPlace: string | null;
   readonly publicationYear: number | null;
   readonly editionNumber: number | null;
   readonly editionStatement: string | null;
@@ -23,6 +24,23 @@ const translator =
   /(?:[çc]ev[iı]ren(?:ler)?|t[üu]rk[çc]es[iı]|translated by|translators?)\s*[:;]\s*(.+)$/iu;
 const publisherName =
   /[^|:/]*(?:yay[ıi]nlar[ıi]|yay[ıi]nev[iı]|yay[ıi]nc[ıi]l[ıi]k|k[iı]tabev[iı])/iu;
+const rights = /©|\(c\)|copyright/iu;
+const namedPlace = /(?:bas[ıi]m|bask[ıi]|yay[ıi]n)\s+yer[iı]\s*[:;]\s*(.+)$/iu;
+// Printers, publishers and authors stand beside dates too, so there only a
+// known city is taken for the place.
+const cities = new Map(
+  [
+    "İstanbul Ankara İzmir Bursa Eskişehir Konya Antalya Adana Trabzon Kayseri",
+    "Diyarbakır Gaziantep Erzurum Samsun Kocaeli Sakarya Mersin Denizli Edirne",
+    "Lefkoşa London Oxford Cambridge Paris Berlin",
+  ]
+    .join(" ")
+    .split(" ")
+    .concat("New York")
+    .map((city) => [folded(city), city]),
+);
+const months =
+  /(?<!\p{L})(?:ocak|[şs]ubat|mart|n[iİ]san|may[ıI]s|haz[iİ]ran|temmuz|a[ğg]ustos|eyl[üu]l|ek[iİ]m|kas[ıI]m|aral[ıI]k|january|february|march|april|may|june|july|august|september|october|november|december)(?!\p{L})/giu;
 const legalForm =
   /\s+(?:t[iı]caret|sanay[iı]|yapım|san\.|t[iı]c\.|a\.?\s?ş|ltd|şt[iı])[\s.].*$/iu;
 
@@ -37,6 +55,7 @@ export function readPageDetails(page: PageText): PageDetails {
     isbn: isbnIn(lines),
     translators: translatorsIn(lines),
     publisher: publisherIn(lines),
+    publicationPlace: placeIn(lines),
     publicationYear: latest?.year ?? copyrightYearIn(lines),
     editionNumber: latest?.number ?? null,
     editionStatement: latest?.statement ?? null,
@@ -112,6 +131,57 @@ function publisherIn(lines: readonly string[]): string | null {
   return null;
 }
 
+// Named outright, or beside a date: "155. basım: Ocak 2021, İstanbul".
+function placeIn(lines: readonly string[]): string | null {
+  for (const line of lines) {
+    const place = asPlace(namedPlace.exec(line)?.[1] ?? "");
+    if (place !== null) return place;
+  }
+  let dated: string | null = null;
+  // The last printing listed is the copy in hand.
+  for (const line of [...lines].reverse()) {
+    if (rights.test(line)) continue;
+    const match = printing.exec(line);
+    const text =
+      match === null ? line : line.slice(match.index + match[0].length);
+    const year = printedYear.exec(text);
+    if (year === null) continue;
+    const rest = text.replace(year[0], "").replace(months, "");
+    const city = cities.get(folded(rest));
+    if (city === undefined) continue;
+    if (match !== null) return city;
+    dated ??= city;
+  }
+  return dated;
+}
+
+// Letters only, without the marks a reader or a typesetter may leave out.
+function folded(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[^\p{L}\s]/gu, "")
+    .toLowerCase()
+    .replaceAll("ı", "i")
+    .replace(/[^\p{L}\s]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function asPlace(text: string): string | null {
+  const place = text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+  if (
+    !/^\p{Lu}\p{L}{2,}(?:[ /-]\p{Lu}\p{L}{2,})?$/u.test(place) ||
+    publisherName.test(place)
+  )
+    return null;
+  // Some pages are set in capitals throughout.
+  return place === place.toLocaleUpperCase("tr")
+    ? place.replace(/(?<=\p{L})\p{L}+/gu, (rest) =>
+        rest.toLocaleLowerCase("tr"),
+      )
+    : place;
+}
+
 function isbnIn(lines: readonly string[]): string | null {
   for (const line of lines)
     for (const digits of line.match(/\d[\d\s-]{8,16}[\dXx]/gu) ?? []) {
@@ -150,6 +220,7 @@ export function combinePageDetails(
     translators:
       later.translators.length > 0 ? later.translators : earlier.translators,
     publisher: earlier.publisher ?? later.publisher,
+    publicationPlace: later.publicationPlace ?? earlier.publicationPlace,
     publicationYear: later.publicationYear ?? earlier.publicationYear,
     editionNumber: later.editionNumber ?? earlier.editionNumber,
     editionStatement: later.editionStatement ?? earlier.editionStatement,
@@ -182,6 +253,7 @@ export function withPageDetails(
         ? candidate.translators
         : [...details.translators],
     publisher: candidate.publisher ?? details.publisher,
+    publicationPlace: candidate.publicationPlace ?? details.publicationPlace,
     publicationYear:
       (printingKnown ? details.publicationYear : null) ??
       candidate.publicationYear ??
@@ -206,6 +278,7 @@ export function bookFromPage(
       subtitle: null,
       editionLanguage: null,
       publisher: null,
+      publicationPlace: null,
       publicationYear: null,
       pageCount: null,
       editionNumber: null,

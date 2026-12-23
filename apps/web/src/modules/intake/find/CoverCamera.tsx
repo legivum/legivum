@@ -2,35 +2,41 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  CoverCropper,
-  initialCrop,
-  loadCropImage,
-  renderCrop,
-  type Crop,
-  type CropImage,
-} from "../../libraries";
+  PhotoCorners,
+  flatPhoto,
+  markCorners,
+  type BookSide,
+  type CornerPhoto,
+} from "../../media";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { Icon } from "../../../shared/ui/Icon";
-import { photographFrame } from "./coverFrame";
 
 type CameraState = "starting" | "active" | "denied" | "unavailable";
 
-// Takes the picture of a cover: a frame in the cover's shape shows how to hold
-// the book, and only what lies inside the frame is kept.
+// Takes the picture of a cover or a spine. A frame shows how to hold the book;
+// its corners are then found in the photo, and the reader can move them.
 export function CoverCamera({
+  side = "front",
   onCapture,
   onClose,
 }: Readonly<{
+  side?: BookSide;
   onCapture: (photo: Blob) => void;
   onClose: () => void;
 }>) {
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<CameraState>("starting");
-  const [picked, setPicked] = useState<CropImage | null>(null);
-  const [crop, setCrop] = useState<Crop>(initialCrop);
+  const [picked, setPicked] = useState<CornerPhoto | null>(null);
+  const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
 
   const live = picked === null && (state === "starting" || state === "active");
   const choosing = picked === null;
@@ -69,37 +75,45 @@ export function CoverCamera({
     };
   }, [choosing]);
 
+  const url = picked?.photo.url;
   useEffect(
     () => () => {
-      if (picked !== null) URL.revokeObjectURL(picked.url);
+      if (url !== undefined) URL.revokeObjectURL(url);
     },
-    [picked],
+    [url],
   );
 
-  const use = (photo: Promise<Blob>) => {
+  const attempt = async (work: () => Promise<void>) => {
     setFailed(false);
-    photo.then(onCapture, () => {
+    setWorking(true);
+    try {
+      await work();
+    } catch {
       setFailed(true);
-    });
+    }
+    setWorking(false);
   };
 
-  const pick = async (file: File | undefined) => {
-    if (file === undefined) return;
-    const image = await loadCropImage(file);
-    setFailed(image === null);
-    setCrop(initialCrop);
-    setPicked(image);
-  };
+  const mark = (source: Blob | HTMLVideoElement) =>
+    attempt(async () => {
+      const marked = await markCorners(source, side);
+      if (closed.current) URL.revokeObjectURL(marked.photo.url);
+      else setPicked(marked);
+    });
 
   return (
-    <Dialog title={t("intake.find.camera.title")} onClose={onClose}>
+    <Dialog
+      title={t(
+        side === "spine" ? "intake.find.spine.add" : "intake.find.camera.title",
+      )}
+      onClose={onClose}
+    >
       <div className="stack">
         {picked !== null ? (
-          <CoverCropper
-            image={picked}
-            crop={crop}
-            disabled={false}
-            onChange={setCrop}
+          <PhotoCorners
+            value={picked}
+            disabled={working}
+            onChange={setPicked}
           />
         ) : live ? (
           <div className="cover-camera">
@@ -109,7 +123,10 @@ export function CoverCamera({
               playsInline
               aria-label={t("intake.find.camera.preview")}
             />
-            <div ref={frame} className="cover-camera__frame" aria-hidden />
+            <div
+              className={`cover-camera__frame cover-camera__frame--${side}`}
+              aria-hidden
+            />
           </div>
         ) : (
           <p role="alert" className="notice notice--warn">
@@ -118,7 +135,11 @@ export function CoverCamera({
         )}
         {live ? (
           <p role="status" className="m-0 text-center text-sm text-muted">
-            {t(`intake.find.camera.${state}`)}
+            {t(
+              side === "spine" && state === "active"
+                ? "intake.find.spine.active"
+                : `intake.find.camera.${state}`,
+            )}
           </p>
         ) : null}
         {failed ? (
@@ -131,11 +152,14 @@ export function CoverCamera({
             <button
               type="button"
               className="btn btn--primary"
-              disabled={picked === null && state !== "active"}
+              disabled={working || (picked === null && state !== "active")}
               onClick={() => {
-                if (picked !== null) use(renderCrop(picked, crop));
-                else if (video.current !== null && frame.current !== null)
-                  use(photographFrame(video.current, frame.current));
+                if (picked !== null)
+                  void attempt(async () => {
+                    const flat = await flatPhoto(picked);
+                    if (!closed.current) onCapture(flat);
+                  });
+                else if (video.current !== null) void mark(video.current);
               }}
             >
               <Icon name="camera" />
@@ -146,6 +170,19 @@ export function CoverCamera({
               )}
             </button>
           )}
+          {picked === null ? null : (
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={working}
+              onClick={() => {
+                setState("starting");
+                setPicked(null);
+              }}
+            >
+              {t("intake.find.camera.retake")}
+            </button>
+          )}
           <label className="btn btn--secondary">
             <Icon name="image" />
             {t("intake.find.camera.pick")}
@@ -154,7 +191,8 @@ export function CoverCamera({
               accept="image/*"
               className="sr-only"
               onChange={(event) => {
-                void pick(event.target.files?.[0]);
+                const file = event.target.files?.[0];
+                if (file !== undefined) void mark(file);
                 event.target.value = "";
               }}
             />

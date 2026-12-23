@@ -357,6 +357,7 @@ public sealed class CatalogDomainTests
             " Alt başlık ",
             "TR",
             " Yayınevi ",
+            " Ankara ",
             2026,
             2,
             " İkinci baskı ",

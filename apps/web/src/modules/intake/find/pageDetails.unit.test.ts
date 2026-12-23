@@ -17,6 +17,7 @@ const candidate: BookCandidate = {
   subtitle: null,
   editionLanguage: "tur",
   publisher: "Can Yayınları",
+  publicationPlace: null,
   publicationYear: 1996,
   pageCount: 184,
   editionNumber: null,
@@ -63,6 +64,7 @@ describe("the page with the printing details", () => {
         isbn: "9789750726439",
         translators: ["Özdemir İnce"],
         publisher: "Can Sanat Yayınları",
+        publicationPlace: "İstanbul",
         publicationYear: 2021,
         editionNumber: 155,
         editionStatement: "155. baskı",
@@ -76,6 +78,7 @@ describe("the page with the printing details", () => {
         isbn: "9789753638029",
         translators: [],
         publisher: "Yapı Kredi Yayınları",
+        publicationPlace: "İstanbul",
         publicationYear: 2017,
         editionNumber: 84,
         editionStatement: "84. baskı",
@@ -89,6 +92,7 @@ describe("the page with the printing details", () => {
         isbn: "9786052954027",
         translators: ["Y. EMRE CEREN"],
         publisher: "TÜRKİYE İŞ BANKASI KÜLTÜR YAYINLARI",
+        publicationPlace: "İstanbul",
         publicationYear: 2022,
         editionNumber: 19,
         editionStatement: "19. baskı",
@@ -97,6 +101,32 @@ describe("the page with the printing details", () => {
     ],
   ])("is read the way %s prints it", (_, text, expected) => {
     expect(read(text)).toEqual(expected);
+  });
+
+  it.each([
+    ["Basım yeri: Ankara", "Ankara"],
+    ["İstanbul, Ocak 2021", "İstanbul"],
+    ["3. baskı: Kasım 2020, New York", "New York"],
+    ["Printed in Great Britain", null],
+    ["LONDON, 2015\nPrinted in China", "London"],
+    ["ISTANBUL, 2021", "İstanbul"],
+    ["12. Basım: Metis, 2015", null],
+    ["2. Baskı: Ekim 2010 Sena Ofset", null],
+    ["2. Baskı: Mayıs 2019", null],
+    ["2. baskı: 2019, Can Yayınları", null],
+    ["5. baskı: Eylül 2020 (3000 adet)", null],
+    ["O yıl, 1984, soğuktu.", null],
+    ["© Orhan Pamuk, 1996\n1. baskı: Ocak 2021", null],
+    [
+      "12. Baskı 2004, İstanbul\n© Orhan Pamuk 1994\nİletişim Yayınları",
+      "İstanbul",
+    ],
+    ["Orhan Pamuk, 1996", null],
+    ["© Suhrkamp Verlag 1951\n3. baskı 2010", null],
+    ["Copyright © 1999 Paul Auster\nBirinci Basım: Eylül 2001", null],
+    ["First published in English", null],
+  ])("finds the place in %s", (text, place) => {
+    expect(read(text).publicationPlace).toBe(place);
   });
 
   it("is read in English too", () => {
@@ -122,6 +152,7 @@ describe("the page with the printing details", () => {
       isbn: "9789755106823",
       publisher: "Can Yayınları",
       pageCount: 184,
+      publicationPlace: "İstanbul",
       publicationYear: 2021,
       editionNumber: 155,
       editionStatement: "155. baskı",

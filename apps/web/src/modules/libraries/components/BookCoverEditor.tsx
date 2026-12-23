@@ -13,21 +13,17 @@ import {
 } from "../../../shared/ui/bookCloth";
 import { Dialog } from "../../../shared/ui/Dialog";
 import {
+  PhotoCorners,
   deleteBookCover,
+  flatPhoto,
   getBookCover,
+  markCorners,
   putBookCover,
   setBookCoverDesign,
   type BookCoverFailure,
   type BookCoverMetadata,
+  type CornerPhoto,
 } from "../../media";
-import {
-  initialCrop,
-  loadCropImage,
-  renderCrop,
-  type Crop,
-  type CropImage,
-} from "./coverCrop";
-import { CoverCropper } from "./CoverCropper";
 
 type BookCoverEditorProps = Readonly<{
   client: LegivumApiClient;
@@ -38,8 +34,8 @@ type BookCoverEditorProps = Readonly<{
   onChanged: () => void;
 }>;
 
-// Photos larger than this are refused before decoding; the saved cover is a
-// 1000 × 1500 JPEG drawn on the device.
+// Photos larger than this are refused before decoding; the saved picture is a
+// JPEG at most 1500 pixels tall, straightened on the device.
 const maximumPhotoBytes = 40 * 1024 * 1024;
 
 type ChangeKind = "design" | "photo" | "remove";
@@ -82,10 +78,11 @@ function BookCoverEditorSession({
   const lifetime = useRef<AbortController | null>(null);
   const [metadata, setMetadata] = useState<BookCoverMetadata | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [tab, setTab] = useState<"design" | "photo">("design");
+  const [tab, setTab] = useState<"design" | "photo" | "spine">("design");
   const [design, setDesign] = useState<CoverDesign | null>(null);
-  const [image, setImage] = useState<CropImage | null>(null);
-  const [crop, setCrop] = useState<Crop>(initialCrop);
+  const [picked, setPicked] = useState<CornerPhoto | null>(null);
+  // Counts choices, so a photo that opens late cannot replace a newer one.
+  const choice = useRef(0);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -112,12 +109,18 @@ function BookCoverEditorSession({
     };
   }, [catalogEntryId, client, libraryId]);
 
+  const url = picked?.photo.url;
   useEffect(
     () => () => {
-      if (image !== null) URL.revokeObjectURL(image.url);
+      if (url !== undefined) URL.revokeObjectURL(url);
     },
-    [image],
+    [url],
   );
+
+  const side = tab === "spine" ? "spine" : "front";
+  const present =
+    metadata !== null &&
+    (side === "spine" ? metadata.spinePresent : metadata.present);
 
   const chosen: CoverDesign = design ??
     parseCoverDesign(metadata?.design) ?? {
@@ -192,21 +195,32 @@ function BookCoverEditorSession({
     startDraft("photo");
     setMessage(null);
     if (file === undefined) return;
-    const loaded =
-      file.size > maximumPhotoBytes ? null : await loadCropImage(file);
-    if (loaded === null) {
-      setMessage(t("books.cover.invalid"));
+    const signal = lifetime.current?.signal;
+    const current = ++choice.current;
+    const marked =
+      file.size > maximumPhotoBytes
+        ? null
+        : await markCorners(file, side).catch(() => null);
+    if (signal?.aborted !== false || current !== choice.current) {
+      if (marked !== null) URL.revokeObjectURL(marked.photo.url);
       return;
     }
-    setImage(loaded);
-    setCrop(initialCrop);
+    if (marked === null) setMessage(t("books.cover.invalid"));
+    else setPicked(marked);
+  };
+
+  const forgetPhoto = () => {
+    choice.current += 1;
+    startDraft("photo");
+    setPicked(null);
+    if (fileInput.current !== null) fileInput.current.value = "";
   };
 
   const savePhoto = async () => {
-    if (image === null) return;
+    if (picked === null) return;
     let blob: Blob;
     try {
-      blob = await renderCrop(image, crop);
+      blob = await flatPhoto(picked);
     } catch {
       setMessage(t("books.cover.invalid"));
       return;
@@ -219,6 +233,7 @@ function BookCoverEditorSession({
           client,
           libraryId,
           catalogEntryId,
+          picked.side,
           revision,
           file,
           key,
@@ -226,10 +241,7 @@ function BookCoverEditorSession({
         ),
       t("books.cover.saved"),
     );
-    if (outcome === "ok") {
-      setImage(null);
-      if (fileInput.current !== null) fileInput.current.value = "";
-    }
+    if (outcome === "ok") forgetPhoto();
   };
 
   const removePhoto = () =>
@@ -240,6 +252,7 @@ function BookCoverEditorSession({
           client,
           libraryId,
           catalogEntryId,
+          side,
           revision,
           key,
           signal,
@@ -270,13 +283,16 @@ function BookCoverEditorSession({
             role="group"
             aria-label={t("books.cover.mode")}
           >
-            {(["design", "photo"] as const).map((name) => (
+            {(["design", "photo", "spine"] as const).map((name) => (
               <button
                 key={name}
                 type="button"
                 aria-pressed={tab === name}
+                disabled={pending}
                 onClick={() => {
                   setTab(name);
+                  startDraft("remove");
+                  forgetPhoto();
                   setMessage(null);
                 }}
               >
@@ -361,9 +377,9 @@ function BookCoverEditorSession({
           ) : (
             <>
               <p className="text-sm text-muted">
-                {metadata.present
-                  ? t("books.cover.present")
-                  : t("books.cover.empty")}
+                {t(
+                  `books.cover.${side === "spine" ? "spine." : ""}${present ? "present" : "empty"}`,
+                )}
               </p>
               <label className="field">
                 <span className="field__label">{t("books.cover.choose")}</span>
@@ -378,22 +394,18 @@ function BookCoverEditorSession({
                   className="input"
                 />
               </label>
-              {image === null ? null : (
-                <>
-                  <CoverCropper
-                    image={image}
-                    crop={crop}
-                    disabled={pending}
-                    onChange={(next) => {
-                      startDraft("photo");
-                      setCrop(next);
-                    }}
-                  />
-                  <p className="text-xs text-muted">{t("books.cover.hint")}</p>
-                </>
+              {picked === null ? null : (
+                <PhotoCorners
+                  value={picked}
+                  disabled={pending}
+                  onChange={(next) => {
+                    startDraft("photo");
+                    setPicked(next);
+                  }}
+                />
               )}
               <div className="flex flex-wrap gap-2">
-                {image === null ? null : (
+                {picked === null ? null : (
                   <button
                     type="button"
                     className="btn btn--primary"
@@ -401,17 +413,25 @@ function BookCoverEditorSession({
                     aria-busy={pending}
                     onClick={() => void savePhoto()}
                   >
-                    {t("books.cover.save")}
+                    {t(
+                      side === "spine"
+                        ? "books.cover.spine.save"
+                        : "books.cover.save",
+                    )}
                   </button>
                 )}
-                {metadata.present ? (
+                {present ? (
                   <button
                     type="button"
                     className="btn btn--secondary"
                     disabled={pending}
                     onClick={() => void removePhoto()}
                   >
-                    {t("books.cover.remove")}
+                    {t(
+                      side === "spine"
+                        ? "books.cover.spine.remove"
+                        : "books.cover.remove",
+                    )}
                   </button>
                 ) : null}
               </div>

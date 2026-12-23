@@ -18,6 +18,7 @@ internal sealed class Edition
     internal string? Subtitle { get; private set; }
     internal string? Language { get; private set; }
     internal string? Publisher { get; private set; }
+    internal string? PublicationPlace { get; private set; }
     internal int? PublicationYear { get; private set; }
     internal int? EditionNumber { get; private set; }
     internal string? EditionStatement { get; private set; }
@@ -38,6 +39,7 @@ internal sealed class Edition
         string? subtitle = null,
         string? language = null,
         string? publisher = null,
+        string? publicationPlace = null,
         int? publicationYear = null,
         int? editionNumber = null,
         string? editionStatement = null)
@@ -67,6 +69,7 @@ internal sealed class Edition
             Subtitle = CatalogText.OptionalSingleLine(subtitle, 500, nameof(subtitle)),
             Language = CatalogLanguage.Canonicalize(language, nameof(language)),
             Publisher = CatalogText.OptionalSingleLine(publisher, 300, nameof(publisher)),
+            PublicationPlace = CatalogText.OptionalSingleLine(publicationPlace, 200, nameof(publicationPlace)),
             PublicationYear = publicationYear,
             EditionNumber = editionNumber,
             EditionStatement = CatalogText.OptionalSingleLine(editionStatement, 120, nameof(editionStatement)),
@@ -83,6 +86,7 @@ internal sealed class Edition
         string? subtitle,
         string? language,
         string? publisher,
+        string? publicationPlace,
         int? publicationYear,
         int? editionNumber,
         string? editionStatement,
@@ -105,6 +109,7 @@ internal sealed class Edition
         Subtitle = CatalogText.OptionalSingleLine(subtitle, 500, nameof(subtitle));
         Language = CatalogLanguage.Canonicalize(language, nameof(language));
         Publisher = CatalogText.OptionalSingleLine(publisher, 300, nameof(publisher));
+        PublicationPlace = CatalogText.OptionalSingleLine(publicationPlace, 200, nameof(publicationPlace));
         PublicationYear = publicationYear;
         EditionNumber = editionNumber;
         EditionStatement = CatalogText.OptionalSingleLine(

@@ -250,6 +250,17 @@ export function DraftReviewCard({
           }}
         />
         <label className="field__label grid gap-1.5">
+          {t("books.add.placeLabel")}
+          <input
+            value={fields.publicationPlace}
+            disabled={disabled || draft.status === "Added"}
+            onChange={(event) => {
+              update("publicationPlace", event.target.value);
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="field__label grid gap-1.5">
           {t("books.add.yearLabel")}
           <input
             value={fields.publicationYear}
@@ -394,6 +405,7 @@ function fieldsFrom(draft: IntakeDraftV1): IntakeReviewFields {
     titleLanguage: draft.book.titleLanguage ?? "",
     editionLanguage: draft.book.editionLanguage ?? "",
     publisher: draft.book.publisher ?? "",
+    publicationPlace: draft.book.publicationPlace ?? "",
     publicationYear: draft.book.publicationYear?.toString() ?? "",
     editionNumber: draft.book.editionNumber?.toString() ?? "",
     editionStatement: draft.book.editionStatement ?? "",

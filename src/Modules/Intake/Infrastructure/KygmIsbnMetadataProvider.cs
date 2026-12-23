@@ -155,7 +155,9 @@ internal sealed partial class KygmIsbnMetadataProvider(
             Subfield(record, marc, "041", "a"),
             $"https://koha.ekutuphane.gov.tr/cgi-bin/koha/opac-detail.pl?biblionumber={biblioNumber}",
             "KYGM",
-            translators);
+            translators,
+            LibraryCatalogSource.Place(
+                Subfield(record, marc, "264", "a") ?? Subfield(record, marc, "260", "a")));
     }
 
     private static XDocument ReadXml(byte[] payload, int maximumCharacters)
