@@ -125,3 +125,67 @@ test("adds a book from photos of its cover and its copyright page", async ({
     translators: ["Özdemir İnce"],
   });
 });
+
+test("keeps the ISBN no catalogue knows while the book is photographed", async ({
+  libraries,
+  page,
+}) => {
+  test.slow();
+  libraries.items = [
+    {
+      id: libraryId,
+      name: "Istanbul",
+      description: null,
+      role: "Owner",
+      createdAt: "2026-08-11T15:30:00Z",
+      joinedAt: "2026-08-11T15:30:00Z",
+    },
+  ];
+  await page.route("**/api/v1/intake/books?**", (route) =>
+    route.fulfill({ json: { status: "NotFound", candidates: [] } }),
+  );
+  await page.route("**/api/v1/intake/isbn/**", (route) =>
+    route.fulfill({ json: { status: "NotFound", candidate: null } }),
+  );
+
+  await page.goto(`/libraries/${libraryId}/intake`);
+  await page.getByRole("tab", { name: "Barcode or ISBN" }).click();
+  await page
+    .getByRole("textbox", { name: "ISBN" })
+    .first()
+    .fill("978-605-02-1241-9");
+  await page.getByRole("button", { name: "Find book" }).click();
+  await page.getByRole("button", { name: "Photograph the cover" }).click();
+
+  const camera = page.getByRole("dialog");
+  await camera.getByLabel("Choose a photo").setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: await printed(page, [{ text: "NEDENSELLIK", size: 110 }]),
+  });
+  await camera.getByRole("button", { name: "Use this photo" }).click();
+  await expect(page.getByText(/No book was found/u)).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(
+    page.getByText("ISBN 9786050212419 will be saved with this book."),
+  ).toBeVisible();
+
+  await page.getByLabel("Photograph the copyright page").setInputFiles({
+    name: "inside.png",
+    mimeType: "image/png",
+    buffer: await printed(page, [
+      { text: "Çeviren: Alper Yardımcı", size: 40 },
+      { text: "1. baskı: Ocak 2026, İstanbul", size: 40 },
+    ]),
+  });
+  await expect(page.getByText(/Read from the page/u)).toBeVisible({
+    timeout: 45_000,
+  });
+  await page.getByLabel("Or type the title or author").fill("Nedensellik");
+  await page.getByRole("button", { name: /It isn't listed/u }).click();
+
+  const draft = page.getByRole("article", { name: "Nedensellik" });
+  await expect(draft).toBeVisible();
+  await expect(draft.getByLabel(/^ISBN/u)).toHaveValue("9786050212419");
+});

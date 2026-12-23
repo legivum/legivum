@@ -599,6 +599,12 @@ export const resources = {
           search: "Search",
           photoAlt: "Your photo of the cover",
           keepPhoto: "Use this photo as the book's cover",
+          barcode: {
+            kept: "ISBN {{isbn}} will be saved with this book. Photograph its cover, then the copyright page.",
+            clear: "Don't use this number",
+            otherNumbers:
+              "The catalogues list these under other ISBNs: another printing, or another book. If one is yours, it is saved with your own number.",
+          },
           page: {
             add: "Photograph the copyright page",
             more: "Photograph another page",
@@ -697,7 +703,7 @@ export const resources = {
           loading: "Looking for this edition…",
           invalid: "Enter a valid ISBN-10 or ISBN-13.",
           "not-found":
-            "No edition was found for this ISBN. You can still enter it manually.",
+            "No edition was found for this ISBN. Photograph the book or type its details; the number is kept.",
           unavailable:
             "The book provider is unavailable. Try again or use manual entry.",
           network:
@@ -1626,6 +1632,12 @@ export const resources = {
           search: "Ara",
           photoAlt: "Çektiğin kapak fotoğrafı",
           keepPhoto: "Bu fotoğrafı kitabın kapağı yap",
+          barcode: {
+            kept: "ISBN {{isbn}} bu kitapla kaydedilecek. Kapağını, sonra künye sayfasını çek.",
+            clear: "Bu numarayı kullanma",
+            otherNumbers:
+              "Bunlar kataloglarda başka ISBN'lerle kayıtlı: başka bir baskı ya da başka bir kitap olabilir. Biri seninkiyse kendi numaranla kaydedilir.",
+          },
           page: {
             add: "Künye sayfasını çek",
             more: "Başka bir sayfa çek",
@@ -1723,7 +1735,7 @@ export const resources = {
           loading: "Bu baskı aranıyor…",
           invalid: "Geçerli bir ISBN-10 veya ISBN-13 gir.",
           "not-found":
-            "Bu ISBN için baskı bulunamadı. Yine de elle giriş yapabilirsin.",
+            "Bu ISBN için baskı bulunamadı. Kitabın fotoğrafını çek ya da bilgileri elle gir; numara korunur.",
           unavailable:
             "Kitap sağlayıcısı şu anda kullanılamıyor. Tekrar dene veya elle giriş yap.",
           network:

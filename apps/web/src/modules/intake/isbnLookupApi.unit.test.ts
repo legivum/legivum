@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canonicalizeIsbn } from "./isbnLookupApi";
+import { canonicalizeIsbn, sameIsbn } from "./isbnLookupApi";
 
 describe("ISBN intake validation", () => {
   it.each([
@@ -16,4 +16,13 @@ describe("ISBN intake validation", () => {
       expect(canonicalizeIsbn(value)).toBeNull();
     },
   );
+});
+
+describe("sameIsbn", () => {
+  it("recognises the older form of a number", () => {
+    expect(sameIsbn("0-14-044914-X", "9780140449143")).toBe(false);
+    expect(sameIsbn("0140449140", "978-0-14-044914-3")).toBe(true);
+    expect(sameIsbn("9786050212419", "9789750726439")).toBe(false);
+    expect(sameIsbn(null, null)).toBe(false);
+  });
 });

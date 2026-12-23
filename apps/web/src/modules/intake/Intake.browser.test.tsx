@@ -467,10 +467,66 @@ describe("book intake", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Photograph the cover" }),
     );
+    const camera = screen.getByRole("dialog", { name: "Photograph the cover" });
+    await userEvent.click(
+      within(camera).getByRole("button", { name: "Close" }),
+    );
     expect(screen.getByRole("tab", { name: "Photo or name" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+    // Typing the details instead keeps the number too.
+    expect(screen.getByText(/ISBN 9786253841423 will be saved/u)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: /It isn't listed/u }),
+    );
+    expect(
+      screen.getByLabelText(/^ISBN/u, {
+        selector: "#intake-panel-manual input",
+      }),
+    ).toHaveValue("9786253841423");
+  });
+
+  it("frees the barcode camera before the cover is photographed", async () => {
+    apiWorker.use(
+      http.get("/api/v1/intake/isbn/:isbn", () =>
+        HttpResponse.json({ status: "NotFound", candidate: null }),
+      ),
+    );
+    const stop = vi.fn();
+    const onCoverEntry = vi.fn();
+    let detect: (isbn: string) => void = () => undefined;
+    await renderScopedIsbnForm(
+      libraryId,
+      () => Promise.resolve(true),
+      () => ({
+        start: ({ onDetected }) => {
+          detect = onDetected;
+          return Promise.resolve({
+            kind: "started",
+            previewMode: "native",
+            stop,
+          });
+        },
+      }),
+      onCoverEntry,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Scan barcode" }));
+    await screen.findByText(/Point the camera|barcode/iu, {
+      selector: "[role=status]",
+    });
+    act(() => {
+      detect("9786050212419");
+    });
+    // On a phone the scanner covers the page, so it offers the way on itself.
+    const [offered] = await screen.findAllByRole("button", {
+      name: "Photograph the cover",
+    });
+    if (offered === undefined) throw new Error("No way on is offered.");
+    await userEvent.click(offered);
+    expect(onCoverEntry).toHaveBeenCalledWith("9786050212419");
+    expect(stop).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Scan barcode" })).toBeVisible();
   });
 
   it("offers other ways on a network error without calling it not found", async () => {
@@ -991,6 +1047,7 @@ async function renderScopedIsbnForm(
   createCameraScanner: NonNullable<
     ComponentProps<typeof IsbnDraftForm>["createCameraScanner"]
   >,
+  onCoverEntry?: (isbn: string) => void,
 ) {
   const i18n = await createAppI18n({ storage: window.localStorage });
   const client = createLegivumApiClient({ baseUrl: window.location.origin });
@@ -1004,6 +1061,7 @@ async function renderScopedIsbnForm(
           drafts={[]}
           libraryId={scope}
           onSave={onSave}
+          {...(onCoverEntry === undefined ? {} : { onCoverEntry })}
         />
       </I18nextProvider>
     </StrictMode>

@@ -42,7 +42,7 @@ type IsbnDraftFormProps = Readonly<{
   defaults?: IntakeSessionDefaults;
   libraryId: string;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
-  onCoverEntry?: () => void;
+  onCoverEntry?: (isbn: string) => void;
   onManualEntry?: (isbn: string) => void;
   createCameraScanner?: typeof createIsbnCameraScanner;
 }>;
@@ -169,6 +169,18 @@ function ScopedIsbnDraftForm({
     if (result === "full") setState({ kind: "queue-full" });
   };
 
+  // Only one part of the page can use the camera at a time.
+  const continueWith = (next: (isbn: string) => void) => {
+    const canonical = canonicalizeIsbn(isbn);
+    if (canonical === null) return;
+    setCameraOpen(false);
+    next(canonical);
+  };
+  const unanswered =
+    state.kind === "not-found" ||
+    state.kind === "unavailable" ||
+    state.kind === "network";
+
   const cameraFeedback =
     state.kind === "loading"
       ? t("intake.isbn.loading")
@@ -242,6 +254,13 @@ function ScopedIsbnDraftForm({
             onDetected={(detectedIsbn) => {
               queueCameraDetection(detectedIsbn);
             }}
+            {...(unanswered && onCoverEntry !== undefined
+              ? {
+                  onCoverEntry: () => {
+                    continueWith(onCoverEntry);
+                  },
+                }
+              : {})}
           />
         ) : null}
         <button
@@ -290,14 +309,14 @@ function ScopedIsbnDraftForm({
             >
               {t(messageKey(state.kind))}
             </p>
-            {state.kind === "not-found" ||
-            state.kind === "unavailable" ||
-            state.kind === "network" ? (
+            {unanswered ? (
               <div className="mt-3 flex flex-wrap gap-3">
                 {onCoverEntry === undefined ? null : (
                   <button
                     type="button"
-                    onClick={onCoverEntry}
+                    onClick={() => {
+                      continueWith(onCoverEntry);
+                    }}
                     className="btn btn--primary"
                   >
                     {t("intake.find.photograph")}
@@ -307,8 +326,7 @@ function ScopedIsbnDraftForm({
                   <button
                     type="button"
                     onClick={() => {
-                      const canonical = canonicalizeIsbn(isbn);
-                      if (canonical !== null) onManualEntry(canonical);
+                      continueWith(onManualEntry);
                     }}
                     className="btn btn--secondary"
                   >
@@ -332,11 +350,14 @@ function IsbnCameraPanel({
   createScanner,
   feedback,
   onClose,
+  onCoverEntry,
   onDetected,
 }: Readonly<{
   createScanner: typeof createIsbnCameraScanner;
   feedback: string | null;
   onClose: () => void;
+  /** Offered while the last number has no answer. */
+  onCoverEntry?: () => void;
   onDetected: (isbn: string) => void;
 }>) {
   const { t } = useTranslation();
@@ -438,6 +459,15 @@ function IsbnCameraPanel({
         <p className="mt-2 rounded-xl bg-black/70 p-3 text-center text-sm text-white">
           {feedback}
         </p>
+      ) : null}
+      {previewMode === "native" && onCoverEntry !== undefined ? (
+        <button
+          type="button"
+          onClick={onCoverEntry}
+          className="btn btn--primary btn--block mt-3"
+        >
+          {t("intake.find.photograph")}
+        </button>
       ) : null}
       {previewMode === "native" ? (
         <button

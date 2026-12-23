@@ -26,7 +26,7 @@ import {
   saveBookPhotos,
   type BookPhotos,
 } from "../find/addFoundBook";
-import { FindBookForm } from "../find/FindBookForm";
+import { FindBookForm, type FindBookHandle } from "../find/FindBookForm";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
 
@@ -115,6 +115,7 @@ function AuthenticatedBookIntake({
       }>
     | undefined
   >();
+  const finder = useRef<FindBookHandle>(null);
   // Photos wait in memory with their drafts; a reload loses only the photo.
   const photos = useRef(new Map<string, BookPhotos>());
   // Taken for the book whose details are being typed, and for no other.
@@ -283,14 +284,15 @@ function AuthenticatedBookIntake({
           >
             <FindBookForm
               key={libraryId}
+              ref={finder}
               client={client}
               defaults={defaults}
               disabled={store === null || serverMutations === "blocked"}
               libraryId={libraryId}
-              onManualEntry={(title, taken) => {
+              onManualEntry={(title, taken, isbn) => {
                 manualPhotos.current = taken;
                 setManualSeed({
-                  isbn: "",
+                  isbn: isbn ?? "",
                   title,
                   requestId: Date.now(),
                 });
@@ -317,7 +319,8 @@ function AuthenticatedBookIntake({
                 setManualSeed({ isbn, requestId: Date.now() });
                 showMethod("manual");
               }}
-              onCoverEntry={() => {
+              onCoverEntry={(isbn) => {
+                finder.current?.startWith(isbn);
                 showMethod("find");
               }}
               onSave={save}

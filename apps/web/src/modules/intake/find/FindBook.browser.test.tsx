@@ -1,4 +1,6 @@
+import { createRef } from "react";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -17,7 +19,7 @@ import { apiWorker } from "../../../test/mocks/apiWorker";
 import { defaultIntakeSessionDefaults } from "../candidateToDraft";
 import type { BookPhotos } from "./addFoundBook";
 import type { BookCandidate } from "./bookSearchApi";
-import { FindBookForm } from "./FindBookForm";
+import { FindBookForm, type FindBookHandle } from "./FindBookForm";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 const catalogEntryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04df2";
@@ -130,11 +132,14 @@ async function renderForm(
 ) {
   const i18n = await createAppI18n({ storage: { getItem: () => null } });
   const saved: { draft: IntakeDraftV1; photos: BookPhotos }[] = [];
-  const onManualEntry = vi.fn<(title: string, photos: BookPhotos) => void>();
+  const onManualEntry =
+    vi.fn<(title: string, photos: BookPhotos, isbn: string | null) => void>();
   const close = vi.fn();
+  const form = createRef<FindBookHandle>();
   render(
     <I18nextProvider i18n={i18n}>
       <FindBookForm
+        ref={form}
         client={createLegivumApiClient({ baseUrl: window.location.origin })}
         defaults={defaultIntakeSessionDefaults}
         disabled={false}
@@ -157,11 +162,20 @@ async function renderForm(
       />
     </I18nextProvider>,
   );
-  return { saved, onManualEntry, close };
+  const scan = (isbn: string) => {
+    act(() => {
+      form.current?.startWith(isbn);
+    });
+  };
+  return { saved, onManualEntry, close, scan };
 }
 
 async function photograph(what = "Photograph the cover") {
   await userEvent.click(screen.getByRole("button", { name: what }));
+  await takePhoto();
+}
+
+async function takePhoto() {
   const take = within(screen.getByRole("dialog")).getByRole("button", {
     name: "Take photo",
   });
@@ -357,10 +371,14 @@ describe("finding a book by its cover", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /It isn't listed/u }),
     );
-    expect(onManualEntry).toHaveBeenCalledWith("Simyacı", {
-      front: expect.any(Blob) as Blob,
-      spine: null,
-    });
+    expect(onManualEntry).toHaveBeenCalledWith(
+      "Simyacı",
+      {
+        front: expect.any(Blob) as Blob,
+        spine: null,
+      },
+      null,
+    );
   });
 
   it("explains a cover it cannot read", async () => {
@@ -541,6 +559,137 @@ ISBN 978-975-07-2643-9`;
     expect(
       await screen.findByText(/Nothing usable could be read/u),
     ).toBeVisible();
+  });
+});
+
+describe("a scanned number no catalogue knows", () => {
+  const barcode = "9786050212419";
+
+  it("opens the camera and goes with a book described by its own page", async () => {
+    pretendCamera();
+    serveSearch({ status: "NotFound", candidates: [] });
+    const { saved, scan } = await renderForm(
+      "NEDENSELLİK",
+      "Çeviren: Alper Bilgehan Yardımcı\n1. baskı: Ocak 2026, İstanbul",
+    );
+    scan(barcode);
+    await takePhoto();
+    expect(await screen.findByText(/No book was found/u)).toBeVisible();
+    await userEvent.upload(
+      screen.getByLabelText("Photograph the copyright page"),
+      new File(["page"], "page.jpg", { type: "image/jpeg" }),
+    );
+    await screen.findByText(/Read from the page/u);
+    await userEvent.click(
+      screen.getByRole("button", { name: /It isn't listed/u }),
+    );
+    await screen.findByText(/is waiting in the review queue/u);
+    expect(saved[0]?.draft.book).toMatchObject({
+      isbn: barcode,
+      publicationYear: 2026,
+      translators: ["Alper Bilgehan Yardımcı"],
+    });
+    expect(saved[0]?.photos.front).toBeInstanceOf(Blob);
+    // The next book starts without this one's number.
+    expect(screen.queryByText(/will be saved with this book/u)).toBeNull();
+  });
+
+  it("is typed into the form when only the cover is known", async () => {
+    pretendCamera();
+    serveSearch({ status: "NotFound", candidates: [] });
+    const { onManualEntry, scan } = await renderForm("NEDENSELLİK");
+    scan(barcode);
+    await takePhoto();
+    await screen.findByText(/No book was found/u);
+    await userEvent.click(
+      screen.getByRole("button", { name: /It isn't listed/u }),
+    );
+    expect(onManualEntry).toHaveBeenCalledWith(
+      "NEDENSELLİK",
+      { front: expect.any(Blob) as Blob, spine: null },
+      barcode,
+    );
+  });
+
+  it("replaces the number of another printing, and says so", async () => {
+    pretendCamera();
+    serveSearch({
+      status: "Found",
+      candidates: [
+        { ...simyaci, sharedEditionId: catalogEntryId },
+        { ...simyaci, title: "Simyacı (this one)", isbn: barcode },
+      ],
+    });
+    const seen = serveAdding();
+    const { scan } = await renderForm();
+    scan(barcode);
+    await takePhoto();
+    const [own, other] = await screen.findAllByRole("article");
+    expect(own).toHaveAccessibleName("Simyacı (this one)");
+    expect(own).toHaveTextContent(`ISBN ${barcode}`);
+    expect(other).not.toHaveTextContent("ISBN");
+    expect(screen.getByText(/list these under other ISBNs/u)).toBeVisible();
+    // Weak matches are likely, so the way out comes before them.
+    expect(
+      screen
+        .getByRole("button", { name: /It isn't listed/u })
+        .compareDocumentPosition(own ?? document.body),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    if (other === undefined) throw new Error("Only one book is listed.");
+    await userEvent.click(within(other).getByRole("button", { name: "Add" }));
+    await screen.findByText(/“Simyacı” was added\./u);
+    expect(seen.books).toEqual([
+      expect.objectContaining({ title: "Simyacı", isbn: barcode }),
+    ]);
+  });
+
+  it("joins the photo already taken, but not one of another book", async () => {
+    pretendCamera();
+    serveSearch({ status: "NotFound", candidates: [] });
+    const { scan } = await renderForm();
+    await photograph();
+    await screen.findByText(/No book was found/u);
+
+    scan(barcode);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.getByRole("img", { name: "Your photo of the cover" }),
+    ).toBeVisible();
+
+    scan("9789750726439");
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(
+      screen.queryByRole("img", { name: "Your photo of the cover" }),
+    ).toBeNull();
+    expect(screen.getByText(/ISBN 9789750726439 will be saved/u)).toBeVisible();
+  });
+
+  it("is not lost while the previous book is still being saved", async () => {
+    pretendCamera();
+    serveSearch({ status: "Found", candidates: [simyaci] });
+    serveAdding([503, 200]);
+    const { scan } = await renderForm();
+    await photograph();
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    scan(barcode);
+    expect(
+      await screen.findByText(/“Simyacı” was added\./u, undefined, {
+        timeout: 5_000,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ISBN 9786050212419 will be saved/u)).toBeVisible();
+    expect(screen.getByRole("dialog")).toBeVisible();
+  });
+
+  it("can be put aside", async () => {
+    pretendCamera();
+    const { scan } = await renderForm();
+    scan(barcode);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Don't use this number" }),
+    );
+    expect(screen.queryByText(/will be saved with this book/u)).toBeNull();
   });
 });
 
