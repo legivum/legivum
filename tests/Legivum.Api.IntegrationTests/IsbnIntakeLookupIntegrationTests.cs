@@ -77,6 +77,28 @@ public sealed class IsbnIntakeLookupIntegrationTests(
             source => source.GetProperty("field").GetString() == "title" &&
                 source.GetProperty("sourceUrl").GetString() ==
                     "https://openlibrary.org/isbn/9780140449143");
+
+        using HttpResponseMessage anonymousSearch = await client.GetAsync(
+            "/api/v1/intake/books?text=republic",
+            timeout.Token);
+        await AssertProblemAsync(
+            anonymousSearch,
+            HttpStatusCode.Unauthorized,
+            "legivum.identity.unauthorized",
+            timeout.Token);
+        foreach (string text in new[] { "", "%20", new string('x', 401) })
+        {
+            using HttpResponseMessage invalidSearch = await GetAsync(
+                client,
+                $"/api/v1/intake/books?text={text}",
+                cookie,
+                timeout.Token);
+            await AssertProblemAsync(
+                invalidSearch,
+                HttpStatusCode.BadRequest,
+                "legivum.intake.text_invalid",
+                timeout.Token);
+        }
     }
 
     private static async Task<string> CompleteSetupAsync(

@@ -414,6 +414,56 @@
         }
       }
     },
+    "/api/v1/intake/books": {
+      "get": {
+        "tags": ["Intake"],
+        "summary": "Find books by words from their cover",
+        "description": "Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written.",
+        "operationId": "searchIntakeBooks",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookTextSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries": {
       "post": {
         "tags": ["Libraries"],
@@ -5710,6 +5760,21 @@
           }
         }
       },
+      "BookTextSearchResponse": {
+        "required": ["status", "candidates"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeBookCandidate"
+            }
+          }
+        }
+      },
       "CatalogProblemDetails": {
         "required": ["code", "traceId"],
         "type": "object",
@@ -6180,6 +6245,86 @@
           },
           "allowsAccountCreation": {
             "type": "boolean"
+          }
+        }
+      },
+      "IntakeBookCandidate": {
+        "required": [
+          "isbn",
+          "title",
+          "subtitle",
+          "editionLanguage",
+          "publisher",
+          "publicationYear",
+          "pageCount",
+          "editionNumber",
+          "editionStatement",
+          "authors",
+          "translators",
+          "format",
+          "sharedEditionId",
+          "provider",
+          "sourceUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "editionLanguage": {
+            "type": ["null", "string"]
+          },
+          "publisher": {
+            "type": ["null", "string"]
+          },
+          "publicationYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "editionNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "editionStatement": {
+            "type": ["null", "string"]
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string"
+          },
+          "sharedEditionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": ["null", "string"]
           }
         }
       },

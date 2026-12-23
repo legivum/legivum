@@ -41,7 +41,7 @@ public sealed record IsbnMetadataProviderCandidate(
     int? PublicationYear,
     int? PageCount,
     string? Language,
-    string SourceUrl,
+    string? SourceUrl,
     string Provider,
     IReadOnlyList<string> Translators);
 

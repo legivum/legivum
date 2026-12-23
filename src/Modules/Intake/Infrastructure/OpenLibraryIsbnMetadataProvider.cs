@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Intake.Contracts;
+using Legivum.Modules.Intake.Features;
 using Microsoft.Extensions.Options;
 
 namespace Legivum.Modules.Intake.Infrastructure;
@@ -10,7 +11,7 @@ namespace Legivum.Modules.Intake.Infrastructure;
 internal sealed class OpenLibraryIsbnMetadataProvider(
     HttpClient httpClient,
     IOptions<OpenLibraryOptions> options,
-    OpenLibraryRequestGate requestGate) : IIsbnMetadataSource
+    OpenLibraryRequestGate requestGate) : IIsbnMetadataSource, IRankedBookTextSearchSource
 {
     internal const int MaximumResponseBytes = 64 * 1024;
     private const int MaximumEditionResponseBytes = 64 * 1024;
@@ -82,6 +83,96 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         {
             return IsbnMetadataProviderResult.Unavailable();
         }
+    }
+
+    // Any of the words may match; Open Library puts the best matches first and
+    // picks the edition closest to the query, preferring Turkish ones.
+    public async Task<IReadOnlyList<IntakeBookCandidate>?> SearchAsync(
+        IReadOnlyList<string> words,
+        CancellationToken cancellationToken)
+    {
+        if (!options.Value.Enabled)
+        {
+            return null;
+        }
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(requestGate.TotalLookupTimeout);
+        try
+        {
+            using MetadataSourceRequestGate.RequestLease? lease =
+                await requestGate.TryAcquireAsync(deadline.Token);
+            if (lease is null)
+            {
+                return null;
+            }
+            const string fields =
+                "key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn," +
+                "editions.publisher,editions.publish_date,editions.language";
+            // Letters and digits only, so no word can act as query syntax.
+            string query = string.Join(" OR ", words.Select(BookText.Fold));
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"search.json?q={Uri.EscapeDataString(query)}&fields={fields}&lang=tr&limit=10");
+            request.Headers.UserAgent.ParseAdd(BuildUserAgent(options.Value.Contact));
+            using HttpResponseMessage response = await httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                deadline.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            byte[] payload = await BoundedHttpContentReader.ReadAsync(
+                response.Content,
+                MaximumSearchResponseBytes,
+                deadline.Token);
+            return [.. (JsonSerializer.Deserialize<OpenLibraryTextSearchResponse>(payload)?.Documents ?? [])
+                .Take(10)
+                .Select(MapTextMatch)
+                .OfType<IntakeBookCandidate>()];
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException or IOException or JsonException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static IntakeBookCandidate? MapTextMatch(OpenLibraryTextSearchDocument document)
+    {
+        OpenLibraryTextSearchEdition? edition = FirstOrNull(document.Editions?.Documents);
+        string? title = Clean(edition?.Title, 500) ?? Clean(document.Title, 500);
+        if (title is null)
+        {
+            return null;
+        }
+        string? isbn = (edition?.Isbns ?? [])
+            .Select(value => CatalogIsbnValidator.TryCanonicalize(value, out string canonical)
+                ? canonical
+                : null)
+            .OfType<string>()
+            .OrderByDescending(value => value.Length)
+            .FirstOrDefault();
+        return new IntakeBookCandidate(
+            isbn,
+            title.TrimEnd('.', ' '),
+            Clean(edition?.Subtitle, 500),
+            Clean(FirstOrNull(edition?.Languages), 30),
+            Clean(FirstOrNull(edition?.Publishers), 300),
+            ParsePublicationYear(FirstOrNull(edition?.PublishDates)),
+            null,
+            null,
+            null,
+            CleanStrings(document.Authors, 16, 300),
+            [],
+            "Print",
+            null,
+            "OpenLibrary",
+            isbn is null ? null : $"https://openlibrary.org/isbn/{isbn}");
     }
 
     private async Task<IsbnMetadataProviderResult> LookupEditionAsync(
@@ -318,7 +409,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 .Where(value => value is not null)
                 .Select(value => value!)];
 
-    private static string? FirstOrNull(IReadOnlyList<string>? values) =>
+    private static T? FirstOrNull<T>(IReadOnlyList<T>? values)
+        where T : class =>
         values is { Count: > 0 } ? values[0] : null;
 
     private static int? ParsePublicationYear(string? value)
@@ -395,6 +487,27 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         [property: JsonPropertyName("first_publish_year")] int? FirstPublishYear,
         [property: JsonPropertyName("number_of_pages_median")] int? PageCount,
         [property: JsonPropertyName("isbn")] IReadOnlyList<string>? Isbns,
+        [property: JsonPropertyName("language")] IReadOnlyList<string>? Languages);
+
+    private sealed record OpenLibraryTextSearchResponse(
+        [property: JsonPropertyName("docs")]
+        IReadOnlyList<OpenLibraryTextSearchDocument>? Documents);
+
+    private sealed record OpenLibraryTextSearchDocument(
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("author_name")] IReadOnlyList<string>? Authors,
+        [property: JsonPropertyName("editions")] OpenLibraryTextSearchEditions? Editions);
+
+    private sealed record OpenLibraryTextSearchEditions(
+        [property: JsonPropertyName("docs")]
+        IReadOnlyList<OpenLibraryTextSearchEdition>? Documents);
+
+    private sealed record OpenLibraryTextSearchEdition(
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("subtitle")] string? Subtitle,
+        [property: JsonPropertyName("isbn")] IReadOnlyList<string>? Isbns,
+        [property: JsonPropertyName("publisher")] IReadOnlyList<string>? Publishers,
+        [property: JsonPropertyName("publish_date")] IReadOnlyList<string>? PublishDates,
         [property: JsonPropertyName("language")] IReadOnlyList<string>? Languages);
 
     private sealed record OpenLibraryNamedValue(

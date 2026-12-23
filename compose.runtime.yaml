@@ -38,6 +38,11 @@ services:
       LibrarySync__AccessLeaseDays: ${LEGIVUM_SYNC_ACCESS_LEASE_DAYS:-30}
       LibrarySync__CursorLifetimeDays: ${LEGIVUM_SYNC_CURSOR_LIFETIME_DAYS:-30}
       LibrarySync__RemovedRetentionDays: ${LEGIVUM_SYNC_REMOVED_RETENTION_DAYS:-35}
+      # Optional library catalogue asked for book details; off without a host.
+      Intake__LibraryCatalog__Name: ${LEGIVUM_LIBRARY_CATALOG_NAME:-}
+      Intake__LibraryCatalog__Host: ${LEGIVUM_LIBRARY_CATALOG_HOST:-}
+      Intake__LibraryCatalog__Port: ${LEGIVUM_LIBRARY_CATALOG_PORT:-210}
+      Intake__LibraryCatalog__Database: ${LEGIVUM_LIBRARY_CATALOG_DATABASE:-}
     secrets:
       - database_connection
     ports:
