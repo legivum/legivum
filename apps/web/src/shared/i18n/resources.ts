@@ -602,8 +602,8 @@ export const resources = {
           barcode: {
             kept: "ISBN {{isbn}} will be saved with this book. Photograph its cover, then the copyright page.",
             clear: "Don't use this number",
-            otherPrinting:
-              "This record is of another printing. Your book keeps its own ISBN; check the year and page count.",
+            otherNumbers:
+              "The catalogues list these under other ISBNs: another printing, or another book. If one is yours, it is saved with your own number.",
           },
           page: {
             add: "Photograph the copyright page",
@@ -1635,8 +1635,8 @@ export const resources = {
           barcode: {
             kept: "ISBN {{isbn}} bu kitapla kaydedilecek. Kapağını, sonra künye sayfasını çek.",
             clear: "Bu numarayı kullanma",
-            otherPrinting:
-              "Bu kayıt başka bir baskının. Kitabın kendi ISBN'iyle kaydedilir; yılını ve sayfa sayısını kontrol et.",
+            otherNumbers:
+              "Bunlar kataloglarda başka ISBN'lerle kayıtlı: başka bir baskı ya da başka bir kitap olabilir. Biri seninkiyse kendi numaranla kaydedilir.",
           },
           page: {
             add: "Künye sayfasını çek",

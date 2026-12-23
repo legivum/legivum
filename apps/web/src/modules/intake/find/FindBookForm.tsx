@@ -340,6 +340,29 @@ export function FindBookForm({
   const busy = state.kind === "reading" || state.kind === "searching";
   const adding = addingIndex !== null;
 
+  const notListed =
+    barcode !== null ||
+    photo !== null ||
+    spine !== null ||
+    page !== null ||
+    (!busy && state.kind !== "idle") ? (
+      <button
+        type="button"
+        className="link self-start"
+        disabled={disabled || adding}
+        onClick={() => {
+          void describeByHand();
+        }}
+      >
+        {t("intake.find.manual")}
+      </button>
+    ) : null;
+  const underOtherNumbers =
+    barcode !== null &&
+    candidates.some(
+      ({ record }) => record.isbn !== null && !isThisCopy(record),
+    );
+
   return (
     <section className="panel stack">
       <div>
@@ -476,11 +499,18 @@ export function FindBookForm({
         )}
       </div>
 
+      {barcode === null ? null : notListed}
+
       {candidates.length > 0 ? (
         <>
           <h3 ref={resultsHeading} className="t-h3 m-0 scroll-mb-60">
             {t("intake.find.which")}
           </h3>
+          {underOtherNumbers ? (
+            <p className="field__hint m-0">
+              {t("intake.find.barcode.otherNumbers")}
+            </p>
+          ) : null}
           <ul className="item-list m-0">
             {candidates
               .slice(0, showAll ? undefined : FIRST_CANDIDATES)
@@ -514,22 +544,7 @@ export function FindBookForm({
         </>
       ) : null}
 
-      {barcode !== null ||
-      photo !== null ||
-      spine !== null ||
-      page !== null ||
-      (!busy && state.kind !== "idle") ? (
-        <button
-          type="button"
-          className="link self-start"
-          disabled={disabled || adding}
-          onClick={() => {
-            void describeByHand();
-          }}
-        >
-          {t("intake.find.manual")}
-        </button>
-      ) : null}
+      {barcode === null ? notListed : null}
 
       {camera === null ? null : (
         <CoverCamera
@@ -710,7 +725,9 @@ function FoundBook({
     candidate.pageCount === null
       ? null
       : t("intake.isbn.pages", { count: Number(candidate.pageCount) }),
-    barcode === null ? null : `ISBN ${candidate.isbn ?? barcode}`,
+    barcode !== null && sameIsbn(record.isbn, barcode)
+      ? `ISBN ${barcode}`
+      : null,
   ].filter((value) => value != null && value !== "");
   return (
     <article
@@ -733,13 +750,6 @@ function FoundBook({
             ? record.provider
             : t("intake.isbn.localCatalog")}
         </p>
-        {barcode === null ||
-        record.isbn === null ||
-        sameIsbn(record.isbn, barcode) ? null : (
-          <p className="t-small m-0">
-            {t("intake.find.barcode.otherPrinting")}
-          </p>
-        )}
       </div>
       <div className="flex flex-none flex-col items-stretch gap-1">
         <button

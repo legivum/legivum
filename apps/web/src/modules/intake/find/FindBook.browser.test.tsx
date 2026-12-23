@@ -626,8 +626,15 @@ describe("a scanned number no catalogue knows", () => {
     await takePhoto();
     const [own, other] = await screen.findAllByRole("article");
     expect(own).toHaveAccessibleName("Simyacı (this one)");
-    expect(own).not.toHaveTextContent("another printing");
-    expect(other).toHaveTextContent("another printing");
+    expect(own).toHaveTextContent(`ISBN ${barcode}`);
+    expect(other).not.toHaveTextContent("ISBN");
+    expect(screen.getByText(/list these under other ISBNs/u)).toBeVisible();
+    // Weak matches are likely, so the way out comes before them.
+    expect(
+      screen
+        .getByRole("button", { name: /It isn't listed/u })
+        .compareDocumentPosition(own ?? document.body),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     if (other === undefined) throw new Error("Only one book is listed.");
     await userEvent.click(within(other).getByRole("button", { name: "Add" }));
     await screen.findByText(/“Simyacı” was added\./u);
