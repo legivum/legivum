@@ -23,6 +23,7 @@ export function DraftReviewCard({
   disabled = false,
   draft,
   locations,
+  onAdded,
   onRemove,
   onSave,
   onDirtyChange,
@@ -31,6 +32,7 @@ export function DraftReviewCard({
   disabled?: boolean;
   draft: IntakeDraftV1;
   locations: LibraryLocationsState;
+  onAdded: (draft: IntakeDraftV1, catalogEntryId: string) => Promise<void>;
   onRemove: (draft: IntakeDraftV1) => Promise<void>;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
   onDirtyChange: (draftId: string, dirty: boolean) => void;
@@ -74,8 +76,10 @@ export function DraftReviewCard({
     if (next === null) return;
     setPending(true);
     const submitted = await submitIntakeDraft(client, next);
-    await onSave(submitted);
-    setSubmitError(submitted.status !== "Added");
+    if (submitted.catalogEntryId !== null)
+      await onAdded(submitted.draft, submitted.catalogEntryId);
+    await onSave(submitted.draft);
+    setSubmitError(submitted.catalogEntryId === null);
     setPending(false);
   };
 

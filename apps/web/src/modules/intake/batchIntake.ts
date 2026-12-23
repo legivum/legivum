@@ -24,10 +24,11 @@ export function hasQueuedIsbn(
   );
 }
 
+/** `catalogEntryId` names the new book; `null` when it was not added. */
 export async function submitIntakeDraft(
   client: LegivumApiClient,
   draft: IntakeDraftV1,
-): Promise<IntakeDraftV1> {
+): Promise<Readonly<{ draft: IntakeDraftV1; catalogEntryId: string | null }>> {
   const outcome =
     draft.source === "Manual"
       ? await addLibraryBook(
@@ -44,10 +45,13 @@ export async function submitIntakeDraft(
         });
   const succeeded = outcome.kind === "created";
   return {
-    ...draft,
-    status: succeeded ? "Added" : "Ready",
-    failureKind: succeeded ? null : outcome.kind,
-    updatedAt: Date.now(),
+    draft: {
+      ...draft,
+      status: succeeded ? "Added" : "Ready",
+      failureKind: succeeded ? null : outcome.kind,
+      updatedAt: Date.now(),
+    },
+    catalogEntryId: succeeded ? outcome.catalogEntryId : null,
   };
 }
 
@@ -55,6 +59,10 @@ export async function addAllReadyDrafts(
   client: LegivumApiClient,
   drafts: readonly IntakeDraftV1[],
   save: (draft: IntakeDraftV1) => Promise<boolean>,
+  onAdded: (
+    draft: IntakeDraftV1,
+    catalogEntryId: string,
+  ) => Promise<void> = () => Promise.resolve(),
 ): Promise<BatchIntakeResult> {
   let added = 0;
   let failed = 0;
@@ -62,8 +70,10 @@ export async function addAllReadyDrafts(
     if (draft.status !== "Ready") continue;
     try {
       const result = await submitIntakeDraft(client, draft);
-      const persisted = await save(result);
-      if (result.status === "Added" && persisted) added += 1;
+      const persisted = await save(result.draft);
+      if (result.catalogEntryId !== null)
+        await onAdded(result.draft, result.catalogEntryId);
+      if (result.catalogEntryId !== null && persisted) added += 1;
       else failed += 1;
     } catch {
       failed += 1;

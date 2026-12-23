@@ -11,6 +11,19 @@ tolerates a few misread letters, so text read by a camera usually works. Every
 result is a suggestion: you choose the book and can correct it before it is
 added.
 
+## Photograph a book
+
+On **Add books**, photograph the front cover. The text on it is read in your
+browser or phone, not on a server, and searched as above. Pick the right book
+and it is added; the photo becomes its cover unless you say otherwise.
+
+The printing, year, page count, translator and ISBN are often only printed
+inside. Photograph the copyright page to fill them in: its ISBN also finds the
+exact edition. If no catalogue knows the book, the details from that page start
+a draft you can complete. The photo of the page is not stored.
+
+The camera needs HTTPS or a loopback address. Elsewhere, choose a photo instead.
+
 ## Add a library catalogue
 
 Open Library knows many titles but often lacks the translator, the printing or

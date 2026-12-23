@@ -1497,10 +1497,10 @@ describe("library books", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add book" }));
     expect(
       screen.getByRole("menuitem", { name: "Scan barcode or type ISBN" }),
-    ).toHaveAttribute("href", `/libraries/${library.id}/intake`);
+    ).toHaveAttribute("href", `/libraries/${library.id}/intake#isbn`);
     expect(
-      screen.getByRole("menuitem", { name: "From photos" }),
-    ).toHaveAttribute("href", `/libraries/${library.id}/intake#photos`);
+      screen.getByRole("menuitem", { name: "Photograph the cover or search" }),
+    ).toHaveAttribute("href", `/libraries/${library.id}/intake`);
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Type the details" }),
     );

@@ -1,7 +1,24 @@
 import type { IntakeDraftV1 } from "../../offline";
 
-import type { IsbnIntakeCandidate } from "./isbnLookupApi";
 import { canonicalFormat, compatibleMedium } from "./intakeDrafts";
+
+/** The details every kind of suggestion shares. */
+export interface DraftCandidate {
+  readonly isbn: string | null;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly titleLanguage: string | null;
+  readonly editionLanguage: string | null;
+  readonly publisher: string | null;
+  readonly publicationYear: number | string | null;
+  readonly pageCount: number | string | null;
+  readonly editionNumber?: number | string | null;
+  readonly editionStatement?: string | null;
+  readonly authors: readonly string[];
+  readonly translators: readonly string[];
+  readonly format: string;
+  readonly sharedEditionId: string | null;
+}
 
 export interface IntakeSessionDefaults {
   readonly copyMedium: "Physical" | "Digital";
@@ -25,7 +42,7 @@ export function locationForMedium(
 }
 
 export function candidateToDraft(
-  candidate: IsbnIntakeCandidate,
+  candidate: DraftCandidate,
   libraryId: string,
   defaults: IntakeSessionDefaults,
 ): IntakeDraftV1 {
@@ -40,6 +57,12 @@ export function candidateToDraft(
     publisher: candidate.publisher,
     publicationYear: numberValue(candidate.publicationYear),
     pageCount: numberValue(candidate.pageCount),
+    ...(candidate.editionNumber === undefined
+      ? {}
+      : { editionNumber: numberValue(candidate.editionNumber) }),
+    ...(candidate.editionStatement === undefined
+      ? {}
+      : { editionStatement: candidate.editionStatement }),
     authors: candidate.authors,
     translators: candidate.translators,
     isbn: candidate.isbn,

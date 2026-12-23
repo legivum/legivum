@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useParams } from "react-router";
 
@@ -15,23 +15,24 @@ import { PageHeader } from "../../../shared/ui/PageHeader";
 import { DraftReviewCard } from "../components/DraftReviewCard";
 import { ManualDraftForm } from "../components/ManualDraftForm";
 import { IsbnDraftForm } from "../components/IsbnDraftForm";
-import { PhotoOcrDraftForm } from "../components/PhotoOcrDraftForm";
 import { SharedDraftForm } from "../components/SharedDraftForm";
 import { addAllReadyDrafts, type BatchIntakeResult } from "../batchIntake";
 import {
   defaultIntakeSessionDefaults,
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
+import { saveCoverPhoto } from "../find/addFoundBook";
+import { FindBookForm } from "../find/FindBookForm";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
 
 const noDrafts: readonly IntakeDraftV1[] = [];
 
-type Method = "isbn" | "photos" | "manual" | "shared";
-const methods: readonly Method[] = ["isbn", "photos", "manual", "shared"];
+type Method = "find" | "isbn" | "manual" | "shared";
+const methods: readonly Method[] = ["find", "isbn", "manual", "shared"];
 const methodIcons: Record<Method, IconName> = {
+  find: "camera",
   isbn: "scan",
-  photos: "camera",
   manual: "edit",
   shared: "library",
 };
@@ -85,7 +86,7 @@ function AuthenticatedBookIntake({
   const { t } = useTranslation();
   const summary = useLibrarySummary(client, libraryId, libraryName);
   const [method, setMethod] = useState<Method>(() =>
-    window.location.hash === "#photos" ? "photos" : "isbn",
+    window.location.hash === "#isbn" ? "isbn" : "find",
   );
   const { status: storeStatus, store, serverMutations } = useLocalDataStore();
   const [storedDrafts, setDrafts] = useState<readonly IntakeDraftV1[]>([]);
@@ -103,11 +104,16 @@ function AuthenticatedBookIntake({
   );
   const locations = useLibraryLocations(client, libraryId);
   const [manualSeed, setManualSeed] = useState<
-    Readonly<{ isbn: string; requestId: number }> | undefined
+    | Readonly<{
+        isbn: string;
+        title?: string;
+        photo?: Blob | null;
+        requestId: number;
+      }>
+    | undefined
   >();
-  const [ocrSeed, setOcrSeed] = useState<
-    Readonly<{ isbn: string; requestId: number }> | undefined
-  >();
+  // Photos wait in memory with their drafts; a reload loses only the photo.
+  const photos = useRef(new Map<string, Blob>());
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -156,8 +162,22 @@ function AuthenticatedBookIntake({
     }
   };
 
+  const saveWithPhoto = async (draft: IntakeDraftV1, photo: Blob | null) => {
+    if (!(await save(draft))) return false;
+    if (photo !== null) photos.current.set(draft.id, photo);
+    return true;
+  };
+
+  const savePhoto = async (draft: IntakeDraftV1, catalogEntryId: string) => {
+    const photo = photos.current.get(draft.id);
+    if (photo === undefined) return;
+    await saveCoverPhoto(client, libraryId, catalogEntryId, photo);
+    photos.current.delete(draft.id);
+  };
+
   const remove = async (draft: IntakeDraftV1) => {
     if (store === null) return;
+    photos.current.delete(draft.id);
     try {
       await store.removeIntakeDraft(libraryId, draft.id);
       setDirtyDraftIds((current) => {
@@ -188,7 +208,7 @@ function AuthenticatedBookIntake({
   const addAll = async () => {
     setBatchPending(true);
     setBatchResult(null);
-    const result = await addAllReadyDrafts(client, drafts, save);
+    const result = await addAllReadyDrafts(client, drafts, save, savePhoto);
     setBatchResult(result);
     setBatchPending(false);
   };
@@ -251,6 +271,30 @@ function AuthenticatedBookIntake({
             ))}
           </div>
           <div
+            id="intake-panel-find"
+            role="tabpanel"
+            aria-labelledby="intake-tab-find"
+            hidden={method !== "find"}
+          >
+            <FindBookForm
+              key={libraryId}
+              client={client}
+              defaults={defaults}
+              disabled={store === null || serverMutations === "blocked"}
+              libraryId={libraryId}
+              onManualEntry={(title, photo) => {
+                setManualSeed({
+                  isbn: "",
+                  title,
+                  photo,
+                  requestId: Date.now(),
+                });
+                showMethod("manual");
+              }}
+              onSave={saveWithPhoto}
+            />
+          </div>
+          <div
             id="intake-panel-isbn"
             role="tabpanel"
             aria-labelledby="intake-tab-isbn"
@@ -267,26 +311,10 @@ function AuthenticatedBookIntake({
                 setManualSeed({ isbn, requestId: Date.now() });
                 showMethod("manual");
               }}
-              onPhotoOcrEntry={(isbn) => {
-                setOcrSeed({ isbn, requestId: Date.now() });
-                showMethod("photos");
+              onCoverEntry={() => {
+                showMethod("find");
               }}
               onSave={save}
-            />
-          </div>
-          <div
-            id="intake-panel-photos"
-            role="tabpanel"
-            aria-labelledby="intake-tab-photos"
-            hidden={method !== "photos"}
-          >
-            <PhotoOcrDraftForm
-              key={`photo-ocr-${String(ocrSeed?.requestId ?? 0)}`}
-              defaults={defaults}
-              disabled={store === null}
-              libraryId={libraryId}
-              onSave={save}
-              {...(ocrSeed === undefined ? {} : { seed: ocrSeed })}
             />
           </div>
           <div
@@ -301,7 +329,9 @@ function AuthenticatedBookIntake({
               defaults={defaults}
               disabled={store === null}
               libraryId={libraryId}
-              onSave={save}
+              onSave={(draft) =>
+                saveWithPhoto(draft, manualSeed?.photo ?? null)
+              }
               {...(manualSeed === undefined ? {} : { seed: manualSeed })}
             />
           </div>
@@ -462,6 +492,7 @@ function AuthenticatedBookIntake({
                     draft={draft}
                     disabled={batchPending}
                     locations={locations}
+                    onAdded={savePhoto}
                     onRemove={remove}
                     onSave={save}
                     onDirtyChange={setDraftDirty}

@@ -163,7 +163,7 @@ public sealed class BookTextSearchServiceTests
             [new RankedSource([Book("Simyacı\uFFFE", "Paulo Coelho")])]);
 
         Assert.Equal("Found", (await service.SearchAsync(
-            "simyacı", TestContext.Current.CancellationToken)).Status);
+            "simyacı paulo coelho", TestContext.Current.CancellationToken)).Status);
     }
 
     [Fact]
