@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { components } from "../src/shared/api/generated/schema";
 import { expect, test, waitForLibrarySync } from "./fixtures";
+import { openBookActions } from "./ui";
 
 type PullPage = components["schemas"]["LibraryPullResponse"];
 interface FixtureCheckpoint {
@@ -228,6 +229,68 @@ test("removes a mounted offline book list and its private header after membershi
   expect(state.books).toEqual([]);
   expect(state.bookPages).toEqual([]);
   expect(state.libraries).toEqual([]);
+});
+
+test("keeps an open cover editor while a background sync refreshes the list", async ({
+  page,
+  libraries,
+  books,
+}) => {
+  libraries.items = [library];
+  books.itemsByLibrary[library.id] = [
+    {
+      id: "01989d56-e1db-7d8f-8f38-4f4b5ec04df1",
+      catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df2",
+      workId: "01989d56-e1db-7d8f-8f38-4f4b5ec04df3",
+      title: "The Republic",
+      subtitle: null,
+      isbn: null,
+      format: "Print",
+      medium: "Physical",
+      scope: "Local",
+      sharedEditionId: null,
+      authors: [],
+      translators: [],
+      state: "Active",
+      revision: 1,
+      createdAt: library.createdAt,
+    },
+  ];
+  const synced = barrier();
+  const refreshing = barrier();
+  const answered = barrier();
+  await page.route("**/api/v1/sync/libraries**", async (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    if (cursor === null) return fulfill(route, baseline());
+    await synced.promise;
+    return fulfill(route, { ...caughtUp(), items: baseline().items });
+  });
+  let editing = false;
+  await page.route("**/api/v1/libraries/*/books**", async (route) => {
+    if (editing) {
+      refreshing.resolve();
+      await answered.promise;
+    }
+    return route.fallback();
+  });
+  try {
+    await page.goto(`/libraries/${library.id}/books`);
+    const card = await openBookActions(page, "The Republic");
+    await card.getByRole("menuitem", { name: "Change cover" }).click();
+    const design = page.getByRole("button", { name: "Teal" });
+    await design.click();
+    editing = true;
+    synced.resolve();
+    await refreshing.promise;
+    // The list is being read again; what is being edited stays.
+    await expect(design).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCount(1);
+    answered.resolve();
+    await expect(design).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    synced.resolve();
+    answered.resolve();
+  }
 });
 
 test("preserves pending operation and intake identities during a mounted stale-cursor resync", async ({
