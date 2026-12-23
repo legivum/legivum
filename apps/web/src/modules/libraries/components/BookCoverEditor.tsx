@@ -81,6 +81,8 @@ function BookCoverEditorSession({
   const [tab, setTab] = useState<"design" | "photo" | "spine">("design");
   const [design, setDesign] = useState<CoverDesign | null>(null);
   const [picked, setPicked] = useState<CornerPhoto | null>(null);
+  // Counts choices, so a photo that opens late cannot replace a newer one.
+  const choice = useRef(0);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -194,11 +196,12 @@ function BookCoverEditorSession({
     setMessage(null);
     if (file === undefined) return;
     const signal = lifetime.current?.signal;
+    const current = ++choice.current;
     const marked =
       file.size > maximumPhotoBytes
         ? null
         : await markCorners(file, side).catch(() => null);
-    if (signal?.aborted !== false) {
+    if (signal?.aborted !== false || current !== choice.current) {
       if (marked !== null) URL.revokeObjectURL(marked.photo.url);
       return;
     }
@@ -207,6 +210,7 @@ function BookCoverEditorSession({
   };
 
   const forgetPhoto = () => {
+    choice.current += 1;
     startDraft("photo");
     setPicked(null);
     if (fileInput.current !== null) fileInput.current.value = "";
@@ -216,7 +220,7 @@ function BookCoverEditorSession({
     if (picked === null) return;
     let blob: Blob;
     try {
-      blob = await flatPhoto(picked, side);
+      blob = await flatPhoto(picked);
     } catch {
       setMessage(t("books.cover.invalid"));
       return;
@@ -229,7 +233,7 @@ function BookCoverEditorSession({
           client,
           libraryId,
           catalogEntryId,
-          side,
+          picked.side,
           revision,
           file,
           key,
@@ -393,7 +397,6 @@ function BookCoverEditorSession({
               {picked === null ? null : (
                 <PhotoCorners
                   value={picked}
-                  side={side}
                   disabled={pending}
                   onChange={(next) => {
                     startDraft("photo");

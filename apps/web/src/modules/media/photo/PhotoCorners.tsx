@@ -1,9 +1,9 @@
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type PointerEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,8 +12,8 @@ import {
   isConvex,
   turnPhoto,
   wholePhoto,
-  type BookSide,
   type Corners,
+  type Photo,
   type Point,
 } from "./corners";
 import { findCorners, type CornerPhoto } from "./findCorners";
@@ -24,12 +24,10 @@ const names = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
 // free of each other, because no photo is taken quite straight.
 export function PhotoCorners({
   value,
-  side,
   disabled,
   onChange,
 }: Readonly<{
   value: CornerPhoto;
-  side: BookSide;
   disabled: boolean;
   /** The owner releases the photo's URL when it is replaced. */
   onChange: (next: CornerPhoto) => void;
@@ -39,7 +37,16 @@ export function PhotoCorners({
   // Where on the handle the finger took hold, so the corner does not jump.
   const grip = useRef<Point>({ x: 0, y: 0 });
   const [held, setHeld] = useState<number | null>(null);
-  const { photo, corners } = value;
+  const [turning, setTurning] = useState(false);
+  const { photo, corners, side } = value;
+  // The photo on screen, so a late turn cannot bring back a replaced one.
+  const shownPhoto = useRef<Photo | null>(photo);
+  useEffect(() => {
+    shownPhoto.current = photo;
+    return () => {
+      shownPhoto.current = null;
+    };
+  }, [photo]);
   const { width, height } = photo.canvas;
 
   const move = (index: number, to: Point) => {
@@ -51,10 +58,29 @@ export function PhotoCorners({
           }
         : corner,
     ) as unknown as Corners;
-    if (isConvex(next)) onChange({ photo, corners: next });
+    if (isConvex(next)) onChange({ ...value, corners: next });
   };
 
-  const pointAt = (event: PointerEvent): Point | null => {
+  const turn = async () => {
+    setTurning(true);
+    try {
+      const turned = await turnPhoto(photo);
+      if (shownPhoto.current === photo)
+        onChange({
+          side,
+          photo: turned,
+          corners: findCorners(turned, side),
+        });
+      else URL.revokeObjectURL(turned.url);
+    } catch {
+      // The photo stays as it is.
+    }
+    setTurning(false);
+  };
+
+  const pointAt = (
+    event: Readonly<{ clientX: number; clientY: number }>,
+  ): Point | null => {
     const box = area.current?.getBoundingClientRect();
     return box === undefined || box.width === 0
       ? null
@@ -88,6 +114,18 @@ export function PhotoCorners({
         ref={area}
         className="corners__photo"
         style={{ "--ratio": width / height } as CSSProperties}
+        role="presentation"
+        // Dragging is not possible for everyone: a tap brings the nearest
+        // corner.
+        onClick={(event) => {
+          if (event.target instanceof HTMLButtonElement || disabled) return;
+          const point = pointAt(event);
+          if (point === null) return;
+          const away = corners.map(({ x, y }) =>
+            Math.hypot(x - point.x, y - point.y),
+          );
+          move(away.indexOf(Math.min(...away)), point);
+        }}
       >
         <img src={photo.url} alt="" draggable={false} />
         <svg
@@ -152,11 +190,9 @@ export function PhotoCorners({
         <button
           type="button"
           className="btn btn--ghost btn--sm"
-          disabled={disabled}
+          disabled={disabled || turning}
           onClick={() => {
-            void turnPhoto(photo).then((turned) => {
-              onChange({ photo: turned, corners: findCorners(turned, side) });
-            });
+            void turn();
           }}
         >
           <Icon name="restore" />
@@ -167,7 +203,7 @@ export function PhotoCorners({
           className="btn btn--ghost btn--sm"
           disabled={disabled}
           onClick={() => {
-            onChange({ photo, corners: wholePhoto(photo) });
+            onChange({ ...value, corners: wholePhoto(photo) });
           }}
         >
           {t("photo.whole")}

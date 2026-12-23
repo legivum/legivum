@@ -112,6 +112,15 @@ describe("the page with the printing details", () => {
     ["2. baskı: 2019, Can Yayınları", null],
     ["5. baskı: Eylül 2020 (3000 adet)", null],
     ["O yıl, 1984, soğuktu.", null],
+    ["© Orhan Pamuk, 1996\n1. baskı: Ocak 2021", null],
+    [
+      "12. Baskı 2004, İstanbul\n© Orhan Pamuk 1994\nİletişim Yayınları",
+      "İstanbul",
+    ],
+    ["Orhan Pamuk, 1996", null],
+    ["© Suhrkamp Verlag 1951\n3. baskı 2010", null],
+    ["Copyright © 1999 Paul Auster\nBirinci Basım: Eylül 2001", null],
+    ["First published in English", null],
   ])("finds the place in %s", (text, place) => {
     expect(read(text).publicationPlace).toBe(place);
   });

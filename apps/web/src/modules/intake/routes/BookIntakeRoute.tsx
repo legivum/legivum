@@ -111,13 +111,14 @@ function AuthenticatedBookIntake({
     | Readonly<{
         isbn: string;
         title?: string;
-        photos?: BookPhotos;
         requestId: number;
       }>
     | undefined
   >();
   // Photos wait in memory with their drafts; a reload loses only the photo.
   const photos = useRef(new Map<string, BookPhotos>());
+  // Taken for the book whose details are being typed, and for no other.
+  const manualPhotos = useRef<BookPhotos>(noPhotos);
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -287,10 +288,10 @@ function AuthenticatedBookIntake({
               disabled={store === null || serverMutations === "blocked"}
               libraryId={libraryId}
               onManualEntry={(title, taken) => {
+                manualPhotos.current = taken;
                 setManualSeed({
                   isbn: "",
                   title,
-                  photos: taken,
                   requestId: Date.now(),
                 });
                 showMethod("manual");
@@ -312,6 +313,7 @@ function AuthenticatedBookIntake({
               drafts={drafts}
               libraryId={libraryId}
               onManualEntry={(isbn) => {
+                manualPhotos.current = noPhotos;
                 setManualSeed({ isbn, requestId: Date.now() });
                 showMethod("manual");
               }}
@@ -333,9 +335,11 @@ function AuthenticatedBookIntake({
               defaults={defaults}
               disabled={store === null}
               libraryId={libraryId}
-              onSave={(draft) =>
-                saveWithPhotos(draft, manualSeed?.photos ?? noPhotos)
-              }
+              onSave={async (draft) => {
+                const saved = await saveWithPhotos(draft, manualPhotos.current);
+                if (saved) manualPhotos.current = noPhotos;
+                return saved;
+              }}
               {...(manualSeed === undefined ? {} : { seed: manualSeed })}
             />
           </div>

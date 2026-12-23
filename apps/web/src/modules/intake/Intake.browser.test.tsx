@@ -202,6 +202,82 @@ describe("book intake", () => {
     });
   });
 
+  it("gives photos to the book they were taken for, not to the next one typed", async () => {
+    const photographed: string[] = [];
+    let added = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.post("/api/v1/libraries/:libraryId/books", () => {
+        added += 1;
+        return HttpResponse.json(
+          {
+            id: crypto.randomUUID(),
+            catalogEntryId: `01989d56-e1db-7d8f-8f38-4f4b5ec04d0${String(added)}`,
+          },
+          { status: 201 },
+        );
+      }),
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:entryId/cover",
+        () => HttpResponse.json({ revision: 0, present: false, canEdit: true }),
+      ),
+      http.put(
+        "/api/v1/libraries/:libraryId/catalog-entries/:entryId/cover/spine",
+        ({ params }) => {
+          photographed.push(String(params.entryId));
+          return HttpResponse.json({ revision: 1, present: false });
+        },
+      ),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = 300;
+    canvas.height = 400;
+    canvas.getContext("2d")?.fillRect(130, 20, 40, 360);
+    const photo = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, "image/png");
+    });
+    if (photo === null) throw new Error("No photo.");
+
+    await renderApplication();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Photograph the spine" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.upload(
+      within(dialog).getByLabelText("Choose a photo"),
+      new File([photo], "spine.png", { type: "image/png" }),
+    );
+    // Opening the first photo can take seconds on slow CI.
+    const patient = { timeout: 10_000 };
+    await userEvent.click(
+      await within(dialog).findByRole(
+        "button",
+        { name: "Use this photo" },
+        patient,
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /It isn't listed/u }, patient),
+    );
+    for (const title of ["Poetics", "Rhetoric"]) {
+      const form = within(await screen.findByRole("tabpanel"));
+      await userEvent.type(form.getByLabelText("Title"), title);
+      await userEvent.click(
+        form.getByRole("button", { name: "Add to review" }),
+      );
+      const draft = await screen.findByRole("article", { name: title });
+      await userEvent.click(
+        within(draft).getByRole("button", { name: "Add book" }),
+      );
+      expect(await within(draft).findByText("Added")).toBeVisible();
+      if (title === "Poetics")
+        await waitFor(() => {
+          expect(photographed).toHaveLength(1);
+        }, patient);
+    }
+    expect(photographed).toEqual(["01989d56-e1db-7d8f-8f38-4f4b5ec04d01"]);
+  });
+
   it("queues a shared catalog result for review before reusing it", async () => {
     let reuseBody: unknown;
     apiWorker.use(

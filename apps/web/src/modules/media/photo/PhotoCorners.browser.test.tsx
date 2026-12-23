@@ -96,7 +96,7 @@ describe("a photographed book", () => {
     const marked = await markCorners(await photoOf(lopsided), "front");
     expect(furthest(marked.corners, lopsided)).toBeLessThan(12);
 
-    const cover = await pixels(await flatPhoto(marked, "front"));
+    const cover = await pixels(await flatPhoto(marked));
     expect([cover.width, cover.height]).toEqual([1000, 1500]);
     // The table is gone from every corner, and the middle is in the middle.
     for (const v of [0.03, 0.5, 0.97]) {
@@ -110,9 +110,25 @@ describe("a photographed book", () => {
   it("shows its spine in its own proportions", async () => {
     const marked = await markCorners(await photoOf(leaning), "spine");
     expect(furthest(marked.corners, leaning)).toBeLessThan(12);
-    const spine = await pixels(await flatPhoto(marked, "spine"));
+    const spine = await pixels(await flatPhoto(marked));
     expect(spine.height).toBe(1500);
     expect(spine.width / spine.height).toBeCloseTo(aspectOf(leaning), 1);
+  });
+
+  it("stands up a spine photographed lying down", async () => {
+    const lying: Corners = [
+      { x: 40, y: 380 },
+      { x: 560, y: 380 },
+      { x: 560, y: 450 },
+      { x: 40, y: 450 },
+    ];
+    const { photo } = await markCorners(await photoOf(lying), "spine");
+    const spine = await pixels(await straighten(photo, lying, "spine"));
+    expect(spine.height).toBe(1500);
+    expect(spine.width).toBeLessThan(300);
+    // What was on the left, where a title begins, is now at the top.
+    expect(spine.colour(0.5, 0.1)).toBe("red");
+    expect(spine.colour(0.5, 0.9)).toBe("blue");
   });
 
   it("keeps the shape of a book that is not 2:3", async () => {
@@ -152,7 +168,6 @@ describe("the corner handles", () => {
         <div style={{ width: 300 }}>
           <PhotoCorners
             value={value}
-            side="front"
             disabled={false}
             onChange={(next) => {
               current = next;
@@ -194,6 +209,22 @@ describe("the corner handles", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(latest().corners[0].x).toBeGreaterThan(before.x);
     expect(latest().corners[0].y).toBe(before.y);
+  });
+
+  it("come to a tap, for readers who cannot drag", async () => {
+    const { latest } = await show();
+    const area = screen.getByRole("button", {
+      name: "Top left corner",
+    }).parentElement;
+    if (area === null) throw new Error("No photo.");
+    const box = area.getBoundingClientRect();
+    fireEvent.click(area, {
+      clientX: box.right - 10,
+      clientY: box.bottom - 20,
+    });
+    const scale = 600 / box.width;
+    expect(latest().corners[2].x).toBeCloseTo(600 - 10 * scale, 0);
+    expect(latest().corners[2].y).toBeCloseTo(800 - (20 * 800) / box.height, 0);
   });
 
   it("never fold the outline, and can take the whole photo or turn it", async () => {

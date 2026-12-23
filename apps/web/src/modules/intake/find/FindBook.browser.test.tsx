@@ -252,6 +252,46 @@ describe("finding a book by its cover", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("does not give one book's spine to the next", async () => {
+    pretendCamera();
+    serveSearch({ status: "Found", candidates: [simyaci] });
+    const seen = serveAdding();
+    await renderForm();
+    await photograph();
+    await screen.findByRole("article", { name: "Simyacı" });
+    await photograph("Photograph the spine");
+    await screen.findByRole("img", { name: "Your photo of the spine" });
+
+    // Given up on: the next cover may be another book.
+    await photograph("Take another photo");
+    expect(
+      screen.queryByRole("img", { name: "Your photo of the spine" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    expect(await screen.findByText(/“Simyacı” was added\./u)).toBeVisible();
+    expect(seen.spines).toHaveLength(0);
+  });
+
+  it("takes no photos while a book is being added", async () => {
+    pretendCamera();
+    serveSearch({ status: "Found", candidates: [simyaci] });
+    serveAdding([503, 200]);
+    await renderForm();
+    await photograph();
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    expect(
+      screen.getByRole("button", { name: "Photograph the spine" }),
+    ).toBeDisabled();
+    expect(
+      await screen.findByText(/“Simyacı” was added\./u, undefined, {
+        timeout: 5_000,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Photograph the spine" }),
+    ).toBeEnabled();
+  });
+
   it("waits when the server is busy with other covers", async () => {
     pretendCamera();
     serveSearch({ status: "Found", candidates: [simyaci] });

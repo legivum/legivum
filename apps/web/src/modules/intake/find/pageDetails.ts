@@ -25,7 +25,14 @@ const translator =
 const publisherName =
   /[^|:/]*(?:yay[ıi]nlar[ıi]|yay[ıi]nev[iı]|yay[ıi]nc[ıi]l[ıi]k|k[iı]tabev[iı])/iu;
 const namedPlace =
-  /(?:bas[ıi]m|bask[ıi]|yay[ıi]n)\s+yer[iı]\s*[:;]\s*(.+)$|(?:published|printed) in ([^,.;]+)/iu;
+  /(?:bas[ıi]m|bask[ıi]|yay[ıi]n)\s+yer[iı]\s*[:;]\s*(.+)$|printed in ([^,.;]+)/iu;
+const rights = /©|\(c\)|copyright/iu;
+// Outside the line of a printing a dated name is more often a person's.
+const cities = new Set(
+  "istanbul ankara izmir bursa eskişehir konya antalya adana trabzon london paris berlin".split(
+    " ",
+  ),
+).add("new york");
 const months =
   /(?<!\p{L})(?:ocak|[şs]ubat|mart|n[iİ]san|may[ıI]s|haz[iİ]ran|temmuz|a[ğg]ustos|eyl[üu]l|ek[iİ]m|kas[ıI]m|aral[ıI]k|january|february|march|april|may|june|july|august|september|october|november|december)(?!\p{L})/giu;
 const legalForm =
@@ -118,24 +125,29 @@ function publisherIn(lines: readonly string[]): string | null {
   return null;
 }
 
-// Named outright, or beside the date: "155. basım: Ocak 2021, İstanbul",
-// "İstanbul, Ocak 2021".
+// Named outright, or beside the date of a printing: "155. basım: Ocak 2021,
+// İstanbul". Elsewhere only a known city counts: "İstanbul, Ocak 2021".
 function placeIn(lines: readonly string[]): string | null {
   for (const line of lines) {
     const named = namedPlace.exec(line);
     const place = asPlace(named?.[1] ?? named?.[2] ?? "");
     if (place !== null) return place;
   }
+  let dated: string | null = null;
+  // The last printing listed is the copy in hand.
   for (const line of [...lines].reverse()) {
+    if (rights.test(line)) continue;
     const match = printing.exec(line);
-    const dated =
+    const text =
       match === null ? line : line.slice(match.index + match[0].length);
-    const year = printedYear.exec(dated);
+    const year = printedYear.exec(text);
     if (year === null) continue;
-    const place = asPlace(dated.replace(year[0], "").replace(months, ""));
-    if (place !== null) return place;
+    const place = asPlace(text.replace(year[0], "").replace(months, ""));
+    if (place === null) continue;
+    if (match !== null) return place;
+    if (cities.has(place.toLocaleLowerCase("tr"))) dated ??= place;
   }
-  return null;
+  return dated;
 }
 
 function asPlace(text: string): string | null {

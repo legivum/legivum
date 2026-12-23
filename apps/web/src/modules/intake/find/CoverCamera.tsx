@@ -30,6 +30,13 @@ export function CoverCamera({
   const [picked, setPicked] = useState<CornerPhoto | null>(null);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
 
   const live = picked === null && (state === "starting" || state === "active");
   const choosing = picked === null;
@@ -89,7 +96,9 @@ export function CoverCamera({
 
   const mark = (source: Blob | HTMLVideoElement) =>
     attempt(async () => {
-      setPicked(await markCorners(source, side));
+      const marked = await markCorners(source, side);
+      if (closed.current) URL.revokeObjectURL(marked.photo.url);
+      else setPicked(marked);
     });
 
   return (
@@ -103,7 +112,6 @@ export function CoverCamera({
         {picked !== null ? (
           <PhotoCorners
             value={picked}
-            side={side}
             disabled={working}
             onChange={setPicked}
           />
@@ -148,7 +156,8 @@ export function CoverCamera({
               onClick={() => {
                 if (picked !== null)
                   void attempt(async () => {
-                    onCapture(await flatPhoto(picked, side));
+                    const flat = await flatPhoto(picked);
+                    if (!closed.current) onCapture(flat);
                   });
                 else if (video.current !== null) void mark(video.current);
               }}

@@ -191,6 +191,14 @@ export function FindBookForm({
   const readPhoto = async (blob: Blob) => {
     setCamera(null);
     const signal = startRun();
+    if (photo !== null) {
+      // Another cover may be another book; its spine and page would be wrong.
+      bookNumber.current += 1;
+      setSpine(null);
+      setPage(null);
+      setExact(null);
+      setPageState("idle");
+    }
     setPhoto({ blob, url: URL.createObjectURL(blob) });
     setKeepPhoto(true);
     setText("");
@@ -207,9 +215,10 @@ export function FindBookForm({
     else await search(words, signal);
   };
 
-  const reset = (next: AddResult) => {
+  const reset = (next: AddResult | null) => {
     running.current?.abort();
     bookNumber.current += 1;
+    setCamera(null);
     setResult(next);
     setExact(null);
     setPhoto(null);
@@ -257,6 +266,7 @@ export function FindBookForm({
     const title = text.trim();
     if (page === null || title === "") {
       onManualEntry(title, photos);
+      reset(null);
       return;
     }
     // Enough is known for a draft; the queue has every field to correct.
@@ -271,6 +281,7 @@ export function FindBookForm({
   ).map((candidate) => withPageDetails(candidate, page));
 
   const busy = state.kind === "reading" || state.kind === "searching";
+  const adding = addingIndex !== null;
 
   return (
     <section className="panel stack">
@@ -281,7 +292,7 @@ export function FindBookForm({
       <button
         type="button"
         className="btn btn--primary"
-        disabled={disabled}
+        disabled={disabled || adding}
         onClick={() => {
           setCamera("front");
         }}
@@ -343,7 +354,7 @@ export function FindBookForm({
 
       <SpinePart
         photo={spine}
-        disabled={disabled}
+        disabled={disabled || adding}
         onOpen={() => {
           setCamera("spine");
         }}
@@ -355,7 +366,7 @@ export function FindBookForm({
       <PagePart
         details={page}
         state={pageState}
-        disabled={disabled || state.kind === "reading"}
+        disabled={disabled || adding || state.kind === "reading"}
         onPhoto={(blob) => void readPage(blob)}
         onClear={() => {
           setPage(null);
@@ -402,7 +413,7 @@ export function FindBookForm({
                 <li key={candidateKey(candidate, index)}>
                   <FoundBook
                     candidate={candidate}
-                    disabled={disabled || addingIndex !== null}
+                    disabled={disabled || adding}
                     adding={addingIndex === index}
                     onAdd={() => void add(candidate, index)}
                     onReview={() => void review(candidate, index)}
@@ -503,6 +514,7 @@ function SpinePart({
           <button
             type="button"
             className="link t-small justify-self-start"
+            disabled={disabled}
             onClick={onClear}
           >
             {t("intake.find.spine.clear")}

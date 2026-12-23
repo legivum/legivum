@@ -11,6 +11,7 @@ import {
 } from "./corners";
 
 export interface CornerPhoto {
+  readonly side: BookSide;
   readonly photo: Photo;
   readonly corners: Corners;
 }
@@ -21,13 +22,14 @@ export async function markCorners(
   side: BookSide,
 ): Promise<CornerPhoto> {
   const photo = await openPhoto(source);
-  return { photo, corners: findCorners(photo, side) };
+  return { side, photo, corners: findCorners(photo, side) };
 }
 
-export function flatPhoto(
-  { photo, corners }: CornerPhoto,
-  side: BookSide,
-): Promise<Blob> {
+export function flatPhoto({
+  photo,
+  corners,
+  side,
+}: CornerPhoto): Promise<Blob> {
   return straighten(photo, corners, side);
 }
 

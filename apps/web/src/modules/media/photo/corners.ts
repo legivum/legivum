@@ -159,14 +159,18 @@ export function perspective([p0, p1, p2, p3]: Corners) {
 /** Draws what lies inside the corners as a flat, upright picture. */
 export function straighten(
   photo: Photo,
-  corners: Corners,
+  marked: Corners,
   side: BookSide,
 ): Promise<Blob> {
+  // A spine photographed lying down is stood up, so its title reads downwards.
+  const [tl, tr, br, bl] = marked;
+  const corners: Corners =
+    side === "spine" && aspectOf(marked) > 1 ? [bl, tl, tr, br] : marked;
   const aspect = aspectOf(corners);
   const cover = COVER_WIDTH / HEIGHT;
   const fills =
     side === "front" && Math.abs(aspect / cover - 1) <= COVER_TOLERANCE;
-  // Stay within the cover's box; a spine is never wider than it is tall.
+  // Stay within the cover's box; a spine is never wider than tall by now.
   const scale = Math.min(
     1,
     (side === "front" ? COVER_WIDTH : HEIGHT) / (HEIGHT * aspect),

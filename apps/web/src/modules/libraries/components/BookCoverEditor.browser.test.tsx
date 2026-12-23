@@ -330,3 +330,40 @@ it("refuses a file the device cannot open as an image", async () => {
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save cover" })).toBeNull();
 });
+
+it("does not offer a front photo that opens late as the spine", async () => {
+  const open = globalThis.createImageBitmap.bind(globalThis);
+  let release: (() => void) | undefined;
+  const slow = vi
+    .spyOn(globalThis, "createImageBitmap")
+    .mockImplementation(async (source: ImageBitmapSource) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return open(source);
+    });
+  await renderEditor(
+    createLegivumApiClient({
+      baseUrl: window.location.origin,
+      fetch: () => Promise.resolve(metadata()),
+    }),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+  fireEvent.change(screen.getByLabelText("Choose a photo"), {
+    target: { files: [await photo()] },
+  });
+  await waitFor(() => {
+    expect(release).toBeDefined();
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Spine" }));
+  const revoked = vi.spyOn(URL, "revokeObjectURL");
+  release?.();
+  await waitFor(
+    () => {
+      expect(revoked).toHaveBeenCalled();
+    },
+    { timeout: 10_000 },
+  );
+  expect(screen.queryByRole("button", { name: "Save spine" })).toBeNull();
+  slow.mockRestore();
+});
