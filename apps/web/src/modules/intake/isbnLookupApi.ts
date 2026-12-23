@@ -61,3 +61,20 @@ export function canonicalizeIsbn(value: string): string | null {
   }
   return (10 - (total % 10)) % 10 === Number(canonical[12]) ? canonical : null;
 }
+
+/** The same book may carry its number in the older, shorter form. */
+export function sameIsbn(left: string | null, right: string | null): boolean {
+  const number = left === null ? null : asIsbn13(left);
+  return number !== null && right !== null && number === asIsbn13(right);
+}
+
+function asIsbn13(value: string): string | null {
+  const canonical = canonicalizeIsbn(value);
+  if (canonical?.length !== 10) return canonical;
+  const digits = `978${canonical.slice(0, 9)}`;
+  const total = Array.from(digits).reduce(
+    (sum, digit, index) => sum + Number(digit) * (index % 2 === 0 ? 1 : 3),
+    0,
+  );
+  return `${digits}${String((10 - (total % 10)) % 10)}`;
+}

@@ -1,4 +1,4 @@
-import { canonicalizeIsbn } from "../isbnLookupApi";
+import { canonicalizeIsbn, sameIsbn } from "../isbnLookupApi";
 import type { BookCandidate } from "./bookSearchApi";
 
 /** What the page with the printing details says about the copy in hand. */
@@ -264,6 +264,18 @@ export function withPageDetails(
       : (candidate.editionStatement ?? details.editionStatement),
     pageCount: candidate.pageCount ?? details.pageCount,
   };
+}
+
+/**
+ * The number scanned from the copy in hand is its own. A record under another
+ * number describes another printing, so it only lends its details.
+ */
+export function withBarcode(
+  candidate: BookCandidate,
+  barcode: string | null,
+): BookCandidate {
+  if (barcode === null || sameIsbn(candidate.isbn, barcode)) return candidate;
+  return { ...candidate, isbn: barcode, sharedEditionId: null };
 }
 
 /** A book no catalogue knows, described by its own pages. */

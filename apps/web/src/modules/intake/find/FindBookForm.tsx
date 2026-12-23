@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
@@ -6,7 +12,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import type { BookSide } from "../../media";
 import type { IntakeSessionDefaults } from "../candidateToDraft";
-import { lookupIsbn } from "../isbnLookupApi";
+import { lookupIsbn, sameIsbn } from "../isbnLookupApi";
 import {
   addFoundBook,
   foundBookToDraft,
@@ -24,6 +30,7 @@ import {
   combinePageDetails,
   isEmpty,
   readPageDetails,
+  withBarcode,
   withPageDetails,
   type PageDetails,
 } from "./pageDetails";
@@ -55,6 +62,11 @@ type AddResult = Readonly<{
   kind: "added" | "added-without-cover" | "queued" | "failed";
 }>;
 
+export interface FindBookHandle {
+  /** Goes on with a book whose number no catalogue answered for. */
+  readonly startWith: (isbn: string) => void;
+}
+
 // Finds a book from a photo of its cover or from typed words, then adds the
 // one the reader picks, with the photo as its cover.
 export function FindBookForm({
@@ -65,21 +77,29 @@ export function FindBookForm({
   onManualEntry,
   onSave,
   createReader = createBookReader,
+  ref,
 }: Readonly<{
   client: LegivumApiClient;
   defaults: IntakeSessionDefaults;
   disabled: boolean;
   libraryId: string;
-  onManualEntry: (title: string, photos: BookPhotos) => void;
+  onManualEntry: (
+    title: string,
+    photos: BookPhotos,
+    isbn: string | null,
+  ) => void;
   /** Keeps a book for review; its photos stay with it until it is added. */
   onSave: (draft: IntakeDraftV1, photos: BookPhotos) => Promise<boolean>;
   createReader?: () => Promise<BookReader>;
+  ref?: Ref<FindBookHandle>;
 }>) {
   const { t } = useTranslation();
   const [camera, setCamera] = useState<BookSide | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [spine, setSpine] = useState<Photo | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(true);
+  // Scanned from this copy before it was photographed.
+  const [barcode, setBarcode] = useState<string | null>(null);
   const [page, setPage] = useState<PageDetails | null>(null);
   // The edition whose number is on that page, when a catalogue knows it.
   const [exact, setExact] = useState<BookCandidate | null>(null);
@@ -226,9 +246,29 @@ export function FindBookForm({
     setPhoto(null);
     setSpine(null);
     setPage(null);
+    setBarcode(null);
     setPageState("idle");
     setText("");
     setState({ kind: "idle" });
+  };
+
+  // Photos already taken join the number, unless they are of a book that has
+  // another one or is being added right now.
+  const startWith = (isbn: string) => {
+    const known = barcode ?? page?.isbn ?? null;
+    const another =
+      addingIndex !== null || (known !== null && !sameIsbn(known, isbn));
+    if (another) reset(null);
+    else setResult(null);
+    setBarcode(isbn);
+    if (another || photo === null) setCamera("front");
+  };
+  useImperativeHandle(ref, () => ({ startWith }));
+
+  // The reader may have gone on to the next book while this one was saved.
+  const finish = (book: number, next: AddResult) => {
+    if (book === bookNumber.current) reset(next);
+    else setResult(next);
   };
 
   const photos: BookPhotos = {
@@ -237,29 +277,31 @@ export function FindBookForm({
   };
 
   const add = async (candidate: BookCandidate, index: number) => {
+    const book = bookNumber.current;
     setAddingIndex(index);
     setResult(null);
     const draft = foundBookToDraft(candidate, libraryId, defaults);
     const outcome = await addFoundBook(client, draft, photos);
     if (outcome.kind === "added") {
-      reset({
+      finish(book, {
         title: candidate.title,
         kind: outcome.photos ? "added" : "added-without-cover",
       });
     } else {
       const queued = await onSave(outcome.draft, photos);
       const next = { title: candidate.title } as const;
-      if (queued) reset({ ...next, kind: "queued" });
+      if (queued) finish(book, { ...next, kind: "queued" });
       else setResult({ ...next, kind: "failed" });
     }
     setAddingIndex(null);
   };
 
   const review = async (candidate: BookCandidate, index: number) => {
+    const book = bookNumber.current;
     setAddingIndex(index);
     const draft = foundBookToDraft(candidate, libraryId, defaults);
     if (await onSave(draft, photos))
-      reset({ title: candidate.title, kind: "queued" });
+      finish(book, { title: candidate.title, kind: "queued" });
     else setResult({ title: candidate.title, kind: "failed" });
     setAddingIndex(null);
   };
@@ -273,20 +315,27 @@ export function FindBookForm({
       return;
     }
     if (page === null) {
-      onManualEntry(title, photos);
+      onManualEntry(title, photos, barcode);
       reset(null);
       return;
     }
     // Enough is known for a draft; the queue has every field to correct.
-    await review(bookFromPage(title, page), -1);
+    await review(withBarcode(bookFromPage(title, page), barcode), -1);
   };
 
   const found = state.kind === "found" ? state.candidates : [];
-  const candidates = (
+  const listed =
     exact === null
       ? found
-      : [exact, ...found.filter(({ isbn }) => isbn !== exact.isbn)]
-  ).map((candidate) => withPageDetails(candidate, page));
+      : [exact, ...found.filter(({ isbn }) => isbn !== exact.isbn)];
+  const isThisCopy = ({ isbn }: BookCandidate) => sameIsbn(isbn, barcode);
+  const candidates = [
+    ...listed.filter(isThisCopy),
+    ...listed.filter((record) => !isThisCopy(record)),
+  ].map((record) => ({
+    record,
+    candidate: withPageDetails(withBarcode(record, barcode), page),
+  }));
 
   const busy = state.kind === "reading" || state.kind === "searching";
   const adding = addingIndex !== null;
@@ -308,6 +357,23 @@ export function FindBookForm({
         <Icon name="camera" />
         {t(photo === null ? "intake.find.photograph" : "intake.find.again")}
       </button>
+      {barcode === null ? null : (
+        <div className="notice">
+          <span>
+            {t("intake.find.barcode.kept", { isbn: barcode })}{" "}
+            <button
+              type="button"
+              className="link"
+              disabled={adding}
+              onClick={() => {
+                setBarcode(null);
+              }}
+            >
+              {t("intake.find.barcode.clear")}
+            </button>
+          </span>
+        </div>
+      )}
       <form
         role="search"
         className="flex items-end gap-3"
@@ -418,10 +484,12 @@ export function FindBookForm({
           <ul className="item-list m-0">
             {candidates
               .slice(0, showAll ? undefined : FIRST_CANDIDATES)
-              .map((candidate, index) => (
-                <li key={candidateKey(candidate, index)}>
+              .map(({ record, candidate }, index) => (
+                <li key={candidateKey(record, index)}>
                   <FoundBook
                     candidate={candidate}
+                    record={record}
+                    barcode={barcode}
                     disabled={disabled || adding}
                     adding={addingIndex === index}
                     onAdd={() => void add(candidate, index)}
@@ -446,7 +514,8 @@ export function FindBookForm({
         </>
       ) : null}
 
-      {photo !== null ||
+      {barcode !== null ||
+      photo !== null ||
       spine !== null ||
       page !== null ||
       (!busy && state.kind !== "idle") ? (
@@ -615,12 +684,18 @@ function candidateKey(candidate: BookCandidate, index: number): string {
 
 function FoundBook({
   candidate,
+  record,
+  barcode,
   disabled,
   adding,
   onAdd,
   onReview,
 }: Readonly<{
+  /** What will be saved. */
   candidate: BookCandidate;
+  /** What the catalogue says. */
+  record: BookCandidate;
+  barcode: string | null;
   disabled: boolean;
   adding: boolean;
   onAdd: () => void;
@@ -635,6 +710,7 @@ function FoundBook({
     candidate.pageCount === null
       ? null
       : t("intake.isbn.pages", { count: Number(candidate.pageCount) }),
+    barcode === null ? null : `ISBN ${candidate.isbn ?? barcode}`,
   ].filter((value) => value != null && value !== "");
   return (
     <article
@@ -653,10 +729,17 @@ function FoundBook({
         </p>
         <p className="item-row__meta m-0">{details.join(" · ")}</p>
         <p className="item-row__meta m-0">
-          {candidate.sharedEditionId === null
-            ? candidate.provider
+          {record.sharedEditionId === null
+            ? record.provider
             : t("intake.isbn.localCatalog")}
         </p>
+        {barcode === null ||
+        record.isbn === null ||
+        sameIsbn(record.isbn, barcode) ? null : (
+          <p className="t-small m-0">
+            {t("intake.find.barcode.otherPrinting")}
+          </p>
+        )}
       </div>
       <div className="flex flex-none flex-col items-stretch gap-1">
         <button
