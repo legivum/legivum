@@ -108,6 +108,60 @@ describe("an offline launch", () => {
   });
 });
 
+describe("the home screen", () => {
+  it("links the saved libraries offline and catches up afterwards", async () => {
+    await seedPartition(scope);
+    records.writeHint({
+      accountId: scope.accountId,
+      username: "Reader",
+      verifiedAt: 1,
+    });
+    countPulls();
+    apiWorker.use(
+      unreachableMe(),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+      http.get("/api/v1/readings", () => HttpResponse.error()),
+    );
+    await renderApplication("/");
+    expect(
+      await screen.findByRole("link", { name: "Saved shelf" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/libraries\/.+\/books$/u),
+    );
+
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/readings", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    window.dispatchEvent(new Event("online"));
+    expect(await screen.findByText("Nothing in progress")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByText("Saved shelf")).not.toBeInTheDocument();
+    });
+  });
+
+  it("still asks for a connection when nothing is saved", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/sync/libraries", () => HttpResponse.error()),
+      http.get("/api/v1/libraries", () => HttpResponse.error()),
+      http.get("/api/v1/readings", () => HttpResponse.error()),
+    );
+    await renderApplication("/");
+    expect(
+      await screen.findByText(
+        "Check your connection and try loading the list again.",
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe("a confirmed session", () => {
   it("continues the saved copy when the same reader signs in again", async () => {
     await seedPartition(scope);

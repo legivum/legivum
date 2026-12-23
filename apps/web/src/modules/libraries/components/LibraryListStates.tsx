@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { useLocalDataStore } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { listLibraries, type LibraryListItem } from "../api/libraryApi";
@@ -120,32 +121,69 @@ export function LibraryList({ items }: { items: readonly LibraryListItem[] }) {
   );
 }
 
-// The first libraries as quick links, for the home screen.
+const SHORTCUT_LIMIT = 6;
+
+// The first libraries as quick links, for the home screen. Without a
+// connection they come from the copy saved on this device.
 export function LibraryShortcuts({
   client,
 }: Readonly<{ client: LegivumApiClient }>) {
   const { t } = useTranslation();
+  const { status, store, revision, leaseRevision } = useLocalDataStore();
   const [items, setItems] = useState<readonly LibraryListItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"unavailable" | "error" | null>(null);
+  // `null` once the device turned out to have no readable copy.
+  const [saved, setSaved] = useState<
+    readonly LibraryListItem[] | null | undefined
+  >(undefined);
 
   useEffect(() => {
     let active = true;
-    void listLibraries(client).then((outcome) => {
-      if (!active) return;
-      if (outcome.kind === "ok") setItems(outcome.items.slice(0, 6));
-      else setFailed(true);
-    });
+    const load = () => {
+      void listLibraries(client).then((outcome) => {
+        if (!active) return;
+        if (outcome.kind === "ok") {
+          setItems(outcome.items.slice(0, SHORTCUT_LIMIT));
+          setFailure(null);
+        } else
+          setFailure(outcome.kind === "unavailable" ? "unavailable" : "error");
+      });
+    };
+    load();
+    window.addEventListener("online", load);
     return () => {
       active = false;
+      window.removeEventListener("online", load);
     };
   }, [client]);
 
-  if (failed) {
-    return (
-      <p className="status-text">{t("libraries.list.errorDescription")}</p>
-    );
+  useEffect(() => {
+    if (failure !== "unavailable" || store === null) return;
+    let active = true;
+    // Reads through the access lease: an ended lease yields nothing.
+    void store
+      .readLibraryPage(null)
+      .catch(() => null)
+      .then((page) => {
+        if (active) setSaved(page?.items.slice(0, SHORTCUT_LIMIT) ?? null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [failure, leaseRevision, revision, store]);
+
+  if (failure !== null) {
+    const readingSaved =
+      failure === "unavailable" &&
+      (status === "opening" || (store !== null && saved === undefined));
+    if (failure === "unavailable" && store !== null && saved?.length)
+      return <LibraryList items={saved} />;
+    if (!readingSaved)
+      return (
+        <p className="status-text">{t("libraries.list.errorDescription")}</p>
+      );
   }
-  if (items === null) {
+  if (items === null || failure !== null) {
     return (
       <p role="status" className="status-text">
         {t("libraries.list.loading")}
