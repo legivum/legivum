@@ -105,6 +105,67 @@ public sealed class LibraryCatalogSourceTests
             ["Simyacı"], TestContext.Current.CancellationToken))!.Count);
     }
 
+    [Fact]
+    public async Task Search_SurvivesACountTooLargeToBeTrue()
+    {
+        await using var catalog = new FakeCatalog(Simyaci) { Count = 1L << 40 };
+
+        Assert.Single((await catalog.Source().SearchAsync(
+            ["Simyacı"], TestContext.Current.CancellationToken))!);
+    }
+
+    [Fact]
+    public async Task Search_TreatsAMissingPromisedRecordAsAFailure()
+    {
+        await using var catalog = new FakeCatalog { Count = 3, Diagnoses = true };
+
+        Assert.Null(await catalog.Source().SearchAsync(
+            ["Simyacı"], TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Lookup_FindsAnIsbnWhereverTheRecordListsIt()
+    {
+        await using var catalog = new FakeCatalog(Marc(
+            ("020", "  \u001fa9755106820"),
+            ("020", "  \u001fa9789750726439 (karton kapak)"),
+            ("245", "10\u001faSimyacı")));
+
+        foreach (string isbn in new[] { "9789755106823", "9755106820", "9789750726439" })
+        {
+            IsbnMetadataProviderResult result = await catalog.Source().LookupAsync(
+                isbn, TestContext.Current.CancellationToken);
+            Assert.Equal(IsbnMetadataProviderStatus.Found, result.Status);
+            Assert.Equal(isbn, result.Candidate!.Isbn);
+        }
+    }
+
+    [Fact]
+    public async Task Search_KeepsGoodRecordsBesideBadOnesAndSkipsFilms()
+    {
+        byte[] film = Marc(("245", "00\u001faSimyacı [film]"));
+        film[6] = (byte)'g';
+        byte[] odd = Marc(("245", "00\u001faSimyacı\uFFFE"));
+        await using var catalog = new FakeCatalog([1, 2, 3], film, odd, Simyaci);
+
+        IReadOnlyList<IntakeBookCandidate>? found = await catalog.Source().SearchAsync(
+            ["Simyacı"], TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Simyacı", "Simyacı"], found!.Select(book => book.Title));
+    }
+
+    [Fact]
+    public void Record_WhoseEntriesShareTheSameBytes_IsRefused()
+    {
+        byte[] content = Encoding.ASCII.GetBytes("10\u001fa" + new string('x', 9_000) + '\u001e');
+        string directory = string.Concat(Enumerable.Repeat(
+            string.Create(CultureInfo.InvariantCulture, $"245{content.Length:D4}00000"), 900)) + '\u001e';
+        byte[] head = Encoding.ASCII.GetBytes(string.Create(
+            CultureInfo.InvariantCulture, $"99999nam a22{24 + directory.Length:D5} i 4500{directory}"));
+
+        Assert.Null(MarcRecord.TryParse([.. head, .. content]));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("00000nam a2299999 i 4500")]
@@ -145,6 +206,8 @@ public sealed class LibraryCatalogSourceTests
         }
 
         internal bool Refuses { get; init; }
+        internal bool Diagnoses { get; init; }
+        internal long? Count { get; init; }
         internal byte[]? Reply { get; init; }
         internal int PieceSize { get; init; } = int.MaxValue;
         internal string SearchText { get; private set; } = string.Empty;
@@ -180,7 +243,7 @@ public sealed class LibraryCatalogSourceTests
                 {
                     client = await listener.AcceptTcpClientAsync();
                 }
-                catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+                catch (Exception exception) when (exception is SocketException or ObjectDisposedException or InvalidOperationException)
                 {
                     return;
                 }
@@ -218,8 +281,15 @@ public sealed class LibraryCatalogSourceTests
                     20 => Message(21, writer => writer.WriteBoolean(!Refuses, Tag(12))),
                     22 => Message(23, writer =>
                     {
-                        writer.WriteInteger(records.Length, Tag(23));
+                        writer.WriteInteger(Count ?? records.Length, Tag(23));
                         writer.WriteBoolean(true, Tag(22));
+                    }),
+                    _ when Diagnoses => Message(25, writer =>
+                    {
+                        using (writer.PushSequence(Tag(130)))
+                        {
+                            writer.WriteInteger(14);
+                        }
                     }),
                     _ => Message(25, WriteRecords),
                 };

@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Net.Sockets;
+using System.Numerics;
 using System.Text;
 
 namespace Legivum.Modules.Intake.Infrastructure;
@@ -189,7 +190,8 @@ internal sealed class Z3950Client(LibraryCatalogOptions options) : IZ3950Client
             Asn1Tag tag = fields.PeekTag();
             if (tag.HasSameClassAndValue(Context(23)))
             {
-                count = fields.TryReadInt32(out int value, Context(23)) ? value : int.MaxValue;
+                BigInteger value = fields.ReadInteger(Context(23));
+                count = value > int.MaxValue ? int.MaxValue : (int)BigInteger.Max(value, 0);
             }
             else if (tag.HasSameClassAndValue(Context(22)))
             {
@@ -201,7 +203,7 @@ internal sealed class Z3950Client(LibraryCatalogOptions options) : IZ3950Client
             }
         }
         return succeeded
-            ? Math.Max(count, 0)
+            ? count
             : throw new InvalidDataException("The catalog could not run the search.");
     }
 
@@ -226,7 +228,8 @@ internal sealed class Z3950Client(LibraryCatalogOptions options) : IZ3950Client
             }
             return records;
         }
-        return records;
+        // The search promised records, so this is a diagnostic instead.
+        throw new InvalidDataException("The catalog could not present its records.");
     }
 
     // NamePlusRecord: an optional database name, then the record or a diagnostic.

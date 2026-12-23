@@ -165,6 +165,19 @@ public sealed class LibraryCatalogReuseIntegrationTests(
             sharedEditionId,
             promotionReplayBody.RootElement.GetProperty("sharedEditionId").GetGuid());
 
+        // Text read off its cover finds the shared edition without any other source.
+        using HttpResponseMessage found = await GetAsync(
+            client,
+            "/api/v1/intake/books?text=REUSABLE%20EDITION",
+            cookie,
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+        using JsonDocument foundBody = await ReadJsonAsync(found, timeout.Token);
+        Assert.Equal("Found", foundBody.RootElement.GetProperty("status").GetString());
+        Assert.Equal(
+            sharedEditionId,
+            foundBody.RootElement.GetProperty("candidates")[0].GetProperty("sharedEditionId").GetGuid());
+
         Guid reuseRequestId = Guid.NewGuid();
         using HttpResponseMessage anonymousReuse = await SendReuseAsync(
             client,

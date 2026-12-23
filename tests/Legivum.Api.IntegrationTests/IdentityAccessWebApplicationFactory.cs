@@ -102,6 +102,8 @@ public sealed class IdentityAccessWebApplicationFactory
             CanonicalOriginPolicy.ConfigurationKey,
             "https://library.example");
         builder.UseSetting("Media:RootPath", coverStorageRoot);
+        // Tests never ask real book catalogues.
+        builder.UseSetting("Intake:OpenLibrary:Enabled", "false");
         // The fixed runtime key-ring path is not writable in tests and cannot be
         // redirected through configuration. Override the persistence target
         // through the test-services composition seam, which re-runs

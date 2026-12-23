@@ -39,6 +39,21 @@ public sealed class BookTextTests
     }
 
     [Theory]
+    [InlineData("Kitap Hırsızı")]
+    [InlineData("Bir Gün")]
+    [InlineData("Roman Gibi")]
+    [InlineData("The Road")]
+    [InlineData("Of Mice and Men")]
+    [InlineData("22/11/63")]
+    [InlineData("O")]
+    public void Coverage_CountsWordsThatAreNoiseElsewhere(string title) =>
+        Assert.Equal(1, BookText.Coverage(BookText.ComparedWords($"YAYINLARI {title} yazar"), title));
+
+    [Fact]
+    public void Text_WithMeaninglessCodePoints_IsStillRead() =>
+        Assert.Equal(["ab", "cd"], BookText.Words("a\uFFFEb \uD800 c\uFDD0d").Where(word => word.Length > 1));
+
+    [Theory]
     [InlineData("modonna", "madonna", true)]
     [InlineData("tutunamayaniar", "tutunamayanlar", true)]
     [InlineData("ali", "ari", false)]

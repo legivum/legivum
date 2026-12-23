@@ -16,6 +16,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
     internal const int MaximumResponseBytes = 64 * 1024;
     private const int MaximumEditionResponseBytes = 64 * 1024;
     private const int MaximumSearchResponseBytes = 128 * 1024;
+    // Someone is standing with a book in hand.
+    private static readonly TimeSpan MaximumTextSearchTime = TimeSpan.FromSeconds(10);
     public async Task<IsbnMetadataProviderResult> LookupAsync(
         string canonicalIsbn,
         CancellationToken cancellationToken)
@@ -96,7 +98,9 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             return null;
         }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(requestGate.TotalLookupTimeout);
+        deadline.CancelAfter(requestGate.TotalLookupTimeout < MaximumTextSearchTime
+            ? requestGate.TotalLookupTimeout
+            : MaximumTextSearchTime);
         try
         {
             using MetadataSourceRequestGate.RequestLease? lease =
@@ -128,6 +132,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 deadline.Token);
             return [.. (JsonSerializer.Deserialize<OpenLibraryTextSearchResponse>(payload)?.Documents ?? [])
                 .Take(10)
+                .OfType<OpenLibraryTextSearchDocument>()
                 .Select(MapTextMatch)
                 .OfType<IntakeBookCandidate>()];
         }
@@ -144,7 +149,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
 
     private static IntakeBookCandidate? MapTextMatch(OpenLibraryTextSearchDocument document)
     {
-        OpenLibraryTextSearchEdition? edition = FirstOrNull(document.Editions?.Documents);
+        OpenLibraryTextSearchEdition? edition =
+            document.Editions?.Documents is [{ } first, ..] ? first : null;
         string? title = Clean(edition?.Title, 500) ?? Clean(document.Title, 500);
         if (title is null)
         {
@@ -409,8 +415,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
                 .Where(value => value is not null)
                 .Select(value => value!)];
 
-    private static T? FirstOrNull<T>(IReadOnlyList<T>? values)
-        where T : class =>
+    private static string? FirstOrNull(IReadOnlyList<string>? values) =>
         values is { Count: > 0 } ? values[0] : null;
 
     private static int? ParsePublicationYear(string? value)
@@ -491,7 +496,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
 
     private sealed record OpenLibraryTextSearchResponse(
         [property: JsonPropertyName("docs")]
-        IReadOnlyList<OpenLibraryTextSearchDocument>? Documents);
+        IReadOnlyList<OpenLibraryTextSearchDocument?>? Documents);
 
     private sealed record OpenLibraryTextSearchDocument(
         [property: JsonPropertyName("title")] string? Title,
@@ -500,7 +505,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
 
     private sealed record OpenLibraryTextSearchEditions(
         [property: JsonPropertyName("docs")]
-        IReadOnlyList<OpenLibraryTextSearchEdition>? Documents);
+        IReadOnlyList<OpenLibraryTextSearchEdition?>? Documents);
 
     private sealed record OpenLibraryTextSearchEdition(
         [property: JsonPropertyName("title")] string? Title,

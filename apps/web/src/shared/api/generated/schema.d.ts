@@ -2051,8 +2051,9 @@ export interface operations {
   };
   searchIntakeBooks: {
     parameters: {
-      query?: {
-        text?: string;
+      query: {
+        /** @description Words read off the cover or typed: title, author, publisher. */
+        text: string;
       };
       header?: never;
       path?: never;

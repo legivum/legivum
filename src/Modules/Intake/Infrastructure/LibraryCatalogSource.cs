@@ -16,18 +16,25 @@ internal sealed partial class LibraryCatalogSource(
 {
     private const int MaximumRecords = 10;
 
+    // Asked before general book databases: its records are more complete.
+    public int Priority => -10;
+
     public async Task<IsbnMetadataProviderResult> LookupAsync(
         string canonicalIsbn,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<IntakeBookCandidate>? found = await FindAsync(
+        IReadOnlyList<MarcRecord>? found = await FindAsync(
             [new Z3950Term(Z3950Term.Isbn, canonicalIsbn)],
             cancellationToken);
         if (found is null)
         {
             return IsbnMetadataProviderResult.Unavailable();
         }
-        IntakeBookCandidate? match = found.FirstOrDefault(candidate => candidate.Isbn == canonicalIsbn);
+        IntakeBookCandidate? match = found
+            .Where(record => Isbns(record).Any(isbn => BookIsbn.AreSame(isbn, canonicalIsbn)))
+            .Select(record => Map(record, options.Name!))
+            .OfType<IntakeBookCandidate>()
+            .FirstOrDefault();
         return match is null
             ? IsbnMetadataProviderResult.NotFound()
             : IsbnMetadataProviderResult.Found(new IsbnMetadataProviderCandidate(
@@ -45,15 +52,22 @@ internal sealed partial class LibraryCatalogSource(
     }
 
     // The catalogue neither ranks nor forgives misread words: all must occur.
-    public Task<IReadOnlyList<IntakeBookCandidate>?> SearchAsync(
+    public async Task<IReadOnlyList<IntakeBookCandidate>?> SearchAsync(
         IReadOnlyList<string> words,
-        CancellationToken cancellationToken) =>
-        FindAsync(
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<MarcRecord>? found = await FindAsync(
             [.. words.Select(word => new Z3950Term(Z3950Term.AnyField, word))],
             cancellationToken);
+        return found is null
+            ? null
+            : [.. found
+                .Select(record => Map(record, options.Name!))
+                .OfType<IntakeBookCandidate>()];
+    }
 
     // `null` when the catalogue could not be asked.
-    private async Task<IReadOnlyList<IntakeBookCandidate>?> FindAsync(
+    private async Task<IReadOnlyList<MarcRecord>?> FindAsync(
         IReadOnlyList<Z3950Term> terms,
         CancellationToken cancellationToken)
     {
@@ -73,8 +87,7 @@ internal sealed partial class LibraryCatalogSource(
                 deadline.Token);
             return [.. records
                 .Select(record => MarcRecord.TryParse(record))
-                .Select(record => record is null ? null : Map(record, options.Name!))
-                .OfType<IntakeBookCandidate>()];
+                .OfType<MarcRecord>()];
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -90,16 +103,17 @@ internal sealed partial class LibraryCatalogSource(
     internal static IntakeBookCandidate? Map(MarcRecord record, string provider)
     {
         string? title = Clean(record.First("245", 'a'), 500);
-        if (title is null)
+        string? fixedFields = record.Control("008");
+        string? format = Format(record, fixedFields);
+        if (title is null || format is null)
         {
             return null;
         }
-        string? fixedFields = record.Control("008");
         string? language = fixedFields is { Length: >= 38 } ? fixedFields[35..38] : null;
         string? edition = Clean(record.First("250", 'a'), 120);
 
         return new IntakeBookCandidate(
-            Isbn(record),
+            Isbns(record).OrderByDescending(isbn => isbn.Length).FirstOrDefault(),
             title,
             Clean(record.First("245", 'b'), 500),
             language is not null && language.All(char.IsAsciiLetterLower) ? language : null,
@@ -114,26 +128,32 @@ internal sealed partial class LibraryCatalogSource(
                 .Distinct(StringComparer.Ordinal).Take(16).ToArray(),
             People(record, "700", role => TranslatorRoleRegex().IsMatch(role))
                 .Distinct(StringComparer.Ordinal).Take(16).ToArray(),
-            "Print",
+            format,
             null,
             provider,
             null);
     }
 
-    private static string? Isbn(MarcRecord record)
+    // Films, music and maps are catalogued beside the books about them.
+    private static string? Format(MarcRecord record, string? fixedFields) => record.Type switch
     {
-        foreach (MarcRecord.Subfield subfield in record.Data("020").SelectMany(field => field))
-        {
+        'a' or 't' => fixedFields is { Length: > 23 } && fixedFields[23] is ('o' or 's') ? "EBook" : "Print",
+        'i' => "Audiobook",
+        _ => null,
+    };
+
+    // A record may list the ten-digit form, a paperback and the whole set.
+    private static IEnumerable<string> Isbns(MarcRecord record) =>
+        record.Data("020")
+            .SelectMany(field => field)
+            .Where(subfield => subfield.Code == 'a')
             // Often followed by a note such as "(paperback)".
-            string value = subfield.Value.Split(' ', 2)[0];
-            if (subfield.Code == 'a' &&
-                CatalogIsbnValidator.TryCanonicalize(value, out string canonical))
-            {
-                return canonical;
-            }
-        }
-        return null;
-    }
+            .Select(subfield => CatalogIsbnValidator.TryCanonicalize(
+                subfield.Value.Split(' ', 2)[0],
+                out string canonical)
+                ? canonical
+                : null)
+            .OfType<string>();
 
     private static IEnumerable<string> People(
         MarcRecord record,

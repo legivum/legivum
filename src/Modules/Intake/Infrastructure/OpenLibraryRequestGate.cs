@@ -162,7 +162,7 @@ internal sealed class LibraryCatalogRequestGate : MetadataSourceRequestGate
     internal static LibraryCatalogRequestGate OneRequestPerSecond() =>
         new(
             TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(8),
+            TimeSpan.FromSeconds(5),
             maximumConcurrentLookups: 4);
 
     internal static LibraryCatalogRequestGate UnthrottledForTests() =>

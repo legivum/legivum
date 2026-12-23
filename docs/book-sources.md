@@ -37,9 +37,9 @@ the same one. Restart the application after changing these values.
 
 The server sends the ISBN, or the words of the search, to the sources above. It
 does not send your name, your account, your library or any photo. Z39.50 is not
-encrypted, so someone on the network path could see the words. Legivum asks each
-source at most once per second and does not store its answers; only the book you
-add is saved.
+encrypted, so someone on the network path could see the words. Lookups start at
+most once per second for each source, across all users of the instance. The
+answers are not stored; only the book you add is saved.
 
 The Turkish public library catalogue (`koha.ekutuphane.gov.tr`) is switched off:
 since 2026 it asks visitors to prove that they are human, and Legivum does not

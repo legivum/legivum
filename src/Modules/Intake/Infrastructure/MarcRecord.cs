@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Legivum.Modules.Intake.Features;
 
 namespace Legivum.Modules.Intake.Infrastructure;
 
@@ -10,10 +11,18 @@ internal sealed class MarcRecord
     private const char SubfieldDelimiter = '\u001f';
     private const int LeaderLength = 24;
     private const int DirectoryEntryLength = 12;
+    private const int MaximumFields = 1_000;
 
     private readonly IReadOnlyList<Field> fields;
 
-    private MarcRecord(IReadOnlyList<Field> fields) => this.fields = fields;
+    private MarcRecord(char type, IReadOnlyList<Field> fields)
+    {
+        Type = type;
+        this.fields = fields;
+    }
+
+    /// <summary>Leader position 6: `a` and `t` are texts, `i` spoken word.</summary>
+    internal char Type { get; }
 
     internal static MarcRecord? TryParse(ReadOnlySpan<byte> data)
     {
@@ -31,6 +40,7 @@ internal sealed class MarcRecord
         }
 
         var fields = new List<Field>();
+        int remaining = data.Length - baseAddress;
         for (int entry = LeaderLength;
             entry + DirectoryEntryLength < baseAddress;
             entry += DirectoryEntryLength)
@@ -38,7 +48,14 @@ internal sealed class MarcRecord
             ReadOnlySpan<byte> directory = data.Slice(entry, DirectoryEntryLength);
             if (!TryNumber(directory[3..7], out int length) ||
                 !TryNumber(directory[7..12], out int start) ||
-                baseAddress + start + length > data.Length)
+                baseAddress + start + length > data.Length ||
+                fields.Count == MaximumFields)
+            {
+                return null;
+            }
+            // Fields do not overlap; entries that do would multiply the work.
+            remaining -= length;
+            if (remaining < 0)
             {
                 return null;
             }
@@ -47,7 +64,7 @@ internal sealed class MarcRecord
                 Encoding.UTF8.GetString(data.Slice(baseAddress + start, length))
                     .TrimEnd(FieldTerminator)));
         }
-        return new MarcRecord(fields);
+        return new MarcRecord((char)data[6], fields);
     }
 
     internal string? Control(string tag) =>
@@ -68,7 +85,7 @@ internal sealed class MarcRecord
         internal IReadOnlyList<Subfield> Subfields() =>
             [.. Content.Split(SubfieldDelimiter).Skip(1)
                 .Where(part => part.Length > 1)
-                .Select(part => new Subfield(part[0], part[1..].Trim().Normalize()))];
+                .Select(part => new Subfield(part[0], BookText.Normalize(part[1..]).Trim()))];
     }
 
     internal sealed record Subfield(char Code, string Value);

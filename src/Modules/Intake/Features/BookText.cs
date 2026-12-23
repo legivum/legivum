@@ -9,8 +9,10 @@ internal static class BookText
 {
     internal const int MaximumInputLength = 400;
     internal const int MaximumWords = 14;
+    private const int MaximumComparedWords = 80;
 
-    // Printed on many covers but part of neither the title nor the author.
+    // Printed on many covers, so useless for finding one book. They still count
+    // when comparing: "Kitap Hırsızı" and "The Road" are titles.
     private static readonly HashSet<string> Noise = new(StringComparer.Ordinal)
     {
         "yayinlari", "yayinevi", "yayincilik", "yayin", "yayinlar", "kitabevi", "kitap", "kitaplari",
@@ -22,7 +24,8 @@ internal static class BookText
     internal static IReadOnlyList<string> SearchWords(string text)
     {
         IReadOnlyList<string> words = Words(text);
-        string[] telling = [.. words.Where(word => !Noise.Contains(Fold(word)) &&
+        string[] telling = [.. words.Where(word => word.Length > 1 &&
+            !Noise.Contains(Fold(word)) &&
             (word.Length > 2 || !word.All(char.IsAsciiDigit)))];
         // A title made only of common words still has to be searched.
         return [.. (telling.Length == 0 ? words : telling)
@@ -30,18 +33,35 @@ internal static class BookText
             .Take(MaximumWords)];
     }
 
+    internal static IReadOnlyList<string> ComparedWords(string text) =>
+        [.. Words(text).Select(Fold).Distinct(StringComparer.Ordinal).Take(MaximumComparedWords)];
+
+    // Text from outside may hold code points that have no meaning in any text,
+    // which the framework refuses to normalize.
+    internal static string Normalize(string text, NormalizationForm form = NormalizationForm.FormC)
+    {
+        var valid = new StringBuilder(text.Length);
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if ((rune.Value & 0xfffe) != 0xfffe && rune.Value is not (>= 0xfdd0 and <= 0xfdef))
+            {
+                valid.Append(rune.ToString());
+            }
+        }
+        return valid.ToString().Normalize(form);
+    }
+
     internal static IReadOnlyList<string> Words(string text)
     {
         var words = new List<string>();
         var word = new StringBuilder();
-        foreach (Rune rune in text.Normalize(NormalizationForm.FormC).EnumerateRunes())
+        foreach (Rune rune in Normalize(text).EnumerateRunes())
         {
             if (Rune.IsLetterOrDigit(rune))
             {
                 word.Append(rune.ToString());
                 continue;
             }
-            // "Tristram'ın" stays searchable as its stem.
             Flush(words, word);
         }
         Flush(words, word);
@@ -51,7 +71,7 @@ internal static class BookText
     internal static string Fold(string word)
     {
         var folded = new StringBuilder(word.Length);
-        foreach (char character in word.Normalize(NormalizationForm.FormD))
+        foreach (char character in Normalize(word, NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
             {
@@ -107,7 +127,7 @@ internal static class BookText
 
     private static void Flush(List<string> words, StringBuilder word)
     {
-        if (word.Length > 1)
+        if (word.Length > 0)
         {
             words.Add(word.ToString());
         }

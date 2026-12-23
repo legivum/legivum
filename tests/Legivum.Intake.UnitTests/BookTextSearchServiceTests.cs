@@ -68,6 +68,80 @@ public sealed class BookTextSearchServiceTests
             "— …", TestContext.Current.CancellationToken)).Status);
     }
 
+    [Fact]
+    public async Task Search_KeepsPrintingsAuthorsAndCollectionsApart()
+    {
+        IntakeBookCandidate first = Book("Simyacı", "Paulo Coelho", isbn: "9789755106823");
+        var ranked = new RankedSource(
+        [
+            first,
+            first with { EditionNumber = 1, EditionStatement = "1. baskı" },
+            first with { EditionNumber = 155, EditionStatement = "155. baskı" },
+            Book("Seçme Şiirler Simyacı", "Orhan Veli"),
+            Book("Seçme Şiirler Simyacı", "Edip Cansever"),
+        ]);
+
+        BookTextSearchResponse response = await Service(ranked).SearchAsync(
+            "Simyacı seçme şiirler", TestContext.Current.CancellationToken);
+
+        // The record without a printing adds nothing to the two that name one.
+        Assert.Equal(4, response.Candidates.Count);
+        Assert.Equal([1, 155], response.Candidates
+            .Where(book => book.Isbn is not null).Select(book => book.EditionNumber).Order());
+    }
+
+    [Fact]
+    public async Task Search_PrefersThePrintingWhoseTranslatorIsOnTheCover()
+    {
+        IntakeBookCandidate other = Book("Körlük", "José Saramago") with
+        {
+            Translators = ["Işık Ergüden"],
+            Publisher = "Kırmızı Kedi",
+        };
+        var ranked = new RankedSource(
+            [other, other with { Translators = ["Aykut Derman"], Publisher = "Can" }]);
+
+        BookTextSearchResponse response = await Service(ranked).SearchAsync(
+            "SARAMAGO KÖRLÜK TÜRKÇESİ AYKUT DERMAN", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Aykut Derman"], response.Candidates[0].Translators);
+    }
+
+    [Fact]
+    public async Task Search_FindsATinyTitleByItsAuthor()
+    {
+        var ranked = new RankedSource([Book("O", "Stephen King"), Book("Mahşer", "Stephen King")]);
+
+        BookTextSearchResponse response = await Service(ranked).SearchAsync(
+            "STEPHEN KING", TestContext.Current.CancellationToken);
+
+        Assert.Equal("O", Assert.Single(response.Candidates).Title);
+    }
+
+    [Fact]
+    public async Task Search_FindsASharedBookByTheTitleOthersRecognized()
+    {
+        var shared = new SharedCatalog("Tutunamayanlar", "Oğuz Atay");
+        var service = new BookTextSearchService(
+            shared, [new RankedSource([Book("Tutunamayanlar", "Oğuz Atay")])]);
+
+        BookTextSearchResponse response = await service.SearchAsync(
+            "Oğuz ATAY\nTUTUNAMAYANLAR", TestContext.Current.CancellationToken);
+
+        Assert.Equal(shared.Id, response.Candidates[0].SharedEditionId);
+    }
+
+    [Fact]
+    public async Task Search_DoesNotAskAnUnreachableLibraryTwice()
+    {
+        var library = new ExactSource(_ => null);
+
+        await Service(new RankedSource([Book("Tutunamayanlar", "Oğuz Atay")]), library).SearchAsync(
+            "tutunamayanlar", TestContext.Current.CancellationToken);
+
+        Assert.Single(library.Requests);
+    }
+
     private static BookTextSearchService Service(params IBookTextSearchSource[] sources) =>
         new(new EmptySharedCatalog(), sources);
 
@@ -86,7 +160,7 @@ public sealed class BookTextSearchServiceTests
     }
 
     private sealed class ExactSource(
-        Func<IReadOnlyList<string>, IReadOnlyList<IntakeBookCandidate>> answer) : IBookTextSearchSource
+        Func<IReadOnlyList<string>, IReadOnlyList<IntakeBookCandidate>?> answer) : IBookTextSearchSource
     {
         internal List<IReadOnlyList<string>> Requests { get; } = [];
 
@@ -95,8 +169,22 @@ public sealed class BookTextSearchServiceTests
             CancellationToken cancellationToken)
         {
             Requests.Add(words);
-            return Task.FromResult<IReadOnlyList<IntakeBookCandidate>?>(answer(words));
+            return Task.FromResult(answer(words));
         }
+    }
+
+    // Like the real one, matches the beginning of a title.
+    private sealed class SharedCatalog(string title, string author) : ISharedCatalogEditionSearchReader
+    {
+        internal Guid Id { get; } = Guid.CreateVersion7();
+
+        public Task<IReadOnlyList<SharedCatalogEditionSearchItem>> SearchAsync(
+            SharedCatalogEditionSearchQuery query,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SharedCatalogEditionSearchItem>>(
+                title.StartsWith(query.Value, StringComparison.OrdinalIgnoreCase)
+                    ? [new(Id, Guid.CreateVersion7(), title, null, null, "Print", [author], [])]
+                    : []);
     }
 
     private sealed class EmptySharedCatalog : ISharedCatalogEditionSearchReader

@@ -424,9 +424,12 @@
           {
             "name": "text",
             "in": "query",
+            "description": "Words read off the cover or typed: title, author, publisher.",
+            "required": true,
             "schema": {
-              "type": "string",
-              "default": ""
+              "maxLength": 400,
+              "minLength": 1,
+              "type": "string"
             }
           }
         ],

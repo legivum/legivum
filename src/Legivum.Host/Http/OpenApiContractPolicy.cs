@@ -208,6 +208,17 @@ internal static class OpenApiContractPolicy
                 GetMutableSchema(cursor).MaxLength = 512;
             }
 
+            if (operation.OperationId is "searchIntakeBooks")
+            {
+                OpenApiParameter text = GetParameter(operation, "text");
+                text.Description = "Words read off the cover or typed: title, author, publisher.";
+                text.Required = true;
+                OpenApiSchema textSchema = GetMutableSchema(text);
+                textSchema.MinLength = 1;
+                textSchema.MaxLength = 400;
+                textSchema.Default = null;
+            }
+
             if (operation.OperationId is "listLibraryBooks")
             {
                 OpenApiParameter state = GetParameter(operation, "state");
