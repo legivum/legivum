@@ -83,23 +83,29 @@ export function CoverCamera({
     [url],
   );
 
-  const attempt = async (work: () => Promise<void>) => {
+  const mark = async (source: Blob | HTMLVideoElement) => {
     setFailed(false);
     setWorking(true);
     try {
-      await work();
+      const marked = await markCorners(source, side);
+      if (closed.current) URL.revokeObjectURL(marked.photo.url);
+      else setPicked(marked);
     } catch {
       setFailed(true);
     }
     setWorking(false);
   };
 
-  const mark = (source: Blob | HTMLVideoElement) =>
-    attempt(async () => {
-      const marked = await markCorners(source, side);
-      if (closed.current) URL.revokeObjectURL(marked.photo.url);
-      else setPicked(marked);
-    });
+  const keep = (marked: CornerPhoto) => {
+    let flat: Blob;
+    try {
+      flat = flatPhoto(marked);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    onCapture(flat);
+  };
 
   return (
     <Dialog
@@ -154,11 +160,7 @@ export function CoverCamera({
               className="btn btn--primary"
               disabled={working || (picked === null && state !== "active")}
               onClick={() => {
-                if (picked !== null)
-                  void attempt(async () => {
-                    const flat = await flatPhoto(picked);
-                    if (!closed.current) onCapture(flat);
-                  });
+                if (picked !== null) keep(picked);
                 else if (video.current !== null) void mark(video.current);
               }}
             >

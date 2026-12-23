@@ -75,6 +75,8 @@ function ScopedIsbnDraftForm({
   const requestVersion = useRef(0);
   const optimisticQueuedIsbns = useRef(new Set<string>());
   const scopeGeneration = useRef(0);
+  // The camera reports a barcode for as long as it is in view.
+  const lastDetected = useRef<string | null>(null);
 
   useEffect(() => {
     scopeGeneration.current += 1;
@@ -162,11 +164,13 @@ function ScopedIsbnDraftForm({
   };
 
   const queueCameraDetection = (detectedIsbn: string) => {
+    if (detectedIsbn === lastDetected.current) return;
     const result = cameraDetectionQueue.enqueue(
       detectedIsbn,
       processCameraDetection,
     );
     if (result === "full") setState({ kind: "queue-full" });
+    else lastDetected.current = detectedIsbn;
   };
 
   // Only one part of the page can use the camera at a time.
@@ -236,6 +240,7 @@ function ScopedIsbnDraftForm({
           type="button"
           disabled={disabled}
           onClick={() => {
+            lastDetected.current = null;
             setCameraOpen((open) => !open);
           }}
           className="btn btn--secondary mt-3"

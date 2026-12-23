@@ -220,7 +220,7 @@ function BookCoverEditorSession({
     if (picked === null) return;
     let blob: Blob;
     try {
-      blob = await flatPhoto(picked);
+      blob = flatPhoto(picked);
     } catch {
       setMessage(t("books.cover.invalid"));
       return;

@@ -25,11 +25,7 @@ export async function markCorners(
   return { side, photo, corners: findCorners(photo, side) };
 }
 
-export function flatPhoto({
-  photo,
-  corners,
-  side,
-}: CornerPhoto): Promise<Blob> {
+export function flatPhoto({ photo, corners, side }: CornerPhoto): Blob {
   return straighten(photo, corners, side);
 }
 

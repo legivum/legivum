@@ -488,10 +488,12 @@ describe("book intake", () => {
   });
 
   it("frees the barcode camera before the cover is photographed", async () => {
+    const looked = vi.fn();
     apiWorker.use(
-      http.get("/api/v1/intake/isbn/:isbn", () =>
-        HttpResponse.json({ status: "NotFound", candidate: null }),
-      ),
+      http.get("/api/v1/intake/isbn/:isbn", () => {
+        looked();
+        return HttpResponse.json({ status: "NotFound", candidate: null });
+      }),
     );
     const stop = vi.fn();
     const onCoverEntry = vi.fn();
@@ -523,6 +525,12 @@ describe("book intake", () => {
       name: "Photograph the cover",
     });
     if (offered === undefined) throw new Error("No way on is offered.");
+    // Still in view: looking it up again would take the button away.
+    act(() => {
+      detect("9786050212419");
+    });
+    expect(offered).toBeVisible();
+    expect(looked).toHaveBeenCalledTimes(1);
     await userEvent.click(offered);
     expect(onCoverEntry).toHaveBeenCalledWith("9786050212419");
     expect(stop).toHaveBeenCalled();

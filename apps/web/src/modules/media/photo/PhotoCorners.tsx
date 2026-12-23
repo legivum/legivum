@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -13,7 +12,6 @@ import {
   turnPhoto,
   wholePhoto,
   type Corners,
-  type Photo,
   type Point,
 } from "./corners";
 import { findCorners, type CornerPhoto } from "./findCorners";
@@ -37,16 +35,7 @@ export function PhotoCorners({
   // Where on the handle the finger took hold, so the corner does not jump.
   const grip = useRef<Point>({ x: 0, y: 0 });
   const [held, setHeld] = useState<number | null>(null);
-  const [turning, setTurning] = useState(false);
   const { photo, corners, side } = value;
-  // The photo on screen, so a late turn cannot bring back a replaced one.
-  const shownPhoto = useRef<Photo | null>(photo);
-  useEffect(() => {
-    shownPhoto.current = photo;
-    return () => {
-      shownPhoto.current = null;
-    };
-  }, [photo]);
   const { width, height } = photo.canvas;
 
   const move = (index: number, to: Point) => {
@@ -61,21 +50,9 @@ export function PhotoCorners({
     if (isConvex(next)) onChange({ ...value, corners: next });
   };
 
-  const turn = async () => {
-    setTurning(true);
-    try {
-      const turned = await turnPhoto(photo);
-      if (shownPhoto.current === photo)
-        onChange({
-          side,
-          photo: turned,
-          corners: findCorners(turned, side),
-        });
-      else URL.revokeObjectURL(turned.url);
-    } catch {
-      // The photo stays as it is.
-    }
-    setTurning(false);
+  const turn = () => {
+    const turned = turnPhoto(photo);
+    onChange({ side, photo: turned, corners: findCorners(turned, side) });
   };
 
   const pointAt = (
@@ -190,9 +167,9 @@ export function PhotoCorners({
         <button
           type="button"
           className="btn btn--ghost btn--sm"
-          disabled={disabled || turning}
+          disabled={disabled}
           onClick={() => {
-            void turn();
+            turn();
           }}
         >
           <Icon name="restore" />
