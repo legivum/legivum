@@ -81,7 +81,7 @@ describe("intake default location", () => {
     );
     await renderIntake(intakeStore());
     expect(
-      await screen.findByText(
+      await defaults().findByText(
         "Showing the first locations only. Some are not listed here.",
       ),
     ).toBeVisible();
@@ -165,10 +165,17 @@ describe("intake default location", () => {
     );
     await renderIntake(intakeStore());
     expect(
-      await screen.findByText("Sign in again to load locations."),
+      await defaults().findByText("Sign in again to load locations."),
     ).toBeVisible();
   });
 });
+
+// The same choice is offered with each book's details.
+function defaults() {
+  return within(
+    screen.getByRole("region", { name: "Defaults for new drafts" }),
+  );
+}
 
 async function renderIntake(store: LocalDataStore) {
   const i18n = await createAppI18n({ storage: window.localStorage });

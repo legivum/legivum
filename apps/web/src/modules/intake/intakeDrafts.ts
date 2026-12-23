@@ -22,6 +22,28 @@ export interface IntakeReviewFields {
   readonly locationId: string | null;
 }
 
+export function fieldsOf(draft: IntakeDraftV1): IntakeReviewFields {
+  return {
+    title: draft.book.title,
+    subtitle: draft.book.subtitle ?? "",
+    titleLanguage: draft.book.titleLanguage ?? "",
+    editionLanguage: draft.book.editionLanguage ?? "",
+    publisher: draft.book.publisher ?? "",
+    publicationPlace: draft.book.publicationPlace ?? "",
+    publicationYear: draft.book.publicationYear?.toString() ?? "",
+    editionNumber: draft.book.editionNumber?.toString() ?? "",
+    editionStatement: draft.book.editionStatement ?? "",
+    pageCount: draft.book.pageCount?.toString() ?? "",
+    authors: draft.book.authors.join(", "),
+    translators: (draft.book.translators ?? []).join(", "),
+    isbn: draft.book.isbn ?? "",
+    format: canonicalFormat(draft.book.format),
+    copyMedium: draft.book.copyMedium,
+    hideFromPublic: draft.book.hideFromPublic,
+    locationId: draft.book.locationId,
+  };
+}
+
 export function createReviewedDraft(
   draft: IntakeDraftV1,
   fields: IntakeReviewFields,

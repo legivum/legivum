@@ -260,6 +260,7 @@ describe("book intake", () => {
       await screen.findByRole("button", { name: /It isn't listed/u }, patient),
     );
     for (const title of ["Poetics", "Rhetoric"]) {
+      if (title === "Rhetoric") await chooseMethod("Type it");
       const form = within(await screen.findByRole("tabpanel"));
       await userEvent.type(form.getByLabelText("Title"), title);
       await userEvent.click(
@@ -434,12 +435,9 @@ describe("book intake", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Continue with this ISBN" }),
     );
-    const manualForm = screen
-      .getByRole("heading", { name: "Quick manual entry" })
-      .closest("form");
-    expect(manualForm).not.toBeNull();
-    if (manualForm === null)
-      throw new Error("Manual entry form was not rendered.");
+    const manualForm = await screen.findByRole("form", {
+      name: "Book details",
+    });
     expect(within(manualForm).getByLabelText(/^ISBN/)).toHaveValue(
       "9780140446364",
     );
@@ -482,7 +480,7 @@ describe("book intake", () => {
     );
     expect(
       screen.getByLabelText(/^ISBN/u, {
-        selector: "#intake-panel-manual input",
+        selector: "#intake-panel-find input",
       }),
     ).toHaveValue("9786253841423");
   });
