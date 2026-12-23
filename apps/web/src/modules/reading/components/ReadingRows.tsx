@@ -129,20 +129,23 @@ export function ContinueReading({
 
   useEffect(() => {
     let active = true;
-    void listReadings(client).then((outcome) => {
-      if (!active) return;
-      if (outcome.kind !== "ok") {
-        setFailed(true);
-        return;
-      }
-      setItems(
-        outcome.items
-          .filter((item) => item.currentAttempt !== null)
-          .slice(0, 4),
-      );
-    });
+    const load = () => {
+      void listReadings(client).then((outcome) => {
+        if (!active) return;
+        setFailed(outcome.kind !== "ok");
+        if (outcome.kind === "ok")
+          setItems(
+            outcome.items
+              .filter((item) => item.currentAttempt !== null)
+              .slice(0, 4),
+          );
+      });
+    };
+    load();
+    window.addEventListener("online", load);
     return () => {
       active = false;
+      window.removeEventListener("online", load);
     };
   }, [client]);
 
