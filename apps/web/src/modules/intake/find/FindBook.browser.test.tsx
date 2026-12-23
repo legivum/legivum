@@ -210,6 +210,11 @@ async function takePhoto() {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  apiWorker.use(
+    http.get("/api/v1/search/metadata-suggestions", () =>
+      HttpResponse.json({ items: [] }),
+    ),
+  );
 });
 afterEach(cleanup);
 
