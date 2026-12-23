@@ -542,7 +542,8 @@
   .corners__photo {
     position: relative;
     container-type: inline-size;
-    width: min(100%, 56dvh * var(--ratio));
+    /* Leaves room for the touch areas that reach outside the photo. */
+    width: min(100% - 1.75rem, 56dvh * var(--ratio));
     margin-inline: auto;
     aspect-ratio: var(--ratio);
     user-select: none;

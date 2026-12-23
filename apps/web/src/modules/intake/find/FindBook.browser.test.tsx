@@ -283,6 +283,9 @@ describe("finding a book by its cover", () => {
       screen.getByRole("button", { name: "Photograph the spine" }),
     ).toBeDisabled();
     expect(
+      screen.getByRole("button", { name: /It isn't listed/u }),
+    ).toBeDisabled();
+    expect(
       await screen.findByText(/“Simyacı” was added\./u, undefined, {
         timeout: 5_000,
       }),
@@ -512,6 +515,24 @@ ISBN 978-975-07-2643-9`;
       editionNumber: 156,
       translators: ["Özdemir İnce"],
     });
+  });
+
+  it("is not lost when the title is still missing", async () => {
+    apiWorker.use(
+      http.get("/api/v1/intake/isbn/:isbn", () =>
+        HttpResponse.json({ status: "NotFound", candidate: null }),
+      ),
+    );
+    const { onManualEntry } = await renderForm(undefined, page);
+    await photographPage();
+    await screen.findByText(/Read from the page/u);
+    await userEvent.click(
+      screen.getByRole("button", { name: /It isn't listed/u }),
+    );
+    expect(await screen.findByText(/Type the title first/u)).toBeVisible();
+    expect(screen.getByLabelText("Or type the title or author")).toHaveFocus();
+    expect(screen.getByText(/Read from the page/u)).toBeVisible();
+    expect(onManualEntry).not.toHaveBeenCalled();
   });
 
   it("says when the page could not be read", async () => {

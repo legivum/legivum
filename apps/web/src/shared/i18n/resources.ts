@@ -627,6 +627,8 @@ export const resources = {
           state: {
             reading: "Reading the cover…",
             searching: "Searching the catalogues…",
+            untitled:
+              "Type the title first. What was read from the page will be filled in.",
             unread:
               "No text could be read. Type the title or author, or take another photo in better light.",
             "not-found":
@@ -1652,6 +1654,8 @@ export const resources = {
           state: {
             reading: "Kapak okunuyor…",
             searching: "Kataloglarda aranıyor…",
+            untitled:
+              "Önce kitabın adını yaz. Künyeden okunanlar kendiliğinden doldurulur.",
             unread:
               "Yazı okunamadı. Kitap adını veya yazarı yaz ya da daha aydınlık bir yerde yeniden çek.",
             "not-found": "Kitap bulunamadı. Kelimeleri düzeltip yeniden ara.",

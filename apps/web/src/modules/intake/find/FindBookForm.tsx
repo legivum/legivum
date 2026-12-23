@@ -42,6 +42,7 @@ type SearchState =
         | "idle"
         | "reading"
         | "unread"
+        | "untitled"
         | "searching"
         | "not-found"
         | "unavailable"
@@ -122,6 +123,7 @@ export function FindBookForm({
   );
 
   // On a phone the results start below the photo and the search box.
+  const titleInput = useRef<HTMLInputElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const resultsShown = state.kind === "found" || exact !== null;
   useEffect(() => {
@@ -264,7 +266,13 @@ export function FindBookForm({
 
   const describeByHand = async () => {
     const title = text.trim();
-    if (page === null || title === "") {
+    if (page !== null && title === "") {
+      // Leaving now would lose what was read from the page.
+      setState({ kind: "untitled" });
+      titleInput.current?.focus();
+      return;
+    }
+    if (page === null) {
       onManualEntry(title, photos);
       reset(null);
       return;
@@ -318,6 +326,7 @@ export function FindBookForm({
         <label className="field min-w-0 flex-1">
           <span className="field__label">{t("intake.find.words")}</span>
           <input
+            ref={titleInput}
             type="search"
             className="input"
             value={text}
@@ -444,7 +453,7 @@ export function FindBookForm({
         <button
           type="button"
           className="link self-start"
-          disabled={disabled}
+          disabled={disabled || adding}
           onClick={() => {
             void describeByHand();
           }}

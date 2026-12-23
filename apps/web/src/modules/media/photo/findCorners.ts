@@ -64,7 +64,7 @@ export function findCorners(photo: Photo, side: BookSide): Corners {
   const { canvas } = photo;
   const small = edgesAt(canvas, SIZE);
   const found = side === "front" ? coverIn(small) : spineIn(small);
-  if (found === null) return framedCorners(photo, side);
+  if (found === null || !isConvex(found)) return framedCorners(photo, side);
   // Found on a small copy, a corner is a few photo pixels off, and a strip of
   // the table would show beside the book.
   const large = edgesAt(canvas, SIZE * DETAIL);

@@ -24,15 +24,21 @@ const translator =
   /(?:[çc]ev[iı]ren(?:ler)?|t[üu]rk[çc]es[iı]|translated by|translators?)\s*[:;]\s*(.+)$/iu;
 const publisherName =
   /[^|:/]*(?:yay[ıi]nlar[ıi]|yay[ıi]nev[iı]|yay[ıi]nc[ıi]l[ıi]k|k[iı]tabev[iı])/iu;
-const namedPlace =
-  /(?:bas[ıi]m|bask[ıi]|yay[ıi]n)\s+yer[iı]\s*[:;]\s*(.+)$|printed in ([^,.;]+)/iu;
 const rights = /©|\(c\)|copyright/iu;
-// Outside the line of a printing a dated name is more often a person's.
-const cities = new Set(
-  "istanbul ankara izmir bursa eskişehir konya antalya adana trabzon london paris berlin".split(
-    " ",
-  ),
-).add("new york");
+const namedPlace = /(?:bas[ıi]m|bask[ıi]|yay[ıi]n)\s+yer[iı]\s*[:;]\s*(.+)$/iu;
+// Printers, publishers and authors stand beside dates too, so there only a
+// known city is taken for the place.
+const cities = new Map(
+  [
+    "İstanbul Ankara İzmir Bursa Eskişehir Konya Antalya Adana Trabzon Kayseri",
+    "Diyarbakır Gaziantep Erzurum Samsun Kocaeli Sakarya Mersin Denizli Edirne",
+    "Lefkoşa London Oxford Cambridge Paris Berlin",
+  ]
+    .join(" ")
+    .split(" ")
+    .concat("New York")
+    .map((city) => [folded(city), city]),
+);
 const months =
   /(?<!\p{L})(?:ocak|[şs]ubat|mart|n[iİ]san|may[ıI]s|haz[iİ]ran|temmuz|a[ğg]ustos|eyl[üu]l|ek[iİ]m|kas[ıI]m|aral[ıI]k|january|february|march|april|may|june|july|august|september|october|november|december)(?!\p{L})/giu;
 const legalForm =
@@ -125,12 +131,10 @@ function publisherIn(lines: readonly string[]): string | null {
   return null;
 }
 
-// Named outright, or beside the date of a printing: "155. basım: Ocak 2021,
-// İstanbul". Elsewhere only a known city counts: "İstanbul, Ocak 2021".
+// Named outright, or beside a date: "155. basım: Ocak 2021, İstanbul".
 function placeIn(lines: readonly string[]): string | null {
   for (const line of lines) {
-    const named = namedPlace.exec(line);
-    const place = asPlace(named?.[1] ?? named?.[2] ?? "");
+    const place = asPlace(namedPlace.exec(line)?.[1] ?? "");
     if (place !== null) return place;
   }
   let dated: string | null = null;
@@ -142,12 +146,25 @@ function placeIn(lines: readonly string[]): string | null {
       match === null ? line : line.slice(match.index + match[0].length);
     const year = printedYear.exec(text);
     if (year === null) continue;
-    const place = asPlace(text.replace(year[0], "").replace(months, ""));
-    if (place === null) continue;
-    if (match !== null) return place;
-    if (cities.has(place.toLocaleLowerCase("tr"))) dated ??= place;
+    const rest = text.replace(year[0], "").replace(months, "");
+    const city = cities.get(folded(rest));
+    if (city === undefined) continue;
+    if (match !== null) return city;
+    dated ??= city;
   }
   return dated;
+}
+
+// Letters only, without the marks a reader or a typesetter may leave out.
+function folded(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[^\p{L}\s]/gu, "")
+    .toLowerCase()
+    .replaceAll("ı", "i")
+    .replace(/[^\p{L}\s]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
 
 function asPlace(text: string): string | null {
