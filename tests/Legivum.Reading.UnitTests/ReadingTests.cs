@@ -267,6 +267,102 @@ public sealed class ReadingTests
             null));
     }
 
+    [Fact]
+    public void Session_RecordedAfterwards_KeepsItsPastTimesAndSource()
+    {
+        Guid id = Guid.CreateVersion7();
+        ReadingSession session = RecordPastSession(id, Now.AddHours(-3), Now.AddHours(-2));
+
+        Assert.Equal(id, session.Id);
+        Assert.False(session.IsActive);
+        Assert.Equal(Now.AddHours(-3), session.StartedAt);
+        Assert.Equal(Now.AddHours(-2), session.EndedAt);
+        Assert.Equal(ReadingSessionSource.Manual, session.Source);
+        Assert.Equal(Now, session.CreatedAt);
+    }
+
+    [Theory]
+    [InlineData(-60, 1)]
+    [InlineData(5, 10)]
+    [InlineData(-60, -90)]
+    public void Session_RecordedWithAFutureOrReversedInterval_IsRejected(
+        int startMinutes,
+        int endMinutes)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => RecordPastSession(
+            Guid.CreateVersion7(),
+            Now.AddMinutes(startMinutes),
+            Now.AddMinutes(endMinutes)));
+    }
+
+    [Fact]
+    public void Session_Correct_ReplacesTimesReadingAndNoteButNotTheSource()
+    {
+        ReadingSession session = ReadingSession.Start(
+            Guid.CreateVersion7(), null, Now.AddHours(-2), "UTC", 0, "typo");
+        session.Stop(Now.AddHours(-1), "typo");
+        Guid readingId = Guid.CreateVersion7();
+
+        session.Correct(
+            readingId, Now.AddHours(-5), Now.AddHours(-4), "Europe/Istanbul", 180, " fixed ", Now);
+
+        Assert.Equal(readingId, session.ReadingId);
+        Assert.Equal(Now.AddHours(-5), session.StartedAt);
+        Assert.Equal(Now.AddHours(-4), session.EndedAt);
+        Assert.Equal("Europe/Istanbul", session.TimeZoneId);
+        Assert.Equal("fixed", session.Note);
+        Assert.Equal(ReadingSessionSource.Web, session.Source);
+        Assert.Equal(3, session.Revision);
+    }
+
+    [Fact]
+    public void Session_RejectedCorrection_ChangesNothing()
+    {
+        ReadingSession session = RecordPastSession(
+            Guid.CreateVersion7(), Now.AddHours(-3), Now.AddHours(-2));
+
+        Assert.ThrowsAny<ArgumentException>(() => session.Correct(
+            null, Now.AddHours(-1), Now, "UTC", 0, new string('x', 2_001), Now));
+
+        Assert.Equal(Now.AddHours(-3), session.StartedAt);
+        Assert.Equal(1, session.Revision);
+    }
+
+    [Fact]
+    public void Session_Trash_IsReversibleAndBlocksCorrections()
+    {
+        ReadingSession session = RecordPastSession(
+            Guid.CreateVersion7(), Now.AddHours(-3), Now.AddHours(-2));
+
+        session.MoveToTrash(Now.AddMinutes(1));
+        Assert.True(session.IsTrashed);
+        Assert.Throws<InvalidOperationException>(() => session.Correct(
+            null, Now.AddHours(-3), Now.AddHours(-2), "UTC", 0, null, Now.AddMinutes(2)));
+        Assert.Throws<InvalidOperationException>(() => session.MoveToTrash(Now.AddMinutes(2)));
+
+        session.Restore(Now.AddMinutes(3));
+        Assert.False(session.IsTrashed);
+        Assert.Throws<InvalidOperationException>(() => session.Restore(Now.AddMinutes(4)));
+    }
+
+    [Fact]
+    public void Session_StillRunning_CannotBeCorrectedOrTrashed()
+    {
+        ReadingSession session = ReadingSession.Start(
+            Guid.CreateVersion7(), null, Now, "UTC", 0, null);
+
+        Assert.Throws<InvalidOperationException>(() => session.MoveToTrash(Now));
+        Assert.Throws<InvalidOperationException>(() => session.Correct(
+            null, Now, Now, "UTC", 0, null, Now));
+    }
+
+    private static ReadingSession RecordPastSession(
+        Guid id,
+        DateTimeOffset startedAt,
+        DateTimeOffset endedAt) =>
+        ReadingSession.Record(
+            id, Guid.CreateVersion7(), null, startedAt, endedAt, "UTC", 0, null, Now);
+
     private static ReadingRecord CreateReading() =>
         ReadingRecord.Create(
             Guid.CreateVersion7(),

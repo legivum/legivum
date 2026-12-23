@@ -100,6 +100,28 @@ public sealed record StopReadingSessionRequest(
     long ExpectedRevision,
     string? Note = null);
 
+// A session entered after the reading took place. The client creates the ID, so
+// repeating the request returns the first record.
+public sealed record RecordReadingSessionRequest(
+    Guid SessionId,
+    Guid? ReadingId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset EndedAt,
+    string TimeZoneId,
+    short UtcOffsetMinutes,
+    string? Note = null);
+
+public sealed record CorrectReadingSessionRequest(
+    long ExpectedRevision,
+    Guid? ReadingId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset EndedAt,
+    string TimeZoneId,
+    short UtcOffsetMinutes,
+    string? Note = null);
+
+public sealed record ReadingSessionRevisionRequest(long ExpectedRevision);
+
 public sealed record ReadingSessionResponse(
     Guid Id,
     Guid? ReadingId,
@@ -111,7 +133,10 @@ public sealed record ReadingSessionResponse(
     short UtcOffsetMinutes,
     string? Note,
     string Source,
-    long Revision);
+    long Revision,
+    // Set when a session was recorded or corrected: whether it shares time with
+    // another one. Overlaps are allowed; the reader is only told.
+    bool? OverlapsAnother = null);
 
 public sealed record ReadingSessionListResponse(
     ReadingSessionResponse? Active,

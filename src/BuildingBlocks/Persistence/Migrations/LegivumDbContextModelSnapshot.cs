@@ -2182,6 +2182,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("time_zone_id");
 
+                    b.Property<DateTimeOffset?>("TrashedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trashed_at");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2215,13 +2219,15 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_reading_sessions_revision", "revision >= 1");
 
-                            t.HasCheckConstraint("ck_reading_sessions_source", "source = 'Web'");
+                            t.HasCheckConstraint("ck_reading_sessions_source", "source IN ('Web', 'Manual')");
 
                             t.HasCheckConstraint("ck_reading_sessions_time_order", "ended_at IS NULL OR ended_at >= started_at");
 
                             t.HasCheckConstraint("ck_reading_sessions_timestamps", "created_at <= updated_at AND updated_at >= started_at");
 
                             t.HasCheckConstraint("ck_reading_sessions_timezone", "char_length(time_zone_id) BETWEEN 1 AND 100 AND time_zone_id = btrim(time_zone_id) AND position(chr(10) in time_zone_id) = 0 AND position(chr(13) in time_zone_id) = 0 AND utc_offset_minutes BETWEEN -840 AND 840");
+
+                            t.HasCheckConstraint("ck_reading_sessions_trash", "trashed_at IS NULL OR (ended_at IS NOT NULL AND created_at <= trashed_at AND trashed_at <= updated_at)");
                         });
                 });
 
