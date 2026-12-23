@@ -35,6 +35,8 @@ export function flatPhoto(
 // it may lie on, and the two upright and two level lines whose sides are best
 // covered by edges make the outline.
 const SIZE = 240;
+const DETAIL = 3;
+const SLACK = 6;
 const ANGLES = 90;
 const LINES = 10;
 const FAINT = 10;
@@ -58,31 +60,86 @@ interface Edges {
 /** The book's corners, or where the frame was when no book stands out. */
 export function findCorners(photo: Photo, side: BookSide): Corners {
   const { canvas } = photo;
-  const scale = SIZE / Math.max(canvas.width, canvas.height);
-  const edges = edgesOf(
-    canvas,
-    Math.max(8, Math.round(canvas.width * scale)),
-    Math.max(8, Math.round(canvas.height * scale)),
-  );
-  const found = side === "front" ? coverIn(edges) : spineIn(edges);
+  const small = edgesAt(canvas, SIZE);
+  const found = side === "front" ? coverIn(small) : spineIn(small);
   if (found === null) return framedCorners(photo, side);
-  const place = ({ x, y }: Point): Point => ({
-    x: clamp(((x + 0.5) / edges.width) * canvas.width, canvas.width),
-    y: clamp(((y + 0.5) / edges.height) * canvas.height, canvas.height),
+  // Found on a small copy, a corner is a few photo pixels off, and a strip of
+  // the table would show beside the book.
+  const large = edgesAt(canvas, SIZE * DETAIL);
+  const exact = settle(large, rescale(found, small, large));
+  return rescale(exact, large, canvas);
+}
+
+type Size = Readonly<{ width: number; height: number }>;
+
+function rescale(corners: Corners, from: Size, to: Size): Corners {
+  return mapCorners(corners, ({ x, y }) => ({
+    x: clamp(((x + 0.5) / from.width) * to.width - 0.5, to.width),
+    y: clamp(((y + 0.5) / from.height) * to.height - 0.5, to.height),
+  }));
+}
+
+function mapCorners(
+  [tl, tr, br, bl]: Corners,
+  change: (corner: Point, index: number) => Point,
+): Corners {
+  return [change(tl, 0), change(tr, 1), change(br, 2), change(bl, 3)];
+}
+
+// Moves the ends of each side a little in and out, keeps the position the edge
+// follows best, and puts the corners where the settled sides meet.
+function settle(edges: Edges, corners: Corners): Corners {
+  const at = (index: number) => corners[(index % 4) as 0 | 1 | 2 | 3];
+  const sides = [0, 1, 2, 3].map((index) => {
+    const from = at(index);
+    const to = at(index + 1);
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const nx = (from.y - to.y) / length;
+    const ny = (to.x - from.x) / length;
+    const moved = ({ x, y }: Point, by: number) => ({
+      x: x + nx * by,
+      y: y + ny * by,
+    });
+    let best: readonly [Point, Point] = [from, to];
+    let highest = 0;
+    for (let start = -SLACK; start <= SLACK; start++)
+      for (let end = -SLACK; end <= SLACK; end++) {
+        const a = moved(from, start);
+        const b = moved(to, end);
+        const score = coverage(edges, a, b, 1);
+        if (score > highest) {
+          highest = score;
+          best = [a, b];
+        }
+      }
+    return lineThrough(...best);
   });
-  const [tl, tr, br, bl] = found;
-  return [place(tl), place(tr), place(br), place(bl)];
+  const settled = mapCorners(corners, (corner, index) => {
+    const before = sides[(index + 3) % 4];
+    const after = sides[index];
+    if (before === undefined || after === undefined) return corner;
+    const point = cross(before, after);
+    const far = Math.hypot(point.x - corner.x, point.y - corner.y);
+    return far <= SLACK * 2 ? point : corner;
+  });
+  return isConvex(settled) ? settled : corners;
+}
+
+function lineThrough(from: Point, to: Point) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const cos = (from.y - to.y) / length;
+  const sin = (to.x - from.x) / length;
+  return { cos, sin, distance: from.x * cos + from.y * sin };
 }
 
 function clamp(value: number, maximum: number): number {
   return Math.min(maximum, Math.max(0, value));
 }
 
-function edgesOf(
-  source: HTMLCanvasElement,
-  width: number,
-  height: number,
-): Edges {
+function edgesAt(source: HTMLCanvasElement, longest: number): Edges {
+  const scale = longest / Math.max(source.width, source.height);
+  const width = Math.max(8, Math.round(source.width * scale));
+  const height = Math.max(8, Math.round(source.height * scale));
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -190,7 +247,9 @@ function strongestLines(edges: Edges): [Line[], Line[]] {
   return [pick(0), pick(ANGLES / 2)];
 }
 
-function cross(a: Line, b: Line): Point {
+type Straight = Pick<Line, "cos" | "sin" | "distance">;
+
+function cross(a: Straight, b: Straight): Point {
   const divisor = a.cos * b.sin - b.cos * a.sin;
   return {
     x: (a.distance * b.sin - b.distance * a.sin) / divisor,
@@ -199,7 +258,7 @@ function cross(a: Line, b: Line): Point {
 }
 
 // How much of a side has an edge running along it, from 0 to 1.
-function coverage(edges: Edges, from: Point, to: Point): number {
+function coverage(edges: Edges, from: Point, to: Point, reach = 2): number {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const nx = (from.y - to.y) / length;
   const ny = (to.x - from.x) / length;
@@ -213,7 +272,7 @@ function coverage(edges: Edges, from: Point, to: Point): number {
       from.y + (to.y - from.y) * along,
       nx,
       ny,
-      2,
+      reach,
     );
   }
   return total / steps;
