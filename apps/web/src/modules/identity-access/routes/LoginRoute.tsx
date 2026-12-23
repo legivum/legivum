@@ -4,12 +4,13 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 
 import { AuthPending } from "../components/AuthPending";
 import { AuthScreen } from "../components/AuthScreen";
+import { PendingRevocationNote } from "../components/PendingRevocationNote";
 import { LoginForm } from "../components/LoginForm";
 import { useAuth } from "../auth/authContext";
 import { readAuthorizationReturnUrl } from "../auth/authorizationReturnUrl";
 
 export function LoginRoute() {
-  const { status, signIn } = useAuth();
+  const { status, signIn, pendingRevocation } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -17,6 +18,9 @@ export function LoginRoute() {
   const [errorMessage, setErrorMessage] = useState<string | undefined>(
     undefined,
   );
+  const [refused, setRefused] = useState(false);
+  // Once the earlier session is closed, its error no longer applies.
+  const revocationFailed = refused && pendingRevocation === "pending";
   const authorizationReturnUrl = readAuthorizationReturnUrl(
     location.search,
     window.location.origin,
@@ -35,6 +39,7 @@ export function LoginRoute() {
   const handleSubmit = async (username: string, password: string) => {
     setPending(true);
     setErrorMessage(undefined);
+    setRefused(false);
     const kind = await signIn(username, password);
     if (kind === "authenticated") {
       if (authorizationReturnUrl === null) {
@@ -42,13 +47,15 @@ export function LoginRoute() {
       }
       return;
     }
-    setErrorMessage(
-      kind === "invalid"
-        ? t("auth.login.invalid")
-        : kind === "rateLimited"
-          ? t("auth.login.rateLimited")
-          : t("auth.login.genericError"),
-    );
+    if (kind === "revocation-pending") setRefused(true);
+    else
+      setErrorMessage(
+        kind === "invalid"
+          ? t("auth.login.invalid")
+          : kind === "rateLimited"
+            ? t("auth.login.rateLimited")
+            : t("auth.login.genericError"),
+      );
     setPending(false);
   };
 
@@ -69,9 +76,12 @@ export function LoginRoute() {
       title={t("auth.login.title")}
       subtitle={t("auth.login.subtitle")}
     >
+      {revocationFailed ? null : <PendingRevocationNote />}
       <LoginForm
         pending={pending}
-        errorMessage={errorMessage}
+        errorMessage={
+          revocationFailed ? t("auth.session.revocationFailed") : errorMessage
+        }
         onSubmit={(username, password) => {
           void handleSubmit(username, password);
         }}

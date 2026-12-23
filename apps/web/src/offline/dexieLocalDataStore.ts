@@ -31,6 +31,9 @@ import {
   type ReadingProgressOutboxIntent,
   type ReadingProgressOutboxOperation,
   type ReplaceTerminalReadingProgressOutcome,
+  type LocalWriteGate,
+  LocalAccessExpiredError,
+  LocalStorePausedError,
 } from "./localDataStore";
 
 const FIRST_PAGE_KEY = "first";
@@ -60,6 +63,24 @@ const canonicalAccountId =
 
 export interface OpenDexieLocalDataStoreOptions {
   readonly databaseName?: string;
+  /** `false` rejects with `LocalPartitionMissingError` instead of creating. */
+  readonly createIfMissing?: boolean;
+  readonly writeGate?: "open" | "lease";
+  readonly now?: () => number;
+  /**
+   * The browser or another tab closed the partition. `lost` may be reopened;
+   * after `deleted` or `upgraded` this handle's data is not ours to reopen.
+   */
+  readonly onClosed?: (reason: "lost" | "deleted" | "upgraded") => void;
+}
+
+export class LocalPartitionMissingError extends Error {
+  override readonly name = "LocalPartitionMissingError";
+}
+
+/** Resolves once the browser has really removed the partition. */
+export async function deleteLocalPartition(name: string): Promise<void> {
+  await Dexie.delete(name);
 }
 
 export async function deriveLocalPartitionName(
@@ -92,7 +113,21 @@ export async function openDexieLocalDataStore(
   }
 
   const database = new OfflineDatabase(databaseName);
-  await database.open();
+  const creation = { missing: false };
+  if (options.createIfMissing === false)
+    // Runs only while a new database is being created: failing here aborts the
+    // creation, so checking and opening are one request.
+    database.on("populate", () => {
+      creation.missing = true;
+      throw new LocalPartitionMissingError();
+    });
+  try {
+    await database.open();
+  } catch (error) {
+    database.retire();
+    if (creation.missing) throw new LocalPartitionMissingError();
+    throw error;
+  }
   try {
     await database.transaction("rw", database.metadata, async () => {
       const stored = await database.metadata.get("scope");
@@ -114,20 +149,84 @@ export async function openDexieLocalDataStore(
       }
     });
   } catch (error) {
-    database.close({ disableAutoOpen: true });
+    database.retire();
     throw error;
   }
 
-  return new DexieLocalDataStore(database);
+  const { onClosed } = options;
+  if (onClosed !== undefined) {
+    database.onRetired = onClosed;
+    // Dexie reports every close; only one nobody here asked for is a loss.
+    database.on("close", () => {
+      if (!database.retired) onClosed("lost");
+    });
+  }
+  return new DexieLocalDataStore(
+    database,
+    options.writeGate ?? "open",
+    options.now ?? Date.now,
+  );
 }
 
 class DexieLocalDataStore implements LocalDataStore {
-  #closed = false;
+  #paused = false;
 
   private readonly librarySync: DexieLibrarySync;
 
-  constructor(private readonly database: OfflineDatabase) {
+  constructor(
+    private readonly database: OfflineDatabase,
+    private writeGate: "open" | "lease",
+    private readonly now: () => number,
+  ) {
     this.librarySync = new DexieLibrarySync(database);
+  }
+
+  readOfflineAccess(now: number): Promise<boolean> {
+    this.ensureOpen();
+    return this.database.transaction("rw", this.database.librarySync, () =>
+      this.librarySync.hasOfflineAccess(now),
+    );
+  }
+
+  countUnsyncedInput(): Promise<number> {
+    this.ensureOpen();
+    return this.database.transaction(
+      "r",
+      this.database.readingProgressOutbox,
+      this.database.intakeDrafts,
+      async () =>
+        (await this.database.readingProgressOutbox.count()) +
+        (await this.database.intakeDrafts
+          .filter((draft) => draft.status === "Ready")
+          .count()),
+    );
+  }
+
+  setWriteGate(mode: LocalWriteGate): void {
+    if (mode === "closing") this.#paused = true;
+    else if (mode === "resume") this.#paused = false;
+    else this.writeGate = mode;
+  }
+
+  /** Checks the lease in the same transaction as the write it guards. */
+  private async guardedWrite<T>(
+    table: Table,
+    write: () => Promise<T>,
+  ): Promise<T> {
+    this.ensureOpen();
+    if (this.#paused) throw new LocalStorePausedError();
+    if (this.writeGate === "open")
+      return this.database.transaction("rw", table, write);
+    return this.database.transaction(
+      "rw",
+      table,
+      this.database.librarySync,
+      async () => {
+        if (!(await this.librarySync.hasOfflineAccess(this.now())))
+          throw new LocalAccessExpiredError();
+        return write();
+      },
+    );
   }
 
   initializeLibrarySync(now: number): Promise<LibrarySyncCheckpoint> {
@@ -204,7 +303,7 @@ class DexieLocalDataStore implements LocalDataStore {
 
   async readLibraryPage(
     cursor: string | null,
-    now = Date.now(),
+    now = this.now(),
   ): Promise<OfflinePage<OfflineLibraryProjection> | null> {
     this.ensureOpen();
     validateCursor(cursor);
@@ -277,7 +376,7 @@ class DexieLocalDataStore implements LocalDataStore {
     libraryId: string,
     state: OfflineCopyState,
     cursor: string | null,
-    now = Date.now(),
+    now = this.now(),
   ): Promise<OfflinePage<OfflineBookProjection> | null> {
     this.ensureOpen();
     validateKey(libraryId, "library ID");
@@ -346,33 +445,27 @@ class DexieLocalDataStore implements LocalDataStore {
   async putIntakeDraft(draft: IntakeDraftV1): Promise<void> {
     this.ensureOpen();
     const sanitized = sanitizeIntakeDraft(draft);
-    await this.database.transaction(
-      "rw",
-      this.database.intakeDrafts,
-      async () => {
-        const key: [string, string] = [sanitized.libraryId, sanitized.id];
-        const exists =
-          (await this.database.intakeDrafts.get(key)) !== undefined;
-        const libraryDrafts = await this.database.intakeDrafts
-          .where("libraryId")
-          .equals(sanitized.libraryId)
-          .toArray();
-        const malformedKeys = libraryDrafts
-          .filter((stored) => !isValidStoredIntakeDraft(stored))
-          .map((stored): [string, string] => [stored.libraryId, stored.id]);
-        if (malformedKeys.length > 0) {
-          await this.database.intakeDrafts.bulkDelete(malformedKeys);
-        }
-        if (
-          !exists &&
-          libraryDrafts.length - malformedKeys.length >=
-            LOCAL_INTAKE_DRAFT_LIMIT
-        ) {
-          throw new Error("Local intake draft limit reached.");
-        }
-        await this.database.intakeDrafts.put(sanitized);
-      },
-    );
+    await this.guardedWrite(this.database.intakeDrafts, async () => {
+      const key: [string, string] = [sanitized.libraryId, sanitized.id];
+      const exists = (await this.database.intakeDrafts.get(key)) !== undefined;
+      const libraryDrafts = await this.database.intakeDrafts
+        .where("libraryId")
+        .equals(sanitized.libraryId)
+        .toArray();
+      const malformedKeys = libraryDrafts
+        .filter((stored) => !isValidStoredIntakeDraft(stored))
+        .map((stored): [string, string] => [stored.libraryId, stored.id]);
+      if (malformedKeys.length > 0) {
+        await this.database.intakeDrafts.bulkDelete(malformedKeys);
+      }
+      if (
+        !exists &&
+        libraryDrafts.length - malformedKeys.length >= LOCAL_INTAKE_DRAFT_LIMIT
+      ) {
+        throw new Error("Local intake draft limit reached.");
+      }
+      await this.database.intakeDrafts.put(sanitized);
+    });
   }
 
   async removeIntakeDraft(
@@ -383,17 +476,13 @@ class DexieLocalDataStore implements LocalDataStore {
     validateUuid(libraryId, "library ID");
     validateUuid(draftId, "intake draft ID");
     const key: [string, string] = [libraryId, draftId];
-    return this.database.transaction(
-      "rw",
-      this.database.intakeDrafts,
-      async () => {
-        if ((await this.database.intakeDrafts.get(key)) === undefined) {
-          return false;
-        }
-        await this.database.intakeDrafts.delete(key);
-        return true;
-      },
-    );
+    return this.guardedWrite(this.database.intakeDrafts, async () => {
+      if ((await this.database.intakeDrafts.get(key)) === undefined) {
+        return false;
+      }
+      await this.database.intakeDrafts.delete(key);
+      return true;
+    });
   }
 
   async enqueueReadingProgress(
@@ -401,36 +490,32 @@ class DexieLocalDataStore implements LocalDataStore {
   ): Promise<EnqueueReadingProgressOutcome> {
     this.ensureOpen();
     const operation = sanitizeReadingProgressIntent(intent);
-    return this.database.transaction(
-      "rw",
-      this.database.readingProgressOutbox,
-      async () => {
-        const existing = await this.database.readingProgressOutbox
+    return this.guardedWrite(this.database.readingProgressOutbox, async () => {
+      const existing = await this.database.readingProgressOutbox
+        .where("readingAttemptId")
+        .equals(operation.readingAttemptId)
+        .first();
+      if (
+        existing !== undefined &&
+        isValidStoredReadingProgressOperation(existing)
+      ) {
+        return { kind: "already-unresolved", operation: existing };
+      }
+      if (existing !== undefined) {
+        await this.database.readingProgressOutbox
           .where("readingAttemptId")
           .equals(operation.readingAttemptId)
-          .first();
-        if (
-          existing !== undefined &&
-          isValidStoredReadingProgressOperation(existing)
-        ) {
-          return { kind: "already-unresolved", operation: existing };
-        }
-        if (existing !== undefined) {
-          await this.database.readingProgressOutbox
-            .where("readingAttemptId")
-            .equals(operation.readingAttemptId)
-            .delete();
-        }
-        if (
-          (await this.database.readingProgressOutbox.count()) >=
-          LOCAL_READING_PROGRESS_OUTBOX_LIMIT
-        ) {
-          return { kind: "full" };
-        }
-        await this.database.readingProgressOutbox.add(operation);
-        return { kind: "enqueued", operation };
-      },
-    );
+          .delete();
+      }
+      if (
+        (await this.database.readingProgressOutbox.count()) >=
+        LOCAL_READING_PROGRESS_OUTBOX_LIMIT
+      ) {
+        return { kind: "full" };
+      }
+      await this.database.readingProgressOutbox.add(operation);
+      return { kind: "enqueued", operation };
+    });
   }
 
   async claimDueReadingProgress(
@@ -560,52 +645,44 @@ class DexieLocalDataStore implements LocalDataStore {
     this.ensureOpen();
     validateOperationId(operationId);
     validateLocalTimestamp(now, "retry time");
-    return this.database.transaction(
-      "rw",
-      this.database.readingProgressOutbox,
-      async () => {
-        const operation =
-          await this.database.readingProgressOutbox.get(operationId);
-        if (operation === undefined) return false;
-        const retryable =
-          operation.state === "Retryable" ||
-          (operation.state === "InterventionRequired" &&
-            operation.failureCode === "retry_exhausted");
-        if (!retryable || operation.leaseOwner !== null) return false;
-        await this.database.readingProgressOutbox.put({
-          ...operation,
-          attemptCount: 0,
-          failureCode: null,
-          leaseExpiresAt: 0,
-          nextAttemptAt: now,
-          state: "Pending",
-        });
-        return true;
-      },
-    );
+    return this.guardedWrite(this.database.readingProgressOutbox, async () => {
+      const operation =
+        await this.database.readingProgressOutbox.get(operationId);
+      if (operation === undefined) return false;
+      const retryable =
+        operation.state === "Retryable" ||
+        (operation.state === "InterventionRequired" &&
+          operation.failureCode === "retry_exhausted");
+      if (!retryable || operation.leaseOwner !== null) return false;
+      await this.database.readingProgressOutbox.put({
+        ...operation,
+        attemptCount: 0,
+        failureCode: null,
+        leaseExpiresAt: 0,
+        nextAttemptAt: now,
+        state: "Pending",
+      });
+      return true;
+    });
   }
 
   async removeTerminalReadingProgress(operationId: string): Promise<boolean> {
     this.ensureOpen();
     validateOperationId(operationId);
-    return this.database.transaction(
-      "rw",
-      this.database.readingProgressOutbox,
-      async () => {
-        const operation =
-          await this.database.readingProgressOutbox.get(operationId);
-        if (operation === undefined) return false;
-        if (
-          operation.leaseOwner !== null ||
-          operation.state === "Pending" ||
-          operation.state === "Retryable"
-        ) {
-          return false;
-        }
-        await this.database.readingProgressOutbox.delete(operationId);
-        return true;
-      },
-    );
+    return this.guardedWrite(this.database.readingProgressOutbox, async () => {
+      const operation =
+        await this.database.readingProgressOutbox.get(operationId);
+      if (operation === undefined) return false;
+      if (
+        operation.leaseOwner !== null ||
+        operation.state === "Pending" ||
+        operation.state === "Retryable"
+      ) {
+        return false;
+      }
+      await this.database.readingProgressOutbox.delete(operationId);
+      return true;
+    });
   }
 
   async replaceTerminalReadingProgress(
@@ -618,27 +695,22 @@ class DexieLocalDataStore implements LocalDataStore {
     if (operationId === sanitizedReplacement.operationId) {
       throw new Error("A recovered reading progress operation needs a new ID.");
     }
-    return this.database.transaction(
-      "rw",
-      this.database.readingProgressOutbox,
-      async () => {
-        const operation =
-          await this.database.readingProgressOutbox.get(operationId);
-        if (operation === undefined) return { kind: "unavailable" };
-        if (
-          operation.readingAttemptId !==
-            sanitizedReplacement.readingAttemptId ||
-          operation.leaseOwner !== null ||
-          operation.state === "Pending" ||
-          operation.state === "Retryable"
-        ) {
-          return { kind: "unavailable" };
-        }
-        await this.database.readingProgressOutbox.delete(operationId);
-        await this.database.readingProgressOutbox.add(sanitizedReplacement);
-        return { kind: "replaced", operation: sanitizedReplacement };
-      },
-    );
+    return this.guardedWrite(this.database.readingProgressOutbox, async () => {
+      const operation =
+        await this.database.readingProgressOutbox.get(operationId);
+      if (operation === undefined) return { kind: "unavailable" };
+      if (
+        operation.readingAttemptId !== sanitizedReplacement.readingAttemptId ||
+        operation.leaseOwner !== null ||
+        operation.state === "Pending" ||
+        operation.state === "Retryable"
+      ) {
+        return { kind: "unavailable" };
+      }
+      await this.database.readingProgressOutbox.delete(operationId);
+      await this.database.readingProgressOutbox.add(sanitizedReplacement);
+      return { kind: "replaced", operation: sanitizedReplacement };
+    });
   }
 
   async clear(): Promise<void> {
@@ -669,20 +741,17 @@ class DexieLocalDataStore implements LocalDataStore {
   }
 
   close(): void {
-    if (!this.#closed) {
-      this.database.close({ disableAutoOpen: true });
-      this.#closed = true;
-    }
+    if (!this.database.retired) this.database.retire();
   }
 
   async deletePartition(): Promise<void> {
     const databaseName = this.database.name;
     this.close();
-    await Dexie.delete(databaseName);
+    await deleteLocalPartition(databaseName);
   }
 
   private ensureOpen(): void {
-    if (this.#closed) {
+    if (this.database.retired) {
       throw new Error("Local data store is closed.");
     }
   }

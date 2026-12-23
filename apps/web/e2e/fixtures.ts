@@ -14,7 +14,16 @@ const account = {
 } as const;
 
 export interface IdentityController {
-  me: "authenticated" | "unauthenticated";
+  me: "authenticated" | "unauthenticated" | "unreachable";
+  account: {
+    accountId: string;
+    username: string;
+    isInstanceAdmin: boolean;
+    csrfToken: string;
+  };
+  logout: "success" | "unreachable";
+  /** Session requests in the order the server would see them. */
+  requests: string[];
   setupRequired: boolean;
   login: "success" | "invalid";
   setup: "success" | "rejected";
@@ -170,31 +179,41 @@ export const test = base.extend<{
     async ({ page }, use) => {
       const controller: IdentityController = {
         me: "authenticated",
+        account: { ...account },
+        logout: "success",
+        requests: [],
         setupRequired: false,
         login: "success",
         setup: "success",
         logoutCsrf: null,
       };
 
-      await page.route("**/api/v1/auth/me", (route) =>
-        controller.me === "authenticated"
-          ? json(route, 200, account)
-          : problem(route, 401, "legivum.identity.unauthorized"),
-      );
+      await page.route("**/api/v1/auth/me", (route) => {
+        controller.requests.push("me");
+        if (controller.me === "unreachable")
+          return route.abort("internetdisconnected");
+        return controller.me === "authenticated"
+          ? json(route, 200, controller.account)
+          : problem(route, 401, "legivum.identity.unauthorized");
+      });
       await page.route("**/api/v1/setup/status", (route) =>
         json(route, 200, { setupRequired: controller.setupRequired }),
       );
-      await page.route("**/api/v1/auth/login", (route) =>
-        controller.login === "success"
-          ? json(route, 200, account)
-          : problem(route, 401, "legivum.identity.unauthorized"),
-      );
+      await page.route("**/api/v1/auth/login", (route) => {
+        controller.requests.push("login");
+        return controller.login === "success"
+          ? json(route, 200, controller.account)
+          : problem(route, 401, "legivum.identity.unauthorized");
+      });
       await page.route("**/api/v1/setup/complete", (route) =>
         controller.setup === "success"
-          ? json(route, 200, account)
+          ? json(route, 200, controller.account)
           : problem(route, 400, "legivum.identity.setup_invalid"),
       );
       await page.route("**/api/v1/auth/logout", (route) => {
+        controller.requests.push("logout");
+        if (controller.logout === "unreachable")
+          return route.abort("internetdisconnected");
         controller.logoutCsrf =
           route.request().headers()["x-csrf-token"] ?? null;
         return route.fulfill({ status: 204 });

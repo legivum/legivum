@@ -425,10 +425,14 @@ describe("library provider", () => {
           <output aria-label="auth status">{auth.status}</output>
           <button
             onClick={() => {
-              auth.adoptSession({
-                ...mockAccount,
-                csrfToken: "new-generation-csrf",
-              });
+              void auth.runSessionTransition(
+                () =>
+                  Promise.resolve({
+                    ...mockAccount,
+                    csrfToken: "new-generation-csrf",
+                  }),
+                (session) => session,
+              );
             }}
           >
             New session

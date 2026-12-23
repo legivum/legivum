@@ -13,7 +13,13 @@ import { AuthMessage } from "../components/AuthMessage";
 import { AuthScreen } from "../components/AuthScreen";
 import { SubmitButton } from "../components/SubmitButton";
 import { TextField } from "../components/TextField";
-import { AuthContext, type AuthAccount, type AuthStatus } from "./authContext";
+import {
+  AuthContext,
+  type AuthAccount,
+  type AuthContextValue,
+  type AuthStatus,
+  type LoginResultKind,
+} from "./authContext";
 import { createNativeAuthenticatedApiClient } from "./nativeAuthenticatedApiClient";
 
 type NativeState = Readonly<{
@@ -171,7 +177,7 @@ export function NativeAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [resolveAccount, state.instanceOrigin]);
 
-  const value = useMemo(
+  const value = useMemo<AuthContextValue>(
     () => ({
       status: state.status,
       account: state.account,
@@ -193,7 +199,15 @@ export function NativeAuthProvider({ children }: { children: ReactNode }) {
         markUnauthenticated();
         return "success" as const;
       },
-      adoptSession: () => undefined,
+      // The browser session lifecycle does not apply to native credentials.
+      sessionVerification: "verified" as const,
+      pendingRevocation: "none" as const,
+      sessionNotice: null,
+      dismissSessionNotice: () => undefined,
+      runSessionTransition: <T,>(
+        request: (signal: AbortSignal | null) => Promise<T>,
+      ) => request(null),
+      confirmLocalData: () => Promise.resolve("reopen" as const),
     }),
     [
       apiClient,
@@ -304,7 +318,7 @@ function NativeLoginScreen({
   disconnectInstance,
 }: {
   instanceOrigin: string | null;
-  signIn: () => Promise<"authenticated" | "invalid" | "rateLimited" | "error">;
+  signIn: () => Promise<LoginResultKind>;
   disconnectInstance: () => Promise<void>;
 }) {
   const { t } = useTranslation();

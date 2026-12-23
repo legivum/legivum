@@ -14,9 +14,16 @@ import { StrictMode, type ComponentProps } from "react";
 import { HttpResponse, http } from "msw";
 
 import { appRoutes } from "../../app/router";
-import type { IntakeDraftV1, LocalDataStore } from "../../offline";
+import {
+  LocalStorePausedError,
+  type IntakeDraftV1,
+  type LocalDataStore,
+} from "../../offline";
 import { deriveLocalPartitionName } from "../../offline/dexieLocalDataStore";
-import { OfflineDataContext } from "../../offline/offlineDataContext";
+import {
+  OfflineDataContext,
+  type OfflineDataContextValue,
+} from "../../offline/offlineDataContext";
 import { createLegivumApiClient } from "../../shared/api/apiClient";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
@@ -796,6 +803,70 @@ describe("book intake", () => {
   });
 });
 
+describe("book intake without a confirmed session", () => {
+  it("keeps drafts editable but adds nothing to the server", async () => {
+    const saved: IntakeDraftV1[] = [];
+    const store = intakeStore({
+      listIntakeDrafts: () =>
+        Promise.resolve([intakeDraft(libraryId, "Offline draft")]),
+      putIntakeDraft: (draft) => {
+        saved.push(draft);
+        return Promise.resolve();
+      },
+    });
+    await renderScopedIntake(store, libraryId, { serverMutations: "blocked" });
+
+    const card = await screen.findByRole("article", { name: "Offline draft" });
+    expect(
+      screen.getByRole("button", { name: "Add all ready (1)" }),
+    ).toBeDisabled();
+    await userEvent.type(
+      within(card).getByDisplayValue("Offline draft"),
+      " edited",
+    );
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Save draft" }),
+    );
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+  });
+
+  it("does not report a paused store as broken", async () => {
+    const store = intakeStore({
+      listIntakeDrafts: () =>
+        Promise.resolve([intakeDraft(libraryId, "Paused draft")]),
+      putIntakeDraft: () => Promise.reject(new LocalStorePausedError()),
+    });
+    await renderScopedIntake(store, libraryId);
+    const card = await screen.findByRole("article", { name: "Paused draft" });
+    await userEvent.type(
+      within(card).getByDisplayValue("Paused draft"),
+      " edited",
+    );
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Save draft" }),
+    );
+    expect(await screen.findByText(/save edited drafts/i)).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers no drafts after local data was deleted", async () => {
+    await renderScopedIntake(null, libraryId, {
+      status: "erased",
+      erasure: "complete",
+    });
+    await chooseMethod("Type it");
+    expect(screen.queryByText("Opening intake queue…")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add all ready (0)" }),
+    ).toBeDisabled();
+    expect(
+      await screen.findByRole("button", { name: "Add to review" }),
+    ).toBeDisabled();
+  });
+});
+
 // Each way of adding a book has its own tab on the intake screen.
 async function chooseMethod(name: string) {
   await userEvent.click(await screen.findByRole("tab", { name }));
@@ -817,8 +888,9 @@ async function renderApplication(language?: "en" | "tr") {
 }
 
 async function renderScopedIntake(
-  store: LocalDataStore,
+  store: LocalDataStore | null,
   initialLibrary: string,
+  offlineData: Partial<OfflineDataContextValue> = {},
 ) {
   const i18n = await createAppI18n({ storage: window.localStorage });
   const client = createLegivumApiClient({ baseUrl: window.location.origin });
@@ -826,7 +898,9 @@ async function renderScopedIntake(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
         <MemoryRouter>
-          <OfflineDataContext value={{ status: "ready", store }}>
+          <OfflineDataContext
+            value={{ status: "ready", store, ...offlineData }}
+          >
             <ScopedAuthenticatedBookIntake client={client} libraryId={scope} />
           </OfflineDataContext>
         </MemoryRouter>

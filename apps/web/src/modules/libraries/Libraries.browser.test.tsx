@@ -484,6 +484,7 @@ describe("libraries", () => {
   it("returns to sign in when the library session is rejected", async () => {
     apiWorker.use(
       authenticatedMe(),
+      setupStatus(false),
       http.get("/api/v1/libraries", () =>
         HttpResponse.json(
           {
@@ -2203,6 +2204,82 @@ describe("library invitations", () => {
       username: "InvitedReader",
       password,
     });
+  });
+
+  it("creates no invited account before the earlier session is closed", async () => {
+    window.history.replaceState(null, "", `/join#${credential}`);
+    window.localStorage.setItem(
+      "legivum.pending-revocation.v1",
+      JSON.stringify({
+        version: 1,
+        instanceOrigin: window.location.origin,
+        accountId: mockAccount.accountId,
+        requestedAt: 1,
+      }),
+    );
+    const order: string[] = [];
+    apiWorker.use(
+      http.get("/api/v1/auth/me", () => HttpResponse.error()),
+      setupStatus(false),
+      http.post("/api/v1/invitations/inspect", () =>
+        HttpResponse.json({
+          libraryName: library.name,
+          role: "Editor",
+          expiresAt: invitation.expiresAt,
+          allowsAccountCreation: true,
+        }),
+      ),
+      http.post("/api/v1/invitations/accept-new", () => {
+        order.push("accept");
+        return HttpResponse.json({
+          accountId: "01989d56-e1db-7d8f-8f38-4f4b5ec04dfa",
+          username: "InvitedReader",
+          isInstanceAdmin: false,
+          libraryId: library.id,
+          role: "Editor",
+          csrfToken: "invited-csrf",
+        });
+      }),
+      http.get("/api/v1/libraries/:libraryId/books", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    await renderApplication(undefined, "/join");
+    const password = "a sufficiently long password";
+    await userEvent.type(
+      await screen.findByLabelText("Username", {
+        selector: "#join-new-username",
+      }),
+      "InvitedReader",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Password", { selector: "#join-new-password" }),
+      password,
+    );
+    await userEvent.type(screen.getByLabelText("Repeat password"), password);
+    const submit = screen.getByRole("button", {
+      name: "Create account and join",
+    });
+    await userEvent.click(submit);
+    expect(await screen.findByText(/so you can.t sign in/i)).toBeVisible();
+    expect(order).toEqual([]);
+
+    apiWorker.use(
+      authenticatedMe(),
+      http.post("/api/v1/auth/logout", () => {
+        order.push("logout");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await userEvent.click(submit);
+    expect(await screen.findByText("No books here yet")).toBeVisible();
+    expect(order).toEqual(["logout", "accept"]);
+    expect(
+      window.localStorage.getItem("legivum.pending-revocation.v1"),
+    ).toBeNull();
+    expect(window.localStorage.getItem("legivum.session-hint.v1")).toContain(
+      "InvitedReader",
+    );
   });
 
   it("hides invitation management after a permission denial", async () => {

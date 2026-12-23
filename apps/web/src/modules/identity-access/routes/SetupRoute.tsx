@@ -4,11 +4,13 @@ import { Navigate, useNavigate } from "react-router";
 
 import { AuthPending } from "../components/AuthPending";
 import { AuthScreen } from "../components/AuthScreen";
+import { PendingRevocationNote } from "../components/PendingRevocationNote";
 import { SetupForm } from "../components/SetupForm";
 import { useAuth } from "../auth/authContext";
 
 export function SetupRoute() {
-  const { status, setupTokenPresent, completeSetup } = useAuth();
+  const { status, setupTokenPresent, completeSetup, pendingRevocation } =
+    useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
@@ -16,19 +18,26 @@ export function SetupRoute() {
     undefined,
   );
 
+  const [refused, setRefused] = useState(false);
+  // Once the earlier session is closed, its error no longer applies.
+  const revocationFailed = refused && pendingRevocation === "pending";
+
   const handleSubmit = async (username: string, password: string) => {
     setPending(true);
     setErrorMessage(undefined);
+    setRefused(false);
     const kind = await completeSetup(username, password);
     if (kind === "authenticated") {
       await navigate("/", { replace: true });
       return;
     }
-    setErrorMessage(
-      kind === "invalid"
-        ? t("auth.setup.invalid")
-        : t("auth.setup.genericError"),
-    );
+    if (kind === "revocation-pending") setRefused(true);
+    else
+      setErrorMessage(
+        kind === "invalid"
+          ? t("auth.setup.invalid")
+          : t("auth.setup.genericError"),
+      );
     setPending(false);
   };
 
@@ -57,9 +66,12 @@ export function SetupRoute() {
       title={t("auth.setup.title")}
       subtitle={t("auth.setup.subtitle")}
     >
+      {revocationFailed ? null : <PendingRevocationNote />}
       <SetupForm
         pending={pending}
-        errorMessage={errorMessage}
+        errorMessage={
+          revocationFailed ? t("auth.session.revocationFailed") : errorMessage
+        }
         onSubmit={(username, password) => {
           void handleSubmit(username, password);
         }}

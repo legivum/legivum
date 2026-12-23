@@ -24,7 +24,7 @@ export function JoinRoute() {
     account,
     apiClient,
     signIn,
-    adoptSession,
+    runSessionTransition,
   } = useAuth();
   const [publicClient] = useState(() =>
     createLegivumApiClient({ baseUrl: window.location.origin }),
@@ -140,11 +140,25 @@ export function JoinRoute() {
                   <NewAccountForm
                     pending={pending}
                     onPending={setPending}
-                    credential={activeCredential}
-                    client={publicClient}
+                    accept={(username, password) =>
+                      runSessionTransition(
+                        (signal) =>
+                          acceptNewAccountInvitation(
+                            createLegivumApiClient({
+                              baseUrl: window.location.origin,
+                              fetch: (input, init) =>
+                                fetch(input, { ...init, signal }),
+                            }),
+                            activeCredential,
+                            username,
+                            password,
+                          ),
+                        (result) =>
+                          result.kind === "accepted" ? result.account : null,
+                      )
+                    }
                     onAccepted={(accepted) => {
                       setCredential(null);
-                      adoptSession(accepted);
                       void navigate(`/libraries/${accepted.libraryId}/books`, {
                         replace: true,
                         state: { libraryName: inspection.libraryName },
@@ -202,14 +216,18 @@ function InvitationUnavailable({ state }: { state: InspectState }) {
 function NewAccountForm({
   pending,
   onPending,
-  credential,
-  client,
+  accept,
   onAccepted,
 }: Readonly<{
   pending: boolean;
   onPending: (pending: boolean) => void;
-  credential: string;
-  client: ReturnType<typeof createLegivumApiClient>;
+  accept: (
+    username: string,
+    password: string,
+  ) => Promise<
+    | Awaited<ReturnType<typeof acceptNewAccountInvitation>>
+    | { readonly kind: "revocation-pending" }
+  >;
   onAccepted: (account: {
     accountId: string;
     username: string;
@@ -242,15 +260,14 @@ function NewAccountForm({
     }
     onPending(true);
     setMessage(null);
-    const outcome = await acceptNewAccountInvitation(
-      client,
-      credential,
-      canonicalUsername,
-      password,
-    );
+    const outcome = await accept(canonicalUsername, password);
     onPending(false);
     if (outcome.kind === "accepted") {
       onAccepted(outcome.account);
+      return;
+    }
+    if (outcome.kind === "revocation-pending") {
+      setMessage(t("auth.session.revocationFailed"));
       return;
     }
     setMessage(t(`invitations.join.results.${outcome.kind}`));
@@ -333,7 +350,9 @@ function ExistingAccountForm({
           ? t("auth.login.rateLimited")
           : result === "invalid"
             ? t("auth.login.invalid")
-            : t("auth.login.genericError"),
+            : result === "revocation-pending"
+              ? t("auth.session.revocationFailed")
+              : t("auth.login.genericError"),
       );
     }
   };

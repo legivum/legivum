@@ -4,7 +4,11 @@ import { Navigate, useLocation, useParams } from "react-router";
 
 import { useAuth } from "../../identity-access";
 import { useLibrarySummary } from "../../libraries";
-import { useLocalDataStore, type IntakeDraftV1 } from "../../../offline";
+import {
+  LocalStorePausedError,
+  useLocalDataStore,
+  type IntakeDraftV1,
+} from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon, type IconName } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
@@ -20,6 +24,8 @@ import {
 } from "../candidateToDraft";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
+
+const noDrafts: readonly IntakeDraftV1[] = [];
 
 type Method = "isbn" | "photos" | "manual" | "shared";
 const methods: readonly Method[] = ["isbn", "photos", "manual", "shared"];
@@ -81,8 +87,8 @@ function AuthenticatedBookIntake({
   const [method, setMethod] = useState<Method>(() =>
     window.location.hash === "#photos" ? "photos" : "isbn",
   );
-  const { status: storeStatus, store } = useLocalDataStore();
-  const [drafts, setDrafts] = useState<readonly IntakeDraftV1[]>([]);
+  const { status: storeStatus, store, serverMutations } = useLocalDataStore();
+  const [storedDrafts, setDrafts] = useState<readonly IntakeDraftV1[]>([]);
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
   const [batchPending, setBatchPending] = useState(false);
@@ -120,9 +126,9 @@ function AuthenticatedBookIntake({
     let active = true;
     void store
       .listIntakeDrafts(libraryId)
-      .then((storedDrafts) => {
+      .then((listed) => {
         if (active) {
-          setDrafts(storedDrafts);
+          setDrafts(listed);
           setStorageError(false);
         }
       })
@@ -143,8 +149,9 @@ function AuthenticatedBookIntake({
       await store.putIntakeDraft(draft);
       await refresh();
       return true;
-    } catch {
-      setStorageError(true);
+    } catch (error) {
+      // A pause while another tab deletes the partition is not a failure.
+      if (!(error instanceof LocalStorePausedError)) setStorageError(true);
       return false;
     }
   };
@@ -160,11 +167,13 @@ function AuthenticatedBookIntake({
         return next;
       });
       await refresh();
-    } catch {
-      setStorageError(true);
+    } catch (error) {
+      if (!(error instanceof LocalStorePausedError)) setStorageError(true);
     }
   };
 
+  // A deleted partition leaves nothing to list.
+  const drafts = storeStatus === "erased" ? noDrafts : storedDrafts;
   const readyCount = drafts.filter((draft) => draft.status === "Ready").length;
   const hasUnsavedReviews = dirtyDraftIds.size > 0;
   const setDraftDirty = useCallback((draftId: string, dirty: boolean) => {
@@ -397,7 +406,13 @@ function AuthenticatedBookIntake({
             </div>
             <button
               type="button"
-              disabled={batchPending || readyCount === 0 || hasUnsavedReviews}
+              disabled={
+                batchPending ||
+                readyCount === 0 ||
+                hasUnsavedReviews ||
+                store === null ||
+                serverMutations === "blocked"
+              }
               aria-describedby={
                 hasUnsavedReviews ? "intake-unsaved-reviews" : undefined
               }
@@ -430,7 +445,8 @@ function AuthenticatedBookIntake({
               </p>
             )}
           </div>
-          {(loading && storeStatus !== "error") || storeStatus === "opening" ? (
+          {(loading && storeStatus !== "error" && storeStatus !== "erased") ||
+          storeStatus === "opening" ? (
             <IntakePending />
           ) : drafts.length === 0 ? (
             <div className="empty">

@@ -28,7 +28,12 @@ it("offers local instance recovery when the native server is unreachable", async
     disconnectInstance,
     completeSetup: () => Promise.resolve("error" as const),
     signOut: () => Promise.resolve("error" as const),
-    adoptSession: vi.fn(),
+    sessionVerification: "verified",
+    pendingRevocation: "none",
+    sessionNotice: null,
+    dismissSessionNotice: vi.fn(),
+    runSessionTransition: (request) => request(null),
+    confirmLocalData: () => Promise.resolve("reopen" as const),
   };
   const i18n = await createAppI18n({ storage: window.localStorage });
   await i18n.changeLanguage("en");

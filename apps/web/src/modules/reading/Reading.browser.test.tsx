@@ -302,6 +302,49 @@ describe("reading", () => {
     );
   });
 
+  it("queues nothing on a device whose data was deleted", async () => {
+    window.localStorage.setItem(
+      "legivum.local-data-erased.v1",
+      JSON.stringify({
+        version: 1,
+        instanceOrigin: window.location.origin,
+        partitionName: await deriveLocalPartitionName({
+          accountId: readingTestAccountId,
+          instanceOrigin: window.location.origin,
+        }),
+        state: "erased",
+        nonce: "n",
+        updatedAt: 1,
+      }),
+    );
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [] }),
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+    expect(
+      await screen.findByText(/your data on this device was deleted/i),
+    ).toBeVisible();
+    expect(
+      await screen.findByText(
+        "Offline-safe saving is unavailable in this browser right now.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Save progress" }),
+    ).toBeDisabled();
+    const name = await deriveLocalPartitionName({
+      accountId: readingTestAccountId,
+      instanceOrigin: window.location.origin,
+    });
+    expect(
+      (await indexedDB.databases()).map((database) => database.name),
+    ).not.toContain(name);
+  });
+
   it("recovers a conflict with a fresh revision and operation ID", async () => {
     let revision = 1;
     let synced = false;

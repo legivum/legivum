@@ -1,4 +1,4 @@
-import { HttpResponse, http, type HttpHandler } from "msw";
+import { delay, HttpResponse, http, type HttpHandler } from "msw";
 
 export const mockAccount = {
   accountId: "00000000-0000-0000-0000-0000000000a1",
@@ -88,4 +88,33 @@ export function logoutFails(): HttpHandler {
   return http.post("/api/v1/auth/logout", () =>
     problem(500, "legivum.identity.error"),
   );
+}
+
+export function logoutAnswers(status: number): HttpHandler {
+  return http.post("/api/v1/auth/logout", () =>
+    problem(status, "legivum.identity.error"),
+  );
+}
+
+export function meAnswers(status: number): HttpHandler {
+  return http.get("/api/v1/auth/me", () =>
+    problem(status, "legivum.identity.error"),
+  );
+}
+
+export function unreachableMe(): HttpHandler {
+  return http.get("/api/v1/auth/me", () => HttpResponse.error());
+}
+
+export function captivePortalMe(): HttpHandler {
+  return http.get("/api/v1/auth/me", () =>
+    HttpResponse.html("<title>Sign in to the network</title>"),
+  );
+}
+
+export function stalledMe(): HttpHandler {
+  return http.get("/api/v1/auth/me", async () => {
+    await delay("infinite");
+    return HttpResponse.error();
+  });
 }

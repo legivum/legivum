@@ -57,8 +57,19 @@ export class OfflineDatabase extends Dexie {
   readonly librarySync!: Table<LibrarySyncCheckpoint, string>;
   readonly librarySyncItems!: Table<StoredSyncedLibrary, string>;
 
+  /** Set once this app closed the database on purpose; it stays closed. */
+  retired = false;
+  onRetired: ((reason: "deleted" | "upgraded") => void) | null = null;
+
   constructor(name: string) {
-    super(name);
+    // Every open is explicit, so a closed handle can never recreate the name.
+    super(name, { autoOpen: false });
+    this.on("versionchange", (event: IDBVersionChangeEvent) => {
+      this.retire();
+      this.onRetired?.(event.newVersion === null ? "deleted" : "upgraded");
+      // Stops Dexie's default handler, which would allow reopening.
+      return false;
+    });
     this.version(1).stores({
       metadata: "key",
       libraries: "id",
@@ -94,5 +105,10 @@ export class OfflineDatabase extends Dexie {
           .table<ScopeMetadata, string>("metadata")
           .update("scope", { schemaVersion: LOCAL_SCHEMA_VERSION });
       });
+  }
+
+  retire(): void {
+    this.retired = true;
+    this.close({ disableAutoOpen: true });
   }
 }

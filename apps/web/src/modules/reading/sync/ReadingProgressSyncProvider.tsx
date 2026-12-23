@@ -32,7 +32,7 @@ export function ReadingProgressSyncProvider({
   readonly children: ReactNode;
 }) {
   const { apiClient, status: authStatus } = useAuth();
-  const { status: localStatus, store } = useLocalDataStore();
+  const { status: localStatus, store, serverMutations } = useLocalDataStore();
   const [operations, setOperations] = useState<
     readonly ReadingProgressOutboxOperation[]
   >([]);
@@ -66,6 +66,7 @@ export function ReadingProgressSyncProvider({
     if (
       store === null ||
       !available ||
+      serverMutations === "blocked" ||
       !navigator.onLine ||
       drainingRef.current
     ) {
@@ -104,7 +105,15 @@ export function ReadingProgressSyncProvider({
         window.setTimeout(() => void drain(), 0);
       }
     }
-  }, [announceChange, available, refresh, store, transport, workerId]);
+  }, [
+    announceChange,
+    available,
+    refresh,
+    serverMutations,
+    store,
+    transport,
+    workerId,
+  ]);
 
   useEffect(() => {
     if (!available || store === null) {

@@ -184,6 +184,11 @@ export class DexieLibrarySync {
     return parseStoredLibrary(stored).libraryId === libraryId;
   }
 
+  /** Unlike cached reads, a partition without a checkpoint is denied. */
+  async hasOfflineAccess(now: number): Promise<boolean> {
+    return ((await this.authorize(now)) ?? null) !== null;
+  }
+
   private async authorize(
     now: number,
   ): Promise<LibrarySyncCheckpoint | null | undefined> {
