@@ -582,6 +582,18 @@
     translate: -50% -50%;
   }
 
+  /* On a narrow spine two corners are close together, so most of each touch
+     area lies outside the book. */
+  .corners__handle--left {
+    padding-left: 1.375rem;
+    translate: -75% -50%;
+  }
+
+  .corners__handle--right {
+    padding-right: 1.375rem;
+    translate: -25% -50%;
+  }
+
   .corners__handle::before {
     width: 1.125rem;
     height: 1.125rem;

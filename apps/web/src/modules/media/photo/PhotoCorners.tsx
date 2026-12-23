@@ -104,7 +104,7 @@ export function PhotoCorners({
           <button
             key={names[index]}
             type="button"
-            className="corners__handle"
+            className={`corners__handle corners__handle--${index % 3 === 0 ? "left" : "right"}`}
             aria-label={t(`photo.${names[index] ?? "topLeft"}`)}
             disabled={disabled}
             style={percent(corner, width, height)}
