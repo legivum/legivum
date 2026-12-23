@@ -44,6 +44,7 @@ public sealed class LibraryCatalogSourceTests
         Assert.Equal(["Paulo Coelho"], book.Authors);
         Assert.Equal(["Özdemir İnce"], book.Translators);
         Assert.Equal("Can Yayınları", book.Publisher);
+        Assert.Equal("İstanbul", book.PublicationPlace);
         Assert.Equal(2021, book.PublicationYear);
         Assert.Equal(188, book.PageCount);
         Assert.Equal(155, book.EditionNumber);
@@ -54,6 +55,19 @@ public sealed class LibraryCatalogSourceTests
         Assert.Contains("Simyacı", catalog.SearchText, StringComparison.Ordinal);
         Assert.Contains("Coelho", catalog.SearchText, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("İstanbul :", "İstanbul")]
+    [InlineData("[Ankara] :", "Ankara")]
+    [InlineData("St. Louis :", "St. Louis")]
+    [InlineData("Yalova", "Yalova")]
+    [InlineData("[S.l.] :", null)]
+    [InlineData("[S. l. :", null)]
+    [InlineData("[Y.y.] :", null)]
+    [InlineData("[Place of publication not identified] :", null)]
+    [InlineData(null, null)]
+    public void Place_KeepsOnlyAKnownPlace(string? value, string? expected) =>
+        Assert.Equal(expected, LibraryCatalogSource.Place(value));
 
     [Fact]
     public async Task Lookup_AcceptsOnlyTheRequestedIsbn()

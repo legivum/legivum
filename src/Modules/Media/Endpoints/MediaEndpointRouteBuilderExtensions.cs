@@ -31,6 +31,17 @@ public static class MediaEndpointRouteBuilderExtensions
         Describe(endpoints.MapDelete(CoverPath, RemoveAsync).WithName("removeLibraryBookCover"))
             .WithSummary("Remove a library-private book cover")
             .Produces<BookCoverMutationResponse>();
+        Describe(endpoints.MapGet(CoverPath + "/spine/content", SpineContentAsync).WithName("getLibraryBookSpineContent"))
+            .WithSummary("Read an authenticated private spine JPEG")
+            .Produces<byte[]>(StatusCodes.Status200OK, "image/jpeg");
+        Describe(endpoints.MapPut(CoverPath + "/spine", UploadSpineAsync).WithName("uploadLibraryBookSpine"))
+            .WithSummary("Replace the photo of a book's spine")
+            .WithDescription("The picture shows the spine upright, so it is at least as tall as it is wide.")
+            .Accepts<byte[]>("image/jpeg", "image/png")
+            .Produces<BookCoverMutationResponse>();
+        Describe(endpoints.MapDelete(CoverPath + "/spine", RemoveSpineAsync).WithName("removeLibraryBookSpine"))
+            .WithSummary("Remove the photo of a book's spine")
+            .Produces<BookCoverMutationResponse>();
         Describe(endpoints.MapPut(CoverPath + "/design", SetDesignAsync).WithName("setLibraryBookCoverDesign"))
             .WithSummary("Choose a generated cover design")
             .WithDescription(
@@ -56,15 +67,20 @@ public static class MediaEndpointRouteBuilderExtensions
     private static Task<IResult> GetAsync(Guid libraryId, Guid catalogEntryId, HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
-        ReadAsync(libraryId, catalogEntryId, context, actorAccessor, service, false, cancellationToken);
+        ReadAsync(libraryId, catalogEntryId, context, actorAccessor, service, null, cancellationToken);
 
     private static Task<IResult> ContentAsync(Guid libraryId, Guid catalogEntryId, HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
-        ReadAsync(libraryId, catalogEntryId, context, actorAccessor, service, true, cancellationToken);
+        ReadAsync(libraryId, catalogEntryId, context, actorAccessor, service, CoverSide.Front, cancellationToken);
+
+    private static Task<IResult> SpineContentAsync(Guid libraryId, Guid catalogEntryId, HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
+        ReadAsync(libraryId, catalogEntryId, context, actorAccessor, service, CoverSide.Spine, cancellationToken);
 
     private static async Task<IResult> ReadAsync(Guid libraryId, Guid catalogEntryId, HttpContext context,
-        IAuthenticatedRequestActorAccessor actorAccessor, BookCoverService service, bool content,
+        IAuthenticatedRequestActorAccessor actorAccessor, BookCoverService service, CoverSide? content,
         CancellationToken cancellationToken)
     {
         SetPrivateHeaders(context);
@@ -72,15 +88,33 @@ public static class MediaEndpointRouteBuilderExtensions
         if (actor is null) return Problem(StatusCodes.Status401Unauthorized, "unauthorized");
         BookCoverReadResult result = await service.ReadAsync(actor.AccountId, libraryId, catalogEntryId, content, cancellationToken);
         if (result.Status != BookCoverStatus.Ok) return Failure(context, result.Status);
-        return content ? Results.Bytes(result.Content!, "image/jpeg") : TypedResults.Ok(result.Metadata);
+        return content is not null ? Results.Bytes(result.Content!, "image/jpeg") : TypedResults.Ok(result.Metadata);
     }
 
-    private static async Task<IResult> UploadAsync(Guid libraryId, Guid catalogEntryId,
+    private static Task<IResult> UploadAsync(Guid libraryId, Guid catalogEntryId,
         [FromQuery] long expectedRevision,
         [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
         HttpContext context, [FromServices] IAntiforgery antiforgery,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
-        [FromServices] BookCoverService service, CancellationToken cancellationToken)
+        [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
+        UploadSideAsync(libraryId, catalogEntryId, CoverSide.Front, expectedRevision, idempotencyKey,
+            context, antiforgery, actorAccessor, service, cancellationToken);
+
+    private static Task<IResult> UploadSpineAsync(Guid libraryId, Guid catalogEntryId,
+        [FromQuery] long expectedRevision,
+        [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
+        HttpContext context, [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
+        UploadSideAsync(libraryId, catalogEntryId, CoverSide.Spine, expectedRevision, idempotencyKey,
+            context, antiforgery, actorAccessor, service, cancellationToken);
+
+    private static async Task<IResult> UploadSideAsync(Guid libraryId, Guid catalogEntryId, CoverSide side,
+        long expectedRevision,
+        string? idempotencyKey,
+        HttpContext context, IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        BookCoverService service, CancellationToken cancellationToken)
     {
         SetPrivateHeaders(context);
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
@@ -89,24 +123,42 @@ public static class MediaEndpointRouteBuilderExtensions
         if (!TryOperation(expectedRevision, idempotencyKey, out Guid operationId)) return Problem(StatusCodes.Status400BadRequest, "request_invalid");
         if (context.Request.ContentType is not ("image/jpeg" or "image/png")) return Problem(StatusCodes.Status415UnsupportedMediaType, "type_invalid");
         if (context.Request.ContentLength > CoverImageProcessor.MaximumInputBytes) return Failure(context, BookCoverStatus.TooLarge);
-        BookCoverMutationResult result = await service.UploadAsync(actor.AccountId, libraryId, catalogEntryId,
+        BookCoverMutationResult result = await service.UploadAsync(actor.AccountId, libraryId, catalogEntryId, side,
             expectedRevision, operationId, context.Request.Body, cancellationToken);
         return result.Status == BookCoverStatus.Ok ? TypedResults.Ok(result.Cover) : Failure(context, result.Status);
     }
 
-    private static async Task<IResult> RemoveAsync(Guid libraryId, Guid catalogEntryId,
+    private static Task<IResult> RemoveAsync(Guid libraryId, Guid catalogEntryId,
         [FromQuery] long expectedRevision,
         [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
         HttpContext context, [FromServices] IAntiforgery antiforgery,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
-        [FromServices] BookCoverService service, CancellationToken cancellationToken)
+        [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
+        RemoveSideAsync(libraryId, catalogEntryId, CoverSide.Front, expectedRevision, idempotencyKey,
+            context, antiforgery, actorAccessor, service, cancellationToken);
+
+    private static Task<IResult> RemoveSpineAsync(Guid libraryId, Guid catalogEntryId,
+        [FromQuery] long expectedRevision,
+        [FromHeader(Name = "Idempotency-Key"), Required] string? idempotencyKey,
+        HttpContext context, [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] BookCoverService service, CancellationToken cancellationToken) =>
+        RemoveSideAsync(libraryId, catalogEntryId, CoverSide.Spine, expectedRevision, idempotencyKey,
+            context, antiforgery, actorAccessor, service, cancellationToken);
+
+    private static async Task<IResult> RemoveSideAsync(Guid libraryId, Guid catalogEntryId, CoverSide side,
+        long expectedRevision,
+        string? idempotencyKey,
+        HttpContext context, IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        BookCoverService service, CancellationToken cancellationToken)
     {
         SetPrivateHeaders(context);
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
         if (actor is null) return Problem(StatusCodes.Status401Unauthorized, "unauthorized");
         if (!await ValidateCsrfAsync(context, antiforgery)) return Problem(StatusCodes.Status400BadRequest, "csrf_invalid");
         if (!TryOperation(expectedRevision, idempotencyKey, out Guid operationId)) return Problem(StatusCodes.Status400BadRequest, "request_invalid");
-        BookCoverMutationResult result = await service.RemoveAsync(actor.AccountId, libraryId, catalogEntryId,
+        BookCoverMutationResult result = await service.RemoveAsync(actor.AccountId, libraryId, catalogEntryId, side,
             expectedRevision, operationId, cancellationToken);
         return result.Status == BookCoverStatus.Ok ? TypedResults.Ok(result.Cover) : Failure(context, result.Status);
     }

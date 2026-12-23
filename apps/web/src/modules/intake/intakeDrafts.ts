@@ -8,6 +8,7 @@ export interface IntakeReviewFields {
   readonly titleLanguage: string;
   readonly editionLanguage: string;
   readonly publisher: string;
+  readonly publicationPlace: string;
   readonly publicationYear: string;
   readonly editionNumber: string;
   readonly editionStatement: string;
@@ -33,6 +34,7 @@ export function createReviewedDraft(
   const titleLanguage = optionalText(fields.titleLanguage, 35);
   const editionLanguage = optionalText(fields.editionLanguage, 35);
   const publisher = optionalText(fields.publisher, 300);
+  const publicationPlace = optionalText(fields.publicationPlace, 200);
   const publicationYear = optionalInteger(fields.publicationYear, 9_999);
   const editionNumber = optionalInteger(fields.editionNumber, 1_000_000);
   const editionStatement = optionalText(fields.editionStatement, 120);
@@ -46,6 +48,7 @@ export function createReviewedDraft(
     titleLanguage === undefined ||
     editionLanguage === undefined ||
     publisher === undefined ||
+    publicationPlace === undefined ||
     publicationYear === undefined ||
     editionNumber === undefined ||
     editionStatement === undefined ||
@@ -90,6 +93,7 @@ export function createReviewedDraft(
             titleLanguage,
             editionLanguage,
             publisher,
+            publicationPlace,
             publicationYear,
             editionNumber,
             editionStatement,
@@ -117,6 +121,7 @@ export function isDraftMetadataEdited(
     fields.titleLanguage.trim() !== (draft.book.titleLanguage ?? "") ||
     fields.editionLanguage.trim() !== (draft.book.editionLanguage ?? "") ||
     fields.publisher.trim() !== (draft.book.publisher ?? "") ||
+    fields.publicationPlace.trim() !== (draft.book.publicationPlace ?? "") ||
     fields.publicationYear.trim() !==
       (draft.book.publicationYear?.toString() ?? "") ||
     fields.editionNumber.trim() !==
@@ -137,6 +142,7 @@ export function toAddRequest(book: IntakeManualBookV1): AddBookRequest {
     titleLanguage: book.titleLanguage ?? null,
     editionLanguage: book.editionLanguage ?? null,
     publisher: book.publisher ?? null,
+    publicationPlace: book.publicationPlace ?? null,
     publicationYear: book.publicationYear ?? null,
     editionNumber: book.editionNumber ?? null,
     editionStatement: book.editionStatement ?? null,

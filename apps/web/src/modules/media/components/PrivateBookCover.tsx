@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { getBookCover, getBookCoverBytes } from "../api/bookCoverApi";
+import type { BookSide } from "../photo/corners";
 
 export function PrivateBookCover({
   client,
@@ -9,19 +10,22 @@ export function PrivateBookCover({
   catalogEntryId,
   refreshVersion,
   offline,
+  side = "front",
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   catalogEntryId: string;
   refreshVersion: number;
   offline: boolean;
+  /** Lists already say which books have a photographed spine. */
+  side?: BookSide;
 }>) {
   const [image, setImage] = useState<{
     key: string;
     client: LegivumApiClient;
     url: string;
   } | null>(null);
-  const key = `${libraryId}/${catalogEntryId}/${String(refreshVersion)}`;
+  const key = `${libraryId}/${catalogEntryId}/${side}/${String(refreshVersion)}`;
 
   useEffect(() => {
     if (offline) return;
@@ -29,18 +33,21 @@ export function PrivateBookCover({
     const cancelled = () => controller.signal.aborted;
     const urls = new Set<string>();
     const load = async () => {
-      const metadata = await getBookCover(
-        client,
-        libraryId,
-        catalogEntryId,
-        controller.signal,
-      );
-      if (cancelled() || metadata.kind !== "ok" || !metadata.metadata.present)
-        return;
+      if (side === "front") {
+        const metadata = await getBookCover(
+          client,
+          libraryId,
+          catalogEntryId,
+          controller.signal,
+        );
+        if (cancelled() || metadata.kind !== "ok" || !metadata.metadata.present)
+          return;
+      }
       const content = await getBookCoverBytes(
         client,
         libraryId,
         catalogEntryId,
+        side,
         controller.signal,
       );
       if (cancelled() || content.kind !== "ok") return;
@@ -53,7 +60,7 @@ export function PrivateBookCover({
       controller.abort();
       for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [catalogEntryId, client, key, libraryId, offline]);
+  }, [catalogEntryId, client, key, libraryId, offline, side]);
 
   if (offline || image?.key !== key || image.client !== client) return null;
   return (

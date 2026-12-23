@@ -812,6 +812,11 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
     35,
   );
   validateOptionalBoundedText(book.publisher, "intake publisher", 300);
+  validateOptionalBoundedText(
+    book.publicationPlace,
+    "intake publication place",
+    200,
+  );
   validateOptionalPositiveInteger(
     book.publicationYear,
     "intake publication year",

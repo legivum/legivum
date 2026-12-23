@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Legivum.Modules.Media.Contracts;
 using Legivum.Modules.Media.Features.Covers;
 using Legivum.Modules.Media.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -31,7 +32,7 @@ public sealed partial class BookCoverIntegrationTests
         var service = scope.ServiceProvider.GetRequiredService<BookCoverService>();
         using var input = new PausingCoverInput(CreatePng(SKColors.Red));
 
-        Task<BookCoverMutationResult> upload = service.UploadAsync(accountId, libraryId, entryId,
+        Task<BookCoverMutationResult> upload = service.UploadAsync(accountId, libraryId, entryId, CoverSide.Front,
             0, Guid.NewGuid(), input, timeout.Token);
         await input.Started.Task.WaitAsync(timeout.Token);
         try

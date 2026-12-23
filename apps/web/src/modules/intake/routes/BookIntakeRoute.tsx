@@ -21,7 +21,11 @@ import {
   defaultIntakeSessionDefaults,
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
-import { saveCoverPhoto } from "../find/addFoundBook";
+import {
+  noPhotos,
+  saveBookPhotos,
+  type BookPhotos,
+} from "../find/addFoundBook";
 import { FindBookForm } from "../find/FindBookForm";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
@@ -107,13 +111,13 @@ function AuthenticatedBookIntake({
     | Readonly<{
         isbn: string;
         title?: string;
-        photo?: Blob | null;
+        photos?: BookPhotos;
         requestId: number;
       }>
     | undefined
   >();
   // Photos wait in memory with their drafts; a reload loses only the photo.
-  const photos = useRef(new Map<string, Blob>());
+  const photos = useRef(new Map<string, BookPhotos>());
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -162,16 +166,16 @@ function AuthenticatedBookIntake({
     }
   };
 
-  const saveWithPhoto = async (draft: IntakeDraftV1, photo: Blob | null) => {
+  const saveWithPhotos = async (draft: IntakeDraftV1, taken: BookPhotos) => {
     if (!(await save(draft))) return false;
-    if (photo !== null) photos.current.set(draft.id, photo);
+    photos.current.set(draft.id, taken);
     return true;
   };
 
-  const savePhoto = async (draft: IntakeDraftV1, catalogEntryId: string) => {
-    const photo = photos.current.get(draft.id);
-    if (photo === undefined) return;
-    await saveCoverPhoto(client, libraryId, catalogEntryId, photo);
+  const savePhotos = async (draft: IntakeDraftV1, catalogEntryId: string) => {
+    const taken = photos.current.get(draft.id);
+    if (taken === undefined) return;
+    await saveBookPhotos(client, libraryId, catalogEntryId, taken);
     photos.current.delete(draft.id);
   };
 
@@ -208,7 +212,7 @@ function AuthenticatedBookIntake({
   const addAll = async () => {
     setBatchPending(true);
     setBatchResult(null);
-    const result = await addAllReadyDrafts(client, drafts, save, savePhoto);
+    const result = await addAllReadyDrafts(client, drafts, save, savePhotos);
     setBatchResult(result);
     setBatchPending(false);
   };
@@ -282,16 +286,16 @@ function AuthenticatedBookIntake({
               defaults={defaults}
               disabled={store === null || serverMutations === "blocked"}
               libraryId={libraryId}
-              onManualEntry={(title, photo) => {
+              onManualEntry={(title, taken) => {
                 setManualSeed({
                   isbn: "",
                   title,
-                  photo,
+                  photos: taken,
                   requestId: Date.now(),
                 });
                 showMethod("manual");
               }}
-              onSave={saveWithPhoto}
+              onSave={saveWithPhotos}
             />
           </div>
           <div
@@ -330,7 +334,7 @@ function AuthenticatedBookIntake({
               disabled={store === null}
               libraryId={libraryId}
               onSave={(draft) =>
-                saveWithPhoto(draft, manualSeed?.photo ?? null)
+                saveWithPhotos(draft, manualSeed?.photos ?? noPhotos)
               }
               {...(manualSeed === undefined ? {} : { seed: manualSeed })}
             />
@@ -492,7 +496,7 @@ function AuthenticatedBookIntake({
                     draft={draft}
                     disabled={batchPending}
                     locations={locations}
-                    onAdded={savePhoto}
+                    onAdded={savePhotos}
                     onRemove={remove}
                     onSave={save}
                     onDirtyChange={setDraftDirty}

@@ -53,7 +53,7 @@ internal sealed partial class CoverCleanupWorker(
         {
             cancellationToken.ThrowIfCancellationRequested();
             bool referenced = await database.Set<BookCover>().AsNoTracking()
-                .AnyAsync(cover => cover.ObjectId == item.Id, cancellationToken);
+                .AnyAsync(cover => cover.ObjectId == item.Id || cover.SpineObjectId == item.Id, cancellationToken);
             if (referenced) throw new InvalidOperationException("A retired cover object is still referenced.");
             files.Delete(item.Id);
             database.Remove(item);

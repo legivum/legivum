@@ -63,6 +63,7 @@ internal sealed class IsbnIntakeLookupService(
             null,
             null,
             null,
+            null,
             item.Authors,
             item.Translators,
             item.Format,
@@ -80,6 +81,7 @@ internal sealed class IsbnIntakeLookupService(
         AddWhenPresent(sources, "titleLanguage", item.Language, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "editionLanguage", item.Language, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "publisher", item.Publisher, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "publicationPlace", item.PublicationPlace, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "publicationYear", item.PublicationYear, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "pageCount", item.PageCount, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "authors", item.Authors.Count, item.Provider, item.SourceUrl);
@@ -93,6 +95,7 @@ internal sealed class IsbnIntakeLookupService(
             item.Language,
             item.Language,
             item.Publisher,
+            item.PublicationPlace,
             item.PublicationYear,
             item.PageCount,
             item.Authors,

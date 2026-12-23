@@ -11,6 +11,7 @@ internal sealed class CoverOperation
     internal Guid CatalogEntryId { get; private set; }
     internal long ResultRevision { get; private set; }
     internal bool ResultPresent { get; private set; }
+    internal bool ResultSpinePresent { get; private set; }
     // The design after the operation, so a replay answers exactly as the
     // original request did (rows written before designs existed hold null).
     internal string? ResultDesign { get; private set; }
@@ -35,6 +36,7 @@ internal sealed class CoverOperation
             CatalogEntryId = cover.CatalogEntryId,
             ResultRevision = cover.Revision,
             ResultPresent = cover.ObjectId is not null,
+            ResultSpinePresent = cover.SpineObjectId is not null,
             ResultDesign = cover.Design,
             CreatedAt = createdAt,
         };

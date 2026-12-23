@@ -11,6 +11,7 @@ public sealed record IsbnIntakeCandidate(
     string? TitleLanguage,
     string? EditionLanguage,
     string? Publisher,
+    string? PublicationPlace,
     int? PublicationYear,
     int? PageCount,
     IReadOnlyList<string> Authors,
@@ -43,7 +44,8 @@ public sealed record IsbnMetadataProviderCandidate(
     string? Language,
     string? SourceUrl,
     string Provider,
-    IReadOnlyList<string> Translators);
+    IReadOnlyList<string> Translators,
+    string? PublicationPlace = null);
 
 public sealed record IsbnMetadataProviderResult(
     IsbnMetadataProviderStatus Status,

@@ -6,6 +6,7 @@ export interface PageDetails {
   readonly isbn: string | null;
   readonly translators: readonly string[];
   readonly publisher: string | null;
+  readonly publicationPlace: string | null;
   readonly publicationYear: number | null;
   readonly editionNumber: number | null;
   readonly editionStatement: string | null;
@@ -23,6 +24,10 @@ const translator =
   /(?:[çc]ev[iı]ren(?:ler)?|t[üu]rk[çc]es[iı]|translated by|translators?)\s*[:;]\s*(.+)$/iu;
 const publisherName =
   /[^|:/]*(?:yay[ıi]nlar[ıi]|yay[ıi]nev[iı]|yay[ıi]nc[ıi]l[ıi]k|k[iı]tabev[iı])/iu;
+const namedPlace =
+  /(?:bas[ıi]m|bask[ıi]|yay[ıi]n)\s+yer[iı]\s*[:;]\s*(.+)$|(?:published|printed) in ([^,.;]+)/iu;
+const months =
+  /(?<!\p{L})(?:ocak|[şs]ubat|mart|n[iİ]san|may[ıI]s|haz[iİ]ran|temmuz|a[ğg]ustos|eyl[üu]l|ek[iİ]m|kas[ıI]m|aral[ıI]k|january|february|march|april|may|june|july|august|september|october|november|december)(?!\p{L})/giu;
 const legalForm =
   /\s+(?:t[iı]caret|sanay[iı]|yapım|san\.|t[iı]c\.|a\.?\s?ş|ltd|şt[iı])[\s.].*$/iu;
 
@@ -37,6 +42,7 @@ export function readPageDetails(page: PageText): PageDetails {
     isbn: isbnIn(lines),
     translators: translatorsIn(lines),
     publisher: publisherIn(lines),
+    publicationPlace: placeIn(lines),
     publicationYear: latest?.year ?? copyrightYearIn(lines),
     editionNumber: latest?.number ?? null,
     editionStatement: latest?.statement ?? null,
@@ -112,6 +118,41 @@ function publisherIn(lines: readonly string[]): string | null {
   return null;
 }
 
+// Named outright, or beside the date: "155. basım: Ocak 2021, İstanbul",
+// "İstanbul, Ocak 2021".
+function placeIn(lines: readonly string[]): string | null {
+  for (const line of lines) {
+    const named = namedPlace.exec(line);
+    const place = asPlace(named?.[1] ?? named?.[2] ?? "");
+    if (place !== null) return place;
+  }
+  for (const line of [...lines].reverse()) {
+    const match = printing.exec(line);
+    const dated =
+      match === null ? line : line.slice(match.index + match[0].length);
+    const year = printedYear.exec(dated);
+    if (year === null) continue;
+    const place = asPlace(dated.replace(year[0], "").replace(months, ""));
+    if (place !== null) return place;
+  }
+  return null;
+}
+
+function asPlace(text: string): string | null {
+  const place = text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+  if (
+    !/^\p{Lu}\p{L}{2,}(?:[ /-]\p{Lu}\p{L}{2,})?$/u.test(place) ||
+    publisherName.test(place)
+  )
+    return null;
+  // Some pages are set in capitals throughout.
+  return place === place.toLocaleUpperCase("tr")
+    ? place.replace(/(?<=\p{L})\p{L}+/gu, (rest) =>
+        rest.toLocaleLowerCase("tr"),
+      )
+    : place;
+}
+
 function isbnIn(lines: readonly string[]): string | null {
   for (const line of lines)
     for (const digits of line.match(/\d[\d\s-]{8,16}[\dXx]/gu) ?? []) {
@@ -150,6 +191,7 @@ export function combinePageDetails(
     translators:
       later.translators.length > 0 ? later.translators : earlier.translators,
     publisher: earlier.publisher ?? later.publisher,
+    publicationPlace: later.publicationPlace ?? earlier.publicationPlace,
     publicationYear: later.publicationYear ?? earlier.publicationYear,
     editionNumber: later.editionNumber ?? earlier.editionNumber,
     editionStatement: later.editionStatement ?? earlier.editionStatement,
@@ -182,6 +224,7 @@ export function withPageDetails(
         ? candidate.translators
         : [...details.translators],
     publisher: candidate.publisher ?? details.publisher,
+    publicationPlace: candidate.publicationPlace ?? details.publicationPlace,
     publicationYear:
       (printingKnown ? details.publicationYear : null) ??
       candidate.publicationYear ??
@@ -206,6 +249,7 @@ export function bookFromPage(
       subtitle: null,
       editionLanguage: null,
       publisher: null,
+      publicationPlace: null,
       publicationYear: null,
       pageCount: null,
       editionNumber: null,

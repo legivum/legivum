@@ -10,7 +10,7 @@ namespace Legivum.Modules.Libraries.Features.Search;
 
 internal sealed class AccessibleBookSearchService(
     LegivumDbContext database,
-    ILibraryCoverDesignReader coverDesigns)
+    ILibraryBookLookReader bookLooks)
 {
     private const string MatchingEditionsSql = """
         WITH matching_keys AS MATERIALIZED (
@@ -250,16 +250,16 @@ internal sealed class AccessibleBookSearchService(
             {
                 rows.RemoveAt(rows.Count - 1);
             }
-            IReadOnlyDictionary<LibraryBookKey, string> designs = await coverDesigns.ReadAsync(
+            IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await bookLooks.ReadAsync(
                 [.. rows.Select(row => new LibraryBookKey(row.LibraryId, row.CatalogEntryId)).Distinct()],
                 cancellationToken);
             for (int index = 0; index < rows.Count; index++)
             {
-                if (designs.TryGetValue(
+                if (looks.TryGetValue(
                         new LibraryBookKey(rows[index].LibraryId, rows[index].CatalogEntryId),
-                        out string? design))
+                        out LibraryBookLook? look))
                 {
-                    rows[index] = rows[index] with { CoverDesign = design };
+                    rows[index] = rows[index] with { CoverDesign = look.CoverDesign };
                 }
             }
             string? nextCursor = !hasMore || rows.Count == 0

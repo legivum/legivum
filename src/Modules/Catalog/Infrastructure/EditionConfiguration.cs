@@ -40,6 +40,7 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(value => value.Subtitle).HasColumnName("subtitle").HasMaxLength(500);
         builder.Property(value => value.Language).HasColumnName("language").HasMaxLength(35);
         builder.Property(value => value.Publisher).HasColumnName("publisher").HasMaxLength(300);
+        builder.Property(value => value.PublicationPlace).HasColumnName("publication_place").HasMaxLength(200);
         builder.Property(value => value.PublicationYear).HasColumnName("publication_year");
         builder.Property(value => value.EditionNumber).HasColumnName("edition_number");
         builder.Property(value => value.EditionStatement).HasColumnName("edition_statement").HasMaxLength(120);

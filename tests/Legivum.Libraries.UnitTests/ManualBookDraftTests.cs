@@ -52,6 +52,23 @@ public sealed class ManualBookDraftTests
     }
 
     [Fact]
+    public void Create_FingerprintCoversThePlaceOnlyWhenGiven()
+    {
+        Guid libraryId = new("0198b7a0-0000-7000-8000-000000000001");
+        AddBookRequest request = new("Devlet", "Print", "Physical");
+
+        ManualBookDraft without = ManualBookDraft.Create(libraryId, request);
+        ManualBookDraft blank = ManualBookDraft.Create(libraryId, request with { PublicationPlace = "  " });
+        ManualBookDraft with = ManualBookDraft.Create(libraryId, request with { PublicationPlace = " Ankara " });
+
+        Assert.Equal("Ankara", with.CatalogDraft.PublicationPlace);
+        Assert.Equal(without.Fingerprint, blank.Fingerprint);
+        Assert.NotEqual(without.Fingerprint, with.Fingerprint);
+        // Stored by copies added before the field existed; it must not move.
+        Assert.Equal("aec427f54cf71560e8a2ef81a8d48bdab73aa980f268e0aa254e147707a5e704", Convert.ToHexStringLower(without.Fingerprint));
+    }
+
+    [Fact]
     public void Create_FingerprintIncludesThePublicVisibilityOverride()
     {
         Guid libraryId = Guid.CreateVersion7();

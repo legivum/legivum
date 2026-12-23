@@ -12,6 +12,7 @@ public sealed record IntakeBookCandidate(
     string? Subtitle,
     string? EditionLanguage,
     string? Publisher,
+    string? PublicationPlace,
     int? PublicationYear,
     int? PageCount,
     int? EditionNumber,

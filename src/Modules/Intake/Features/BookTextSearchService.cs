@@ -112,6 +112,7 @@ internal sealed class BookTextSearchService(
             null,
             null,
             null,
+            null,
             item.Authors,
             item.Translators,
             item.Format,

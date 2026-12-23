@@ -15,6 +15,7 @@ import { createLegivumApiClient } from "../../../shared/api/apiClient";
 import { createAppI18n } from "../../../shared/i18n/i18n";
 import { apiWorker } from "../../../test/mocks/apiWorker";
 import { defaultIntakeSessionDefaults } from "../candidateToDraft";
+import type { BookPhotos } from "./addFoundBook";
 import type { BookCandidate } from "./bookSearchApi";
 import { FindBookForm } from "./FindBookForm";
 
@@ -26,6 +27,7 @@ const simyaci: BookCandidate = {
   subtitle: "roman",
   editionLanguage: "tur",
   publisher: "Can Yayınları",
+  publicationPlace: "İstanbul",
   publicationYear: 2021,
   pageCount: 188,
   editionNumber: 155,
@@ -65,7 +67,11 @@ function serveSearch(
 }
 
 function serveAdding(coverStatuses: number[] = [200]) {
-  const seen = { books: [] as unknown[], covers: [] as Blob[] };
+  const seen = {
+    books: [] as unknown[],
+    covers: [] as Blob[],
+    spines: [] as Blob[],
+  };
   apiWorker.use(
     http.post("/api/v1/libraries/:libraryId/books", async ({ request }) => {
       seen.books.push(await request.clone().json());
@@ -103,6 +109,17 @@ function serveAdding(coverStatuses: number[] = [200]) {
         return HttpResponse.json({ revision: 1, present: true });
       },
     ),
+    http.put(
+      "/api/v1/libraries/:libraryId/catalog-entries/:catalogEntryId/cover/spine",
+      async ({ request }) => {
+        seen.spines.push(await request.clone().blob());
+        return HttpResponse.json({
+          revision: 2,
+          present: true,
+          spinePresent: true,
+        });
+      },
+    ),
   );
   return seen;
 }
@@ -112,8 +129,8 @@ async function renderForm(
   page = "",
 ) {
   const i18n = await createAppI18n({ storage: { getItem: () => null } });
-  const saved: { draft: IntakeDraftV1; photo: Blob | null }[] = [];
-  const onManualEntry = vi.fn<(title: string, photo: Blob | null) => void>();
+  const saved: { draft: IntakeDraftV1; photos: BookPhotos }[] = [];
+  const onManualEntry = vi.fn<(title: string, photos: BookPhotos) => void>();
   const close = vi.fn();
   render(
     <I18nextProvider i18n={i18n}>
@@ -123,8 +140,8 @@ async function renderForm(
         disabled={false}
         libraryId={libraryId}
         onManualEntry={onManualEntry}
-        onSave={(draft, photo) => {
-          saved.push({ draft, photo });
+        onSave={(draft, photos) => {
+          saved.push({ draft, photos });
           return Promise.resolve(true);
         }}
         createReader={() =>
@@ -143,10 +160,8 @@ async function renderForm(
   return { saved, onManualEntry, close };
 }
 
-async function photograph() {
-  await userEvent.click(
-    screen.getByRole("button", { name: "Photograph the cover" }),
-  );
+async function photograph(what = "Photograph the cover") {
+  await userEvent.click(screen.getByRole("button", { name: what }));
   const take = within(screen.getByRole("dialog")).getByRole("button", {
     name: "Take photo",
   });
@@ -154,6 +169,17 @@ async function photograph() {
     expect(take).toBeEnabled();
   });
   await userEvent.click(take);
+  // The first photo a browser opens can take seconds on slow CI.
+  const patient = { timeout: 10_000 };
+  const use = await within(screen.getByRole("dialog")).findByRole(
+    "button",
+    { name: "Use this photo" },
+    patient,
+  );
+  await userEvent.click(use);
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }, patient);
 }
 
 beforeEach(() => {
@@ -173,7 +199,7 @@ describe("finding a book by its cover", () => {
     expect(texts).toEqual(["SİMYACI PAULO COELHO"]);
     expect(book).toHaveTextContent("Paulo Coelho · translated by Özdemir İnce");
     expect(book).toHaveTextContent(
-      "Can Yayınları · 2021 · 155. baskı · 188 pages",
+      "Can Yayınları · İstanbul · 2021 · 155. baskı · 188 pages",
     );
     expect(
       stream.getTracks().every((track) => track.readyState === "ended"),
@@ -202,6 +228,28 @@ describe("finding a book by its cover", () => {
     await waitFor(() => {
       expect(close).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("adds the spine beside the cover", async () => {
+    pretendCamera();
+    serveSearch({ status: "Found", candidates: [simyaci] });
+    const seen = serveAdding();
+    await renderForm();
+    await photograph();
+    await screen.findByRole("article", { name: "Simyacı" });
+    await photograph("Photograph the spine");
+    expect(
+      await screen.findByRole("img", { name: "Your photo of the spine" }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText(/“Simyacı” was added\./u)).toBeVisible();
+    expect(seen.covers).toHaveLength(1);
+    const spine = await createImageBitmap(seen.spines[0] ?? new Blob());
+    expect(spine.width * 2).toBeLessThan(spine.height);
+    // The next book starts without this one's spine.
+    expect(
+      screen.queryByRole("img", { name: "Your photo of the spine" }),
+    ).not.toBeInTheDocument();
   });
 
   it("waits when the server is busy with other covers", async () => {
@@ -246,7 +294,7 @@ describe("finding a book by its cover", () => {
       await screen.findByText(/is waiting in the review queue/u),
     ).toBeVisible();
     expect(saved[0]?.draft.book.title).toBe("Simyacı");
-    expect(saved[0]?.photo).toBeInstanceOf(Blob);
+    expect(saved[0]?.photos.front).toBeInstanceOf(Blob);
   });
 
   it("lets misread words be corrected, or the details typed", async () => {
@@ -266,7 +314,10 @@ describe("finding a book by its cover", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /It isn't listed/u }),
     );
-    expect(onManualEntry).toHaveBeenCalledWith("Simyacı", expect.any(Blob));
+    expect(onManualEntry).toHaveBeenCalledWith("Simyacı", {
+      front: expect.any(Blob) as Blob,
+      spine: null,
+    });
   });
 
   it("explains a cover it cannot read", async () => {
@@ -302,7 +353,11 @@ describe("finding a book by its cover", () => {
       new File([photo], "cover.jpg", { type: "image/jpeg" }),
     );
     await userEvent.click(
-      await within(dialog).findByRole("button", { name: "Use this photo" }),
+      await within(dialog).findByRole(
+        "button",
+        { name: "Use this photo" },
+        { timeout: 10_000 },
+      ),
     );
     // Drawing and encoding a photo can take seconds on slow CI.
     expect(

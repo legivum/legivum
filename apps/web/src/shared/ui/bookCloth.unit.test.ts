@@ -21,6 +21,10 @@ describe("book spines", () => {
   });
 
   it("keep the same size and colour for the same book", () => {
+    const own = spineStyle("same", 900, 0.1) as Record<string, string>;
+    expect(
+      parseFloat(own["--w"] ?? "") / parseFloat(own["--h"] ?? ""),
+    ).toBeCloseTo(0.1, 2);
     expect(spineStyle("same", null)).toEqual(spineStyle("same", null));
     expect(clothClass("İnce Memed")).toBe(clothClass("İnce Memed"));
     expect(clothClass("İnce Memed")).toMatch(/^cloth-\d$/u);

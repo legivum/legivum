@@ -45,16 +45,23 @@ export function coverClass(seed: string, design?: string | null): string {
 // A book spine for the shelf view. Width follows the page count when it is
 // known (about 1 rem plus 1 rem per 300 pages, within 1.125–3.25 rem); height
 // varies a little by seed so the shelf reads as real books.
-export function spineStyle(seed: string, pages: number | null): CSSProperties {
+// A photographed spine keeps its own proportions instead.
+export function spineStyle(
+  seed: string,
+  pages: number | null,
+  aspect: number | null = null,
+): CSSProperties {
   let hash = 7;
   for (let index = 0; index < seed.length; index++) {
     hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
   }
-  const width =
-    pages === null
-      ? 1.6 + (hash % 9) / 12
-      : Math.min(3.25, Math.max(1.125, 1 + pages / 300));
   const height = 12.25 + ((hash >>> 4) % 10) / 4.5;
+  const width =
+    aspect !== null
+      ? Math.min(6, Math.max(0.5, height * aspect))
+      : pages === null
+        ? 1.6 + (hash % 9) / 12
+        : Math.min(3.25, Math.max(1.125, 1 + pages / 300));
   return {
     "--w": `${width.toFixed(3)}rem`,
     "--h": `${height.toFixed(3)}rem`,

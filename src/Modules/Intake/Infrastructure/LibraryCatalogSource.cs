@@ -48,7 +48,8 @@ internal sealed partial class LibraryCatalogSource(
                 match.EditionLanguage,
                 null,
                 match.Provider,
-                match.Translators));
+                match.Translators,
+                match.PublicationPlace));
     }
 
     // The catalogue neither ranks nor forgives misread words: all must occur.
@@ -118,6 +119,7 @@ internal sealed partial class LibraryCatalogSource(
             Clean(record.First("245", 'b'), 500),
             language is not null && language.All(char.IsAsciiLetterLower) ? language : null,
             Clean(record.First("264", 'b') ?? record.First("260", 'b'), 300),
+            Place(record.First("264", 'a') ?? record.First("260", 'a')),
             Number(YearRegex(), record.First("264", 'c') ?? record.First("260", 'c')) ??
                 Number(YearRegex(), fixedFields is { Length: >= 11 } ? fixedFields[7..11] : null),
             Number(PageCountRegex(), record.First("300", 'a')),
@@ -184,6 +186,15 @@ internal sealed partial class LibraryCatalogSource(
                 : null;
     }
 
+    // Brackets mark a place the cataloguer supplied; "S.l." and "Y.y." stand
+    // for a place nobody knows.
+    internal static string? Place(string? value)
+    {
+        string? place = Clean(value?.Replace("[", string.Empty, StringComparison.Ordinal)
+            .Replace("]", string.Empty, StringComparison.Ordinal), 200);
+        return place is null || UnknownPlaceRegex().IsMatch(place) ? null : place;
+    }
+
     private static string? Clean(string? value, int maximumLength)
     {
         string? cleaned = value?.Trim().TrimEnd('/', ':', ';', ',', '=').TrimEnd();
@@ -204,6 +215,9 @@ internal sealed partial class LibraryCatalogSource(
 
     [GeneratedRegex(@"(?<!\d)(\d{1,5})(?!\d)\s*(?:s\b|p\b|sayfa|pages?|syf)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PageCountRegex();
+
+    [GeneratedRegex(@"^(?:s\.? ?l|y\.? ?y)\b\.?|not identified|belirlenemedi", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UnknownPlaceRegex();
 
     [GeneratedRegex(@"^(\d{1,4})(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex EditionNumberRegex();

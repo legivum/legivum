@@ -30,6 +30,7 @@ internal sealed record ManualBookDraft(
             request.Subtitle,
             request.EditionLanguage,
             request.Publisher,
+            request.PublicationPlace,
             request.PublicationYear,
             request.EditionNumber,
             request.EditionStatement,
@@ -123,6 +124,12 @@ internal static class BookRequestFingerprint
         WriteInt32(writer, (int)medium);
         WriteByte(writer, hideFromPublic ? (byte)1 : (byte)0);
         WriteNullableGuid(writer, locationId);
+        // Written only when given, so a request sent before the field existed
+        // still replays after an upgrade.
+        if (draft.PublicationPlace is not null)
+        {
+            WriteString(writer, draft.PublicationPlace);
+        }
         return SHA256.HashData(writer.WrittenSpan);
     }
 

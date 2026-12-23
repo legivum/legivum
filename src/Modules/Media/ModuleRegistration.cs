@@ -20,8 +20,8 @@ public static class ModuleRegistration
         services.TryAddSingleton<ICoverObjectStore, FileSystemCoverObjectStore>();
         services.AddScoped<BookCoverService>();
         // Replaces the Libraries default, whichever module registers first.
-        services.RemoveAll<ILibraryCoverDesignReader>();
-        services.AddScoped<ILibraryCoverDesignReader, LibraryCoverDesignReader>();
+        services.RemoveAll<ILibraryBookLookReader>();
+        services.AddScoped<ILibraryBookLookReader, LibraryBookLookReader>();
         return services;
     }
 

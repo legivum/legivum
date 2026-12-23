@@ -309,6 +309,7 @@ public sealed class LibraryBookMetadataIntegrationTests(
         subtitle = "Updated subtitle",
         editionLanguage = "tr",
         publisher = "Updated Press",
+        publicationPlace = "Updated City",
         publicationYear = 2025,
         editionNumber = 3,
         editionStatement = "Third edition",

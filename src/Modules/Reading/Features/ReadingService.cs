@@ -13,7 +13,7 @@ internal sealed class ReadingService(
     ICatalogReadingTargetReader catalogTargets,
     ILibraryReadingAccessReader libraryAccess,
     ILibraryReadingBookLocator bookLocator,
-    ILibraryCoverDesignReader coverDesigns,
+    ILibraryBookLookReader bookLooks,
     TimeProvider timeProvider) : IReadingProgressMutationPort
 {
     private const int MaximumPageSize = 50;
@@ -172,7 +172,7 @@ internal sealed class ReadingService(
                 attemptByReading.GetValueOrDefault(row.Id)?.CopyId))],
             cancellationToken);
 
-        IReadOnlyDictionary<LibraryBookKey, string> designs = await ReadDesignsAsync(
+        IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await ReadLooksAsync(
             books.Values,
             cancellationToken);
 
@@ -187,7 +187,7 @@ internal sealed class ReadingService(
                 row.Title,
                 row.ActivityAt,
                 attempt,
-                ToBookResponse(books.GetValueOrDefault(row.WorkId), designs));
+                ToBookResponse(books.GetValueOrDefault(row.WorkId), looks));
         })];
         string? nextCursor = hasMore && rows.Count != 0
             ? ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
@@ -673,26 +673,26 @@ internal sealed class ReadingService(
             truncated,
             ToBookResponse(
                 books.GetValueOrDefault(reading.WorkId),
-                await ReadDesignsAsync(books.Values, cancellationToken)));
+                await ReadLooksAsync(books.Values, cancellationToken)));
     }
 
-    private Task<IReadOnlyDictionary<LibraryBookKey, string>> ReadDesignsAsync(
+    private Task<IReadOnlyDictionary<LibraryBookKey, LibraryBookLook>> ReadLooksAsync(
         IEnumerable<ReadingBookLocation> locations,
         CancellationToken cancellationToken) =>
-        coverDesigns.ReadAsync(
+        bookLooks.ReadAsync(
             [.. locations.Select(location => new LibraryBookKey(location.LibraryId, location.CatalogEntryId)).Distinct()],
             cancellationToken);
 
     private static ReadingBookResponse? ToBookResponse(
         ReadingBookLocation? location,
-        IReadOnlyDictionary<LibraryBookKey, string> designs) =>
+        IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks) =>
         location is null
             ? null
             : new ReadingBookResponse(
                 location.LibraryId,
                 location.CopyId,
                 location.CatalogEntryId,
-                designs.GetValueOrDefault(new LibraryBookKey(location.LibraryId, location.CatalogEntryId)));
+                looks.GetValueOrDefault(new LibraryBookKey(location.LibraryId, location.CatalogEntryId))?.CoverDesign);
 
     private async Task<ReadingAttemptResponse?> ReadOwnedAttemptAsync(
         Guid accountId,

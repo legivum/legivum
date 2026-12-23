@@ -10,6 +10,7 @@ export interface DraftCandidate {
   readonly titleLanguage: string | null;
   readonly editionLanguage: string | null;
   readonly publisher: string | null;
+  readonly publicationPlace?: string | null;
   readonly publicationYear: number | string | null;
   readonly pageCount: number | string | null;
   readonly editionNumber?: number | string | null;
@@ -55,6 +56,9 @@ export function candidateToDraft(
     titleLanguage: candidate.titleLanguage,
     editionLanguage: candidate.editionLanguage,
     publisher: candidate.publisher,
+    ...(candidate.publicationPlace === undefined
+      ? {}
+      : { publicationPlace: candidate.publicationPlace }),
     publicationYear: numberValue(candidate.publicationYear),
     pageCount: numberValue(candidate.pageCount),
     ...(candidate.editionNumber === undefined

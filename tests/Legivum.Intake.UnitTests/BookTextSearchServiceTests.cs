@@ -197,7 +197,7 @@ public sealed class BookTextSearchServiceTests
         string author,
         string provider = "OpenLibrary",
         string? isbn = null) =>
-        new(isbn, title, null, null, null, null, null, null, null, [author], [], "Print", null, provider, null);
+        new(isbn, title, null, null, null, null, null, null, null, null, [author], [], "Print", null, provider, null);
 
     private sealed class RankedSource(IReadOnlyList<IntakeBookCandidate>? books) : IRankedBookTextSearchSource
     {

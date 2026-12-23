@@ -1,3 +1,5 @@
+using Legivum.Modules.Media.Contracts;
+
 namespace Legivum.Modules.Media.Domain;
 
 internal sealed class BookCover
@@ -8,6 +10,7 @@ internal sealed class BookCover
     internal Guid CatalogEntryId { get; private set; }
     internal long Revision { get; private set; }
     internal Guid? ObjectId { get; private set; }
+    internal Guid? SpineObjectId { get; private set; }
     internal string? Design { get; private set; }
 
     internal static BookCover Create(Guid libraryId, Guid catalogEntryId)
@@ -19,7 +22,9 @@ internal sealed class BookCover
         return new BookCover { LibraryId = libraryId, CatalogEntryId = catalogEntryId };
     }
 
-    internal bool TryReplace(long expectedRevision, Guid? objectId)
+    internal Guid? ObjectOf(CoverSide side) => side == CoverSide.Spine ? SpineObjectId : ObjectId;
+
+    internal bool TryReplace(long expectedRevision, CoverSide side, Guid? objectId)
     {
         if (expectedRevision < 0 || objectId == Guid.Empty)
         {
@@ -30,7 +35,14 @@ internal sealed class BookCover
             return false;
         }
         Revision = checked(Revision + 1);
-        ObjectId = objectId;
+        if (side == CoverSide.Spine)
+        {
+            SpineObjectId = objectId;
+        }
+        else
+        {
+            ObjectId = objectId;
+        }
         return true;
     }
 

@@ -387,9 +387,9 @@ public sealed partial class BookCoverIntegrationTests : IAsyncLifetime
         Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
     }
 
-    private static byte[] CreatePng(SKColor color)
+    private static byte[] CreatePng(SKColor color, int width = 16, int height = 16)
     {
-        using var image = new SKBitmap(16, 16);
+        using var image = new SKBitmap(width, height);
         using (var canvas = new SKCanvas(image)) canvas.Clear(color);
         using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
         return encoded.ToArray();

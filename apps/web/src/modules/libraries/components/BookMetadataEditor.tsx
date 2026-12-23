@@ -27,6 +27,7 @@ interface Fields {
   subtitle: string;
   editionLanguage: string;
   publisher: string;
+  publicationPlace: string;
   publicationYear: string;
   editionNumber: string;
   editionStatement: string;
@@ -336,6 +337,14 @@ export function BookMetadataEditor({
                     }}
                   />
                   <EditorInput
+                    id="edit-book-place"
+                    label={t("books.add.placeLabel")}
+                    value={fields.publicationPlace}
+                    onChange={(value) => {
+                      change("publicationPlace", value);
+                    }}
+                  />
+                  <EditorInput
                     id="edit-book-edition-number"
                     label={t("books.add.editionNumberLabel")}
                     value={fields.editionNumber}
@@ -439,6 +448,7 @@ function toFields(metadata: BookMetadata): Fields {
     subtitle: metadata.subtitle ?? "",
     editionLanguage: metadata.editionLanguage ?? "",
     publisher: metadata.publisher ?? "",
+    publicationPlace: metadata.publicationPlace ?? "",
     publicationYear: stringValue(metadata.publicationYear),
     editionNumber: stringValue(metadata.editionNumber),
     editionStatement: metadata.editionStatement ?? "",
@@ -467,6 +477,7 @@ function createUpdateRequest(
   const subtitle = optionalText(fields.subtitle);
   const editionLanguage = optionalLanguage(fields.editionLanguage);
   const publisher = optionalText(fields.publisher);
+  const publicationPlace = optionalText(fields.publicationPlace);
   const editionStatement = optionalText(fields.editionStatement);
   const publicationYear = parseBoundedInteger(fields.publicationYear, 9_999);
   const editionNumber = parseBoundedInteger(fields.editionNumber, 1_000_000);
@@ -488,6 +499,7 @@ function createUpdateRequest(
     subtitle === undefined ||
     editionLanguage === undefined ||
     publisher === undefined ||
+    publicationPlace === undefined ||
     editionStatement === undefined ||
     publicationYear === undefined ||
     editionNumber === undefined ||
@@ -498,6 +510,7 @@ function createUpdateRequest(
     !optionalTextWithin(originalTitle, 500) ||
     !optionalTextWithin(subtitle, 500) ||
     !optionalTextWithin(publisher, 300) ||
+    !optionalTextWithin(publicationPlace, 200) ||
     !optionalTextWithin(editionStatement, 120) ||
     /[\r\n\0]/u.test(isbn)
   ) {
@@ -512,6 +525,7 @@ function createUpdateRequest(
     subtitle,
     editionLanguage,
     publisher,
+    publicationPlace,
     publicationYear,
     editionNumber,
     editionStatement,

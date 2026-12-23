@@ -100,6 +100,7 @@ function review(
     titleLanguage: draft.book.titleLanguage ?? "",
     editionLanguage: draft.book.editionLanguage ?? "",
     publisher: draft.book.publisher ?? "",
+    publicationPlace: draft.book.publicationPlace ?? "",
     publicationYear: draft.book.publicationYear?.toString() ?? "",
     editionNumber: draft.book.editionNumber?.toString() ?? "",
     editionStatement: draft.book.editionStatement ?? "",

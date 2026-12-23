@@ -9,7 +9,7 @@ namespace Legivum.Modules.Libraries.Features.Books;
 internal sealed class ListLibraryBooksService(
     LegivumDbContext database,
     ICatalogBookProjectionReader catalogReader,
-    ILibraryCoverDesignReader coverDesigns)
+    ILibraryBookLookReader bookLooks)
 {
     internal async Task<ListLibraryBooksResult> ListAsync(
         Guid accountId,
@@ -74,7 +74,7 @@ internal sealed class ListLibraryBooksService(
 
         IReadOnlyDictionary<Guid, CatalogBookProjection> projections =
             await ReadCatalogAsync(rows, cancellationToken);
-        IReadOnlyDictionary<LibraryBookKey, string> designs = await coverDesigns.ReadAsync(
+        IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await bookLooks.ReadAsync(
             [.. rows.Select(row => new LibraryBookKey(libraryId, row.CatalogEntryId)).Distinct()],
             cancellationToken);
         BookListItemResponse[] items =
@@ -86,6 +86,7 @@ internal sealed class ListLibraryBooksService(
                     throw new InvalidOperationException(
                         "A catalog projection is missing for a library copy.");
                 }
+                LibraryBookLook? look = looks.GetValueOrDefault(new LibraryBookKey(libraryId, row.CatalogEntryId));
                 return new BookListItemResponse(
                     row.CopyId,
                     row.CatalogEntryId,
@@ -106,8 +107,9 @@ internal sealed class ListLibraryBooksService(
                     row.CreatedAt,
                     catalog.PageCount,
                     catalog.DurationSeconds,
-                    designs.GetValueOrDefault(new LibraryBookKey(libraryId, row.CatalogEntryId)),
-                    catalog.PublicationYear);
+                    look?.CoverDesign,
+                    catalog.PublicationYear,
+                    look?.SpineAspect);
             }),
         ];
         string? nextCursor = hasMore

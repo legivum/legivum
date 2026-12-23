@@ -61,6 +61,7 @@ test("adds a book from photos of its cover and its copyright page", async ({
             subtitle: null,
             editionLanguage: "tur",
             publisher: "Can Yayınları",
+            publicationPlace: null,
             publicationYear: 1996,
             pageCount: 188,
             editionNumber: null,
@@ -88,7 +89,7 @@ test("adds a book from photos of its cover and its copyright page", async ({
   const inside = await printed(page, [
     { text: "Portekizce aslından çeviren: Özdemir İnce", size: 36 },
     { text: "1. basım: Mayıs 1996", size: 36 },
-    { text: "155. basım: Ocak 2021", size: 36 },
+    { text: "155. basım: Ocak 2021, İstanbul", size: 36 },
     { text: "ISBN 978-975-07-2643-9", size: 36 },
   ]);
 
@@ -108,7 +109,9 @@ test("adds a book from photos of its cover and its copyright page", async ({
     mimeType: "image/png",
     buffer: inside,
   });
-  await expect(book).toContainText("2021 · 155. baskı", { timeout: 45_000 });
+  await expect(book).toContainText("İstanbul · 2021 · 155. baskı", {
+    timeout: 45_000,
+  });
   await expect(book).toContainText("translated by Özdemir İnce");
 
   await book.getByRole("button", { name: "Add" }).click();
@@ -118,6 +121,7 @@ test("adds a book from photos of its cover and its copyright page", async ({
     title: "Simyacı",
     editionNumber: 155,
     publicationYear: 2021,
+    publicationPlace: "İstanbul",
     translators: ["Özdemir İnce"],
   });
 });

@@ -10,6 +10,7 @@ public sealed record AddBookRequest(
     string? Subtitle = null,
     string? EditionLanguage = null,
     string? Publisher = null,
+    string? PublicationPlace = null,
     int? PublicationYear = null,
     int? EditionNumber = null,
     string? EditionStatement = null,
@@ -63,7 +64,9 @@ public sealed record BookListItemResponse(
     int? PageCount,
     int? DurationSeconds,
     string? CoverDesign = null,
-    int? PublicationYear = null);
+    int? PublicationYear = null,
+    // Width over height of the photographed spine; null without a photo.
+    double? SpineAspect = null);
 
 public sealed record BookListResponse(
     IReadOnlyList<BookListItemResponse> Items,

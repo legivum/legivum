@@ -56,6 +56,7 @@ public sealed class ManualCatalogDraft
         string? subtitle,
         string? editionLanguage,
         string? publisher,
+        string? publicationPlace,
         int? publicationYear,
         int? editionNumber,
         string? editionStatement,
@@ -74,6 +75,7 @@ public sealed class ManualCatalogDraft
         Subtitle = subtitle;
         EditionLanguage = editionLanguage;
         Publisher = publisher;
+        PublicationPlace = publicationPlace;
         PublicationYear = publicationYear;
         EditionNumber = editionNumber;
         EditionStatement = editionStatement;
@@ -93,6 +95,7 @@ public sealed class ManualCatalogDraft
     public string? Subtitle { get; }
     public string? EditionLanguage { get; }
     public string? Publisher { get; }
+    public string? PublicationPlace { get; }
     public int? PublicationYear { get; }
     public int? EditionNumber { get; }
     public string? EditionStatement { get; }
@@ -112,6 +115,7 @@ public sealed class ManualCatalogDraft
         string? subtitle,
         string? editionLanguage,
         string? publisher,
+        string? publicationPlace,
         int? publicationYear,
         int? editionNumber,
         string? editionStatement,
@@ -162,6 +166,7 @@ public sealed class ManualCatalogDraft
             CatalogText.OptionalSingleLine(subtitle, 500, nameof(subtitle)),
             CatalogLanguage.Canonicalize(editionLanguage, nameof(editionLanguage)),
             CatalogText.OptionalSingleLine(publisher, 300, nameof(publisher)),
+            CatalogText.OptionalSingleLine(publicationPlace, 200, nameof(publicationPlace)),
             publicationYear,
             editionNumber,
             CatalogText.OptionalSingleLine(
@@ -283,6 +288,7 @@ public sealed record CatalogLocalMetadata(
     string? Subtitle,
     string? EditionLanguage,
     string? Publisher,
+    string? PublicationPlace,
     int? PublicationYear,
     int? EditionNumber,
     string? EditionStatement,

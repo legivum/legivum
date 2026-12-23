@@ -636,10 +636,22 @@ function BookCollection({
           const label = `${book.title}, ${authorLine(book, unknownAuthor)}${
             mark === null ? "" : `, ${t(`ui.mark.${mark}`)}`
           }`;
+          const aspect =
+            book.spineAspect == null ? null : Number(book.spineAspect);
           const spine = (
             <>
               <span className="spine__title">{book.title}</span>
               <span className="spine__author">{book.authors[0] ?? ""}</span>
+              {aspect === null ? null : (
+                <PrivateBookCover
+                  client={client}
+                  libraryId={libraryId}
+                  catalogEntryId={book.catalogEntryId}
+                  refreshVersion={coverRefreshVersion}
+                  offline={readOnly}
+                  side="spine"
+                />
+              )}
               {mark === "reading" ? <span className="spine__ribbon" /> : null}
             </>
           );
@@ -648,7 +660,7 @@ function BookCollection({
               {readOnly ? (
                 <span
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
-                  style={spineStyle(book.id, bookExtent(book))}
+                  style={spineStyle(book.id, bookExtent(book), aspect)}
                   role="img"
                   aria-label={label}
                 >
@@ -659,7 +671,7 @@ function BookCollection({
                   to={`/libraries/${libraryId}/copies/${book.id}`}
                   state={{ libraryName }}
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
-                  style={spineStyle(book.id, bookExtent(book))}
+                  style={spineStyle(book.id, bookExtent(book), aspect)}
                   aria-label={label}
                   title={label}
                 >

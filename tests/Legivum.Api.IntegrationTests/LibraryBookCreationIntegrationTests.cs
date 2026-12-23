@@ -286,6 +286,7 @@ public sealed class LibraryBookCreationIntegrationTests(
             subtitle = "Bir inceleme",
             editionLanguage = "tr",
             publisher = "Test Press",
+            publicationPlace = "Test City",
             publicationYear = 2026,
             editionNumber = 2,
             editionStatement = "Second edition",

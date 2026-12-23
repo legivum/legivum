@@ -33,10 +33,14 @@ internal sealed class BookCoverConfiguration : IEntityTypeConfiguration<BookCove
         builder.Property(cover => cover.CatalogEntryId).HasColumnName("catalog_entry_id").ValueGeneratedNever();
         builder.Property(cover => cover.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.Property(cover => cover.ObjectId).HasColumnName("object_id");
+        builder.Property(cover => cover.SpineObjectId).HasColumnName("spine_object_id");
         builder.Property(cover => cover.Design).HasColumnName("design").HasMaxLength(CoverDesign.MaximumLength);
         builder.HasOne<CoverObject>().WithMany().HasForeignKey(cover => cover.ObjectId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_book_covers_cover_objects_object_id");
         builder.HasIndex(cover => cover.ObjectId).IsUnique().HasDatabaseName("ux_book_covers_object_id");
+        builder.HasOne<CoverObject>().WithMany().HasForeignKey(cover => cover.SpineObjectId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_book_covers_cover_objects_spine_object_id");
+        builder.HasIndex(cover => cover.SpineObjectId).IsUnique().HasDatabaseName("ux_book_covers_spine_object_id");
     }
 }
 
@@ -85,6 +89,7 @@ internal sealed class CoverOperationConfiguration : IEntityTypeConfiguration<Cov
         builder.Property(item => item.CatalogEntryId).HasColumnName("catalog_entry_id");
         builder.Property(item => item.ResultRevision).HasColumnName("result_revision");
         builder.Property(item => item.ResultPresent).HasColumnName("result_present");
+        builder.Property(item => item.ResultSpinePresent).HasColumnName("result_spine_present");
         builder.Property(item => item.ResultDesign).HasColumnName("result_design")
             .HasMaxLength(CoverDesign.MaximumLength);
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");

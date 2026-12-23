@@ -21,13 +21,5 @@ export {
   type LocationListOutcome,
   type CreateLocationOutcome,
 } from "./api/libraryApi";
-export { CoverCropper } from "./components/CoverCropper";
-export {
-  initialCrop,
-  loadCropImage,
-  renderCrop,
-  type Crop,
-  type CropImage,
-} from "./components/coverCrop";
 export { LibraryShortcuts } from "./components/LibraryListStates";
 export { useLibrarySummary } from "./state/useLibrarySummary";

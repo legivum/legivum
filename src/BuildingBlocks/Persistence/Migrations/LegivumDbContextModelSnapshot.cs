@@ -292,6 +292,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("provenance");
 
+                    b.Property<string>("PublicationPlace")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("publication_place");
+
                     b.Property<int?>("PublicationYear")
                         .HasColumnType("integer")
                         .HasColumnName("publication_year");
@@ -1802,12 +1807,20 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("revision");
 
+                    b.Property<Guid?>("SpineObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("spine_object_id");
+
                     b.HasKey("LibraryId", "CatalogEntryId")
                         .HasName("pk_book_covers");
 
                     b.HasIndex("ObjectId")
                         .IsUnique()
                         .HasDatabaseName("ux_book_covers_object_id");
+
+                    b.HasIndex("SpineObjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_book_covers_spine_object_id");
 
                     b.HasIndex("CatalogEntryId", "LibraryId");
 
@@ -1917,6 +1930,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.Property<long>("ResultRevision")
                         .HasColumnType("bigint")
                         .HasColumnName("result_revision");
+
+                    b.Property<bool>("ResultSpinePresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("result_spine_present");
 
                     b.HasKey("AccountId", "OperationId")
                         .HasName("pk_cover_operations");
@@ -2903,6 +2920,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasForeignKey("ObjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_book_covers_cover_objects_object_id");
+
+                    b.HasOne("Legivum.Modules.Media.Domain.CoverObject", null)
+                        .WithMany()
+                        .HasForeignKey("SpineObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_book_covers_cover_objects_spine_object_id");
 
                     b.HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
                         .WithMany()
