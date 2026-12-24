@@ -11,16 +11,33 @@ namespace Legivum.Intake.UnitTests;
 public sealed class IntakeModuleRegistrationTests
 {
     [Fact]
-    public void Registration_EnablesOpenLibraryByDefault()
+    public void Registration_AsksOpenLibraryAndTheUnionCatalogueByDefault()
     {
         using ServiceProvider provider = CreateProvider(
             new Dictionary<string, string?>());
 
         Assert.True(provider.GetRequiredService<IOptions<OpenLibraryOptions>>().Value.Enabled);
-        Assert.IsType<OpenLibraryIsbnMetadataProvider>(
-            Assert.Single(provider.GetServices<IIsbnMetadataSource>()));
+        Assert.Equal(
+            [typeof(TurkishUnionCatalogSource), typeof(OpenLibraryIsbnMetadataProvider)],
+            provider.GetServices<IIsbnMetadataSource>()
+                .OrderBy(source => source.Priority)
+                .Select(source => source.GetType()));
+        Assert.Equal(2, provider.GetServices<IBookTextSearchSource>().Count());
         Assert.IsType<CompositeIsbnMetadataProvider>(
             provider.GetRequiredService<Legivum.Modules.Intake.Contracts.IIsbnMetadataProvider>());
+    }
+
+    [Fact]
+    public void Registration_LeavesTheUnionCatalogueAloneWhenItIsOff()
+    {
+        using ServiceProvider provider = CreateProvider(new Dictionary<string, string?>
+        {
+            ["Intake:TurkishUnionCatalog:Enabled"] = "false",
+        });
+
+        Assert.IsType<OpenLibraryIsbnMetadataProvider>(
+            Assert.Single(provider.GetServices<IIsbnMetadataSource>()));
+        Assert.Single(provider.GetServices<IBookTextSearchSource>());
     }
 
     [Fact]
@@ -31,7 +48,7 @@ public sealed class IntakeModuleRegistrationTests
             ["Intake:GoogleBooksGdata:Enabled"] = "true",
         });
 
-        Assert.Single(provider.GetServices<IIsbnMetadataSource>());
+        Assert.Equal(2, provider.GetServices<IIsbnMetadataSource>().Count());
     }
 
     [Fact]
@@ -44,8 +61,8 @@ public sealed class IntakeModuleRegistrationTests
             ["Intake:LibraryCatalog:Database"] = "books",
         });
 
-        Assert.Equal(2, provider.GetServices<IIsbnMetadataSource>().Count());
-        Assert.Equal(2, provider.GetServices<IBookTextSearchSource>().Count());
+        Assert.Equal(3, provider.GetServices<IIsbnMetadataSource>().Count());
+        Assert.Equal(3, provider.GetServices<IBookTextSearchSource>().Count());
     }
 
     [Theory]

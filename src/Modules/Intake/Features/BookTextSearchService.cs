@@ -16,6 +16,10 @@ internal interface IBookTextSearchSource
 // Ranks by relevance and tolerates words it does not know.
 internal interface IRankedBookTextSearchSource : IBookTextSearchSource;
 
+// Asked only for books the other sources do not recognize, to spare its operator.
+// Needs every word, like a library.
+internal interface ILastResortBookTextSearchSource : IBookTextSearchSource;
+
 internal sealed class BookTextSearchService(
     ISharedCatalogEditionSearchReader sharedCatalog,
     IEnumerable<IBookTextSearchSource> sources)
@@ -27,9 +31,12 @@ internal sealed class BookTextSearchService(
     private const double MinimumAuthorCoverage = 0.8;
 
     private readonly IBookTextSearchSource[] exact =
-        [.. sources.Where(source => source is not IRankedBookTextSearchSource)];
+        [.. sources.Where(source =>
+            source is not (IRankedBookTextSearchSource or ILastResortBookTextSearchSource))];
     private readonly IRankedBookTextSearchSource[] ranked =
         [.. sources.OfType<IRankedBookTextSearchSource>()];
+    private readonly ILastResortBookTextSearchSource[] lastResort =
+        [.. sources.OfType<ILastResortBookTextSearchSource>()];
 
     internal async Task<BookTextSearchResponse> SearchAsync(
         string text,
@@ -80,6 +87,16 @@ internal sealed class BookTextSearchService(
                     cancellationToken));
             found = Order(seen, again.SelectMany(Found));
         }
+        IReadOnlyList<IntakeBookCandidate>?[] lastAnswers = [];
+        if (!IsRecognized(words, seen, found))
+        {
+            string[] fewer = ClearWords(words);
+            lastAnswers = await AskAsync(
+                lastResort,
+                fewer.Length > 0 ? fewer : words,
+                cancellationToken);
+            found = Order(seen, [.. Found(lastAnswers), .. found]);
+        }
         IReadOnlyList<IntakeBookCandidate> local = await SearchSharedCatalogAsync(
             text,
             found,
@@ -90,8 +107,26 @@ internal sealed class BookTextSearchService(
         {
             return new BookTextSearchResponse("Found", candidates);
         }
-        bool answered = rankedAnswers.Concat(exactAnswers).Any(answer => answer is not null);
+        bool answered = rankedAnswers.Concat(exactAnswers).Concat(lastAnswers).Any(answer => answer is not null);
         return new BookTextSearchResponse(answered ? "NotFound" : "Unavailable", []);
+    }
+
+    // Long cover text always holds words that belong to no book. Someone who
+    // typed a few words means every one of them, so another author's book of the
+    // same title is not the one.
+    private static bool IsRecognized(
+        IReadOnlyList<string> words,
+        IReadOnlyList<string> seen,
+        IReadOnlyList<IntakeBookCandidate> found) =>
+        found.Any(candidate => Match.Of(seen, candidate).IsPlausible &&
+            (words.Count > MaximumExactWords || Explains(candidate, seen)));
+
+    private static bool Explains(IntakeBookCandidate candidate, IReadOnlyList<string> seen)
+    {
+        IReadOnlyList<string> known = BookText.ComparedWords(string.Join(
+            ' ',
+            [candidate.Title, candidate.Subtitle, candidate.Publisher, .. candidate.Authors, .. candidate.Translators]));
+        return seen.All(word => known.Any(other => BookText.Similar(word, other)));
     }
 
     // Empty when leaving out the scraps would change nothing.

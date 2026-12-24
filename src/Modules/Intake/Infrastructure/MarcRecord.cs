@@ -1,17 +1,19 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Legivum.Modules.Intake.Features;
 
 namespace Legivum.Modules.Intake.Infrastructure;
 
-// A MARC 21 record in the ISO 2709 exchange format.
-internal sealed class MarcRecord
+// A MARC 21 record, in the ISO 2709 exchange format or as catalogues print it.
+internal sealed partial class MarcRecord
 {
     private const char FieldTerminator = '\u001e';
     private const char SubfieldDelimiter = '\u001f';
     private const int LeaderLength = 24;
     private const int DirectoryEntryLength = 12;
     private const int MaximumFields = 1_000;
+    private const int FixedFieldsLength = 38;
 
     private readonly IReadOnlyList<Field> fields;
 
@@ -66,6 +68,41 @@ internal sealed class MarcRecord
         return new MarcRecord((char)data[6], fields);
     }
 
+    /// <summary>Reads lines such as "245 10 $a Simyacı / $c Paulo Coelho".</summary>
+    internal static MarcRecord? TryParseText(string text)
+    {
+        // Long fields continue on lines that start with spaces.
+        string[] lines = ContinuationRegex().Replace(text, " ")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        if (lines is not [string leader, .. string[] rest] ||
+            !leader.StartsWith("LDR ", StringComparison.Ordinal) ||
+            leader.Length < 11 ||
+            rest.Length > MaximumFields)
+        {
+            return null;
+        }
+        var fields = new List<Field>();
+        foreach (Match line in rest.Select(line => FieldLineRegex().Match(line.TrimEnd())).Where(line => line.Success))
+        {
+            string tag = line.Groups[1].Value;
+            string content = line.Groups[2].Value;
+            if (!tag.StartsWith("00", StringComparison.Ordinal))
+            {
+                // A sign without its letter still ends the field before it.
+                content = SubfieldRegex().Replace(content, subfield => string.Concat(
+                    SubfieldDelimiter.ToString(),
+                    subfield.Groups[1].Length > 0 ? subfield.Groups[1].Value : "?"));
+            }
+            // Positions mean nothing in a shortened 008.
+            else if (tag == "008" && content.Length < FixedFieldsLength)
+            {
+                continue;
+            }
+            fields.Add(new Field(tag, content));
+        }
+        return new MarcRecord(leader[10], fields);
+    }
+
     internal string? Control(string tag) =>
         fields.FirstOrDefault(field => field.Tag == tag)?.Content;
 
@@ -75,6 +112,15 @@ internal sealed class MarcRecord
     internal string? First(string tag, char code) =>
         Data(tag).SelectMany(subfields => subfields)
             .FirstOrDefault(subfield => subfield.Code == code)?.Value;
+
+    [GeneratedRegex(@"\r?\n[ \t]+", RegexOptions.CultureInvariant)]
+    private static partial Regex ContinuationRegex();
+
+    [GeneratedRegex(@"^(\d{3}) (.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex FieldLineRegex();
+
+    [GeneratedRegex(@"(?:^|\s)\$([a-z0-9]?)(?=\s)", RegexOptions.CultureInvariant)]
+    private static partial Regex SubfieldRegex();
 
     private static bool TryNumber(ReadOnlySpan<byte> digits, out int value) =>
         int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value);

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Globalization;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
@@ -110,14 +111,25 @@ internal sealed partial class LibraryCatalogSource(
         {
             return null;
         }
-        string? language = fixedFields is { Length: >= 38 } ? fixedFields[35..38] : null;
+        string? language = Language(fixedFields is { Length: >= 38 } ? fixedFields[35..38] : null) ??
+            Language(record.First("041", 'a'));
         string? edition = Clean(record.First("250", 'a'), 120);
+        // Some libraries put the number of pages there.
+        if (PageCountOnlyRegex().IsMatch(edition ?? string.Empty))
+        {
+            edition = null;
+        }
+        string[] translators = [.. People(record, "700", role => TranslatorRoleRegex().IsMatch(role))
+            .DefaultIfEmpty(Translator(record.First("245", 'c')))
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .Take(16)];
 
         return new IntakeBookCandidate(
             Isbns(record).OrderByDescending(isbn => isbn.Length).FirstOrDefault(),
             title,
             Clean(record.First("245", 'b'), 500),
-            language is not null && language.All(char.IsAsciiLetterLower) ? language : null,
+            language,
             Clean(record.First("264", 'b') ?? record.First("260", 'b'), 300),
             Place(record.First("264", 'a') ?? record.First("260", 'a')),
             Number(YearRegex(), record.First("264", 'c') ?? record.First("260", 'c')) ??
@@ -128,12 +140,52 @@ internal sealed partial class LibraryCatalogSource(
             People(record, "100", _ => true)
                 .Concat(People(record, "700", role => AuthorRoleRegex().IsMatch(role)))
                 .Distinct(StringComparer.Ordinal).Take(16).ToArray(),
-            People(record, "700", role => TranslatorRoleRegex().IsMatch(role))
-                .Distinct(StringComparer.Ordinal).Take(16).ToArray(),
+            translators,
             format,
             null,
             provider,
             null);
+    }
+
+    // A citation names less than a record, but enough to recognize the book.
+    internal static IntakeBookCandidate? MapCitation(NameValueCollection citation)
+    {
+        string[] title = (citation["rft.title"] ?? string.Empty).Split(" : ", 2);
+        return Clean(title[0], 500) is not string name || citation["rft.genre"] is not "book"
+            ? null
+            : new IntakeBookCandidate(
+                CatalogIsbnValidator.TryCanonicalize(citation["rft.isbn"] ?? string.Empty, out string isbn)
+                    ? isbn
+                    : null,
+                name,
+                title.Length > 1 ? Clean(title[1], 500) : null,
+                null,
+                null,
+                null,
+                Number(YearRegex(), citation["rft.date"]),
+                null,
+                null,
+                null,
+                [.. (citation.GetValues("rft.au") ?? [])
+                    .Select(author => Clean(author, 300))
+                    .OfType<string>()
+                    .Select(NaturalOrder)
+                    .Take(16)],
+                [],
+                "Print",
+                null,
+                string.Empty,
+                null);
+    }
+
+    private static string? Language(string? code) =>
+        code is { Length: 3 } && code.All(char.IsAsciiLetterLower) ? code : null;
+
+    // "Paulo Coelho ; çev.: Özdemir İnce": often the only place that says it.
+    private static string? Translator(string? responsibility)
+    {
+        string? name = Clean(TranslatorStatementRegex().Match(responsibility ?? string.Empty).Groups[1].Value, 300);
+        return name is null || name.Contains(':', StringComparison.Ordinal) ? null : name;
     }
 
     // Films, music and maps are catalogued beside the books about them.
@@ -215,6 +267,12 @@ internal sealed partial class LibraryCatalogSource(
 
     [GeneratedRegex(@"(?<!\d)(\d{1,5})(?!\d)\s*(?:s\b|p\b|sayfa|pages?|syf)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PageCountRegex();
+
+    [GeneratedRegex(@"^\d{1,5}\s*(?:s|p|sayfa|pages?|syf)\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PageCountOnlyRegex();
+
+    [GeneratedRegex(@"(?:^|[\s;])[çÇ]ev(?:iren(?:ler)?(?:\s*:|(?=\s))|\.\s*:?|iri\s*:)\s*([^;/\[\]]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex TranslatorStatementRegex();
 
     [GeneratedRegex(@"^(?:s\.? ?l|y\.? ?y)\b\.?|not identified|belirlenemedi", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UnknownPlaceRegex();

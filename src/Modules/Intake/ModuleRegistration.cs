@@ -62,8 +62,38 @@ public static class ModuleRegistration
             services.AddTransient<IIsbnMetadataSource>(provider =>
                 provider.GetRequiredService<KygmIsbnMetadataProvider>());
         }
+        AddTurkishUnionCatalog(services, configuration);
         AddTextSearch(services, configuration);
         return services;
+    }
+
+    private static void AddTurkishUnionCatalog(
+        IServiceCollection services,
+        IConfiguration configuration)
+    {
+        if (!configuration.GetSection(TurkishUnionCatalogOptions.SectionName)
+            .GetValue(nameof(TurkishUnionCatalogOptions.Enabled), new TurkishUnionCatalogOptions().Enabled))
+        {
+            return;
+        }
+        services.AddSingleton(TurkishUnionCatalogRequestGate.OneRequestPerSecond());
+        services.AddHttpClient<TurkishUnionCatalogSource>(client =>
+            {
+                client.BaseAddress = new Uri("https://toplukatalog.tr/");
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.GZip |
+                    System.Net.DecompressionMethods.Deflate,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+            });
+        services.AddTransient<IIsbnMetadataSource>(provider =>
+            provider.GetRequiredService<TurkishUnionCatalogSource>());
+        services.AddTransient<IBookTextSearchSource>(provider =>
+            provider.GetRequiredService<TurkishUnionCatalogSource>());
     }
 
     private static void AddTextSearch(

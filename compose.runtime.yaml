@@ -43,6 +43,8 @@ services:
       Intake__LibraryCatalog__Host: ${LEGIVUM_LIBRARY_CATALOG_HOST:-}
       Intake__LibraryCatalog__Port: ${LEGIVUM_LIBRARY_CATALOG_PORT:-210}
       Intake__LibraryCatalog__Database: ${LEGIVUM_LIBRARY_CATALOG_DATABASE:-}
+      # Union catalogue of Turkish libraries; asked about Turkish books only.
+      Intake__TurkishUnionCatalog__Enabled: ${LEGIVUM_TURKISH_UNION_CATALOG:-true}
     secrets:
       - database_connection
     ports:
