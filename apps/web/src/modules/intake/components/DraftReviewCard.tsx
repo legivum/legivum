@@ -3,7 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import type { BookSide } from "../../media";
 import { submitIntakeDraft } from "../batchIntake";
+import type { BookPhotos } from "../find/addFoundBook";
+import { CoverCamera } from "../find/CoverCamera";
+import { PhotoPart } from "../find/PhotoPart";
 import {
   createReviewedDraft,
   fieldsOf,
@@ -19,7 +23,10 @@ export function DraftReviewCard({
   disabled = false,
   draft,
   locations,
+  photos,
+  photosFailed = false,
   onAdded,
+  onPhotos,
   onRemove,
   onSave,
   onDirtyChange,
@@ -28,7 +35,11 @@ export function DraftReviewCard({
   disabled?: boolean;
   draft: IntakeDraftV1;
   locations: LibraryLocationsState;
+  photos: BookPhotos;
+  /** The book was added, but its photos were not stored. */
+  photosFailed?: boolean;
   onAdded: (draft: IntakeDraftV1, catalogEntryId: string) => Promise<void>;
+  onPhotos: (draft: IntakeDraftV1, photos: BookPhotos) => void;
   onRemove: (draft: IntakeDraftV1) => Promise<void>;
   onSave: (draft: IntakeDraftV1) => Promise<boolean>;
   onDirtyChange: (draftId: string, dirty: boolean) => void;
@@ -38,6 +49,7 @@ export function DraftReviewCard({
     fieldsOf(draft),
   );
   const [pending, setPending] = useState(false);
+  const [camera, setCamera] = useState<BookSide | null>(null);
   const [validationError, setValidationError] = useState(false);
   const [submitError, setSubmitError] = useState(false);
   const dirty = isDraftReviewEdited(draft, fields);
@@ -94,6 +106,46 @@ export function DraftReviewCard({
           )}
         </span>
       </div>
+      {draft.status === "Added" ? null : (
+        <div className="mt-4 flex flex-wrap gap-4">
+          {(["front", "spine"] as const).map((side) => (
+            <PhotoPart
+              key={side}
+              side={side}
+              photo={photos[side]}
+              disabled={disabled || pending}
+              onOpen={() => {
+                setCamera(side);
+              }}
+              onClear={() => {
+                onPhotos(draft, { ...photos, [side]: null });
+              }}
+            />
+          ))}
+          {photos.front === null && photos.spine === null ? null : (
+            <p className="field__hint m-0 basis-full">
+              {t("intake.queue.photosWait")}
+            </p>
+          )}
+        </div>
+      )}
+      {photosFailed ? (
+        <p role="status" className="notice notice--warn mt-3">
+          <span>{t("intake.queue.photosFailed")}</span>
+        </p>
+      ) : null}
+      {camera === null ? null : (
+        <CoverCamera
+          side={camera}
+          onCapture={(photo) => {
+            onPhotos(draft, { ...photos, [camera]: photo });
+            setCamera(null);
+          }}
+          onClose={() => {
+            setCamera(null);
+          }}
+        />
+      )}
       <BookFields
         client={client}
         idPrefix={`draft-${draft.id}`}

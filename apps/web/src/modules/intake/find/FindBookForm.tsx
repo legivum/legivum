@@ -32,6 +32,7 @@ import {
   type BookCandidate,
 } from "./bookSearchApi";
 import { CoverCamera } from "./CoverCamera";
+import { PhotoPart } from "./PhotoPart";
 import { createBookReader, type BookReader } from "./coverText";
 import {
   bookFromPage,
@@ -471,9 +472,11 @@ export function FindBookForm({
         </label>
       )}
 
-      <SpinePart
-        photo={spine}
+      <PhotoPart
+        side="spine"
+        photo={spine?.blob ?? null}
         disabled={disabled || adding}
+        hint={t("intake.find.spine.hint")}
         onOpen={() => {
           setCamera("spine");
         }}
@@ -608,58 +611,6 @@ export function FindBookForm({
         />
       )}
     </section>
-  );
-}
-
-function SpinePart({
-  photo,
-  disabled,
-  onOpen,
-  onClear,
-}: Readonly<{
-  photo: Photo | null;
-  disabled: boolean;
-  onOpen: () => void;
-  onClear: () => void;
-}>) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex items-center gap-3">
-      {photo === null ? null : (
-        <img
-          src={photo.url}
-          alt={t("intake.find.spine.alt")}
-          className="h-24 max-w-16 flex-none rounded-sm shadow-sm"
-        />
-      )}
-      <div className="grid gap-1.5">
-        <button
-          type="button"
-          className="btn btn--secondary justify-self-start"
-          disabled={disabled}
-          onClick={onOpen}
-        >
-          <Icon name="camera" />
-          {t(
-            photo === null
-              ? "intake.find.spine.add"
-              : "intake.find.spine.again",
-          )}
-        </button>
-        {photo === null ? (
-          <p className="field__hint m-0">{t("intake.find.spine.hint")}</p>
-        ) : (
-          <button
-            type="button"
-            className="link t-small justify-self-start"
-            disabled={disabled}
-            onClick={onClear}
-          >
-            {t("intake.find.spine.clear")}
-          </button>
-        )}
-      </div>
-    </div>
   );
 }
 

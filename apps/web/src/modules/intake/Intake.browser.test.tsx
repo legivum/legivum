@@ -26,6 +26,7 @@ import {
 } from "../../offline/offlineDataContext";
 import { createLegivumApiClient } from "../../shared/api/apiClient";
 import { createAppI18n } from "../../shared/i18n/i18n";
+import { canvasToJpeg } from "../../shared/platform/canvasJpeg";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import {
   authenticatedMe,
@@ -278,6 +279,96 @@ describe("book intake", () => {
     }
     expect(photographed).toEqual(["01989d56-e1db-7d8f-8f38-4f4b5ec04d01"]);
   });
+
+  it.each([200, 403])(
+    "photographs a book in the review queue and stores it when added (%i)",
+    async (status) => {
+      const covers: string[] = [];
+      apiWorker.use(
+        authenticatedMe(),
+        http.get("/api/v1/intake/isbn/:isbn", () =>
+          HttpResponse.json({
+            status: "Found",
+            candidate: isbnCandidate("9780140449143", "The Republic"),
+          }),
+        ),
+        http.post("/api/v1/libraries/:libraryId/books", () =>
+          HttpResponse.json(
+            {
+              id: crypto.randomUUID(),
+              catalogEntryId: "01989d56-e1db-7d8f-8f38-4f4b5ec04d01",
+            },
+            { status: 201 },
+          ),
+        ),
+        http.get(
+          "/api/v1/libraries/:libraryId/catalog-entries/:entryId/cover",
+          () =>
+            HttpResponse.json({ revision: 0, present: false, canEdit: true }),
+        ),
+        http.put(
+          "/api/v1/libraries/:libraryId/catalog-entries/:entryId/cover",
+          ({ params }) => {
+            covers.push(String(params.entryId));
+            return HttpResponse.json(
+              { revision: 1, present: true },
+              { status },
+            );
+          },
+        ),
+      );
+      await renderApplication();
+      await chooseMethod("Barcode or ISBN");
+      await userEvent.type(
+        await screen.findByLabelText("ISBN", { selector: "input" }),
+        "9780140449143",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+      await userEvent.click(
+        within(
+          await screen.findByRole("article", { name: "The Republic" }),
+        ).getByRole("button", { name: "Add to review" }),
+      );
+      const queue = within(
+        screen.getByRole("region", { name: "Review queue" }),
+      );
+      const draft = within(
+        await queue.findByRole("article", { name: "The Republic" }),
+      );
+      await userEvent.click(
+        await draft.findByRole("button", { name: "Photograph the cover" }),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = 300;
+      canvas.height = 400;
+      canvas.getContext("2d")?.fillRect(40, 20, 220, 360);
+      const dialog = within(screen.getByRole("dialog"));
+      await userEvent.upload(
+        dialog.getByLabelText("Choose a photo"),
+        new File([canvasToJpeg(canvas, 0.9)], "c.jpg", { type: "image/jpeg" }),
+      );
+      const patient = { timeout: 10_000 };
+      await userEvent.click(
+        await dialog.findByRole("button", { name: "Use this photo" }, patient),
+      );
+      expect(
+        await draft.findByRole("img", { name: "Your photo of the cover" }),
+      ).toBeVisible();
+      expect(covers).toHaveLength(0);
+
+      await userEvent.click(draft.getByRole("button", { name: "Add book" }));
+      expect(await draft.findByText("Added")).toBeVisible();
+      await waitFor(() => {
+        expect(covers).toEqual(["01989d56-e1db-7d8f-8f38-4f4b5ec04d01"]);
+      }, patient);
+      if (status === 200)
+        expect(draft.queryByText(/could not be saved/u)).toBeNull();
+      else
+        expect(
+          await draft.findByText(/photo could not be saved/u),
+        ).toBeVisible();
+    },
+  );
 
   it("queues a shared catalog result for review before reusing it", async () => {
     let reuseBody: unknown;
