@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  PhotoCorners,
-  flatPhoto,
-  markCorners,
-  type BookSide,
-  type CornerPhoto,
-  type FlatPhoto,
-} from "../../media";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { Icon } from "../../../shared/ui/Icon";
+import type { BookSide } from "./corners";
+import {
+  flatPhoto,
+  markCorners,
+  type CornerPhoto,
+  type FlatPhoto,
+} from "./findCorners";
+import { PhotoCorners } from "./PhotoCorners";
 
 type CameraState = "starting" | "active" | "denied" | "unavailable";
 

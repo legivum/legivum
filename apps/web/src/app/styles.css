@@ -119,6 +119,12 @@
     outline-offset: 2px;
   }
 
+  /* A label that stands in for its hidden file input. */
+  label:has(> .sr-only:focus-visible) {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
   ::selection {
     background: var(--brand-soft);
     color: var(--ink);

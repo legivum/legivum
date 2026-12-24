@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
-import type { BookSide } from "../../media";
+import { CoverCamera, type BookSide } from "../../media";
 import type { IntakeSessionDefaults } from "../candidateToDraft";
 import { AddResultNotice, type AddResult } from "../components/AddResultNotice";
 import { BookDetailsForm } from "../components/BookDetailsForm";
@@ -31,7 +31,6 @@ import {
   searchBooksByText,
   type BookCandidate,
 } from "./bookSearchApi";
-import { CoverCamera } from "./CoverCamera";
 import { PhotoPart } from "./PhotoPart";
 import { createBookReader, type BookReader } from "./coverText";
 import {
