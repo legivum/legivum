@@ -21,7 +21,11 @@ import {
   defaultIntakeSessionDefaults,
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
-import { saveBookPhotos, type BookPhotos } from "../find/addFoundBook";
+import {
+  noPhotos,
+  saveBookPhotos,
+  type BookPhotos,
+} from "../find/addFoundBook";
 import { FindBookForm, type FindBookHandle } from "../find/FindBookForm";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
@@ -105,7 +109,20 @@ function AuthenticatedBookIntake({
   const locations = useLibraryLocations(client, libraryId);
   const finder = useRef<FindBookHandle>(null);
   // Photos wait in memory with their drafts; a reload loses only the photo.
-  const photos = useRef(new Map<string, BookPhotos>());
+  const [photos, setPhotos] = useState<ReadonlyMap<string, BookPhotos>>(
+    () => new Map(),
+  );
+  const [photoFailures, setPhotoFailures] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const keepPhotos = (draftId: string, taken: BookPhotos | null) => {
+    setPhotos((current) => {
+      const next = new Map(current);
+      if (taken === null) next.delete(draftId);
+      else next.set(draftId, taken);
+      return next;
+    });
+  };
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -156,20 +173,26 @@ function AuthenticatedBookIntake({
 
   const saveWithPhotos = async (draft: IntakeDraftV1, taken: BookPhotos) => {
     if (!(await save(draft))) return false;
-    photos.current.set(draft.id, taken);
+    keepPhotos(draft.id, taken);
     return true;
   };
 
   const savePhotos = async (draft: IntakeDraftV1, catalogEntryId: string) => {
-    const taken = photos.current.get(draft.id);
+    const taken = photos.get(draft.id);
     if (taken === undefined) return;
-    await saveBookPhotos(client, libraryId, catalogEntryId, taken);
-    photos.current.delete(draft.id);
+    const saved = await saveBookPhotos(
+      client,
+      libraryId,
+      catalogEntryId,
+      taken,
+    );
+    if (!saved) setPhotoFailures((current) => new Set(current).add(draft.id));
+    keepPhotos(draft.id, null);
   };
 
   const remove = async (draft: IntakeDraftV1) => {
     if (store === null) return;
-    photos.current.delete(draft.id);
+    keepPhotos(draft.id, null);
     try {
       await store.removeIntakeDraft(libraryId, draft.id);
       setDirtyDraftIds((current) => {
@@ -478,7 +501,12 @@ function AuthenticatedBookIntake({
                     draft={draft}
                     disabled={batchPending}
                     locations={locations}
+                    photos={photos.get(draft.id) ?? noPhotos}
+                    photosFailed={photoFailures.has(draft.id)}
                     onAdded={savePhotos}
+                    onPhotos={({ id }, taken) => {
+                      keepPhotos(id, taken);
+                    }}
                     onRemove={remove}
                     onSave={save}
                     onDirtyChange={setDraftDirty}

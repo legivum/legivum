@@ -766,6 +766,10 @@ export const resources = {
           ready: "Ready",
           added: "Added",
           private: "Hide this copy from public views",
+          photosWait:
+            "The photos are saved with the book when you add it. They are lost if you close or reload this page first.",
+          photosFailed:
+            "The book was added, but its photo could not be saved. You can add it from the book's menu.",
           editedShared:
             "Editing catalog metadata will add this as your own manual edition.",
           save: "Save draft",
@@ -1797,6 +1801,10 @@ export const resources = {
           ready: "Hazır",
           added: "Eklendi",
           private: "Bu kopyayı herkese açık görünümlerden gizle",
+          photosWait:
+            "Fotoğraflar kitabı eklediğinde onunla kaydedilir. Önce sayfayı kapatır veya yenilersen kaybolur.",
+          photosFailed:
+            "Kitap eklendi ama fotoğrafı kaydedilemedi. Kitabın menüsünden ekleyebilirsin.",
           editedShared:
             "Katalog bilgisini düzenlersen bu, sana ait elle girilmiş bir baskı olarak eklenir.",
           save: "Taslağı kaydet",

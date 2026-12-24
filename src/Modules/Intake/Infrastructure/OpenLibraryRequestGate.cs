@@ -149,6 +149,27 @@ internal sealed class GoogleBooksGdataRequestGate : MetadataSourceRequestGate
         new(TimeSpan.Zero, TimeSpan.FromMilliseconds(250), maximumConcurrentLookups: 16);
 }
 
+internal sealed class TurkishUnionCatalogRequestGate : MetadataSourceRequestGate
+{
+    private TurkishUnionCatalogRequestGate(
+        TimeSpan minimumInterval,
+        TimeSpan totalLookupTimeout,
+        int maximumConcurrentLookups)
+        : base(minimumInterval, totalLookupTimeout, maximumConcurrentLookups)
+    {
+    }
+
+    // A record whose details fail takes six seconds before it can be listed.
+    internal static TurkishUnionCatalogRequestGate OneRequestPerSecond() =>
+        new(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(10),
+            maximumConcurrentLookups: 2);
+
+    internal static TurkishUnionCatalogRequestGate UnthrottledForTests() =>
+        new(TimeSpan.Zero, TimeSpan.FromSeconds(2), maximumConcurrentLookups: 16);
+}
+
 internal sealed class LibraryCatalogRequestGate : MetadataSourceRequestGate
 {
     private LibraryCatalogRequestGate(

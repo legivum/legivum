@@ -4,7 +4,9 @@ When you add a book, Legivum looks for its details in this order:
 
 1. the shared catalog of your own instance;
 2. a library catalogue, if you configured one;
-3. [Open Library](https://openlibrary.org).
+3. the [union catalogue of Turkish libraries](https://toplukatalog.tr), for
+   Turkish books;
+4. [Open Library](https://openlibrary.org).
 
 It can look up an ISBN, or search by words from the cover. A cover search
 tolerates a few misread letters, so text read by a camera usually works. Every
@@ -45,6 +47,21 @@ Koç University's library publishes its settings in its
 
 No library is configured by default, so that installations do not all depend on
 the same one. Restart the application after changing these values.
+
+## The union catalogue of Turkish libraries
+
+ULAKBİM's Ulusal Toplu Katalog searches many university and research libraries
+at once. It often knows a Turkish book soon after it is published. Its operator
+allows lookups from Legivum as long as they are neither bulk nor intensive, so
+Legivum asks it as little as possible:
+
+- an ISBN only if it was issued in Turkey (978-605, 978-625, 978-975, 978-9944);
+- words only if the other sources did not recognize the book;
+- one page for one book, at most one request per second.
+
+The catalogue has no interface for programs. Legivum reads its web pages, so a
+change to the site can stop this source; the others keep working. To stop asking
+it, set `LEGIVUM_TURKISH_UNION_CATALOG=false` in `.env` and restart.
 
 ## What is sent
 

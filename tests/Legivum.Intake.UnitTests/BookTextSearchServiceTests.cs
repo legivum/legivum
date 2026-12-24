@@ -215,6 +215,51 @@ public sealed class BookTextSearchServiceTests
         Assert.Single(library.Requests);
     }
 
+    [Fact]
+    public async Task Search_SparesTheLastResortWhenABookIsRecognized()
+    {
+        var last = new LastResort([Book("Tutunamayanlar", "Oğuz Atay")]);
+
+        await Service(new RankedSource([Book("Tutunamayanlar", "Oğuz Atay")]), last).SearchAsync(
+            "tutunamayanlar", TestContext.Current.CancellationToken);
+
+        Assert.Empty(last.Requests);
+    }
+
+    [Fact]
+    public async Task Search_AsksTheLastResortWhenOnlyTheAuthorsNameFits()
+    {
+        var ranked = new RankedSource([Book("Trading in the Zone", "Mark Douglas")]);
+        var last = new LastResort([Book("Nedensellik", "Douglas Kutach", "Union")]);
+
+        BookTextSearchResponse response = await Service(ranked, last).SearchAsync(
+            "Douglas Kutach Nedensellik", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Union", Assert.Single(response.Candidates).Provider);
+        Assert.Equal(["Douglas", "Kutach", "Nedensellik"], Assert.Single(last.Requests));
+    }
+
+    [Fact]
+    public async Task Search_AsksTheLastResortWhenATypedAuthorWroteNoneOfTheBooksFound()
+    {
+        var ranked = new RankedSource([Book("Kelamda Nedensellik", "Osman Demir")]);
+        var last = new LastResort([Book("Nedensellik", "Douglas Kutach", "Union")]);
+
+        BookTextSearchResponse response = await Service(ranked, last).SearchAsync(
+            "nedensellik kutach", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Union", response.Candidates[0].Provider);
+    }
+
+    [Theory]
+    [InlineData(true, "NotFound")]
+    [InlineData(false, "Unavailable")]
+    public async Task Search_CountsTheLastResortsAnswer(bool answers, string status) =>
+        Assert.Equal(status, (await Service(
+            new RankedSource(null),
+            new LastResort(answers ? [] : null)).SearchAsync(
+                "tutunamayanlar", TestContext.Current.CancellationToken)).Status);
+
     private static BookTextSearchService Service(params IBookTextSearchSource[] sources) =>
         new(new EmptySharedCatalog(), sources);
 
@@ -243,6 +288,19 @@ public sealed class BookTextSearchServiceTests
         {
             Requests.Add(words);
             return Task.FromResult(answer(words));
+        }
+    }
+
+    private sealed class LastResort(IReadOnlyList<IntakeBookCandidate>? books) : ILastResortBookTextSearchSource
+    {
+        internal List<IReadOnlyList<string>> Requests { get; } = [];
+
+        public Task<IReadOnlyList<IntakeBookCandidate>?> SearchAsync(
+            IReadOnlyList<string> words,
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(words);
+            return Task.FromResult(books);
         }
     }
 
