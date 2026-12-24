@@ -32,6 +32,35 @@ async function photo(): Promise<File> {
   return new File([blob], "private-cover.png", { type: "image/png" });
 }
 
+async function takePhoto(open: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 600;
+  canvas.height = 800;
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("No canvas.");
+  context.fillStyle = "#0a6";
+  context.fillRect(0, 0, 600, 800);
+  const stream = canvas.captureStream(10);
+  const camera = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockResolvedValue(stream);
+  await userEvent.click(screen.getByRole("button", { name: open }));
+  const take = await screen.findByRole("button", { name: "Take photo" });
+  await waitFor(() => {
+    expect(take).toBeEnabled();
+  });
+  await userEvent.click(take);
+  await userEvent.click(
+    await screen.findByRole(
+      "button",
+      { name: "Use this photo" },
+      { timeout: 10_000 },
+    ),
+  );
+  camera.mockRestore();
+  return stream;
+}
+
 async function choosePhoto(side: "Photo" | "Spine" = "Photo") {
   await userEvent.click(await screen.findByRole("button", { name: side }));
   fireEvent.change(screen.getByLabelText("Choose a photo"), {
@@ -71,6 +100,7 @@ function metadata(
 async function renderEditor(
   client: ReturnType<typeof createLegivumApiClient>,
   changed = vi.fn(),
+  closed = vi.fn(),
 ) {
   const i18n = await createAppI18n({ storage: window.localStorage });
   const editor = (current: typeof client) => (
@@ -80,13 +110,13 @@ async function renderEditor(
         libraryId={libraryId}
         catalogEntryId={catalogEntryId}
         book={book}
-        onClose={vi.fn()}
+        onClose={closed}
         onChanged={changed}
       />
     </I18nextProvider>
   );
   const view = render(editor(client));
-  return { view, editor, changed };
+  return { view, editor, changed, closed };
 }
 
 it("aborts the old upload and ignores its completion after account or instance changes", async () => {
@@ -368,4 +398,89 @@ it("does not offer a front photo that opens late as the spine", async () => {
   );
   expect(screen.queryByRole("button", { name: "Save spine" })).toBeNull();
   slow.mockRestore();
+});
+
+it.each([
+  ["Photo", "Photograph the cover", "Save cover", "Cover saved.", "front"],
+  ["Spine", "Photograph the spine", "Save spine", "Cover saved.", "spine"],
+])(
+  "saves a %s from the camera at once, and keeps it when that fails",
+  async (tab, open, save, saved, side) => {
+    const writes: Request[] = [];
+    const { changed } = await renderEditor(
+      createLegivumApiClient({
+        baseUrl: window.location.origin,
+        fetch: (input) => {
+          const request = new Request(input);
+          if (request.method === "GET")
+            return Promise.resolve(metadata({ revision: writes.length }));
+          writes.push(request);
+          return writes.length === 1
+            ? Promise.reject(new TypeError("offline"))
+            : Promise.resolve(Response.json({ revision: 1, present: true }));
+        },
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: tab }));
+    const stream = await takePhoto(open);
+
+    const retry = await screen.findByRole("button", { name: save });
+    await waitFor(() => {
+      expect(retry).toBeEnabled();
+    });
+    expect(writes).toHaveLength(1);
+    expect(changed).not.toHaveBeenCalled();
+    expect(stream.getTracks().every((t) => t.readyState === "ended")).toBe(
+      true,
+    );
+
+    await userEvent.click(retry);
+    expect(await screen.findByText(saved)).toBeVisible();
+    expect(changed).toHaveBeenCalledOnce();
+    expect(writes).toHaveLength(2);
+    expect(writes[1]?.headers.get("Idempotency-Key")).toBe(
+      writes[0]?.headers.get("Idempotency-Key"),
+    );
+    expect(writes[1]?.url.includes("/cover/spine")).toBe(side === "spine");
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+  },
+);
+
+it("returns to the editor when the camera is closed", async () => {
+  const { closed } = await renderEditor(
+    createLegivumApiClient({
+      baseUrl: window.location.origin,
+      fetch: () => Promise.resolve(metadata()),
+    }),
+  );
+  vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValueOnce(
+    new DOMException("no", "NotAllowedError"),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Photograph the cover" }),
+  );
+  expect(
+    await screen.findByText(/Camera permission was denied/u),
+  ).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(
+    await screen.findByRole("button", { name: "Photograph the cover" }),
+  ).toBeVisible();
+  expect(closed).not.toHaveBeenCalled();
+});
+
+it("stays open when the reader backs out of the file picker", async () => {
+  const { closed } = await renderEditor(
+    createLegivumApiClient({
+      baseUrl: window.location.origin,
+      fetch: () => Promise.resolve(metadata()),
+    }),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Photo" }));
+  // Browsers send this event from the input, and it bubbles.
+  screen
+    .getByLabelText("Choose a photo")
+    .dispatchEvent(new Event("cancel", { bubbles: true }));
+  expect(closed).not.toHaveBeenCalled();
 });

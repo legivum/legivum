@@ -11,6 +11,7 @@ export {
   type BookCoverMetadata,
 } from "./api/bookCoverApi";
 export type { BookSide } from "./photo/corners";
+export { CoverCamera } from "./photo/CoverCamera";
 export { PhotoCorners } from "./photo/PhotoCorners";
 export {
   flatPhoto,

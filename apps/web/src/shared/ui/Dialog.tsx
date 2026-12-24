@@ -44,6 +44,8 @@ export function Dialog({
       className={wide === true ? "dialog dialog--wide" : "dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // Backing out of a file picker sends the same event from its input.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (closeDisabled !== true) onClose();
       }}

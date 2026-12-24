@@ -3,10 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import type { BookSide } from "../../media";
+import { CoverCamera, type BookSide } from "../../media";
 import { submitIntakeDraft } from "../batchIntake";
 import type { BookPhotos } from "../find/addFoundBook";
-import { CoverCamera } from "../find/CoverCamera";
 import { PhotoPart } from "../find/PhotoPart";
 import {
   createReviewedDraft,

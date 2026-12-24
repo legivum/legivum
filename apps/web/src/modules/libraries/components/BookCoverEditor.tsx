@@ -12,7 +12,9 @@ import {
   type CoverDesign,
 } from "../../../shared/ui/bookCloth";
 import { Dialog } from "../../../shared/ui/Dialog";
+import { Icon } from "../../../shared/ui/Icon";
 import {
+  CoverCamera,
   PhotoCorners,
   deleteBookCover,
   flatPhoto,
@@ -81,6 +83,10 @@ function BookCoverEditorSession({
   const [tab, setTab] = useState<"design" | "photo" | "spine">("design");
   const [design, setDesign] = useState<CoverDesign | null>(null);
   const [picked, setPicked] = useState<CornerPhoto | null>(null);
+  // From the camera, already straightened. It is saved at once, and kept only
+  // until that worked.
+  const [taken, setTaken] = useState<Blob | null>(null);
+  const [camera, setCamera] = useState(false);
   // Counts choices, so a photo that opens late cannot replace a newer one.
   const choice = useRef(0);
   const [pending, setPending] = useState(false);
@@ -192,9 +198,10 @@ function BookCoverEditorSession({
   };
 
   const choosePhoto = async (file: File | undefined) => {
+    if (file === undefined) return;
     startDraft("photo");
     setMessage(null);
-    if (file === undefined) return;
+    setTaken(null);
     const signal = lifetime.current?.signal;
     const current = ++choice.current;
     const marked =
@@ -213,10 +220,15 @@ function BookCoverEditorSession({
     choice.current += 1;
     startDraft("photo");
     setPicked(null);
+    setTaken(null);
     if (fileInput.current !== null) fileInput.current.value = "";
   };
 
   const savePhoto = async () => {
+    if (taken !== null) {
+      await store(taken);
+      return;
+    }
     if (picked === null) return;
     let blob: Blob;
     try {
@@ -225,6 +237,10 @@ function BookCoverEditorSession({
       setMessage(t("books.cover.invalid"));
       return;
     }
+    await store(blob);
+  };
+
+  const store = async (blob: Blob) => {
     const file = new File([blob], "cover.jpg", { type: "image/jpeg" });
     const outcome = await run(
       "photo",
@@ -233,7 +249,7 @@ function BookCoverEditorSession({
           client,
           libraryId,
           catalogEntryId,
-          picked.side,
+          side,
           revision,
           file,
           key,
@@ -258,6 +274,22 @@ function BookCoverEditorSession({
           signal,
         ),
       t("books.cover.removed"),
+    );
+
+  if (camera)
+    return (
+      <CoverCamera
+        side={side}
+        onCapture={(photo) => {
+          setCamera(false);
+          forgetPhoto();
+          setTaken(photo);
+          void store(photo);
+        }}
+        onClose={() => {
+          setCamera(false);
+        }}
+      />
     );
 
   return (
@@ -381,19 +413,37 @@ function BookCoverEditorSession({
                   `books.cover.${side === "spine" ? "spine." : ""}${present ? "present" : "empty"}`,
                 )}
               </p>
-              <label className="field">
-                <span className="field__label">{t("books.cover.choose")}</span>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept="image/*"
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
                   disabled={pending}
-                  onChange={(event) => {
-                    void choosePhoto(event.target.files?.[0]);
+                  onClick={() => {
+                    setCamera(true);
                   }}
-                  className="input"
-                />
-              </label>
+                >
+                  <Icon name="camera" />
+                  {t(
+                    side === "spine"
+                      ? "intake.find.spine.add"
+                      : "intake.find.camera.title",
+                  )}
+                </button>
+                <label className="btn btn--secondary">
+                  <Icon name="image" />
+                  {t("books.cover.choose")}
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept="image/*"
+                    disabled={pending}
+                    onChange={(event) => {
+                      void choosePhoto(event.target.files?.[0]);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
               {picked === null ? null : (
                 <PhotoCorners
                   value={picked}
@@ -405,7 +455,7 @@ function BookCoverEditorSession({
                 />
               )}
               <div className="flex flex-wrap gap-2">
-                {picked === null ? null : (
+                {picked === null && taken === null ? null : (
                   <button
                     type="button"
                     className="btn btn--primary"
