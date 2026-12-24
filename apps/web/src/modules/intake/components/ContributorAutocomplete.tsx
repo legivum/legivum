@@ -31,12 +31,17 @@ export function ContributorAutocomplete({
   const [result, setResult] = useState<
     Readonly<{ query: string; items: readonly string[] }>
   >({ query: "", items: [] });
+  // Names filled in from a catalogue need no suggestions.
+  const [typing, setTyping] = useState(false);
   const segment =
     kind === "publishers" ? value.trim() : activeContributorSegment(value);
-  const suggestions = !disabled && result.query === segment ? result.items : [];
+  const suggestions =
+    !disabled && typing && result.query === segment
+      ? result.items.filter((item) => item !== segment)
+      : [];
 
   useEffect(() => {
-    if (disabled || Array.from(segment).length < 2) return;
+    if (disabled || !typing || Array.from(segment).length < 2) return;
 
     let current = true;
     const timeout = window.setTimeout(() => {
@@ -48,7 +53,7 @@ export function ContributorAutocomplete({
       current = false;
       window.clearTimeout(timeout);
     };
-  }, [client, disabled, kind, segment]);
+  }, [client, disabled, kind, segment, typing]);
 
   return (
     <div>
@@ -60,6 +65,7 @@ export function ContributorAutocomplete({
         value={value}
         disabled={disabled}
         onChange={(event) => {
+          setTyping(true);
           onChange(event.target.value);
         }}
         autoComplete="off"
@@ -82,6 +88,7 @@ export function ContributorAutocomplete({
                       ? suggestion
                       : applyContributorSuggestion(value, suggestion),
                   );
+                  setTyping(false);
                   setResult({ query: "", items: [] });
                 }}
                 className="menu__item"

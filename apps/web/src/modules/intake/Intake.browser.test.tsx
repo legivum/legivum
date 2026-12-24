@@ -286,6 +286,9 @@ describe("book intake", () => {
       const covers: string[] = [];
       apiWorker.use(
         authenticatedMe(),
+        http.get("/api/v1/search/metadata-suggestions", () =>
+          HttpResponse.json({ items: ["Plato"] }),
+        ),
         http.get("/api/v1/intake/isbn/:isbn", () =>
           HttpResponse.json({
             status: "Found",
@@ -355,6 +358,9 @@ describe("book intake", () => {
         await draft.findByRole("img", { name: "Your photo of the cover" }),
       ).toBeVisible();
       expect(covers).toHaveLength(0);
+      // The author came from the catalogue; nobody is typing a name.
+      expect(draft.getByLabelText("Authors (optional)")).toHaveValue("Plato");
+      expect(draft.queryByRole("button", { name: "Plato" })).toBeNull();
 
       await userEvent.click(draft.getByRole("button", { name: "Add book" }));
       expect(await draft.findByText("Added")).toBeVisible();
