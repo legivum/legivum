@@ -266,6 +266,9 @@ describe("reading", () => {
 
     await renderApplication(`/reading/${readingId}`);
     const progress = await screen.findByLabelText("Progress");
+    await waitFor(() => {
+      expect(progress).toBeEnabled();
+    });
     await userEvent.type(progress, "55");
     await userEvent.click(
       screen.getByRole("button", { name: "Save progress" }),
@@ -412,7 +415,13 @@ describe("reading", () => {
     );
 
     await renderApplication(`/reading/${readingId}`);
-    await userEvent.type(await screen.findByLabelText("Progress"), "60");
+    // Progress can be typed once the device's own storage is open.
+    const progress = await screen.findByLabelText("Progress");
+    await waitFor(() => {
+      expect(progress).toBeEnabled();
+    });
+    await userEvent.type(progress, "60");
+    expect(progress).toHaveValue(60);
     await userEvent.click(
       screen.getByRole("button", { name: "Save progress" }),
     );
