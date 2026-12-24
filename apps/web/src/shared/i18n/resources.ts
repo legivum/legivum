@@ -368,6 +368,9 @@ export const resources = {
       photo: {
         hint: "Drag the points to the book's corners, or tap where a corner is. Arrow keys work too. The picture is straightened.",
         whole: "Whole photo",
+        looks: "Which picture to keep",
+        corrected: "Light corrected",
+        original: "Original",
         topLeft: "Top left corner",
         topRight: "Top right corner",
         bottomRight: "Bottom right corner",
@@ -1407,6 +1410,9 @@ export const resources = {
       photo: {
         hint: "Noktaları kitabın köşelerine sürükle ya da köşenin olduğu yere dokun. Ok tuşları da çalışır. Fotoğraf düzleştirilir.",
         whole: "Tüm fotoğraf",
+        looks: "Saklanacak görüntü",
+        corrected: "Düzeltilmiş",
+        original: "Özgün",
         topLeft: "Sol üst köşe",
         topRight: "Sağ üst köşe",
         bottomRight: "Sağ alt köşe",

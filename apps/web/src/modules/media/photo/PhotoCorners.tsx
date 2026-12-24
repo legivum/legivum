@@ -15,6 +15,7 @@ import {
   type Point,
 } from "./corners";
 import { findCorners, type CornerPhoto } from "./findCorners";
+import { PhotoLooks } from "./PhotoLooks";
 
 const names = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
 
@@ -47,12 +48,16 @@ export function PhotoCorners({
           }
         : corner,
     ) as unknown as Corners;
-    if (isConvex(next)) onChange({ ...value, corners: next });
+    if (isConvex(next)) onChange({ ...value, corners: next, onBook: true });
   };
 
   const turn = () => {
     const turned = turnPhoto(photo);
-    onChange({ side, photo: turned, corners: findCorners(turned, side) });
+    onChange({
+      ...value,
+      photo: turned,
+      ...findCorners(turned, side),
+    });
   };
 
   const pointAt = (
@@ -180,12 +185,19 @@ export function PhotoCorners({
           className="btn btn--ghost btn--sm"
           disabled={disabled}
           onClick={() => {
-            onChange({ ...value, corners: wholePhoto(photo) });
+            onChange({ ...value, corners: wholePhoto(photo), onBook: false });
           }}
         >
           {t("photo.whole")}
         </button>
       </div>
+      <PhotoLooks
+        value={value}
+        // Drawn once the corner is let go.
+        waiting={held !== null}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </div>
   );
 }

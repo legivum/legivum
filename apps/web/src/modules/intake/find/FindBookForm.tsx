@@ -215,7 +215,7 @@ export function FindBookForm({
     });
   };
 
-  const readPhoto = async (blob: Blob) => {
+  const readPhoto = async (blob: Blob, original: Blob) => {
     setCamera(null);
     const signal = startRun();
     // While its details are typed, a new cover can only be of the same book.
@@ -233,7 +233,7 @@ export function FindBookForm({
     setState({ kind: "reading" });
     let words = "";
     try {
-      words = await (await openReader()).readCover(blob);
+      words = await (await openReader()).readCover(original);
     } catch {
       // Reported below, like a cover without readable text.
     }
@@ -597,9 +597,9 @@ export function FindBookForm({
       {camera === null ? null : (
         <CoverCamera
           side={camera}
-          onCapture={(blob) => {
+          onCapture={(blob, original) => {
             if (camera === "front") {
-              void readPhoto(blob);
+              void readPhoto(blob, original);
               return;
             }
             setCamera(null);

@@ -12,4 +12,9 @@ export {
 } from "./api/bookCoverApi";
 export type { BookSide } from "./photo/corners";
 export { PhotoCorners } from "./photo/PhotoCorners";
-export { flatPhoto, markCorners, type CornerPhoto } from "./photo/findCorners";
+export {
+  flatPhoto,
+  markCorners,
+  type CornerPhoto,
+  type FlatPhoto,
+} from "./photo/findCorners";

@@ -7,6 +7,7 @@ import {
   markCorners,
   type BookSide,
   type CornerPhoto,
+  type FlatPhoto,
 } from "../../media";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { Icon } from "../../../shared/ui/Icon";
@@ -21,7 +22,8 @@ export function CoverCamera({
   onClose,
 }: Readonly<{
   side?: BookSide;
-  onCapture: (photo: Blob) => void;
+  /** `original`: the same picture without its light corrected, for reading. */
+  onCapture: (photo: Blob, original: Blob) => void;
   onClose: () => void;
 }>) {
   const { t } = useTranslation();
@@ -97,14 +99,14 @@ export function CoverCamera({
   };
 
   const keep = (marked: CornerPhoto) => {
-    let flat: Blob;
+    let flat: FlatPhoto;
     try {
       flat = flatPhoto(marked);
     } catch {
       setFailed(true);
       return;
     }
-    onCapture(flat);
+    onCapture(flat.picture, flat.original);
   };
 
   return (
