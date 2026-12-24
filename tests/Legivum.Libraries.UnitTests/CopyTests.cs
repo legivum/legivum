@@ -39,10 +39,7 @@ public sealed class CopyTests
 
         copy.UpdateDetails(
             null,
-            null,
-            null,
-            null,
-            null,
+            CopyDetails.Empty,
             hideFromPublic: false,
             Now.AddMinutes(1));
 
@@ -83,15 +80,18 @@ public sealed class CopyTests
 
         bool locationChanged = copy.UpdateDetails(
             locationId,
-            "Very good",
-            new DateOnly(2026, 8, 1),
-            "Used bookshop",
-            "Signed by the translator.",
+            CopyDetails.Create(
+                "Hardcover",
+                " Very good ",
+                new DateOnly(2026, 8, 1),
+                "Used bookshop",
+                "Signed by the translator."),
             false,
             Now.AddMinutes(1));
 
         Assert.True(locationChanged);
         Assert.Equal(locationId, copy.LocationId);
+        Assert.Equal(CopyBinding.Hardcover, copy.Binding);
         Assert.Equal("Very good", copy.Condition);
         Assert.Equal(new DateOnly(2026, 8, 1), copy.AcquiredOn);
         Assert.Equal("Used bookshop", copy.AcquisitionSource);
@@ -101,16 +101,37 @@ public sealed class CopyTests
     }
 
     [Fact]
+    public void Binding_IsOnlyForPrintedCopiesAndKnownNames()
+    {
+        CopyDetails bound = CopyDetails.Create("Paperback", null, null, null, null);
+
+        Assert.Equal(
+            CopyBinding.Paperback,
+            Create(CatalogEditionFormat.Print, CopyMedium.Physical, new byte[32], details: bound).Binding);
+        Assert.Throws<ArgumentException>(() => Create(
+            CatalogEditionFormat.EBook,
+            CopyMedium.Digital,
+            new byte[32],
+            details: bound));
+        Assert.Throws<ArgumentException>(() => Create(
+                CatalogEditionFormat.Audiobook,
+                CopyMedium.Physical,
+                new byte[32])
+            .UpdateDetails(null, bound, false, Now.AddMinutes(1)));
+        Assert.Throws<ArgumentException>(() =>
+            CopyDetails.Create("paperback", null, null, null, null));
+        Assert.Throws<ArgumentException>(() => CopyDetails.Create("0", null, null, null, null));
+        Assert.Null(CopyDetails.Create("", null, null, null, null).Binding);
+    }
+
+    [Fact]
     public void UpdateDetails_WithUnchangedLocation_DoesNotReportAMove()
     {
         Copy copy = Create(CatalogEditionFormat.Print, CopyMedium.Physical, new byte[32]);
 
         bool locationChanged = copy.UpdateDetails(
             null,
-            null,
-            null,
-            null,
-            null,
+            CopyDetails.Empty,
             false,
             Now.AddMinutes(1));
 
@@ -211,7 +232,8 @@ public sealed class CopyTests
         CatalogEditionFormat format,
         CopyMedium medium,
         byte[] fingerprint,
-        bool hideFromPublic = false) =>
+        bool hideFromPublic = false,
+        CopyDetails? details = null) =>
         Copy.Create(
             Guid.CreateVersion7(),
             new CatalogLibraryEditionId(Guid.CreateVersion7()),
@@ -221,5 +243,6 @@ public sealed class CopyTests
             fingerprint,
             medium,
             Now,
-            hideFromPublic);
+            hideFromPublic,
+            details: details);
 }

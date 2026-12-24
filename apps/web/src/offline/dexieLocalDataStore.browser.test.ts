@@ -77,6 +77,32 @@ describe("Dexie LocalDataStore contract", () => {
     await expect(countRecords(databaseName, "intakeDrafts")).resolves.toBe(0);
   });
 
+  it("keeps what a draft says about the copy, and refuses what it cannot be", async () => {
+    const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+    const store = await openStore(accountA);
+    const plain = intakeDraft(libraryId);
+    const draft = {
+      ...plain,
+      book: {
+        ...plain.book,
+        binding: "Paperback",
+        condition: "Good",
+        acquiredOn: "2026-08-01",
+        acquisitionSource: "Used bookshop",
+        note: "Signed.\nSecond line.",
+      },
+    } as typeof plain;
+    await store.putIntakeDraft(draft);
+    const [stored] = await store.listIntakeDrafts(libraryId);
+    expect(stored?.book).toMatchObject(draft.book);
+    await expect(
+      store.putIntakeDraft({
+        ...draft,
+        book: { ...draft.book, acquiredOn: "yesterday" },
+      } as typeof plain),
+    ).rejects.toThrow("acquisition date");
+  });
+
   it("derives opaque, stable, account and instance isolated partition names", async () => {
     const canonical = await deriveLocalPartitionName({
       accountId: accountA,

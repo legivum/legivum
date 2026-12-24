@@ -1187,6 +1187,10 @@ describe("library books", () => {
     expect(locationCsrf).toBe("csrf-token-value");
     expect(screen.getByLabelText("Location")).toHaveValue(shelfLocation.id);
 
+    await userEvent.selectOptions(
+      screen.getByLabelText("Binding"),
+      "Hardcover with dust jacket",
+    );
     await userEvent.type(screen.getByLabelText("Condition"), "Very good");
     await userEvent.type(screen.getByLabelText("Private note"), "Signed copy");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -1194,6 +1198,7 @@ describe("library books", () => {
     expect(updateBody).toMatchObject({
       expectedRevision: 1,
       locationId: shelfLocation.id,
+      binding: "HardcoverWithJacket",
       condition: "Very good",
       note: "Signed copy",
     });

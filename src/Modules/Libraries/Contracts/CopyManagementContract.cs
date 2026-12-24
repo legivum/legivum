@@ -38,6 +38,7 @@ public sealed record CopyDetailResponse(
     string Medium,
     string State,
     CopyLocationResponse? Location,
+    string? Binding,
     string? Condition,
     DateOnly? AcquiredOn,
     string? AcquisitionSource,
@@ -61,6 +62,8 @@ public sealed record UpdateCopyRequest(
     DateOnly? AcquiredOn = null,
     string? AcquisitionSource = null,
     string? Note = null,
-    bool? HideFromPublic = null);
+    bool? HideFromPublic = null,
+    // Missing keeps the binding, so an older app cannot lose it; empty clears it.
+    string? Binding = null);
 
 public sealed record CopyLifecycleRequest(long ExpectedRevision);

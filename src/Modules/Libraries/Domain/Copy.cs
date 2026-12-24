@@ -4,10 +4,6 @@ namespace Legivum.Modules.Libraries.Domain;
 
 internal sealed class Copy
 {
-    private const int MaximumConditionLength = 120;
-    private const int MaximumAcquisitionSourceLength = 200;
-    private const int MaximumNoteLength = 2_000;
-
     private Copy()
     {
     }
@@ -22,6 +18,7 @@ internal sealed class Copy
     internal CopyMedium Medium { get; private set; }
     internal CopyState State { get; private set; }
     internal Guid? LocationId { get; private set; }
+    internal CopyBinding? Binding { get; private set; }
     internal string? Condition { get; private set; }
     internal DateOnly? AcquiredOn { get; private set; }
     internal string? AcquisitionSource { get; private set; }
@@ -43,8 +40,10 @@ internal sealed class Copy
         CopyMedium medium,
         DateTimeOffset now,
         bool hideFromPublic = false,
-        Guid? locationId = null)
+        Guid? locationId = null,
+        CopyDetails? details = null)
     {
+        details ??= CopyDetails.Empty;
         if (libraryId == Guid.Empty ||
             catalogEntryId.Value == Guid.Empty ||
             createdByAccountId == Guid.Empty ||
@@ -52,7 +51,8 @@ internal sealed class Copy
             requestFingerprint.Length != 32 ||
             now.Offset != TimeSpan.Zero ||
             !IsCompatible(catalogFormat, medium) ||
-            !IsLocationCompatible(locationId, medium))
+            !IsLocationCompatible(locationId, medium) ||
+            !IsBindingCompatible(details.Binding, catalogFormat.ToString()))
         {
             throw new ArgumentException("Copy values are invalid.");
         }
@@ -72,6 +72,11 @@ internal sealed class Copy
             // history row is intentionally not emitted here: CopyLocationHistory
             // requires revision >= 2, and creation stays at revision 1.
             LocationId = locationId,
+            Binding = details.Binding,
+            Condition = details.Condition,
+            AcquiredOn = details.AcquiredOn,
+            AcquisitionSource = details.AcquisitionSource,
+            Note = details.Note,
             HideFromPublic = hideFromPublic,
             Revision = 1,
             CreatedAt = now,
@@ -88,43 +93,41 @@ internal sealed class Copy
             Guid value => value != Guid.Empty && medium == CopyMedium.Physical,
         };
 
+    // Only a printed book is bound.
+    private static bool IsBindingCompatible(CopyBinding? binding, string catalogFormat) =>
+        binding is null || catalogFormat == nameof(CatalogEditionFormat.Print);
+
     internal bool UpdateDetails(
         Guid? locationId,
-        string? condition,
-        DateOnly? acquiredOn,
-        string? acquisitionSource,
-        string? note,
+        CopyDetails details,
         bool hideFromPublic,
         DateTimeOffset now)
     {
         EnsureActive();
         EnsureUtcAfterCurrent(now);
-        string? canonicalCondition = CanonicalizeSingleLine(
-            condition,
-            MaximumConditionLength,
-            nameof(condition));
-        string? canonicalSource = CanonicalizeSingleLine(
-            acquisitionSource,
-            MaximumAcquisitionSourceLength,
-            nameof(acquisitionSource));
-        string? canonicalNote = CanonicalizeNote(note);
+        if (!IsBindingCompatible(details.Binding, CatalogFormat))
+        {
+            throw new ArgumentException("Only a printed copy has a binding.", nameof(details));
+        }
 
         bool locationChanged = LocationId != locationId;
         if (!locationChanged &&
-            string.Equals(Condition, canonicalCondition, StringComparison.Ordinal) &&
-            AcquiredOn == acquiredOn &&
-            string.Equals(AcquisitionSource, canonicalSource, StringComparison.Ordinal) &&
-            string.Equals(Note, canonicalNote, StringComparison.Ordinal) &&
+            Binding == details.Binding &&
+            string.Equals(Condition, details.Condition, StringComparison.Ordinal) &&
+            AcquiredOn == details.AcquiredOn &&
+            string.Equals(AcquisitionSource, details.AcquisitionSource, StringComparison.Ordinal) &&
+            string.Equals(Note, details.Note, StringComparison.Ordinal) &&
             HideFromPublic == hideFromPublic)
         {
             return false;
         }
 
         LocationId = locationId;
-        Condition = canonicalCondition;
-        AcquiredOn = acquiredOn;
-        AcquisitionSource = canonicalSource;
-        Note = canonicalNote;
+        Binding = details.Binding;
+        Condition = details.Condition;
+        AcquiredOn = details.AcquiredOn;
+        AcquisitionSource = details.AcquisitionSource;
+        Note = details.Note;
         HideFromPublic = hideFromPublic;
         AdvanceRevision(now);
         return locationChanged;
@@ -177,42 +180,6 @@ internal sealed class Copy
     {
         Revision = checked(Revision + 1);
         UpdatedAt = now;
-    }
-
-    private static string? CanonicalizeSingleLine(
-        string? value,
-        int maximumLength,
-        string parameterName)
-    {
-        if (value is null || value.Length == 0)
-        {
-            return null;
-        }
-        string canonical = value.Trim();
-        if (canonical.Length == 0)
-        {
-            return null;
-        }
-        if (canonical.IndexOfAny('\r', '\n', '\0') >= 0 ||
-            !UnicodeScalarLength.IsBetween(canonical, 1, maximumLength))
-        {
-            throw new ArgumentException("Copy metadata is invalid.", parameterName);
-        }
-        return canonical;
-    }
-
-    private static string? CanonicalizeNote(string? value)
-    {
-        if (value is null || value.Length == 0)
-        {
-            return null;
-        }
-        if (value.Contains('\0', StringComparison.Ordinal) ||
-            !UnicodeScalarLength.IsBetween(value, 1, MaximumNoteLength))
-        {
-            throw new ArgumentException("Copy note is invalid.", nameof(value));
-        }
-        return value;
     }
 
     private static bool IsCompatible(CatalogEditionFormat format, CopyMedium medium) =>

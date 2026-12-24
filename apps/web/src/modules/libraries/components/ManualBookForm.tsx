@@ -11,6 +11,8 @@ import {
   parseBoundedInteger,
   splitContributors,
 } from "./bookMetadataValidation";
+import { copyDetailValues, noCopyDetails } from "../copyDetails";
+import { CopyFields } from "./CopyFields";
 
 type RetryableCreate = Readonly<{ fingerprint: string; key: string }>;
 type Format = "Print" | "EBook" | "Audiobook";
@@ -32,6 +34,7 @@ export function ManualBookForm({
   const [originalTitle, setOriginalTitle] = useState("");
   const [originalTitleLanguage, setOriginalTitleLanguage] = useState("");
   const [subtitle, setSubtitle] = useState("");
+  const [copy, setCopy] = useState(noCopyDetails);
   const [editionLanguage, setEditionLanguage] = useState("");
   const [publisher, setPublisher] = useState("");
   const [place, setPlace] = useState("");
@@ -136,6 +139,7 @@ export function ManualBookForm({
       format,
       copyMedium: medium,
       hideFromPublic: false,
+      ...copyDetailValues(copy, format),
     };
     const fingerprint = JSON.stringify(body);
     const key =
@@ -155,6 +159,7 @@ export function ManualBookForm({
       setOriginalTitle("");
       setOriginalTitleLanguage("");
       setSubtitle("");
+      setCopy(noCopyDetails);
       setEditionLanguage("");
       setPublisher("");
       setEditionNumber("");
@@ -401,6 +406,17 @@ export function ManualBookForm({
               max={10_000_000}
             />
           ) : null}
+        </div>
+        <h3 className="t-h3 mt-6 mb-3">{t("copy.addDetails")}</h3>
+        <div className="stack">
+          <CopyFields
+            idPrefix="book-copy"
+            fields={copy}
+            format={format}
+            onChange={(change) => {
+              setCopy((current) => ({ ...current, ...change }));
+            }}
+          />
         </div>
       </details>
 

@@ -841,6 +841,25 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
     throw new Error("Invalid local intake medium.");
   }
   const locationId = normalizeIntakeLocationId(book.locationId);
+  validateOptionalBoundedText(book.binding, "intake binding", 32);
+  validateOptionalBoundedText(book.condition, "intake condition", 120);
+  validateOptionalBoundedText(
+    book.acquisitionSource,
+    "intake acquisition source",
+    200,
+  );
+  if (
+    book.acquiredOn != null &&
+    !/^\d{4}-\d{2}-\d{2}$/u.test(book.acquiredOn)
+  ) {
+    throw new Error("Invalid local intake acquisition date.");
+  }
+  // A note may have several lines.
+  validateOptionalBoundedText(
+    book.note?.replace(/[\r\n]/gu, " "),
+    "intake note",
+    2_000,
+  );
   if (draft.source === "Manual") {
     if (!intakeFormats.has(book.format)) {
       throw new Error("Invalid local intake format.");

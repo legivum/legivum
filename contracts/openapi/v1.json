@@ -5688,6 +5688,26 @@
           "locationId": {
             "type": ["null", "string"],
             "format": "uuid"
+          },
+          "binding": {
+            "type": ["null", "string"],
+            "description": "Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books."
+          },
+          "condition": {
+            "maxLength": 120,
+            "type": ["null", "string"]
+          },
+          "acquiredOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "acquisitionSource": {
+            "maxLength": 200,
+            "type": ["null", "string"]
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": ["null", "string"]
           }
         }
       },
@@ -6453,6 +6473,7 @@
           "medium",
           "state",
           "location",
+          "binding",
           "condition",
           "acquiredOn",
           "acquisitionSource",
@@ -6509,6 +6530,9 @@
                 "$ref": "#/components/schemas/CopyLocationResponse"
               }
             ]
+          },
+          "binding": {
+            "type": ["null", "string"]
           },
           "condition": {
             "type": ["null", "string"]
@@ -7815,6 +7839,26 @@
           "locationId": {
             "type": ["null", "string"],
             "format": "uuid"
+          },
+          "binding": {
+            "type": ["null", "string"],
+            "description": "Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books."
+          },
+          "condition": {
+            "maxLength": 120,
+            "type": ["null", "string"]
+          },
+          "acquiredOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "acquisitionSource": {
+            "maxLength": 200,
+            "type": ["null", "string"]
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": ["null", "string"]
           }
         }
       },
@@ -8118,6 +8162,7 @@
             "format": "uuid"
           },
           "condition": {
+            "maxLength": 120,
             "type": ["null", "string"]
           },
           "acquiredOn": {
@@ -8125,13 +8170,19 @@
             "format": "date"
           },
           "acquisitionSource": {
+            "maxLength": 200,
             "type": ["null", "string"]
           },
           "note": {
+            "maxLength": 2000,
             "type": ["null", "string"]
           },
           "hideFromPublic": {
             "type": ["null", "boolean"]
+          },
+          "binding": {
+            "type": ["null", "string"],
+            "description": "Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books."
           }
         }
       }

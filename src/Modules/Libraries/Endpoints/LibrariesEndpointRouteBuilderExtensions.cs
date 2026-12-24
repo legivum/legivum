@@ -692,10 +692,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             actor,
             libraryId,
             requestId,
-            request.SharedEditionId,
-            request.CopyMedium,
-            request.HideFromPublic,
-            request.LocationId,
+            request,
             cancellationToken);
         return result.Status switch
         {

@@ -1,6 +1,11 @@
 import type { IntakeDraftV1 } from "../../offline";
 import type { LegivumApiClient } from "../../shared/api/apiClient";
-import { addLibraryBook, reuseSharedBook } from "../libraries";
+import {
+  addLibraryBook,
+  copyDetailFields,
+  copyDetailValues,
+  reuseSharedBook,
+} from "../libraries";
 import { canonicalizeIsbn } from "./isbnLookupApi";
 import { toAddRequest } from "./intakeDrafts";
 
@@ -42,6 +47,7 @@ export async function submitIntakeDraft(
           copyMedium: draft.book.copyMedium,
           hideFromPublic: draft.book.hideFromPublic,
           locationId: draft.book.locationId,
+          ...copyDetailValues(copyDetailFields(draft.book), draft.book.format),
         });
   const succeeded = outcome.kind === "created";
   return {

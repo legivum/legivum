@@ -83,7 +83,16 @@ export interface BookPageWrite extends OfflinePage<OfflineBookProjection> {
 export type IntakeDraftStatus = "Ready" | "Added";
 export type IntakeDraftSource = "Manual" | "SharedCatalog";
 
-export interface IntakeManualBookV1 {
+/** About the copy itself; absent from drafts saved before it could be said. */
+export interface IntakeCopyDetailsV1 {
+  readonly binding?: string | null;
+  readonly condition?: string | null;
+  readonly acquiredOn?: string | null;
+  readonly acquisitionSource?: string | null;
+  readonly note?: string | null;
+}
+
+export interface IntakeManualBookV1 extends IntakeCopyDetailsV1 {
   readonly title: string;
   readonly authors: readonly string[];
   readonly translators?: readonly string[];
@@ -103,7 +112,7 @@ export interface IntakeManualBookV1 {
   readonly locationId: string | null;
 }
 
-export interface IntakeSharedBookV1 {
+export interface IntakeSharedBookV1 extends IntakeCopyDetailsV1 {
   readonly sharedEditionId: string;
   readonly title: string;
   readonly authors: readonly string[];

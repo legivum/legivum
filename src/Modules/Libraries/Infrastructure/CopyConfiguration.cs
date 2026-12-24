@@ -27,6 +27,10 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
                 "(state = 'Active' AND archived_at IS NULL AND archived_by_account_id IS NULL) OR " +
                 "(state = 'Archived' AND archived_at IS NOT NULL AND archived_by_account_id IS NOT NULL)");
             table.HasCheckConstraint(
+                "ck_copies_binding",
+                "binding IS NULL OR (catalog_format = 'Print' AND " +
+                "binding IN ('Paperback', 'Hardcover', 'HardcoverWithJacket', 'Leather', 'Spiral'))");
+            table.HasCheckConstraint(
                 "ck_copies_condition",
                 "condition IS NULL OR (char_length(condition) BETWEEN 1 AND 120 AND condition = btrim(condition) AND " +
                 "position(chr(10) in condition) = 0 AND position(chr(13) in condition) = 0)");
@@ -52,6 +56,7 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         builder.Property(value => value.State).HasColumnName("state").HasMaxLength(16).HasConversion<string>()
             .HasDefaultValue(CopyState.Active);
         builder.Property(value => value.LocationId).HasColumnName("location_id");
+        builder.Property(value => value.Binding).HasColumnName("binding").HasMaxLength(32).HasConversion<string>();
         builder.Property(value => value.Condition).HasColumnName("condition").HasMaxLength(120);
         builder.Property(value => value.AcquiredOn).HasColumnName("acquired_on");
         builder.Property(value => value.AcquisitionSource).HasColumnName("acquisition_source").HasMaxLength(200);

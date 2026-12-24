@@ -88,6 +88,7 @@ public sealed class CopyManagementIntegrationTests(
             {
                 expectedRevision = 1,
                 locationId = shelfId,
+                binding = "HardcoverWithJacket",
                 condition = "Very good",
                 acquiredOn = "2026-08-01",
                 acquisitionSource = "Used bookshop",
@@ -102,6 +103,7 @@ public sealed class CopyManagementIntegrationTests(
         using JsonDocument updated = await ReadJsonAsync(update, timeout.Token);
         Assert.Equal(2, updated.RootElement.GetProperty("revision").GetInt64());
         Assert.True(updated.RootElement.GetProperty("hideFromPublic").GetBoolean());
+        Assert.Equal("HardcoverWithJacket", updated.RootElement.GetProperty("binding").GetString());
         Assert.Equal(shelfId, updated.RootElement.GetProperty("location").GetProperty("id").GetGuid());
         // The edition's details come with the copy, so the book page needs no
         // second request.

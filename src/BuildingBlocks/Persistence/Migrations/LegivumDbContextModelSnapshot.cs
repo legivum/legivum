@@ -1237,6 +1237,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("archived_by_account_id");
 
+                    b.Property<string>("Binding")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("binding");
+
                     b.Property<Guid>("CatalogEntryId")
                         .HasColumnType("uuid")
                         .HasColumnName("catalog_entry_id");
@@ -1346,6 +1351,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_copies_acquisition_source", "acquisition_source IS NULL OR (char_length(acquisition_source) BETWEEN 1 AND 200 AND acquisition_source = btrim(acquisition_source) AND position(chr(10) in acquisition_source) = 0 AND position(chr(13) in acquisition_source) = 0)");
 
                             t.HasCheckConstraint("ck_copies_archive_state", "state NOT IN ('Active', 'Archived') OR (state = 'Active' AND archived_at IS NULL AND archived_by_account_id IS NULL) OR (state = 'Archived' AND archived_at IS NOT NULL AND archived_by_account_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_copies_binding", "binding IS NULL OR (catalog_format = 'Print' AND binding IN ('Paperback', 'Hardcover', 'HardcoverWithJacket', 'Leather', 'Spiral'))");
 
                             t.HasCheckConstraint("ck_copies_catalog_format", "catalog_format IN ('Print', 'EBook', 'Audiobook')");
 

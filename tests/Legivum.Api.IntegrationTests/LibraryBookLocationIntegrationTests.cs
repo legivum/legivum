@@ -54,6 +54,7 @@ public sealed class LibraryBookLocationIntegrationTests(
         Assert.Equal(
             locationId,
             detailBody.RootElement.GetProperty("location").GetProperty("id").GetGuid());
+        AssertCopyDetails(detailBody.RootElement);
 
         // No-location add succeeds and leaves the copy unplaced.
         using HttpResponseMessage noLocation = await SendAddAsync(
@@ -191,6 +192,10 @@ public sealed class ReuseSharedBookLocationIntegrationTests(
         Assert.Equal(
             targetLocationId,
             await ReadCopyLocationAsync(factory.ConnectionString, copyId, timeout.Token));
+        using HttpResponseMessage detail = await GetAsync(
+            client, $"/api/v1/libraries/{targetLibraryId:D}/copies/{copyId:D}", cookie, timeout.Token);
+        using JsonDocument detailBody = await ReadJsonAsync(detail, timeout.Token);
+        AssertCopyDetails(detailBody.RootElement);
 
         long copiesBeforeRejections = await ReadCopyCountAsync(
             factory.ConnectionString, targetLibraryId, timeout.Token);
@@ -251,6 +256,16 @@ internal static class LocationTestSupport
 {
     private static readonly string[] CatalogAuthors = ["Catalog Author"];
 
+    // What a request with a location says about the copy itself.
+    internal static void AssertCopyDetails(JsonElement copy)
+    {
+        Assert.Equal("Paperback", copy.GetProperty("binding").GetString());
+        Assert.Equal("Good", copy.GetProperty("condition").GetString());
+        Assert.Equal("2026-08-01", copy.GetProperty("acquiredOn").GetString());
+        Assert.Equal("Used bookshop", copy.GetProperty("acquisitionSource").GetString());
+        Assert.Equal("Signed.", copy.GetProperty("note").GetString());
+    }
+
     internal static object PhysicalBody(string title, Guid? locationId) =>
         locationId is Guid value
             ? new
@@ -259,6 +274,11 @@ internal static class LocationTestSupport
                 format = "Print",
                 copyMedium = "Physical",
                 locationId = value,
+                binding = "Paperback",
+                condition = "Good",
+                acquiredOn = "2026-08-01",
+                acquisitionSource = "Used bookshop",
+                note = "Signed.",
             }
             : new
             {
@@ -402,7 +422,17 @@ internal static class LocationTestSupport
         CancellationToken cancellationToken)
     {
         object body = locationId is Guid value
-            ? new { sharedEditionId, copyMedium, locationId = value }
+            ? new
+            {
+                sharedEditionId,
+                copyMedium,
+                locationId = value,
+                binding = "Paperback",
+                condition = "Good",
+                acquiredOn = "2026-08-01",
+                acquisitionSource = "Used bookshop",
+                note = "Signed.",
+            }
             : new { sharedEditionId, copyMedium };
         var request = new HttpRequestMessage(
             HttpMethod.Post,

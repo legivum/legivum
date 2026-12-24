@@ -22,19 +22,34 @@ internal sealed class ReuseSharedLibraryBookService(
         AuthenticatedRequestActor actor,
         Guid libraryId,
         Guid requestId,
-        Guid sharedEditionId,
-        string? copyMedium,
-        bool hideFromPublic,
-        Guid? locationId,
+        ReuseSharedBookRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(request);
+        Guid sharedEditionId = request.SharedEditionId;
+        bool hideFromPublic = request.HideFromPublic;
+        Guid? locationId = request.LocationId;
         if (libraryId == Guid.Empty || requestId == Guid.Empty || sharedEditionId == Guid.Empty)
         {
             throw new ArgumentException("Shared book identity is invalid.");
         }
-        if (!Enum.TryParse(copyMedium, ignoreCase: false, out CopyMedium medium) ||
+        if (!Enum.TryParse(request.CopyMedium, ignoreCase: false, out CopyMedium medium) ||
             !Enum.IsDefined(medium))
+        {
+            return ReuseSharedLibraryBookResult.Invalid;
+        }
+        CopyDetails details;
+        try
+        {
+            details = CopyDetails.Create(
+                request.Binding,
+                request.Condition,
+                request.AcquiredOn,
+                request.AcquisitionSource,
+                request.Note);
+        }
+        catch (ArgumentException)
         {
             return ReuseSharedLibraryBookResult.Invalid;
         }
@@ -59,7 +74,8 @@ internal sealed class ReuseSharedLibraryBookService(
             sharedEditionId,
             medium,
             hideFromPublic,
-            locationId);
+            locationId,
+            details);
         Copy? existing = await FindExistingAsync(actor.AccountId, requestId, cancellationToken);
         if (existing is not null)
         {
@@ -87,7 +103,8 @@ internal sealed class ReuseSharedLibraryBookService(
                 await transaction.RollbackAsync(cancellationToken);
                 return ReuseSharedLibraryBookResult.SharedEditionNotFound;
             }
-            if (!IsCompatible(binding.Format, medium))
+            if (!IsCompatible(binding.Format, medium) ||
+                (details.Binding is not null && binding.Format != CatalogEditionFormat.Print))
             {
                 await transaction.RollbackAsync(cancellationToken);
                 database.ChangeTracker.Clear();
@@ -104,7 +121,8 @@ internal sealed class ReuseSharedLibraryBookService(
                 medium,
                 timeProvider.GetUtcNow(),
                 hideFromPublic,
-                locationId);
+                locationId,
+                details);
             database.Add(copy);
             try
             {
@@ -260,7 +278,8 @@ internal static class SharedBookRequestFingerprint
         Guid sharedEditionId,
         CopyMedium medium,
         bool hideFromPublic,
-        Guid? locationId)
+        Guid? locationId,
+        CopyDetails? details = null)
     {
         Span<byte> payload = stackalloc byte[52];
         payload[0] = 3;
@@ -281,7 +300,7 @@ internal static class SharedBookRequestFingerprint
                 throw new InvalidOperationException("The shared book identity could not be encoded.");
             }
         }
-        return SHA256.HashData(payload);
+        return SHA256.HashData([.. payload, .. BookRequestFingerprint.EncodeDetails(details)]);
     }
 }
 

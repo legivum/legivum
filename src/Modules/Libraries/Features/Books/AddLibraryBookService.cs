@@ -78,7 +78,8 @@ internal sealed class AddLibraryBookService(
             draft.Medium,
             timeProvider.GetUtcNow(),
             draft.HideFromPublic,
-            draft.LocationId);
+            draft.LocationId,
+            draft.Details);
         database.Add(copy);
 
         try
