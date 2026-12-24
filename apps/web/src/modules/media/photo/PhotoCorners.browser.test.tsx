@@ -10,6 +10,7 @@ import {
   isConvex,
   perspective,
   straighten,
+  toJpeg,
   type Corners,
   type Point,
 } from "./corners";
@@ -96,7 +97,7 @@ describe("a photographed book", () => {
     const marked = await markCorners(await photoOf(lopsided), "front");
     expect(furthest(marked.corners, lopsided)).toBeLessThan(12);
 
-    const cover = await pixels(flatPhoto(marked));
+    const cover = await pixels(flatPhoto(marked).original);
     expect([cover.width, cover.height]).toEqual([1000, 1500]);
     // The table is gone from every corner, and the middle is in the middle.
     for (const v of [0.03, 0.5, 0.97]) {
@@ -110,7 +111,7 @@ describe("a photographed book", () => {
   it("shows its spine in its own proportions", async () => {
     const marked = await markCorners(await photoOf(leaning), "spine");
     expect(furthest(marked.corners, leaning)).toBeLessThan(12);
-    const spine = await pixels(flatPhoto(marked));
+    const spine = await pixels(flatPhoto(marked).original);
     expect(spine.height).toBe(1500);
     expect(spine.width / spine.height).toBeCloseTo(aspectOf(leaning), 1);
   });
@@ -123,7 +124,7 @@ describe("a photographed book", () => {
       { x: 40, y: 450 },
     ];
     const { photo } = await markCorners(await photoOf(lying), "spine");
-    const spine = await pixels(straighten(photo, lying, "spine"));
+    const spine = await pixels(toJpeg(straighten(photo, lying, "spine", true)));
     expect(spine.height).toBe(1500);
     expect(spine.width).toBeLessThan(300);
     // What was on the left, where a title begins, is now at the top.
@@ -139,7 +140,9 @@ describe("a photographed book", () => {
       { x: 100, y: 600 },
     ];
     const { photo } = await markCorners(await photoOf(square), "front");
-    const cover = await pixels(straighten(photo, square, "front"));
+    const cover = await pixels(
+      toJpeg(straighten(photo, square, "front", true)),
+    );
     expect([cover.width, cover.height]).toEqual([1000, 1500]);
     expect(cover.colour(0.25, 0.5)).toBe("red");
     expect(cover.colour(0.25, 0.05)).toBe("other");
@@ -152,7 +155,8 @@ describe("a photographed book", () => {
       { x: 1, y: 1 },
       { x: 0, y: 1 },
     ]);
-    const { corners } = await markCorners(plain, "front");
+    const { corners, onBook } = await markCorners(plain, "front");
+    expect(onBook).toBe(false);
     expect(aspectOf(corners)).toBeCloseTo(2 / 3, 2);
   });
 });
@@ -209,6 +213,27 @@ describe("the corner handles", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(latest().corners[0].x).toBeGreaterThan(before.x);
     expect(latest().corners[0].y).toBe(before.y);
+  });
+
+  it("offer the picture with and without its light corrected", async () => {
+    const { first, latest } = await show();
+    const corrected = screen.getByRole("button", { name: "Light corrected" });
+    const original = screen.getByRole("button", { name: "Original" });
+    expect(corrected).toHaveAttribute("aria-pressed", "true");
+    expect(first.corrected).toBe(true);
+    await userEvent.click(original);
+    expect(original).toHaveAttribute("aria-pressed", "true");
+    expect(corrected).toHaveAttribute("aria-pressed", "false");
+    expect(latest()).toMatchObject({
+      corrected: false,
+      corners: first.corners,
+    });
+    // The next book lies in the same light.
+    expect((await markCorners(await photoOf(leaning), "spine")).corrected).toBe(
+      false,
+    );
+    await userEvent.click(corrected);
+    expect(latest().corrected).toBe(true);
   });
 
   it("come to a tap, for readers who cannot drag", async () => {

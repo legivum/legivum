@@ -4,16 +4,34 @@ import {
   isConvex,
   openPhoto,
   straighten,
+  toJpeg,
   type BookSide,
   type Corners,
   type Photo,
   type Point,
 } from "./corners";
+import { correctLight, lightOf, type Light } from "./light";
 
 export interface CornerPhoto {
   readonly side: BookSide;
   readonly photo: Photo;
   readonly corners: Corners;
+  /** Found in the photo or set by the reader, not just the camera's frame. */
+  readonly onBook: boolean;
+  readonly light: Light;
+  /** Whether the reader wants the lamp's colour and the shade taken out. */
+  readonly corrected: boolean;
+}
+
+// The next photo is taken in the same light, so the last choice stands.
+let lastCorrected = true;
+
+export function chooseLook(
+  marked: CornerPhoto,
+  corrected: boolean,
+): CornerPhoto {
+  lastCorrected = corrected;
+  return { ...marked, corrected };
 }
 
 /** Opens a photo with the book's corners already marked. */
@@ -22,11 +40,38 @@ export async function markCorners(
   side: BookSide,
 ): Promise<CornerPhoto> {
   const photo = await openPhoto(source);
-  return { side, photo, corners: findCorners(photo, side) };
+  return {
+    side,
+    photo,
+    ...findCorners(photo, side),
+    light: lightOf(photo.canvas),
+    corrected: lastCorrected,
+  };
 }
 
-export function flatPhoto({ photo, corners, side }: CornerPhoto): Blob {
-  return straighten(photo, corners, side);
+/** The picture to keep, and the same one as it was taken. */
+export interface FlatPhoto {
+  readonly picture: Blob;
+  readonly original: Blob;
+}
+
+export function flatPhoto(marked: CornerPhoto): FlatPhoto {
+  const { photo, corners, side, onBook, light, corrected } = marked;
+  const flat = straighten(photo, corners, side, onBook);
+  const original = toJpeg(flat);
+  return {
+    original,
+    picture: corrected ? toJpeg(correctLight(flat, light)) : original,
+  };
+}
+
+/** Both small pictures to choose from. */
+export function previewPhoto(
+  { photo, corners, side, onBook, light }: Omit<CornerPhoto, "corrected">,
+  tall: number,
+) {
+  const original = straighten(photo, corners, side, onBook, tall);
+  return { original, corrected: correctLight(original, light) };
 }
 
 // Finds the book by its edges: every edge pixel votes for the straight lines
@@ -56,16 +101,20 @@ interface Edges {
 }
 
 /** The book's corners, or where the frame was when no book stands out. */
-export function findCorners(photo: Photo, side: BookSide): Corners {
+export function findCorners(
+  photo: Photo,
+  side: BookSide,
+): Pick<CornerPhoto, "corners" | "onBook"> {
   const { canvas } = photo;
   const small = edgesAt(canvas, SIZE);
   const found = side === "front" ? coverIn(small) : spineIn(small);
-  if (found === null || !isConvex(found)) return framedCorners(photo, side);
+  if (found === null || !isConvex(found))
+    return { corners: framedCorners(photo, side), onBook: false };
   // Found on a small copy, a corner is a few photo pixels off, and a strip of
   // the table would show beside the book.
   const large = edgesAt(canvas, SIZE * DETAIL);
   const exact = settle(large, rescale(found, small, large));
-  return rescale(exact, large, canvas);
+  return { corners: rescale(exact, large, canvas), onBook: true };
 }
 
 type Size = Readonly<{ width: number; height: number }>;
