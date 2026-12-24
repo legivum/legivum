@@ -10,7 +10,13 @@ import {
   type Photo,
   type Point,
 } from "./corners";
-import { correctLight, lightOf, type Light } from "./light";
+import {
+  correctLight,
+  daylight,
+  lightOf,
+  spineLight,
+  type Light,
+} from "./light";
 
 export interface CornerPhoto {
   readonly side: BookSide;
@@ -25,6 +31,21 @@ export interface CornerPhoto {
 
 // The next photo is taken in the same light, so the last choice stands.
 let lastCorrected = true;
+
+// The light on the last cover, for the spine photographed right after it.
+const SAME_LIGHT_MS = 5 * 60 * 1000;
+let lastCover: Readonly<{ light: Light | null; at: number }> | null = null;
+
+function lightOn(photo: Photo, side: BookSide): Light {
+  const own = lightOf(photo.canvas);
+  const now = Date.now();
+  if (side === "front") {
+    lastCover = { light: own, at: now };
+    return own ?? daylight;
+  }
+  const recent = lastCover !== null && now - lastCover.at <= SAME_LIGHT_MS;
+  return spineLight(own, recent ? (lastCover?.light ?? null) : null);
+}
 
 export function chooseLook(
   marked: CornerPhoto,
@@ -44,7 +65,7 @@ export async function markCorners(
     side,
     photo,
     ...findCorners(photo, side),
-    light: lightOf(photo.canvas),
+    light: lightOn(photo, side),
     corrected: lastCorrected,
   };
 }

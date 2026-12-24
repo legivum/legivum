@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { straighten, type Corners } from "./corners";
-import { correctLight, lightOf } from "./light";
+import { markCorners } from "./findCorners";
+import { correctLight, lightOf, spineLight } from "./light";
 
 type Colour = readonly [number, number, number];
 
@@ -46,6 +47,7 @@ const cover = picture(200, 300, (context) => {
 describe("the light on a book", () => {
   it("is taken out of white, but cream stays cream", () => {
     const light = lightOf(cover);
+    if (light === null) throw new Error("The light was not found.");
     expect(light.red).toBeGreaterThan(1.1);
     expect(light.blue).toBeLessThan(0.8);
     const fixed = correctLight(cover, light);
@@ -63,7 +65,7 @@ describe("the light on a book", () => {
       context.fillStyle = `rgb(${orange.join(" ")})`;
       context.fillRect(60, 50, 180, 300);
     });
-    expect(lightOf(photo)).toEqual({ red: 1, blue: 1 });
+    expect(lightOf(photo)).toBeNull();
   });
 
   it("does not invent a colour in the dark", () => {
@@ -73,7 +75,7 @@ describe("the light on a book", () => {
           context.fillRect(0, 0, 100, 100);
         }),
       ),
-    ).toEqual({ red: 1, blue: 1 });
+    ).toBeNull();
   });
 
   it("evens a slow shade, but not the bands of a design", () => {
@@ -103,6 +105,63 @@ describe("the light on a book", () => {
     const [high = 0] = colourAt(fixed, 100, 120);
     const [low = 0] = colourAt(fixed, 100, 290);
     expect(Math.abs(high - low)).toBeLessThan(6);
+  });
+});
+
+describe("the light on a spine", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Cream on a wooden table: nothing here tells how yellow the lamp is.
+  const spine = picture(300, 400, (context) => {
+    context.fillStyle = "rgb(150 95 50)";
+    context.fillRect(0, 0, 300, 400);
+    context.fillStyle = "rgb(237 199 114)";
+    context.fillRect(120, 30, 60, 340);
+  });
+  const blobOf = (canvas: HTMLCanvasElement) =>
+    new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob === null) reject(new Error("No picture."));
+        else resolve(blob);
+      });
+    });
+  const lightAfter = async (minutes: number) => {
+    const [front, back] = [await blobOf(cover), await blobOf(spine)];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const onCover = await markCorners(front, "front");
+    vi.setSystemTime(Date.now() + minutes * 60_000);
+    const onSpine = await markCorners(back, "spine");
+    URL.revokeObjectURL(onCover.photo.url);
+    URL.revokeObjectURL(onSpine.photo.url);
+    return [onCover.light, onSpine.light] as const;
+  };
+
+  it("is the light on the cover taken just before", async () => {
+    expect(lightOf(spine)).toBeNull();
+    const [onCover, onSpine] = await lightAfter(1);
+    expect(onCover.blue).toBeLessThan(0.8);
+    expect(onSpine).toEqual(onCover);
+    const fixed = colourAt(correctLight(spine, onSpine), 150, 200);
+    expect(yellow(fixed)).toBeLessThan(yellow([237, 199, 114]) - 15);
+    // Cream does not turn white.
+    expect(yellow(fixed)).toBeGreaterThan(40);
+  });
+
+  it("is not guessed from a cover taken long ago", async () => {
+    const [, onSpine] = await lightAfter(10);
+    expect(onSpine).toEqual({ red: 1, blue: 1 });
+  });
+
+  it("is never yellower than the whitest thing beside the spine", () => {
+    const lamplight = { red: 1.2, blue: 0.7 };
+    expect(spineLight({ red: 1, blue: 1 }, lamplight)).toEqual({
+      red: 1,
+      blue: 1,
+    });
+    expect(spineLight(null, lamplight)).toEqual(lamplight);
+    expect(spineLight(null, null)).toEqual({ red: 1, blue: 1 });
   });
 });
 

@@ -12,7 +12,7 @@ const MOST_BRIGHTENING = 1.45;
 /** Red and blue of the light against its green; 1 and 1 for daylight. */
 export type Light = Readonly<{ red: number; blue: number }>;
 
-const daylight: Light = { red: 1, blue: 1 };
+export const daylight: Light = { red: 1, blue: 1 };
 
 const linear = Float32Array.from({ length: 256 }, (_, value) => {
   const part = value / 255;
@@ -54,8 +54,9 @@ function quantile(values: readonly number[], part: number): number {
  * The colour of the light, from the most neutral of the bright spots anywhere
  * in the photo: paper, a white cable, white letters. The book's own colours
  * cannot tell, because an orange cover looks like a white one in lamplight.
+ * Nothing when no spot is neutral enough to tell.
  */
-export function lightOf(photo: HTMLCanvasElement): Light {
+export function lightOf(photo: HTMLCanvasElement): Light | null {
   const { data } = pixelsOf(photo, 225, 300).image;
   const spots: { red: number; blue: number; bright: number }[] = [];
   for (let index = 0; index < data.length; index += 4) {
@@ -86,7 +87,7 @@ export function lightOf(photo: HTMLCanvasElement): Light {
       spot.blue > 0.25 &&
       spot.blue <= 1.08,
   );
-  if (lamplit.length < 200) return daylight;
+  if (lamplit.length < 200) return null;
   const limit = quantile(
     lamplit.map(({ red, blue }) => red - blue),
     0.15,
@@ -102,7 +103,20 @@ export function lightOf(photo: HTMLCanvasElement): Light {
   );
   // Phones already correct most of a lamp's colour. More than this is the
   // colour of a thing, such as a wooden table.
-  return red > 1.33 || blue < 0.58 ? daylight : { red, blue };
+  return red > 1.33 || blue < 0.58 ? null : { red, blue };
+}
+
+/**
+ * The light on a spine photographed right after its cover. A spine often has
+ * nothing white on it, so the cover tells. Its own photo may still show that
+ * the light is weaker: no light is yellower than the whitest thing under it.
+ */
+export function spineLight(own: Light | null, cover: Light | null): Light {
+  if (own === null || cover === null) return own ?? cover ?? daylight;
+  return {
+    red: Math.min(own.red, cover.red),
+    blue: Math.max(own.blue, cover.blue),
+  };
 }
 
 /** The flat picture of a book as it would look in even daylight. */
