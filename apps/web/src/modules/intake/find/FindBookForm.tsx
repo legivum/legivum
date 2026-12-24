@@ -12,6 +12,14 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import type { BookSide } from "../../media";
 import type { IntakeSessionDefaults } from "../candidateToDraft";
+import { AddResultNotice, type AddResult } from "../components/AddResultNotice";
+import { BookDetailsForm } from "../components/BookDetailsForm";
+import {
+  createReviewedDraft,
+  fieldsOf,
+  type IntakeReviewFields,
+} from "../intakeDrafts";
+import type { LibraryLocationsState } from "../locations/useLibraryLocations";
 import { lookupIsbn, sameIsbn } from "../isbnLookupApi";
 import {
   addFoundBook,
@@ -49,7 +57,6 @@ type SearchState =
         | "idle"
         | "reading"
         | "unread"
-        | "untitled"
         | "searching"
         | "not-found"
         | "unavailable"
@@ -57,37 +64,33 @@ type SearchState =
     }
   | { readonly kind: "found"; readonly candidates: readonly BookCandidate[] };
 
-type AddResult = Readonly<{
-  title: string;
-  kind: "added" | "added-without-cover" | "queued" | "failed";
-}>;
-
 export interface FindBookHandle {
   /** Goes on with a book whose number no catalogue answered for. */
-  readonly startWith: (isbn: string) => void;
+  readonly startWith: (isbn: string, by: "photo" | "hand") => void;
 }
 
 // Finds a book from a photo of its cover or from typed words, then adds the
-// one the reader picks, with the photo as its cover.
+// one the reader picks, with the photo as its cover. A book that is not listed
+// is described in the same place, while it is in hand.
 export function FindBookForm({
   client,
   defaults,
   disabled,
+  canAdd,
   libraryId,
-  onManualEntry,
+  locations,
   onSave,
   createReader = createBookReader,
   ref,
 }: Readonly<{
   client: LegivumApiClient;
   defaults: IntakeSessionDefaults;
+  /** Nothing can be kept on this device. */
   disabled: boolean;
+  /** The server takes books now. */
+  canAdd: boolean;
   libraryId: string;
-  onManualEntry: (
-    title: string,
-    photos: BookPhotos,
-    isbn: string | null,
-  ) => void;
+  locations: LibraryLocationsState;
   /** Keeps a book for review; its photos stay with it until it is added. */
   onSave: (draft: IntakeDraftV1, photos: BookPhotos) => Promise<boolean>;
   createReader?: () => Promise<BookReader>;
@@ -107,6 +110,8 @@ export function FindBookForm({
     "idle",
   );
   const [text, setText] = useState("");
+  const [describing, setDescribing] = useState(false);
+  const [typed, setTyped] = useState<Partial<IntakeReviewFields>>({});
   const [state, setState] = useState<SearchState>({ kind: "idle" });
   const [showAll, setShowAll] = useState(false);
   const [addingIndex, setAddingIndex] = useState<number | null>(null);
@@ -143,7 +148,6 @@ export function FindBookForm({
   );
 
   // On a phone the results start below the photo and the search box.
-  const titleInput = useRef<HTMLInputElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const resultsShown = state.kind === "found" || exact !== null;
   useEffect(() => {
@@ -213,7 +217,8 @@ export function FindBookForm({
   const readPhoto = async (blob: Blob) => {
     setCamera(null);
     const signal = startRun();
-    if (photo !== null) {
+    // While its details are typed, a new cover can only be of the same book.
+    if (photo !== null && !describing) {
       // Another cover may be another book; its spine and page would be wrong.
       bookNumber.current += 1;
       setSpine(null);
@@ -223,7 +228,7 @@ export function FindBookForm({
     }
     setPhoto({ blob, url: URL.createObjectURL(blob) });
     setKeepPhoto(true);
-    setText("");
+    if (!describing) setText("");
     setState({ kind: "reading" });
     let words = "";
     try {
@@ -232,6 +237,11 @@ export function FindBookForm({
       // Reported below, like a cover without readable text.
     }
     if (signal.aborted) return;
+    if (describing) {
+      if (words !== "") setText(words);
+      setState({ kind: "idle" });
+      return;
+    }
     setText(words);
     if (words === "") setState({ kind: "unread" });
     else await search(words, signal);
@@ -247,23 +257,12 @@ export function FindBookForm({
     setSpine(null);
     setPage(null);
     setBarcode(null);
+    setDescribing(false);
+    setTyped({});
     setPageState("idle");
     setText("");
     setState({ kind: "idle" });
   };
-
-  // Photos already taken join the number, unless they are of a book that has
-  // another one or is being added right now.
-  const startWith = (isbn: string) => {
-    const known = barcode ?? page?.isbn ?? null;
-    const another =
-      addingIndex !== null || (known !== null && !sameIsbn(known, isbn));
-    if (another) reset(null);
-    else setResult(null);
-    setBarcode(isbn);
-    if (another || photo === null) setCamera("front");
-  };
-  useImperativeHandle(ref, () => ({ startWith }));
 
   // The reader may have gone on to the next book while this one was saved.
   const finish = (book: number, next: AddResult) => {
@@ -276,51 +275,70 @@ export function FindBookForm({
     spine: spine?.blob ?? null,
   };
 
-  const add = async (candidate: BookCandidate, index: number) => {
+  const save = async (
+    draft: IntakeDraftV1,
+    index: number,
+    addNow: boolean,
+  ): Promise<void> => {
     const book = bookNumber.current;
+    const { title } = draft.book;
     setAddingIndex(index);
     setResult(null);
-    const draft = foundBookToDraft(candidate, libraryId, defaults);
-    const outcome = await addFoundBook(client, draft, photos);
-    if (outcome.kind === "added") {
+    const outcome = addNow
+      ? await addFoundBook(client, draft, photos)
+      : ({ kind: "failed", draft } as const);
+    if (outcome.kind === "added")
       finish(book, {
-        title: candidate.title,
+        title,
         kind: outcome.photos ? "added" : "added-without-cover",
       });
-    } else {
-      const queued = await onSave(outcome.draft, photos);
-      const next = { title: candidate.title } as const;
-      if (queued) finish(book, { ...next, kind: "queued" });
-      else setResult({ ...next, kind: "failed" });
-    }
+    else if (await onSave(outcome.draft, photos))
+      finish(book, { title, kind: "queued" });
+    else setResult({ title, kind: "failed" });
     setAddingIndex(null);
   };
 
-  const review = async (candidate: BookCandidate, index: number) => {
-    const book = bookNumber.current;
-    setAddingIndex(index);
-    const draft = foundBookToDraft(candidate, libraryId, defaults);
-    if (await onSave(draft, photos))
-      finish(book, { title: candidate.title, kind: "queued" });
-    else setResult({ title: candidate.title, kind: "failed" });
-    setAddingIndex(null);
-  };
+  // What is known without typing: the words on the cover, the page, the number.
+  const described = foundBookToDraft(
+    withBarcode(bookFromPage(text.trim(), page), barcode),
+    libraryId,
+    defaults,
+  );
+  const fields = { ...fieldsOf(described), ...typed };
 
-  const describeByHand = async () => {
-    const title = text.trim();
-    if (page !== null && title === "") {
-      // Leaving now would lose what was read from the page.
-      setState({ kind: "untitled" });
-      titleInput.current?.focus();
-      return;
-    }
-    if (page === null) {
-      onManualEntry(title, photos, barcode);
+  // Photos already taken join the number, unless they are of a book that has
+  // another one or is being added right now.
+  const startWith = (isbn: string, by: "photo" | "hand") => {
+    const known = barcode ?? page?.isbn ?? null;
+    const another =
+      addingIndex !== null || (known !== null && !sameIsbn(known, isbn));
+    if (another) {
+      // Details typed for a book are not thrown away with it.
+      const unfinished =
+        describing && addingIndex === null && Object.keys(typed).length > 0
+          ? createReviewedDraft(described, fields)
+          : null;
+      if (unfinished !== null) void save(unfinished, -1, false);
       reset(null);
-      return;
-    }
-    // Enough is known for a draft; the queue has every field to correct.
-    await review(withBarcode(bookFromPage(title, page), barcode), -1);
+    } else setResult(null);
+    setBarcode(isbn);
+    if (by === "hand") setDescribing(true);
+    else if (another || photo === null) setCamera("front");
+  };
+  useImperativeHandle(ref, () => ({ startWith }));
+
+  const saveCandidate = (
+    candidate: BookCandidate,
+    index: number,
+    addNow: boolean,
+  ) =>
+    void save(foundBookToDraft(candidate, libraryId, defaults), index, addNow);
+
+  const describe = () => {
+    running.current?.abort();
+    setState({ kind: "idle" });
+    setResult(null);
+    setDescribing(true);
   };
 
   const found = state.kind === "found" ? state.candidates : [];
@@ -340,6 +358,14 @@ export function FindBookForm({
   const busy = state.kind === "reading" || state.kind === "searching";
   const adding = addingIndex !== null;
 
+  const cover =
+    photo === null ? null : (
+      <img
+        src={photo.url}
+        alt={t("intake.find.photoAlt")}
+        className="w-16 flex-none rounded-sm shadow-sm"
+      />
+    );
   const notListed =
     barcode !== null ||
     photo !== null ||
@@ -350,9 +376,7 @@ export function FindBookForm({
         type="button"
         className="link self-start"
         disabled={disabled || adding}
-        onClick={() => {
-          void describeByHand();
-        }}
+        onClick={describe}
       >
         {t("intake.find.manual")}
       </button>
@@ -380,7 +404,7 @@ export function FindBookForm({
         <Icon name="camera" />
         {t(photo === null ? "intake.find.photograph" : "intake.find.again")}
       </button>
-      {barcode === null ? null : (
+      {barcode === null || describing ? null : (
         <div className="notice">
           <span>
             {t("intake.find.barcode.kept", { isbn: barcode })}{" "}
@@ -397,44 +421,41 @@ export function FindBookForm({
           </span>
         </div>
       )}
-      <form
-        role="search"
-        className="flex items-end gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (text.trim() !== "") void search(text, startRun());
-        }}
-      >
-        {photo === null ? null : (
-          <img
-            src={photo.url}
-            alt={t("intake.find.photoAlt")}
-            className="w-16 flex-none rounded-sm shadow-sm"
-          />
-        )}
-        <label className="field min-w-0 flex-1">
-          <span className="field__label">{t("intake.find.words")}</span>
-          <input
-            ref={titleInput}
-            type="search"
-            className="input"
-            value={text}
-            maxLength={MAX_SEARCH_TEXT}
-            autoComplete="off"
-            placeholder={t("intake.find.placeholder")}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-          />
-        </label>
-        <button
-          type="submit"
-          className="btn btn--secondary"
-          disabled={disabled || busy || text.trim() === ""}
+      {describing ? (
+        cover
+      ) : (
+        <form
+          role="search"
+          className="flex items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (text.trim() !== "") void search(text, startRun());
+          }}
         >
-          {t("intake.find.search")}
-        </button>
-      </form>
+          {cover}
+          <label className="field min-w-0 flex-1">
+            <span className="field__label">{t("intake.find.words")}</span>
+            <input
+              type="search"
+              className="input"
+              value={text}
+              maxLength={MAX_SEARCH_TEXT}
+              autoComplete="off"
+              placeholder={t("intake.find.placeholder")}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn btn--secondary"
+            disabled={!canAdd || busy || text.trim() === ""}
+          >
+            {t("intake.find.search")}
+          </button>
+        </form>
+      )}
 
       {photo === null ? null : (
         <label className="flex items-center gap-2 text-sm">
@@ -481,70 +502,94 @@ export function FindBookForm({
             <span>{t(`intake.find.state.${state.kind}`)}</span>
           </p>
         )}
-        {result === null ? null : (
-          <p
-            role={result.kind === "failed" ? "alert" : "status"}
-            className={`notice notice--${
-              result.kind === "failed"
-                ? "error"
-                : result.kind === "added"
-                  ? "success"
-                  : "warn"
-            }`}
-          >
-            <span>
-              {t(`intake.find.result.${result.kind}`, { title: result.title })}
-            </span>
-          </p>
-        )}
+        {result === null ? null : <AddResultNotice result={result} />}
       </div>
 
-      {barcode === null ? null : notListed}
-
-      {candidates.length > 0 ? (
+      {describing ? (
         <>
-          <h3 ref={resultsHeading} className="t-h3 m-0 scroll-mb-60">
-            {t("intake.find.which")}
-          </h3>
-          {underOtherNumbers ? (
-            <p className="field__hint m-0">
-              {t("intake.find.barcode.otherNumbers")}
-            </p>
-          ) : null}
-          <ul className="item-list m-0">
-            {candidates
-              .slice(0, showAll ? undefined : FIRST_CANDIDATES)
-              .map(({ record, candidate }, index) => (
-                <li key={candidateKey(record, index)}>
-                  <FoundBook
-                    candidate={candidate}
-                    record={record}
-                    barcode={barcode}
-                    disabled={disabled || adding}
-                    adding={addingIndex === index}
-                    onAdd={() => void add(candidate, index)}
-                    onReview={() => void review(candidate, index)}
-                  />
-                </li>
-              ))}
-          </ul>
-          {showAll || candidates.length <= FIRST_CANDIDATES ? null : (
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm self-start"
-              onClick={() => {
-                setShowAll(true);
-              }}
-            >
-              {t("intake.find.more", {
-                count: candidates.length - FIRST_CANDIDATES,
-              })}
-            </button>
-          )}
+          <button
+            type="button"
+            className="link self-start"
+            disabled={adding}
+            onClick={() => {
+              setDescribing(false);
+            }}
+          >
+            {t("intake.find.back")}
+          </button>
+          <BookDetailsForm
+            client={client}
+            base={described}
+            fields={fields}
+            idPrefix="intake-found"
+            locations={locations}
+            preferredMedium={defaults.copyMedium}
+            disabled={disabled}
+            canAdd={canAdd}
+            pending={adding}
+            focusTitle
+            onChange={(change) => {
+              setTyped((current) => ({ ...current, ...change }));
+            }}
+            onAdd={(draft) => void save(draft, -1, true)}
+            onQueue={(draft) => void save(draft, -1, false)}
+          />
         </>
-      ) : null}
+      ) : (
+        <>
+          {barcode === null ? null : notListed}
 
-      {barcode === null ? notListed : null}
+          {candidates.length > 0 ? (
+            <>
+              <h3 ref={resultsHeading} className="t-h3 m-0 scroll-mb-60">
+                {t("intake.find.which")}
+              </h3>
+              {underOtherNumbers ? (
+                <p className="field__hint m-0">
+                  {t("intake.find.barcode.otherNumbers")}
+                </p>
+              ) : null}
+              <ul className="item-list m-0">
+                {candidates
+                  .slice(0, showAll ? undefined : FIRST_CANDIDATES)
+                  .map(({ record, candidate }, index) => (
+                    <li key={candidateKey(record, index)}>
+                      <FoundBook
+                        candidate={candidate}
+                        record={record}
+                        barcode={barcode}
+                        disabled={disabled || adding}
+                        canAdd={canAdd}
+                        adding={addingIndex === index}
+                        onAdd={() => {
+                          saveCandidate(candidate, index, true);
+                        }}
+                        onReview={() => {
+                          saveCandidate(candidate, index, false);
+                        }}
+                      />
+                    </li>
+                  ))}
+              </ul>
+              {showAll || candidates.length <= FIRST_CANDIDATES ? null : (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm self-start"
+                  onClick={() => {
+                    setShowAll(true);
+                  }}
+                >
+                  {t("intake.find.more", {
+                    count: candidates.length - FIRST_CANDIDATES,
+                  })}
+                </button>
+              )}
+            </>
+          ) : null}
+
+          {barcode === null ? notListed : null}
+        </>
+      )}
 
       {camera === null ? null : (
         <CoverCamera
@@ -702,6 +747,7 @@ function FoundBook({
   record,
   barcode,
   disabled,
+  canAdd,
   adding,
   onAdd,
   onReview,
@@ -712,6 +758,7 @@ function FoundBook({
   record: BookCandidate;
   barcode: string | null;
   disabled: boolean;
+  canAdd: boolean;
   adding: boolean;
   onAdd: () => void;
   onReview: () => void;
@@ -755,7 +802,7 @@ function FoundBook({
         <button
           type="button"
           className="btn btn--primary btn--sm"
-          disabled={disabled}
+          disabled={disabled || !canAdd}
           aria-busy={adding}
           onClick={onAdd}
         >

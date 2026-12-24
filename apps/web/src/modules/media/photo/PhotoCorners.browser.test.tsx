@@ -96,7 +96,7 @@ describe("a photographed book", () => {
     const marked = await markCorners(await photoOf(lopsided), "front");
     expect(furthest(marked.corners, lopsided)).toBeLessThan(12);
 
-    const cover = await pixels(await flatPhoto(marked));
+    const cover = await pixels(flatPhoto(marked));
     expect([cover.width, cover.height]).toEqual([1000, 1500]);
     // The table is gone from every corner, and the middle is in the middle.
     for (const v of [0.03, 0.5, 0.97]) {
@@ -110,7 +110,7 @@ describe("a photographed book", () => {
   it("shows its spine in its own proportions", async () => {
     const marked = await markCorners(await photoOf(leaning), "spine");
     expect(furthest(marked.corners, leaning)).toBeLessThan(12);
-    const spine = await pixels(await flatPhoto(marked));
+    const spine = await pixels(flatPhoto(marked));
     expect(spine.height).toBe(1500);
     expect(spine.width / spine.height).toBeCloseTo(aspectOf(leaning), 1);
   });
@@ -123,7 +123,7 @@ describe("a photographed book", () => {
       { x: 40, y: 450 },
     ];
     const { photo } = await markCorners(await photoOf(lying), "spine");
-    const spine = await pixels(await straighten(photo, lying, "spine"));
+    const spine = await pixels(straighten(photo, lying, "spine"));
     expect(spine.height).toBe(1500);
     expect(spine.width).toBeLessThan(300);
     // What was on the left, where a title begins, is now at the top.
@@ -139,7 +139,7 @@ describe("a photographed book", () => {
       { x: 100, y: 600 },
     ];
     const { photo } = await markCorners(await photoOf(square), "front");
-    const cover = await pixels(await straighten(photo, square, "front"));
+    const cover = await pixels(straighten(photo, square, "front"));
     expect([cover.width, cover.height]).toEqual([1000, 1500]);
     expect(cover.colour(0.25, 0.5)).toBe("red");
     expect(cover.colour(0.25, 0.05)).toBe("other");

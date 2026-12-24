@@ -132,8 +132,6 @@ async function renderForm(
 ) {
   const i18n = await createAppI18n({ storage: { getItem: () => null } });
   const saved: { draft: IntakeDraftV1; photos: BookPhotos }[] = [];
-  const onManualEntry =
-    vi.fn<(title: string, photos: BookPhotos, isbn: string | null) => void>();
   const close = vi.fn();
   const form = createRef<FindBookHandle>();
   render(
@@ -143,8 +141,14 @@ async function renderForm(
         client={createLegivumApiClient({ baseUrl: window.location.origin })}
         defaults={defaultIntakeSessionDefaults}
         disabled={false}
+        canAdd
         libraryId={libraryId}
-        onManualEntry={onManualEntry}
+        locations={{
+          status: "ready",
+          locations: [],
+          isTruncated: false,
+          append: () => undefined,
+        }}
         onSave={(draft, photos) => {
           saved.push({ draft, photos });
           return Promise.resolve(true);
@@ -162,17 +166,25 @@ async function renderForm(
       />
     </I18nextProvider>,
   );
-  const scan = (isbn: string) => {
+  const scan = (isbn: string, by: "photo" | "hand" = "photo") => {
     act(() => {
-      form.current?.startWith(isbn);
+      form.current?.startWith(isbn, by);
     });
   };
-  return { saved, onManualEntry, close, scan };
+  return { saved, close, scan };
 }
 
 async function photograph(what = "Photograph the cover") {
   await userEvent.click(screen.getByRole("button", { name: what }));
   await takePhoto();
+}
+
+/** The form for a book no catalogue lists. */
+async function describeBook() {
+  await userEvent.click(
+    await screen.findByRole("button", { name: /It isn't listed/u }),
+  );
+  return within(await screen.findByRole("form", { name: "Book details" }));
 }
 
 async function takePhoto() {
@@ -198,6 +210,11 @@ async function takePhoto() {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  apiWorker.use(
+    http.get("/api/v1/search/metadata-suggestions", () =>
+      HttpResponse.json({ items: [] }),
+    ),
+  );
 });
 afterEach(cleanup);
 
@@ -354,10 +371,10 @@ describe("finding a book by its cover", () => {
     expect(saved[0]?.photos.front).toBeInstanceOf(Blob);
   });
 
-  it("lets misread words be corrected, or the details typed", async () => {
+  it("lets misread words be corrected, or the details typed in place", async () => {
     pretendCamera();
     const texts = serveSearch({ status: "NotFound", candidates: [] });
-    const { onManualEntry } = await renderForm("5iMYAGI");
+    await renderForm("5iMYAGI");
     await photograph();
     expect(await screen.findByText(/No book was found/u)).toBeVisible();
 
@@ -368,17 +385,9 @@ describe("finding a book by its cover", () => {
     await waitFor(() => {
       expect(texts).toEqual(["5iMYAGI", "Simyacı"]);
     });
-    await userEvent.click(
-      await screen.findByRole("button", { name: /It isn't listed/u }),
-    );
-    expect(onManualEntry).toHaveBeenCalledWith(
-      "Simyacı",
-      {
-        front: expect.any(Blob) as Blob,
-        spine: null,
-      },
-      null,
-    );
+    const form = await describeBook();
+    expect(form.getByLabelText("Title")).toHaveValue("Simyacı");
+    expect(form.getByLabelText("Title")).toHaveFocus();
   });
 
   it("explains a cover it cannot read", async () => {
@@ -507,8 +516,50 @@ ISBN 978-975-07-2643-9`;
     expect(book).toHaveTextContent("156. baskı");
   });
 
-  it("describes a book no catalogue knows", async () => {
+  it("describes a book no catalogue knows, and adds it there", async () => {
+    pretendCamera();
     serveSearch({ status: "NotFound", candidates: [] });
+    apiWorker.use(
+      http.get("/api/v1/intake/isbn/:isbn", () =>
+        HttpResponse.json({ status: "NotFound", candidate: null }),
+      ),
+    );
+    const seen = serveAdding();
+    await renderForm("SİMYACI", page);
+    await photograph();
+    await screen.findByText(/No book was found/u);
+    const form = await describeBook();
+    const title = form.getByLabelText("Title");
+    expect(title).toHaveValue("SİMYACI");
+    await userEvent.fill(title, "Simyacı");
+    await userEvent.fill(form.getByLabelText("Page count (optional)"), "188");
+
+    // The page is read with the form open and fills what was not typed.
+    await photographPage();
+    await waitFor(() => {
+      expect(form.getByLabelText("Translators (optional)")).toHaveValue(
+        "Özdemir İnce",
+      );
+    });
+    expect(title).toHaveValue("Simyacı");
+    expect(form.getByLabelText(/^ISBN/u)).toHaveValue("9789750726439");
+    await userEvent.click(form.getByRole("button", { name: "Add book" }));
+    expect(await screen.findByText(/“Simyacı” was added\./u)).toBeVisible();
+    expect(seen.books).toEqual([
+      expect.objectContaining({
+        title: "Simyacı",
+        isbn: "9789750726439",
+        pageCount: 188,
+        editionNumber: 156,
+        translators: ["Özdemir İnce"],
+      }),
+    ]);
+    expect(seen.covers).toHaveLength(1);
+    // The next book starts from the camera again.
+    expect(screen.queryByRole("form", { name: "Book details" })).toBeNull();
+  });
+
+  it("asks for a title, and can keep the book for later", async () => {
     apiWorker.use(
       http.get("/api/v1/intake/isbn/:isbn", () =>
         HttpResponse.json({ status: "NotFound", candidate: null }),
@@ -517,40 +568,41 @@ ISBN 978-975-07-2643-9`;
     const { saved } = await renderForm(undefined, page);
     await photographPage();
     await screen.findByText(/Read from the page/u);
-    await userEvent.fill(
-      screen.getByLabelText("Or type the title or author"),
-      "Simyacı",
+    const form = await describeBook();
+    await userEvent.click(form.getByRole("button", { name: "Add to review" }));
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      /Check the title/u,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: /It isn't listed/u }),
-    );
+    expect(saved).toHaveLength(0);
+    await userEvent.fill(form.getByLabelText("Title"), "Simyacı");
+    await userEvent.click(form.getByRole("button", { name: "Add to review" }));
     expect(
       await screen.findByText(/is waiting in the review queue/u),
     ).toBeVisible();
     expect(saved[0]?.draft.book).toMatchObject({
       title: "Simyacı",
-      isbn: "9789750726439",
       editionNumber: 156,
-      translators: ["Özdemir İnce"],
     });
   });
 
-  it("is not lost when the title is still missing", async () => {
+  it("keeps what was typed when going back to the search", async () => {
+    await renderForm(undefined, page);
     apiWorker.use(
       http.get("/api/v1/intake/isbn/:isbn", () =>
         HttpResponse.json({ status: "NotFound", candidate: null }),
       ),
     );
-    const { onManualEntry } = await renderForm(undefined, page);
     await photographPage();
     await screen.findByText(/Read from the page/u);
+    const form = await describeBook();
+    await userEvent.fill(form.getByLabelText("Title"), "Simyacı");
     await userEvent.click(
-      screen.getByRole("button", { name: /It isn't listed/u }),
+      screen.getByRole("button", { name: "Back to the search" }),
     );
-    expect(await screen.findByText(/Type the title first/u)).toBeVisible();
-    expect(screen.getByLabelText("Or type the title or author")).toHaveFocus();
-    expect(screen.getByText(/Read from the page/u)).toBeVisible();
-    expect(onManualEntry).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Search" })).toBeVisible();
+    expect((await describeBook()).getByLabelText("Title")).toHaveValue(
+      "Simyacı",
+    );
   });
 
   it("says when the page could not be read", async () => {
@@ -580,9 +632,8 @@ describe("a scanned number no catalogue knows", () => {
       new File(["page"], "page.jpg", { type: "image/jpeg" }),
     );
     await screen.findByText(/Read from the page/u);
-    await userEvent.click(
-      screen.getByRole("button", { name: /It isn't listed/u }),
-    );
+    const form = await describeBook();
+    await userEvent.click(form.getByRole("button", { name: "Add to review" }));
     await screen.findByText(/is waiting in the review queue/u);
     expect(saved[0]?.draft.book).toMatchObject({
       isbn: barcode,
@@ -594,21 +645,40 @@ describe("a scanned number no catalogue knows", () => {
     expect(screen.queryByText(/will be saved with this book/u)).toBeNull();
   });
 
-  it("is typed into the form when only the cover is known", async () => {
+  it("can be described by hand at once, and photographed later", async () => {
     pretendCamera();
-    serveSearch({ status: "NotFound", candidates: [] });
-    const { onManualEntry, scan } = await renderForm("NEDENSELLİK");
+    const { scan } = await renderForm("NEDENSELLİK");
+    scan(barcode, "hand");
+    const form = within(screen.getByRole("form", { name: "Book details" }));
+    expect(form.getByLabelText(/^ISBN/u)).toHaveValue(barcode);
+    await userEvent.fill(
+      form.getByLabelText("Authors (optional)"),
+      "Douglas Kutach",
+    );
+    await photograph();
+    // The cover only adds the title; it does not start a search.
+    await waitFor(() => {
+      expect(form.getByLabelText("Title")).toHaveValue("NEDENSELLİK");
+    });
+    expect(form.getByLabelText("Authors (optional)")).toHaveValue(
+      "Douglas Kutach",
+    );
+  });
+
+  it("does not throw away the details typed for another book", async () => {
+    pretendCamera();
+    const { saved, scan } = await renderForm();
+    scan("9789750726439", "hand");
+    const form = within(screen.getByRole("form", { name: "Book details" }));
+    await userEvent.fill(form.getByLabelText("Title"), "Simyacı");
     scan(barcode);
-    await takePhoto();
-    await screen.findByText(/No book was found/u);
-    await userEvent.click(
-      screen.getByRole("button", { name: /It isn't listed/u }),
-    );
-    expect(onManualEntry).toHaveBeenCalledWith(
-      "NEDENSELLİK",
-      { front: expect.any(Blob) as Blob, spine: null },
-      barcode,
-    );
+    expect(
+      await screen.findByText(/“Simyacı” is waiting in the review queue/u),
+    ).toBeInTheDocument();
+    expect(saved.map(({ draft }) => draft.book.isbn)).toEqual([
+      "9789750726439",
+    ]);
+    expect(screen.getByText(/ISBN 9786050212419 will be saved/u)).toBeVisible();
   });
 
   it("replaces the number of another printing, and says so", async () => {

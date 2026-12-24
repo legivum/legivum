@@ -1,3 +1,5 @@
+import { canvasToJpeg } from "../../../shared/platform/canvasJpeg";
+
 // The four corners of a book in a photo, and the flat picture inside them. A
 // photo is never taken quite straight, so the corners need not form a
 // rectangle: the picture is straightened when it is drawn.
@@ -15,6 +17,7 @@ export type Photo = Readonly<{
 }>;
 
 const LONGEST_EDGE = 2_400;
+const QUALITY = 0.9;
 const HEIGHT = 1_500;
 const COVER_WIDTH = 1_000;
 // Books this close to the cover's 2:3 fill it; others keep their own shape.
@@ -25,7 +28,7 @@ function draw(
   width: number,
   height: number,
   quarterTurn = false,
-): Promise<Photo> {
+): Photo {
   const scale = Math.min(1, LONGEST_EDGE / Math.max(width, height));
   const across = Math.round(width * scale);
   const down = Math.round(height * scale);
@@ -39,10 +42,10 @@ function draw(
     context.rotate(Math.PI / 2);
   }
   context.drawImage(source, 0, 0, across, down);
-  return toJpeg(canvas).then((blob) => ({
+  return {
     canvas,
-    url: URL.createObjectURL(blob),
-  }));
+    url: URL.createObjectURL(canvasToJpeg(canvas, QUALITY)),
+  };
 }
 
 function contextOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -54,19 +57,6 @@ function contextOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return context;
 }
 
-function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob === null) reject(new Error("The photo could not be drawn."));
-        else resolve(blob);
-      },
-      "image/jpeg",
-      0.9,
-    );
-  });
-}
-
 export async function openPhoto(
   source: Blob | HTMLVideoElement,
 ): Promise<Photo> {
@@ -74,13 +64,13 @@ export async function openPhoto(
     return draw(source, source.videoWidth, source.videoHeight);
   const bitmap = await createImageBitmap(source);
   try {
-    return await draw(bitmap, bitmap.width, bitmap.height);
+    return draw(bitmap, bitmap.width, bitmap.height);
   } finally {
     bitmap.close();
   }
 }
 
-export function turnPhoto({ canvas }: Photo): Promise<Photo> {
+export function turnPhoto({ canvas }: Photo): Photo {
   return draw(canvas, canvas.width, canvas.height, true);
 }
 
@@ -161,7 +151,7 @@ export function straighten(
   photo: Photo,
   marked: Corners,
   side: BookSide,
-): Promise<Blob> {
+): Blob {
   // A spine photographed lying down is stood up, so its title reads downwards.
   const [tl, tr, br, bl] = marked;
   const corners: Corners =
@@ -183,7 +173,7 @@ export function straighten(
         Math.max(1, Math.round(HEIGHT * aspect * scale)),
         Math.max(1, Math.round(HEIGHT * scale)),
       );
-  if (side === "spine" || fills) return toJpeg(flat);
+  if (side === "spine" || fills) return canvasToJpeg(flat, QUALITY);
   const canvas = document.createElement("canvas");
   canvas.width = COVER_WIDTH;
   canvas.height = HEIGHT;
@@ -198,7 +188,7 @@ export function straighten(
     (COVER_WIDTH - flat.width) / 2,
     (HEIGHT - flat.height) / 2,
   );
-  return toJpeg(canvas);
+  return canvasToJpeg(canvas, QUALITY);
 }
 
 function warp(

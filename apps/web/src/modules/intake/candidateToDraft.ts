@@ -94,6 +94,31 @@ export function candidateToDraft(
       };
 }
 
+/** A draft that says nothing yet but where the copy goes. */
+export function blankDraft(
+  libraryId: string,
+  defaults: IntakeSessionDefaults,
+): IntakeDraftV1 {
+  return candidateToDraft(
+    {
+      isbn: null,
+      title: "",
+      subtitle: null,
+      titleLanguage: null,
+      editionLanguage: null,
+      publisher: null,
+      publicationYear: null,
+      pageCount: null,
+      authors: [],
+      translators: [],
+      format: "Print",
+      sharedEditionId: null,
+    },
+    libraryId,
+    defaults,
+  );
+}
+
 function numberValue(value: number | string | null): number | null {
   if (value === null) return null;
   const parsed = typeof value === "number" ? value : Number(value);

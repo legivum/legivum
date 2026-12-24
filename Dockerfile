@@ -83,13 +83,15 @@ COPY --from=dotnet-build /publish/management ./management
 COPY LICENSE NOTICE /licenses/legivum/
 COPY LICENSES /licenses/legivum/LICENSES
 
-# glibc 2.39-0ubuntu8.13 fixes CVE-2026-136270 (high) and shadow
-# 1:4.13+dfsg1-4ubuntu3.4 fixes CVE-2026-150246 (high); the 10.0.16 runtime
-# image still ships the versions before them. Exact versions keep the build
-# reproducible. Remove this step once the pinned base image includes the fixes.
+# glibc 2.39-0ubuntu8.14 fixes CVE-2026-136270 (high), CVE-2026-146837,
+# CVE-2026-146838 and CVE-2026-148716; shadow 1:4.13+dfsg1-4ubuntu3.4 fixes
+# CVE-2026-150246 (high). The 10.0.16 runtime image still ships the versions
+# before them. Exact versions keep the build reproducible, so the build fails
+# when Ubuntu replaces one: read its changelog, then move to it. Remove this
+# step once the pinned base image includes the fixes.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
-        libc6=2.39-0ubuntu8.13 libc-bin=2.39-0ubuntu8.13 \
+        libc6=2.39-0ubuntu8.14 libc-bin=2.39-0ubuntu8.14 \
         login=1:4.13+dfsg1-4ubuntu3.4 passwd=1:4.13+dfsg1-4ubuntu3.4 \
     && rm -rf /var/lib/apt/lists/*
 

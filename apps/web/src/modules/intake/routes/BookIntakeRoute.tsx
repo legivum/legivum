@@ -21,11 +21,7 @@ import {
   defaultIntakeSessionDefaults,
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
-import {
-  noPhotos,
-  saveBookPhotos,
-  type BookPhotos,
-} from "../find/addFoundBook";
+import { saveBookPhotos, type BookPhotos } from "../find/addFoundBook";
 import { FindBookForm, type FindBookHandle } from "../find/FindBookForm";
 import { LocationPicker } from "../components/LocationPicker";
 import { useLibraryLocations } from "../locations/useLibraryLocations";
@@ -107,19 +103,9 @@ function AuthenticatedBookIntake({
     defaultIntakeSessionDefaults,
   );
   const locations = useLibraryLocations(client, libraryId);
-  const [manualSeed, setManualSeed] = useState<
-    | Readonly<{
-        isbn: string;
-        title?: string;
-        requestId: number;
-      }>
-    | undefined
-  >();
   const finder = useRef<FindBookHandle>(null);
   // Photos wait in memory with their drafts; a reload loses only the photo.
   const photos = useRef(new Map<string, BookPhotos>());
-  // Taken for the book whose details are being typed, and for no other.
-  const manualPhotos = useRef<BookPhotos>(noPhotos);
 
   const refresh = useCallback(async () => {
     if (store === null) return;
@@ -287,17 +273,10 @@ function AuthenticatedBookIntake({
               ref={finder}
               client={client}
               defaults={defaults}
-              disabled={store === null || serverMutations === "blocked"}
+              disabled={store === null}
+              canAdd={serverMutations !== "blocked"}
               libraryId={libraryId}
-              onManualEntry={(title, taken, isbn) => {
-                manualPhotos.current = taken;
-                setManualSeed({
-                  isbn: isbn ?? "",
-                  title,
-                  requestId: Date.now(),
-                });
-                showMethod("manual");
-              }}
+              locations={locations}
               onSave={saveWithPhotos}
             />
           </div>
@@ -315,12 +294,11 @@ function AuthenticatedBookIntake({
               drafts={drafts}
               libraryId={libraryId}
               onManualEntry={(isbn) => {
-                manualPhotos.current = noPhotos;
-                setManualSeed({ isbn, requestId: Date.now() });
-                showMethod("manual");
+                finder.current?.startWith(isbn, "hand");
+                showMethod("find");
               }}
               onCoverEntry={(isbn) => {
-                finder.current?.startWith(isbn);
+                finder.current?.startWith(isbn, "photo");
                 showMethod("find");
               }}
               onSave={save}
@@ -333,17 +311,14 @@ function AuthenticatedBookIntake({
             hidden={method !== "manual"}
           >
             <ManualDraftForm
-              key={`manual-${String(manualSeed?.requestId ?? 0)}`}
+              key={libraryId}
               client={client}
               defaults={defaults}
               disabled={store === null}
+              canAdd={serverMutations !== "blocked"}
               libraryId={libraryId}
-              onSave={async (draft) => {
-                const saved = await saveWithPhotos(draft, manualPhotos.current);
-                if (saved) manualPhotos.current = noPhotos;
-                return saved;
-              }}
-              {...(manualSeed === undefined ? {} : { seed: manualSeed })}
+              locations={locations}
+              onSave={save}
             />
           </div>
           <div

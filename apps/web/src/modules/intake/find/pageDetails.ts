@@ -281,7 +281,7 @@ export function withBarcode(
 /** A book no catalogue knows, described by its own pages. */
 export function bookFromPage(
   title: string,
-  details: PageDetails,
+  details: PageDetails | null,
 ): BookCandidate {
   return withPageDetails(
     {

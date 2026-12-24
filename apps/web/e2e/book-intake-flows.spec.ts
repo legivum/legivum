@@ -127,6 +127,7 @@ test("adds a book from photos of its cover and its copyright page", async ({
 });
 
 test("keeps the ISBN no catalogue knows while the book is photographed", async ({
+  books,
   libraries,
   page,
 }) => {
@@ -182,10 +183,22 @@ test("keeps the ISBN no catalogue knows while the book is photographed", async (
   await expect(page.getByText(/Read from the page/u)).toBeVisible({
     timeout: 45_000,
   });
-  await page.getByLabel("Or type the title or author").fill("Nedensellik");
   await page.getByRole("button", { name: /It isn't listed/u }).click();
 
-  const draft = page.getByRole("article", { name: "Nedensellik" });
-  await expect(draft).toBeVisible();
-  await expect(draft.getByLabel(/^ISBN/u)).toHaveValue("9786050212419");
+  // Everything is entered here, while the book is in hand.
+  const details = page.getByRole("form", { name: "Book details" });
+  await expect(details.getByLabel(/^ISBN/u)).toHaveValue("9786050212419");
+  await expect(details.getByLabel(/^Publication year/u)).toHaveValue("2026");
+  await details.getByLabel("Title", { exact: true }).fill("Nedensellik");
+  await details.getByLabel(/^Authors/u).fill("Douglas Kutach");
+  await details.getByLabel(/^Page count/u).fill("232");
+  await details.getByRole("button", { name: "Add book" }).click();
+  await expect(page.getByText("“Nedensellik” was added.")).toBeVisible();
+  expect(books.creates[0]?.body).toMatchObject({
+    title: "Nedensellik",
+    authors: ["Douglas Kutach"],
+    isbn: "9786050212419",
+    publicationYear: 2026,
+    pageCount: 232,
+  });
 });

@@ -1,3 +1,5 @@
+import { canvasToJpeg } from "../../../shared/platform/canvasJpeg";
+
 // Small print needs more pixels than a cover, but a full camera picture only
 // slows reading down.
 const MAX_EDGE = 2_600;
@@ -15,16 +17,7 @@ export async function preparePagePhoto(photo: Blob): Promise<Blob> {
     if (context === null) throw new Error("No canvas.");
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => {
-          if (blob === null) reject(new Error("The photo is unreadable."));
-          else resolve(blob);
-        },
-        "image/jpeg",
-        0.92,
-      );
-    });
+    return canvasToJpeg(canvas, 0.92);
   } finally {
     bitmap.close();
   }

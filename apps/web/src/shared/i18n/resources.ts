@@ -629,12 +629,11 @@ export const resources = {
           adding: "Adding…",
           review: "Edit first",
           manual: "It isn't listed: type the details",
+          back: "Back to the search",
           more: "Show {{count}} more",
           state: {
             reading: "Reading the cover…",
             searching: "Searching the catalogues…",
-            untitled:
-              "Type the title first. What was read from the page will be filled in.",
             unread:
               "No text could be read. Type the title or author, or take another photo in better light.",
             "not-found":
@@ -644,7 +643,7 @@ export const resources = {
             network: "The search could not connect. Check your connection.",
           },
           result: {
-            added: "“{{title}}” was added. Photograph the next book.",
+            added: "“{{title}}” was added. On to the next book.",
             "added-without-cover":
               "“{{title}}” was added, but the photo could not be saved. You can add it from the book's menu.",
             queued: "“{{title}}” is waiting in the review queue.",
@@ -740,12 +739,12 @@ export const resources = {
           },
         },
         manual: {
-          title: "Quick manual entry",
+          title: "Book details",
           description:
-            "Capture the essentials now. Review and adjust them before adding.",
+            "Only the title is required. Add the book now, or keep it in the review queue.",
           queue: "Add to review",
           validation:
-            "Enter a valid title and optional comma-separated authors or ISBN.",
+            "Check the title and the numbers: year, page count and edition must be whole numbers.",
         },
         shared: {
           title: "Choose from shared catalog",
@@ -1662,12 +1661,11 @@ export const resources = {
           adding: "Ekleniyor…",
           review: "Önce düzenle",
           manual: "Listede yok: bilgileri elle gir",
+          back: "Aramaya dön",
           more: "{{count}} sonuç daha göster",
           state: {
             reading: "Kapak okunuyor…",
             searching: "Kataloglarda aranıyor…",
-            untitled:
-              "Önce kitabın adını yaz. Künyeden okunanlar kendiliğinden doldurulur.",
             unread:
               "Yazı okunamadı. Kitap adını veya yazarı yaz ya da daha aydınlık bir yerde yeniden çek.",
             "not-found": "Kitap bulunamadı. Kelimeleri düzeltip yeniden ara.",
@@ -1676,7 +1674,7 @@ export const resources = {
             network: "Arama bağlanamadı. Bağlantını kontrol et.",
           },
           result: {
-            added: "“{{title}}” eklendi. Sıradaki kitabı çekebilirsin.",
+            added: "“{{title}}” eklendi. Sıradaki kitaba geçebilirsin.",
             "added-without-cover":
               "“{{title}}” eklendi ama fotoğraf kaydedilemedi. Kitabın menüsünden ekleyebilirsin.",
             queued: "“{{title}}” inceleme kuyruğunda bekliyor.",
@@ -1772,12 +1770,12 @@ export const resources = {
           },
         },
         manual: {
-          title: "Hızlı elle giriş",
+          title: "Kitabın bilgileri",
           description:
-            "Şimdi temel bilgileri kaydet. Eklemeden önce inceleyip düzenle.",
+            "Yalnız kitap adı zorunlu. Kitabı hemen ekle ya da inceleme kuyruğunda beklet.",
           queue: "İncelemeye ekle",
           validation:
-            "Geçerli bir başlık ve isteğe bağlı virgülle ayrılmış yazarlar veya ISBN gir.",
+            "Kitap adını ve sayıları kontrol et: yıl, sayfa sayısı ve baskı numarası tam sayı olmalı.",
         },
         shared: {
           title: "Ortak katalogdan seç",

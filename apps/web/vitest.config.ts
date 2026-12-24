@@ -49,7 +49,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            trace: "retain-on-failure",
+            // One recording runs through the whole suite and grows with it: near
+            // its end a 4 ms test took 340 ms, the suite twice as long, and slow
+            // runners stopped answering. Record a failure when looking into it:
+            // vitest run --project browser --browser.trace=retain-on-failure
           },
         },
       },

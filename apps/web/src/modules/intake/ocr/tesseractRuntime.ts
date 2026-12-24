@@ -1,4 +1,4 @@
-import { createWorker, OEM, PSM, type Page } from "tesseract.js";
+import { createWorker, OEM, PSM, type Page, type Worker } from "tesseract.js";
 
 import type { CoverWord } from "../find/coverText";
 import type { PageText } from "../find/pageDetails";
@@ -10,21 +10,31 @@ export interface CoverWorker {
 }
 
 // Everything the reader needs is served by the instance itself.
-function ownAssets(origin: string) {
+function ownAssets(origin: string, packed: boolean) {
   const base = new URL(origin).origin;
   return {
     corePath: `${base}/ocr/core`,
     langPath: `${base}/ocr/lang`,
     workerPath: `${base}/ocr/worker.min.js`,
+    gzip: packed,
   } as const;
 }
 
-export async function loadCoverWorker(origin: string): Promise<CoverWorker> {
-  const worker = await createWorker(
-    ["tur", "eng"],
-    OEM.LSTM_ONLY,
-    ownAssets(origin),
-  );
+/** `packed`: whether the language files are still compressed. */
+export async function loadCoverWorker(
+  origin: string,
+  packed: boolean,
+): Promise<CoverWorker> {
+  // Without its error handler the engine waits forever for a language file
+  // that cannot be loaded.
+  const worker = await new Promise<Worker>((resolve, reject) => {
+    createWorker(["tur", "eng"], OEM.LSTM_ONLY, {
+      ...ownAssets(origin, packed),
+      errorHandler: (error: unknown) => {
+        reject(new Error(`The text reader did not load: ${String(error)}`));
+      },
+    }).then(resolve, reject);
+  });
   const read = async (image: Blob, mode: PSM) => {
     await worker.setParameters({ tessedit_pageseg_mode: mode });
     const { data } = await worker.recognize(image, {}, { blocks: true });

@@ -306,7 +306,9 @@ it("saves a chosen design and can return to the automatic one", async () => {
     expect(writes[1]?.body).toEqual({ design: null });
   });
   expect(writes[1]?.url).toContain("expectedRevision=1");
-  expect(changed).toHaveBeenCalledTimes(2);
+  await waitFor(() => {
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
 });
 
 it("refuses a file the device cannot open as an image", async () => {

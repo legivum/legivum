@@ -1,3 +1,4 @@
+import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
 import type { PageText } from "./pageDetails";
 import { preparePagePhoto } from "./pagePhoto";
 
@@ -78,7 +79,11 @@ function trimPunctuation(text: string): string {
 
 export async function createBookReader(): Promise<BookReader> {
   const { loadCoverWorker } = await import("../ocr/tesseractRuntime");
-  const worker = await loadCoverWorker(window.location.origin);
+  const worker = await loadCoverWorker(
+    window.location.origin,
+    // Android packaging unpacks .gz files and drops the ending.
+    !isNativeAndroidApp(),
+  );
   return {
     readCover: async (image) => searchTextFromWords(await worker.words(image)),
     readPage: async (image) => worker.page(await preparePagePhoto(image)),
