@@ -1,8 +1,13 @@
 import type { IntakeDraftV1, IntakeManualBookV1 } from "../../offline";
-import type { AddBookRequest } from "../libraries";
+import {
+  copyDetailFields,
+  copyDetailValues,
+  type AddBookRequest,
+  type CopyDetailFields,
+} from "../libraries";
 import { locationForMedium } from "./candidateToDraft";
 
-export interface IntakeReviewFields {
+export interface IntakeReviewFields extends CopyDetailFields {
   readonly title: string;
   readonly subtitle: string;
   readonly titleLanguage: string;
@@ -41,7 +46,19 @@ export function fieldsOf(draft: IntakeDraftV1): IntakeReviewFields {
     copyMedium: draft.book.copyMedium,
     hideFromPublic: draft.book.hideFromPublic,
     locationId: draft.book.locationId,
+    ...copyDetailFields(draft.book),
   };
+}
+
+/** The same draft, saying this about the copy in hand. */
+export function withCopyDetails(
+  draft: IntakeDraftV1,
+  fields: CopyDetailFields,
+): IntakeDraftV1 {
+  const details = copyDetailValues(fields, draft.book.format);
+  return draft.source === "Manual"
+    ? { ...draft, book: { ...draft.book, ...details } }
+    : { ...draft, book: { ...draft.book, ...details } };
 }
 
 export function createReviewedDraft(
@@ -74,7 +91,8 @@ export function createReviewedDraft(
     publicationYear === undefined ||
     editionNumber === undefined ||
     editionStatement === undefined ||
-    pageCount === undefined
+    pageCount === undefined ||
+    !validCopyDetails(fields)
   ) {
     return null;
   }
@@ -99,6 +117,7 @@ export function createReviewedDraft(
             copyMedium: fields.copyMedium,
             hideFromPublic: fields.hideFromPublic,
             locationId: locationForMedium(fields.copyMedium, fields.locationId),
+            ...copyDetailValues(fields, draft.book.format),
           },
         }
       : {
@@ -126,6 +145,7 @@ export function createReviewedDraft(
               compatibleMedium(fields.format, fields.copyMedium),
               fields.locationId,
             ),
+            ...copyDetailValues(fields, fields.format),
           },
         };
   return submissionFingerprint(next) === submissionFingerprint(draft)
@@ -179,6 +199,7 @@ export function toAddRequest(book: IntakeManualBookV1): AddBookRequest {
     copyMedium: book.copyMedium,
     hideFromPublic: book.hideFromPublic,
     locationId: book.locationId,
+    ...copyDetailValues(copyDetailFields(book), book.format),
   };
 }
 
@@ -257,7 +278,11 @@ export function isDraftReviewEdited(
     fields.copyMedium !== draft.book.copyMedium ||
     fields.hideFromPublic !== draft.book.hideFromPublic ||
     locationForMedium(fields.copyMedium, fields.locationId) !==
-      draft.book.locationId
+      draft.book.locationId ||
+    JSON.stringify(copyDetailValues(fields, fields.format)) !==
+      JSON.stringify(
+        copyDetailValues(copyDetailFields(draft.book), draft.book.format),
+      )
   );
 }
 
@@ -270,7 +295,17 @@ function submissionFingerprint(draft: IntakeDraftV1): string {
         draft.book.copyMedium,
         draft.book.hideFromPublic,
         draft.book.locationId,
+        copyDetailValues(copyDetailFields(draft.book), draft.book.format),
       ]);
+}
+
+function validCopyDetails(fields: CopyDetailFields): boolean {
+  return (
+    optionalText(fields.condition, 120) !== undefined &&
+    optionalText(fields.acquisitionSource, 200) !== undefined &&
+    Array.from(fields.note).length <= 2_000 &&
+    !fields.note.includes("\0")
+  );
 }
 
 function validTitle(value: string): boolean {

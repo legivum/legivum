@@ -112,6 +112,7 @@ public sealed class CatalogSchemaTests
         "ck_contributors_timestamps",
         "ck_copies_acquisition_source",
         "ck_copies_archive_state",
+        "ck_copies_binding",
         "ck_copies_catalog_format",
         "ck_copies_condition",
         "ck_copies_fingerprint",

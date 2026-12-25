@@ -90,10 +90,12 @@ internal sealed class CopyManagementService(
         {
             bool locationChanged = copy.UpdateDetails(
                 request.LocationId,
-                request.Condition,
-                request.AcquiredOn,
-                request.AcquisitionSource,
-                request.Note,
+                CopyDetails.Create(
+                    request.Binding ?? copy.Binding?.ToString(),
+                    request.Condition,
+                    request.AcquiredOn,
+                    request.AcquisitionSource,
+                    request.Note),
                 request.HideFromPublic ?? copy.HideFromPublic,
                 timeProvider.GetUtcNow());
             if (locationChanged)
@@ -314,6 +316,7 @@ internal sealed class CopyManagementService(
             copy.Medium.ToString(),
             copy.State.ToString(),
             location,
+            copy.Binding?.ToString(),
             copy.Condition,
             copy.AcquiredOn,
             copy.AcquisitionSource,

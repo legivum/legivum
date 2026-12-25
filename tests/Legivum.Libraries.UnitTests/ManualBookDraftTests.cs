@@ -106,6 +106,41 @@ public sealed class ManualBookDraftTests
     }
 
     [Fact]
+    public void FingerprintsIncludeTheCopyDetailsOnlyWhenGiven()
+    {
+        Guid libraryId = Guid.CreateVersion7();
+        Guid editionId = Guid.CreateVersion7();
+        AddBookRequest plain = Request();
+        AddBookRequest[] requests =
+        [
+            plain,
+            plain with { Binding = "Hardcover" },
+            plain with { Condition = "Good" },
+            plain with { AcquisitionSource = "Good" },
+            plain with { Note = "Good" },
+            plain with { AcquiredOn = new DateOnly(2026, 8, 1) },
+        ];
+
+        Assert.Equal(
+            requests.Length,
+            requests.Select(request => Convert.ToHexString(
+                ManualBookDraft.Create(libraryId, request).Fingerprint)).Distinct().Count());
+        Assert.Equal(
+            ManualBookDraft.Create(libraryId, plain).Fingerprint,
+            ManualBookDraft.Create(libraryId, plain with { Binding = "", Condition = " " }).Fingerprint);
+        Assert.Throws<ArgumentException>(() => ManualBookDraft.Create(
+            libraryId,
+            plain with { Format = "EBook", CopyMedium = "Digital", Binding = "Hardcover" }));
+
+        byte[] Shared(CopyDetails? details) => SharedBookRequestFingerprint.Compute(
+            libraryId, editionId, CopyMedium.Physical, false, null, details);
+        Assert.Equal(Shared(null), Shared(CopyDetails.Empty));
+        Assert.NotEqual(
+            Shared(null),
+            Shared(CopyDetails.Create("Hardcover", null, null, null, null)));
+    }
+
+    [Fact]
     public void SharedReuseFingerprintIncludesTheLocationAssignment()
     {
         Guid libraryId = Guid.CreateVersion7();

@@ -21,6 +21,13 @@ import {
 } from "../api/libraryApi";
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import { CopyFields } from "../components/CopyFields";
+import {
+  copyBindings,
+  copyDetailFields,
+  copyDetailValues,
+  noCopyDetails,
+} from "../copyDetails";
 import { PrivateBookCover } from "../../media";
 import { useLibrarySummary } from "../state/useLibrarySummary";
 
@@ -71,20 +78,14 @@ export function AuthenticatedCopyDetail({
   const [copy, setCopy] = useState<CopyDetail | null>(null);
   const [locations, setLocations] = useState<readonly LibraryLocation[]>([]);
   const [locationId, setLocationId] = useState("");
-  const [condition, setCondition] = useState("");
-  const [acquiredOn, setAcquiredOn] = useState("");
-  const [acquisitionSource, setAcquisitionSource] = useState("");
-  const [note, setNote] = useState("");
+  const [details, setDetails] = useState(noCopyDetails);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const applyCopy = useCallback((next: CopyDetail) => {
     setCopy(next);
     setLocationId(next.location?.id ?? "");
-    setCondition(next.condition ?? "");
-    setAcquiredOn(next.acquiredOn ?? "");
-    setAcquisitionSource(next.acquisitionSource ?? "");
-    setNote(next.note ?? "");
+    setDetails(copyDetailFields(next));
   }, []);
 
   const load = useCallback(async () => {
@@ -119,13 +120,13 @@ export function AuthenticatedCopyDetail({
     if (copy === null) return;
     setPending(true);
     setMessage(null);
+    const values = copyDetailValues(details, copy.format);
     const outcome = await updateLibraryCopy(client, libraryId, copyId, {
       expectedRevision: copy.revision,
       locationId: locationId === "" ? null : locationId,
-      condition: emptyAsNull(condition),
-      acquiredOn: acquiredOn === "" ? null : acquiredOn,
-      acquisitionSource: emptyAsNull(acquisitionSource),
-      note: note === "" ? null : note,
+      ...values,
+      // Nothing would keep the binding; empty clears it.
+      binding: values.binding ?? "",
     });
     setPending(false);
     if (outcome.kind === "ok") {
@@ -364,64 +365,16 @@ export function AuthenticatedCopyDetail({
                     ))}
                   </select>
                 </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="copy-condition">
-                    {t("copy.condition")}
-                  </label>
-                  <input
-                    id="copy-condition"
-                    value={condition}
-                    onChange={(event) => {
-                      setCondition(event.target.value);
-                    }}
-                    maxLength={80}
-                    className="input"
-                  />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="copy-acquired-on">
-                    {t("copy.acquiredOn")}
-                  </label>
-                  <input
-                    id="copy-acquired-on"
-                    type="date"
-                    value={acquiredOn}
-                    onChange={(event) => {
-                      setAcquiredOn(event.target.value);
-                    }}
-                    className="input"
-                  />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="copy-source">
-                    {t("copy.acquisitionSource")}
-                  </label>
-                  <input
-                    id="copy-source"
-                    value={acquisitionSource}
-                    onChange={(event) => {
-                      setAcquisitionSource(event.target.value);
-                    }}
-                    maxLength={300}
-                    className="input"
-                  />
-                </div>
               </div>
-              <div className="field">
-                <label className="field__label" htmlFor="copy-note">
-                  {t("copy.note")}
-                </label>
-                <textarea
-                  id="copy-note"
-                  value={note}
-                  onChange={(event) => {
-                    setNote(event.target.value);
-                  }}
-                  maxLength={5000}
-                  rows={4}
-                  className="input"
-                />
-              </div>
+              <CopyFields
+                idPrefix="copy"
+                fields={details}
+                format={copy.format}
+                disabled={pending}
+                onChange={(change) => {
+                  setDetails((current) => ({ ...current, ...change }));
+                }}
+              />
             </form>
             <LocationCreator
               client={client}
@@ -635,10 +588,17 @@ function LocationCreator({
 
 function CopyMetadata({ copy }: { copy: CopyDetail }) {
   const { t } = useTranslation();
+  const binding = copyBindings.find((name) => name === copy.binding);
   return (
     <dl className="facts">
       <dt>{t("copy.location")}</dt>
       <dd>{copy.location?.name ?? t("copy.noLocation")}</dd>
+      {copy.format === "Print" ? (
+        <>
+          <dt>{t("copy.binding")}</dt>
+          <dd>{binding === undefined ? "—" : t(`copy.bindings.${binding}`)}</dd>
+        </>
+      ) : null}
       <dt>{t("copy.condition")}</dt>
       <dd>{copy.condition ?? "—"}</dd>
       <dt>{t("copy.acquiredOn")}</dt>
@@ -688,11 +648,6 @@ function CopyStatus({
       </div>
     </section>
   );
-}
-
-function emptyAsNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
 }
 
 function copyMutationMessage(

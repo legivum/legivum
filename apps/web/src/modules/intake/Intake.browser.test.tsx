@@ -434,6 +434,11 @@ describe("book intake", () => {
       copyMedium: "Physical",
       hideFromPublic: false,
       locationId: null,
+      binding: null,
+      condition: null,
+      acquiredOn: null,
+      acquisitionSource: null,
+      note: null,
     });
   });
 

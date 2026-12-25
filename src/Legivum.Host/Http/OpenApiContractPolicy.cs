@@ -312,6 +312,18 @@ internal static class OpenApiContractPolicy
 
         if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
             {
+                DeclaringType: { } copyRequestType,
+                Name: { } copyPropertyName,
+            } && copyRequestType.FullName is
+                "Legivum.Modules.Libraries.Contracts.AddBookRequest" or
+                "Legivum.Modules.Libraries.Contracts.ReuseSharedBookRequest" or
+                "Legivum.Modules.Libraries.Contracts.UpdateCopyRequest")
+        {
+            ConfigureCopyRequestProperty(schema, copyPropertyName);
+        }
+
+        if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
+            {
                 DeclaringType: { } responseType,
                 Name: { } responsePropertyName,
             })
@@ -480,6 +492,28 @@ internal static class OpenApiContractPolicy
                 break;
             case "CopyMedium":
                 SetStringEnum(schema, "Physical", "Digital");
+                break;
+        }
+    }
+
+    private static void ConfigureCopyRequestProperty(
+        OpenApiSchema schema,
+        string propertyName)
+    {
+        switch (propertyName)
+        {
+            case "Condition":
+                schema.MaxLength = 120;
+                break;
+            case "AcquisitionSource":
+                schema.MaxLength = 200;
+                break;
+            case "Note":
+                schema.MaxLength = 2_000;
+                break;
+            case "Binding":
+                schema.Description =
+                    "Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books.";
                 break;
         }
     }

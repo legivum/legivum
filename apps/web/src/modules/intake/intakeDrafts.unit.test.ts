@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { IntakeDraftV1 } from "../../offline";
-import { canonicalFormat, createReviewedDraft } from "./intakeDrafts";
+import { copyDetailFields } from "../libraries";
+import {
+  canonicalFormat,
+  createReviewedDraft,
+  isDraftReviewEdited,
+  fieldsOf,
+  toAddRequest,
+  withCopyDetails,
+} from "./intakeDrafts";
 
 describe("intake draft submission identity", () => {
   it("keeps the key for unchanged retries and rotates it for every manual request change", () => {
@@ -20,6 +28,11 @@ describe("intake draft submission identity", () => {
       { editionStatement: "Revised second edition" },
       { format: "EBook" as const, copyMedium: "Digital" as const },
       { hideFromPublic: true },
+      { binding: "Hardcover" },
+      { condition: "Good" },
+      { acquiredOn: "2026-08-01" },
+      { acquisitionSource: "Used bookshop" },
+      { note: "Signed." },
     ]) {
       expect(review(draft, change)).toMatchObject({
         idempotencyKey: "01989d56-e1db-4d8f-8f38-4f4b5ec04dff",
@@ -39,6 +52,49 @@ describe("intake draft submission identity", () => {
     expect(review(draft, { hideFromPublic: true })).not.toMatchObject({
       idempotencyKey: draft.idempotencyKey,
     });
+  });
+});
+
+describe("what a draft says about the copy", () => {
+  const details = {
+    binding: "Hardcover",
+    condition: " Good ",
+    acquiredOn: "2026-08-01",
+    acquisitionSource: "Used bookshop",
+    note: "Signed.\nSecond line.",
+  };
+  const kept = { ...details, condition: "Good" };
+
+  it("is kept, sent with the book, and not an edit of a shared book", () => {
+    const manual = review(manualDraft(), details);
+    if (manual?.source !== "Manual") throw new Error("Not reviewed.");
+    expect(manual.book).toMatchObject(kept);
+    expect(toAddRequest(manual.book)).toMatchObject(kept);
+
+    const shared = review(sharedDraft(), details);
+    expect(shared?.source).toBe("SharedCatalog");
+    // This one is an audiobook.
+    expect(shared?.book).toMatchObject({ ...kept, binding: null });
+    expect(shared?.idempotencyKey).not.toBe(sharedDraft().idempotencyKey);
+  });
+
+  it("counts as unsaved until it is saved", () => {
+    const draft = manualDraft();
+    expect(isDraftReviewEdited(draft, fieldsOf(draft))).toBe(false);
+    const fields = { ...fieldsOf(draft), ...details };
+    expect(isDraftReviewEdited(draft, fields)).toBe(true);
+    const saved = withCopyDetails(draft, fields);
+    expect(isDraftReviewEdited(saved, fieldsOf(saved))).toBe(false);
+  });
+
+  it("has no binding when the book is not printed", () => {
+    const draft = review(manualDraft(), {
+      ...details,
+      format: "EBook",
+      copyMedium: "Digital",
+    });
+    expect(draft?.book.binding).toBeNull();
+    expect(draft?.book.condition).toBe("Good");
   });
 });
 
@@ -112,6 +168,7 @@ function review(
     copyMedium: "Physical",
     hideFromPublic: false,
     locationId: draft.book.locationId,
+    ...copyDetailFields(draft.book),
     ...change,
   });
 }

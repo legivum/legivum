@@ -21,5 +21,13 @@ export {
   type LocationListOutcome,
   type CreateLocationOutcome,
 } from "./api/libraryApi";
+export { CopyFields } from "./components/CopyFields";
+export {
+  copyBindings,
+  copyDetailFields,
+  copyDetailValues,
+  noCopyDetails,
+  type CopyDetailFields,
+} from "./copyDetails";
 export { LibraryShortcuts } from "./components/LibraryListStates";
 export { useLibrarySummary } from "./state/useLibrarySummary";

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
+import { CopyFields, copyDetailFields } from "../../libraries";
 import { CoverCamera, type BookSide } from "../../media";
 import type { IntakeSessionDefaults } from "../candidateToDraft";
 import { AddResultNotice, type AddResult } from "../components/AddResultNotice";
@@ -17,6 +18,7 @@ import { BookDetailsForm } from "../components/BookDetailsForm";
 import {
   createReviewedDraft,
   fieldsOf,
+  withCopyDetails,
   type IntakeReviewFields,
 } from "../intakeDrafts";
 import type { LibraryLocationsState } from "../locations/useLibraryLocations";
@@ -224,6 +226,7 @@ export function FindBookForm({
       setSpine(null);
       setPage(null);
       setExact(null);
+      setTyped({});
       setPageState("idle");
     }
     setPhoto({ blob, url: URL.createObjectURL(blob) });
@@ -332,7 +335,14 @@ export function FindBookForm({
     index: number,
     addNow: boolean,
   ) =>
-    void save(foundBookToDraft(candidate, libraryId, defaults), index, addNow);
+    void save(
+      withCopyDetails(
+        foundBookToDraft(candidate, libraryId, defaults),
+        copyDetailFields(typed),
+      ),
+      index,
+      addNow,
+    );
 
   const describe = () => {
     running.current?.abort();
@@ -539,6 +549,23 @@ export function FindBookForm({
         </>
       ) : (
         <>
+          {notListed === null ? null : (
+            <details className="disclosure">
+              <summary>{t("copy.addDetails")}</summary>
+              <div className="stack mt-2">
+                <CopyFields
+                  idPrefix="intake-copy"
+                  fields={copyDetailFields(typed)}
+                  format="Print"
+                  disabled={disabled || adding}
+                  onChange={(change) => {
+                    setTyped((current) => ({ ...current, ...change }));
+                  }}
+                />
+              </div>
+            </details>
+          )}
+
           {barcode === null ? null : notListed}
 
           {candidates.length > 0 ? (

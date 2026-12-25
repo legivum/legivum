@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { CopyFields } from "../../libraries";
 import {
   compatibleMedium,
   mediumOptions,
@@ -270,6 +271,16 @@ export function BookFields({
             className={inputClass}
           />
         </label>
+      </div>
+      <h3 className="t-h3 mt-6 mb-3">{t("copy.addDetails")}</h3>
+      <div className="stack">
+        <CopyFields
+          idPrefix={idPrefix}
+          fields={fields}
+          format={fields.format}
+          disabled={disabled}
+          onChange={onChange}
+        />
       </div>
       <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-semibold">
         <input

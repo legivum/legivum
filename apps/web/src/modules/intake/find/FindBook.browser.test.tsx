@@ -261,6 +261,42 @@ describe("finding a book by its cover", () => {
     });
   });
 
+  it("adds what is said about the copy, and forgets it for the next one", async () => {
+    pretendCamera();
+    serveSearch({ status: "Found", candidates: [simyaci] });
+    const seen = serveAdding();
+    await renderForm();
+    expect(screen.queryByText("Details of this copy")).toBeNull();
+    await photograph();
+    await userEvent.click(await screen.findByText("Details of this copy"));
+    await userEvent.selectOptions(
+      screen.getByLabelText("Binding"),
+      "Paperback",
+    );
+    await userEvent.type(screen.getByLabelText("Condition"), "Good");
+    await userEvent.type(
+      screen.getByLabelText("Acquisition source"),
+      "Used bookshop",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    expect(await screen.findByText(/“Simyacı” was added\./u)).toBeVisible();
+    expect(seen.books).toEqual([
+      expect.objectContaining({
+        title: "Simyacı",
+        binding: "Paperback",
+        condition: "Good",
+        acquisitionSource: "Used bookshop",
+        acquiredOn: null,
+        note: null,
+      }),
+    ]);
+
+    await photograph();
+    await userEvent.click(await screen.findByText("Details of this copy"));
+    expect(screen.getByLabelText("Condition")).toHaveValue("");
+    expect(screen.getByLabelText("Binding")).toHaveValue("");
+  });
+
   it("adds the spine beside the cover", async () => {
     pretendCamera();
     serveSearch({ status: "Found", candidates: [simyaci] });

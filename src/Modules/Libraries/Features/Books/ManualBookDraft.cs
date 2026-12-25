@@ -14,6 +14,7 @@ internal sealed record ManualBookDraft(
     CopyMedium Medium,
     bool HideFromPublic,
     Guid? LocationId,
+    CopyDetails Details,
     byte[] Fingerprint)
 {
     internal static ManualBookDraft Create(Guid libraryId, AddBookRequest request)
@@ -42,16 +43,28 @@ internal sealed record ManualBookDraft(
             format);
 
         ValidateFormatMedium(format, medium);
+        CopyDetails details = CopyDetails.Create(
+            request.Binding,
+            request.Condition,
+            request.AcquiredOn,
+            request.AcquisitionSource,
+            request.Note);
+        if (details.Binding is not null && format != CatalogEditionFormat.Print)
+        {
+            throw new ArgumentException("Only a printed copy has a binding.");
+        }
         return new ManualBookDraft(
             catalogDraft,
             medium,
             request.HideFromPublic,
             request.LocationId,
+            details,
             BookRequestFingerprint.Compute(
                 catalogDraft,
                 medium,
                 request.HideFromPublic,
-                request.LocationId));
+                request.LocationId,
+                details));
     }
 
     private static CatalogEditionFormat ParseFormat(string? value) => value switch
@@ -99,7 +112,8 @@ internal static class BookRequestFingerprint
         ManualCatalogDraft draft,
         CopyMedium medium,
         bool hideFromPublic,
-        Guid? locationId)
+        Guid? locationId,
+        CopyDetails? details = null)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var writer = new ArrayBufferWriter<byte>();
@@ -130,7 +144,29 @@ internal static class BookRequestFingerprint
         {
             WriteString(writer, draft.PublicationPlace);
         }
+        writer.Write(EncodeDetails(details));
         return SHA256.HashData(writer.WrittenSpan);
+    }
+
+    /// <summary>
+    /// The copy's own details. Nothing at all when none is given, so a request
+    /// sent before they existed still replays after an upgrade. The first byte
+    /// cannot start a text, whose length comes first.
+    /// </summary>
+    internal static ReadOnlySpan<byte> EncodeDetails(CopyDetails? details)
+    {
+        if (details is null || details == CopyDetails.Empty)
+        {
+            return [];
+        }
+        var writer = new ArrayBufferWriter<byte>();
+        WriteByte(writer, 1);
+        WriteString(writer, details.Binding?.ToString());
+        WriteString(writer, details.Condition);
+        WriteNullableInt32(writer, details.AcquiredOn?.DayNumber);
+        WriteString(writer, details.AcquisitionSource);
+        WriteString(writer, details.Note);
+        return writer.WrittenSpan;
     }
 
     private static void WriteNullableGuid(ArrayBufferWriter<byte> writer, Guid? value)

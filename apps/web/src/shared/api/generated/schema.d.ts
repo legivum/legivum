@@ -971,6 +971,13 @@ export interface components {
       hideFromPublic: boolean;
       /** Format: uuid */
       locationId?: null | string;
+      /** @description Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books. */
+      binding?: null | string;
+      condition?: null | string;
+      /** Format: date */
+      acquiredOn?: null | string;
+      acquisitionSource?: null | string;
+      note?: null | string;
     };
     ApiProblemDetails: {
       type?: null | string;
@@ -1240,6 +1247,7 @@ export interface components {
       /** @enum {string} */
       state: "Active" | "Archived";
       location: null | components["schemas"]["CopyLocationResponse"];
+      binding: null | string;
       condition: null | string;
       /** Format: date */
       acquiredOn: null | string;
@@ -1650,6 +1658,13 @@ export interface components {
       hideFromPublic: boolean;
       /** Format: uuid */
       locationId?: null | string;
+      /** @description Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books. */
+      binding?: null | string;
+      condition?: null | string;
+      /** Format: date */
+      acquiredOn?: null | string;
+      acquisitionSource?: null | string;
+      note?: null | string;
     };
     RevokeLibraryInvitationRequest: {
       /** Format: int64 */
@@ -1748,6 +1763,8 @@ export interface components {
       acquisitionSource?: null | string;
       note?: null | string;
       hideFromPublic?: null | boolean;
+      /** @description Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books. */
+      binding?: null | string;
     };
   };
   responses: never;
