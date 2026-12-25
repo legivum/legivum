@@ -20,6 +20,13 @@ describe("book spines", () => {
     expect(width(5_000)).toBe(3.25);
   });
 
+  it("stand level when they are photographed", () => {
+    const heights = ["a", "b", "Devlet", "Phaidros"].map(
+      (seed) => (spineStyle(seed, 200, 0.1) as Record<string, string>)["--h"],
+    );
+    expect(new Set(heights).size).toBe(1);
+  });
+
   it("keep the same size and colour for the same book", () => {
     const own = spineStyle("same", 900, 0.1) as Record<string, string>;
     expect(

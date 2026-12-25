@@ -55,7 +55,9 @@ export function spineStyle(
   for (let index = 0; index < seed.length; index++) {
     hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
   }
-  const height = 12.25 + ((hash >>> 4) % 10) / 4.5;
+  // Drawn spines differ a little, like a real shelf. A photographed one shows
+  // its real design, and books of one series have to stand level.
+  const height = aspect === null ? 12.25 + ((hash >>> 4) % 10) / 4.5 : 13.25;
   const width =
     aspect !== null
       ? Math.min(6, Math.max(0.5, height * aspect))
