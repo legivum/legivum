@@ -26,6 +26,9 @@ corepack pnpm legivum COMMAND
 
 The pinned Node.js version in `.node-version` is required. `bootstrap` also
 checks the pinned .NET SDK and pnpm versions before restoring dependencies.
+The .NET SDK is pinned as a feature band because `global.json` declares
+`rollForward: latestPatch`: `bootstrap` accepts every SDK that policy accepts
+and rejects everything else.
 On Windows, the fixed Corepack `.cmd` shim is launched through `cmd.exe`
 without enabling the general-purpose shell option. Manifest data cannot alter
 that executable or its arguments.

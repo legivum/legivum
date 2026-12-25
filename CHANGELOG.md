@@ -1,0 +1,29 @@
+# Changelog
+
+What changed for people who use or run Legivum, newest version first.
+
+## 0.1.0
+
+The first release.
+
+- Install, update, back up and restore with one command each, on a computer of
+  your own.
+- Add books by photographing the cover, scanning the barcode, typing the ISBN or
+  filling in the details yourself.
+- Photograph the copyright page to fill in the printing, year, page count and
+  translator, and the spine to see the real book on your shelf.
+- Browse a library as covers or as a shelf, and search all your libraries.
+- Record where each copy stands, how it is bound and what condition it is in.
+- Follow your reading: progress, timed sessions, and a history that includes
+  rereading.
+- Share a library by invitation, with different rights for each person.
+- Open the saved book lists in the browser without a connection.
+- An Android app for the same library.
+- English and Turkish, light and dark.
+
+Good to know:
+
+- Book lists cannot be imported or exported yet. A backup is for restoring
+  Legivum, not for moving to another program.
+- The Android app needs a connection to start.
+- The programming interface may change between versions.
