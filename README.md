@@ -94,7 +94,9 @@ It binds to loopback by default; an explicit, insecure trusted-private-LAN
 override is available for local Android testing. It is not a public-network
 production profile or a stable release.
 Follow the [self-hosting guide](docs/self-hosting.md) for its exact requirements,
-security boundary, secret-file setup, and lifecycle commands.
+security boundary, secret-file setup, and lifecycle commands. Installing a
+release with one command is described in [Install Legivum](docs/install.md); it
+works once the first release is published.
 
 ## PWA and offline boundary
 

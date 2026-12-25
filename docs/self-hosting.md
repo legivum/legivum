@@ -1,4 +1,7 @@
-# Self-hosting
+# Self-hosting reference
+
+To simply install and use Legivum, follow [Install Legivum](install.md). This
+page is for running the containers by hand, from source.
 
 This guide describes source-based local evaluation of Legivum's current
 application. It is not an installable release or a supported production upgrade

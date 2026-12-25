@@ -264,4 +264,5 @@ test("README and self-host guide contain no broken relative links", async () => 
 
   await assertRelativeMarkdownLinksExist("README.md");
   await assertRelativeMarkdownLinksExist("docs/self-hosting.md");
+  await assertRelativeMarkdownLinksExist("docs/install.md");
 });
