@@ -65,17 +65,31 @@ public sealed record ReadingListItemResponse(
     string Title,
     DateTimeOffset ActivityAt,
     ReadingAttemptResponse? CurrentAttempt,
-    ReadingBookResponse? Book = null);
+    ReadingBookResponse? Book = null,
+    WorkRatingResponse? Rating = null);
 
 public sealed record ReadingListResponse(
     IReadOnlyList<ReadingListItemResponse> Items,
     string? NextCursor);
 
+// The account's own rating of a work: half a star to five stars, in halves.
+public sealed record WorkRatingResponse(
+    decimal Stars,
+    long Revision,
+    DateTimeOffset UpdatedAt);
+
+// Without an expected revision the reader saw no rating yet.
+public sealed record SetWorkRatingRequest(
+    decimal Stars,
+    long? ExpectedRevision = null);
+
+// A work that was rated but never read has no reading.
 public sealed record ReadingStateResponse(
     Guid WorkId,
-    Guid ReadingId,
+    Guid? ReadingId,
     string? CurrentStatus,
-    bool HasCompleted);
+    bool HasCompleted,
+    WorkRatingResponse? Rating = null);
 
 public sealed record ReadingStateListResponse(
     IReadOnlyList<ReadingStateResponse> Items);
@@ -88,7 +102,8 @@ public sealed record ReadingDetailResponse(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<ReadingAttemptResponse> Attempts,
     bool IsHistoryTruncated,
-    ReadingBookResponse? Book = null);
+    ReadingBookResponse? Book = null,
+    WorkRatingResponse? Rating = null);
 
 public sealed record StartReadingSessionRequest(
     Guid? ReadingId,
