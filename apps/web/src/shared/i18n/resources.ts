@@ -381,6 +381,8 @@ export const resources = {
         loading: "Loading books…",
         loadingMore: "Loading…",
         loadMore: "Load more",
+        size: { bigger: "Bigger books", smaller: "Smaller books" },
+        moreFailed: "The next books could not be loaded.",
         emptyTitle: "No books here yet",
         emptyDescription:
           "Scan a barcode to fill in the details, or type them yourself.",
@@ -1041,6 +1043,14 @@ export const resources = {
           reading: "Currently reading",
           read: "Read",
         },
+        orders: {
+          label: "Order",
+          Newest: "Newest added",
+          Title: "Title A–Z",
+          Author: "Author A–Z",
+          Publisher: "Publisher A–Z",
+          Year: "Newest published",
+        },
         views: {
           label: "View",
           covers: "Covers",
@@ -1440,6 +1450,8 @@ export const resources = {
         loading: "Kitaplar yükleniyor…",
         loadingMore: "Yükleniyor…",
         loadMore: "Daha fazla yükle",
+        size: { bigger: "Kitapları büyüt", smaller: "Kitapları küçült" },
+        moreFailed: "Kitapların devamı yüklenemedi.",
         emptyTitle: "Burada henüz kitap yok",
         emptyDescription:
           "Bilgileri doldurmak için barkodu tara ya da kendin yaz.",
@@ -2095,6 +2107,14 @@ export const resources = {
         mark: {
           reading: "Okunuyor",
           read: "Okundu",
+        },
+        orders: {
+          label: "Sıralama",
+          Newest: "Son eklenen",
+          Title: "Ada göre",
+          Author: "Yazara göre",
+          Publisher: "Yayınevine göre",
+          Year: "Yayın yılına göre",
         },
         views: {
           label: "Görünüm",

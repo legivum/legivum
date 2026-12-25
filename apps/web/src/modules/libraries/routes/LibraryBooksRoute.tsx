@@ -4,9 +4,17 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  NavigationType,
+  useLocation,
+  useNavigationType,
+  useParams,
+} from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
@@ -33,16 +41,24 @@ import {
   type ReadingState,
 } from "../../reading";
 import {
+  bookListSorts,
   listLibraryBooks,
   type BookListItem,
+  type BookListSort,
   type CopyLifecycleState,
 } from "../api/libraryApi";
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMenu } from "../components/BookMenu";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
 import { ManualBookForm } from "../components/ManualBookForm";
-import { PrivateBookCover } from "../../media";
+import { PrivateBookCover, type BookSide, type KnownPhoto } from "../../media";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
+import {
+  FEWEST_IN_ROW,
+  MOST_IN_ROW,
+  useLibraryDensity,
+} from "../state/useLibraryDensity";
+import { forgetList, leaveList, leftList } from "../state/libraryListMemory";
 import {
   mayManageMembers,
   readLibraryState,
@@ -55,6 +71,7 @@ type AddMode = "manual" | "shared";
 type View = "covers" | "shelf";
 
 const viewStorageKey = "legivum.libraryView";
+const sortStorageKey = "legivum.librarySort";
 
 export function LibraryBooksRoute() {
   const { status, account, apiClient } = useAuth();
@@ -93,13 +110,33 @@ export function AuthenticatedLibraryBooks({
   libraryRole?: string | undefined;
 }) {
   const { t } = useTranslation();
-  const [items, setItems] = useState<readonly BookListItem[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [listState, setListState] = useState<ListState>("loading");
+  const [sort, setSort] = useState<BookListSort>(readStoredSort);
+  // Coming back from a book shows the list as it was left, already scrolled to
+  // the same place, and then looks for changes.
+  const navigationType = useNavigationType();
+  const [left] = useState(() => {
+    if (navigationType !== NavigationType.Pop) return undefined;
+    const list = leftList(client, libraryId);
+    return list?.sort === sort ? list : undefined;
+  });
+  const [items, setItems] = useState<readonly BookListItem[]>(
+    left?.items ?? [],
+  );
+  const [nextCursor, setNextCursor] = useState<string | null>(
+    left?.nextCursor ?? null,
+  );
+  // How many books a refresh has to bring back.
+  const shown = useRef(left?.items.length ?? 0);
+  const [listState, setListState] = useState<ListState>(
+    left === undefined ? "loading" : "ready",
+  );
   const [offline, setOffline] = useState(false);
   const [offlineFetchedAt, setOfflineFetchedAt] = useState<string | null>(null);
-  const [copyState, setCopyState] = useState<CopyLifecycleState>("Active");
+  const [copyState, setCopyState] = useState<CopyLifecycleState>(
+    left?.copyState ?? "Active",
+  );
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [editingCatalogEntryId, setEditingCatalogEntryId] = useState<
     string | null
   >(null);
@@ -109,7 +146,11 @@ export function AuthenticatedLibraryBooks({
   const [coverRefreshVersion, setCoverRefreshVersion] = useState(0);
   const [adding, setAdding] = useState<AddMode | null>(null);
   const [view, setView] = useState<View>(readStoredView);
+  const collection = useRef<HTMLDivElement>(null);
+  const density = useLibraryDensity(collection);
   const requestVersion = useRef(0);
+  // The list shown is still the one the reader left.
+  const unchanged = useRef(left !== undefined);
   const summary = useLibrarySummary(
     client,
     libraryId,
@@ -132,16 +173,43 @@ export function AuthenticatedLibraryBooks({
       localOnly = false,
     ) => {
       const version = ++requestVersion.current;
-      if (cursor === undefined) {
-        if (visible === "replace") setListState("loading");
-      } else {
-        setLoadingMore(true);
-      }
+      let refreshed: {
+        items: readonly BookListItem[];
+        nextCursor: string | null;
+      } | null = null;
+      if (cursor === undefined && visible === "replace")
+        setListState("loading");
+      // Also while refreshing: the end of the list may be about to change.
+      else setLoadingMore(true);
+      setMoreFailed(false);
+      const wanted =
+        cursor === undefined && visible !== "replace" ? shown.current : 0;
       const outcome = localOnly
         ? { kind: "unavailable" as const }
-        : await listLibraryBooks(client, libraryId, copyState, cursor);
+        : await listLibraryBooks(client, libraryId, copyState, cursor, sort);
       if (version !== requestVersion.current) return false;
-      setLoadingMore(false);
+      // A refresh keeps as many books as there were, or the page would jump.
+      if (outcome.kind === "ok") {
+        const all = [...outcome.items];
+        let next = outcome.nextCursor;
+        while (all.length < wanted && next !== null) {
+          const more = await listLibraryBooks(
+            client,
+            libraryId,
+            copyState,
+            next,
+            sort,
+          );
+          if (version !== requestVersion.current) return false;
+          if (more.kind !== "ok") {
+            setLoadingMore(false);
+            return false;
+          }
+          all.push(...more.items);
+          next = more.nextCursor;
+        }
+        refreshed = { items: all, nextCursor: next };
+      }
       if (outcome.kind !== "ok") {
         if (outcome.kind === "unavailable") {
           setOffline(true);
@@ -152,7 +220,9 @@ export function AuthenticatedLibraryBooks({
             cached = undefined;
           }
           if (version !== requestVersion.current) return false;
+          setLoadingMore(false);
           if (cached !== null && cached !== undefined) {
+            shown.current = cached.items.length;
             setItems(toBookListItems(cached.items));
             setNextCursor(cached.nextCursor);
             setOfflineFetchedAt(cached.fetchedAt);
@@ -160,6 +230,7 @@ export function AuthenticatedLibraryBooks({
             return true;
           }
           if (cursor === undefined && visible !== "keep") {
+            shown.current = 0;
             setItems([]);
             setNextCursor(null);
             setOfflineFetchedAt(null);
@@ -167,6 +238,12 @@ export function AuthenticatedLibraryBooks({
           } else if (cursor !== undefined) {
             setNextCursor(null);
           }
+          return false;
+        }
+        setLoadingMore(false);
+        if (cursor !== undefined) {
+          // The books already here stay; the reader can try again.
+          setMoreFailed(true);
           return false;
         }
         if (outcome.kind !== "unauthorized" && visible !== "keep") {
@@ -179,28 +256,37 @@ export function AuthenticatedLibraryBooks({
         return false;
       }
       try {
-        await store?.replaceBookPage({
-          cursor: cursor ?? null,
-          fetchedAt: new Date().toISOString(),
-          items: outcome.items,
-          libraryId,
-          nextCursor: outcome.nextCursor,
-          state: copyState,
-        });
+        // The saved copy has one order.
+        if (sort === "Newest")
+          await store?.replaceBookPage({
+            cursor: cursor ?? null,
+            fetchedAt: new Date().toISOString(),
+            items: outcome.items,
+            libraryId,
+            nextCursor: outcome.nextCursor,
+            state: copyState,
+          });
       } catch {
         // Local cache failures must not turn a valid server response into an error.
       }
       if (version !== requestVersion.current) return false;
-      setItems((current) =>
-        cursor === undefined ? outcome.items : [...current, ...outcome.items],
-      );
-      setNextCursor(outcome.nextCursor);
+      const page = refreshed ?? outcome;
+      setItems((current) => {
+        if (cursor === undefined) return page.items;
+        const here = new Set(current.map(({ id }) => id));
+        return [...current, ...page.items.filter(({ id }) => !here.has(id))];
+      });
+      shown.current =
+        (cursor === undefined ? 0 : shown.current) + page.items.length;
+      setNextCursor(page.nextCursor);
+      // Not before the books are here, or the end of the list would ask again.
+      setLoadingMore(false);
       setOffline(false);
       setOfflineFetchedAt(null);
       setListState("ready");
       return true;
     },
-    [client, copyState, libraryId, store],
+    [client, copyState, libraryId, sort, store],
   );
 
   const refreshOffline = useEffectEvent(() => {
@@ -230,7 +316,11 @@ export function AuthenticatedLibraryBooks({
 
   useEffect(() => {
     if (localStoreStatus === "opening") return;
-    queueMicrotask(() => void load());
+    const first = unchanged.current;
+    unchanged.current = false;
+    queueMicrotask(
+      () => void load(undefined, first ? "until-answered" : "replace"),
+    );
     return () => {
       requestVersion.current += 1;
     };
@@ -246,6 +336,21 @@ export function AuthenticatedLibraryBooks({
     };
   }, [load]);
 
+  useEffect(() => {
+    if (listState !== "ready") return;
+    if (offline) forgetList(client, libraryId);
+    else leaveList(client, libraryId, { copyState, sort, items, nextCursor });
+  }, [
+    client,
+    copyState,
+    items,
+    libraryId,
+    listState,
+    nextCursor,
+    offline,
+    sort,
+  ]);
+
   const refreshVisibleItems = useCallback(
     () => load(undefined, "keep"),
     [load],
@@ -255,6 +360,15 @@ export function AuthenticatedLibraryBooks({
     setView(next);
     try {
       window.localStorage.setItem(viewStorageKey, next);
+    } catch {
+      // The choice simply is not remembered.
+    }
+  };
+
+  const chooseSort = (next: BookListSort) => {
+    setSort(next);
+    try {
+      window.localStorage.setItem(sortStorageKey, next);
     } catch {
       // The choice simply is not remembered.
     }
@@ -393,6 +507,25 @@ export function AuthenticatedLibraryBooks({
               </Menu>
             )}
             <Menu label={t("books.libraryActions")}>
+              <MenuItem
+                icon="plus"
+                disabled={density.inRow === FEWEST_IN_ROW}
+                onSelect={() => {
+                  density.step(-1);
+                }}
+              >
+                {t("books.size.bigger")}
+              </MenuItem>
+              <MenuItem
+                icon="minus"
+                disabled={density.inRow === MOST_IN_ROW}
+                onSelect={() => {
+                  density.step(1);
+                }}
+              >
+                {t("books.size.smaller")}
+              </MenuItem>
+              <MenuSeparator />
               <MenuLink
                 icon="search"
                 to={`/search?libraryId=${encodeURIComponent(libraryId)}`}
@@ -413,7 +546,7 @@ export function AuthenticatedLibraryBooks({
         }
       />
 
-      <div aria-live="polite">
+      <div ref={collection}>
         {offlineFetchedAt === null ? null : (
           <OfflineSavedNotice fetchedAt={offlineFetchedAt} />
         )}
@@ -457,6 +590,22 @@ export function AuthenticatedLibraryBooks({
               </button>
             ))}
           </div>
+          {offline ? null : (
+            <select
+              className="input toolbar__order"
+              aria-label={t("ui.orders.label")}
+              value={sort}
+              onChange={(event) => {
+                chooseSort(event.target.value as BookListSort);
+              }}
+            >
+              {bookListSorts.map((value) => (
+                <option key={value} value={value}>
+                  {t(`ui.orders.${value}`)}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         {listState === "loading" ? (
           <BooksPending />
@@ -485,6 +634,7 @@ export function AuthenticatedLibraryBooks({
         ) : (
           <BookCollection
             view={view}
+            inRow={density.inRow}
             items={items}
             client={client}
             libraryId={libraryId}
@@ -498,21 +648,68 @@ export function AuthenticatedLibraryBooks({
           />
         )}
         {listState === "ready" && nextCursor !== null && !offline ? (
-          <div className="mt-8 flex justify-center">
-            <button
-              type="button"
-              disabled={loadingMore}
-              aria-busy={loadingMore}
-              onClick={() => void load(nextCursor)}
-              className="btn btn--secondary"
-            >
-              {loadingMore ? t("books.loadingMore") : t("books.loadMore")}
-            </button>
-          </div>
+          <MoreBooks
+            key={nextCursor}
+            loading={loadingMore}
+            failed={moreFailed}
+            onLoad={() => void load(nextCursor)}
+          />
         ) : null}
       </div>
     </section>
   );
+}
+
+// Loads the next books before the reader gets to the end of the list. The
+// button is for when that failed, and for keyboards.
+function MoreBooks({
+  loading,
+  failed,
+  onLoad,
+}: Readonly<{ loading: boolean; failed: boolean; onLoad: () => void }>) {
+  const { t } = useTranslation();
+  const end = useRef<HTMLDivElement>(null);
+  const loadNext = useEffectEvent(onLoad);
+  useEffect(() => {
+    if (failed || loading || end.current === null) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(({ isIntersecting }) => isIntersecting)) loadNext();
+      },
+      { rootMargin: "1200px 0px" },
+    );
+    observer.observe(end.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, [failed, loading]);
+  return (
+    <div ref={end} className="mt-8 grid justify-items-center gap-2">
+      {failed ? (
+        <p role="alert" className="status-text m-0">
+          {t("books.moreFailed")}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        disabled={loading}
+        aria-busy={loading}
+        onClick={onLoad}
+        className="btn btn--secondary"
+      >
+        {loading ? t("books.loadingMore") : t("books.loadMore")}
+      </button>
+    </div>
+  );
+}
+
+function readStoredSort(): BookListSort {
+  try {
+    const stored = window.localStorage.getItem(sortStorageKey);
+    return bookListSorts.find((value) => value === stored) ?? "Newest";
+  } catch {
+    return "Newest";
+  }
 }
 
 function readStoredView(): View {
@@ -601,12 +798,25 @@ function readingMark(state: ReadingState | null | undefined) {
   return state.hasCompleted ? ("read" as const) : null;
 }
 
+// Older servers do not say, and then each book is asked for its photo.
+function knownPhoto(
+  book: BookListItem,
+  side: BookSide,
+): KnownPhoto | undefined {
+  if ((book as Partial<BookListItem>).hasCover === undefined) return undefined;
+  return {
+    present: side === "spine" ? book.spineAspect != null : book.hasCover,
+    revision: book.coverRevision ?? 0,
+  };
+}
+
 function authorLine(book: BookListItem, unknown: string): string {
   return book.authors.length === 0 ? unknown : book.authors.join(", ");
 }
 
 function BookCollection({
   view,
+  inRow,
   items,
   client,
   libraryId,
@@ -619,6 +829,7 @@ function BookCollection({
   readOnly,
 }: {
   view: View;
+  inRow: number;
   items: readonly BookListItem[];
   client: LegivumApiClient;
   libraryId: string;
@@ -641,7 +852,11 @@ function BookCollection({
 
   if (view === "shelf") {
     return (
-      <ul className="shelf" aria-label={t("ui.views.shelf")}>
+      <ul
+        className="shelf"
+        style={{ "--shelf-scale": shelfScale(inRow) } as CSSProperties}
+        aria-label={t("ui.views.shelf")}
+      >
         {items.map((book) => {
           const mark = readingMark(readingStates.byWorkId.get(book.workId));
           const label = `${book.title}, ${authorLine(book, unknownAuthor)}${
@@ -661,6 +876,7 @@ function BookCollection({
                   refreshVersion={coverRefreshVersion}
                   offline={readOnly}
                   side="spine"
+                  known={knownPhoto(book, "spine")}
                 />
               )}
               {mark === "reading" ? <span className="spine__ribbon" /> : null}
@@ -680,7 +896,7 @@ function BookCollection({
               ) : (
                 <Link
                   to={`/libraries/${libraryId}/copies/${book.id}`}
-                  state={{ libraryName }}
+                  state={{ libraryName, fromList: true }}
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
                   style={spineStyle(book.id, bookExtent(book), aspect)}
                   aria-label={label}
@@ -697,7 +913,12 @@ function BookCollection({
   }
 
   return (
-    <ul className="book-grid">
+    <ul
+      className={`book-grid${inRow > 3 ? " book-grid--dense" : ""}${
+        inRow > 4 ? " book-grid--densest" : ""
+      }`}
+      style={{ "--in-row": inRow } as CSSProperties}
+    >
       {items.map((book) => {
         const titleId = `book-title-${book.id}`;
         const state = readingStates.byWorkId.get(book.workId) ?? null;
@@ -718,6 +939,7 @@ function BookCollection({
                 catalogEntryId={book.catalogEntryId}
                 refreshVersion={coverRefreshVersion}
                 offline={readOnly}
+                known={knownPhoto(book, "front")}
               />
             </BookCover>
             <div className="book-card__text">
@@ -743,7 +965,7 @@ function BookCollection({
               ) : (
                 <Link
                   to={`/libraries/${libraryId}/copies/${book.id}`}
-                  state={{ libraryName }}
+                  state={{ libraryName, fromList: true }}
                   className="book-card__link"
                 >
                   {content}
@@ -758,9 +980,7 @@ function BookCollection({
                     book={book}
                     isInstanceAdmin={isInstanceAdmin}
                     readingState={state}
-                    readingReady={
-                      readingStates.loaded && readingStates.available
-                    }
+                    readingReady={readingStates.isKnown(book.workId)}
                     onEdit={() => {
                       onEdit(book.catalogEntryId);
                     }}
@@ -780,6 +1000,11 @@ function BookCollection({
       })}
     </ul>
   );
+}
+
+// A spine gets smaller more slowly than a cover, or its title is lost.
+function shelfScale(inRow: number): number {
+  return [1.25, 1, 0.8, 0.65][inRow - 2] ?? 1;
 }
 
 // Pages for print and e-books; audiobooks are sized by their running time.
@@ -821,5 +1046,7 @@ function toBookListItems(
     pageCount: item.pageCount ?? null,
     durationSeconds: item.durationSeconds ?? null,
     coverDesign: item.coverDesign ?? null,
+    // Photos are not kept on the device.
+    hasCover: false,
   }));
 }

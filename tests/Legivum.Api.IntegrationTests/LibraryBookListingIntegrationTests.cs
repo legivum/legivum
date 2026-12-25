@@ -44,6 +44,8 @@ public sealed class LibraryBookListingIntegrationTests(
             "Empty",
             timeout.Token);
 
+        await AssertOrdersAsync(client, cookie, csrf, timeout.Token);
+
         Guid oldest = await AddBookAsync(
             client,
             libraryId,
@@ -292,6 +294,83 @@ public sealed class LibraryBookListingIntegrationTests(
         return body.RootElement.GetProperty("id").GetGuid();
     }
 
+    private static async Task AssertOrdersAsync(
+        HttpClient client,
+        string cookie,
+        string csrf,
+        CancellationToken cancellationToken)
+    {
+        Guid libraryId = await CreateLibraryAsync(client, cookie, csrf, "Sorted", cancellationToken);
+        foreach ((string title, string author, string? publisher, int? year) in new[]
+        {
+            ("Şeker Portakalı", "José Mauro de Vasconcelos", (string?)"Can Yayınları", (int?)1983),
+            ("Çalıkuşu", "Reşat Nuri Güntekin", "İnkılâp", 1922),
+            ("Devlet", "Platon", "İş Bankası", 2006),
+            ("Aylak Adam", "Yusuf Atılgan", "Can Yayınları", 2017),
+            ("Zabit", "", null, null),
+        })
+        {
+            await AddBookAsync(
+                client, libraryId, cookie, csrf, title, author, cancellationToken,
+                publicationYear: year, publisher: publisher);
+        }
+
+        foreach ((string sort, string[] expected) in new[]
+        {
+            ("Newest", new[] { "Zabit", "Aylak Adam", "Devlet", "Çalıkuşu", "Şeker Portakalı" }),
+            ("Title", ["Aylak Adam", "Çalıkuşu", "Devlet", "Şeker Portakalı", "Zabit"]),
+            // Atılgan, Güntekin, Platon, Vasconcelos; then the one without an author.
+            ("Author", ["Aylak Adam", "Çalıkuşu", "Devlet", "Şeker Portakalı", "Zabit"]),
+            // Two of one publisher go by title.
+            ("Publisher", ["Aylak Adam", "Şeker Portakalı", "Çalıkuşu", "Devlet", "Zabit"]),
+            ("Year", ["Aylak Adam", "Devlet", "Şeker Portakalı", "Çalıkuşu", "Zabit"]),
+        })
+        {
+            var titles = new List<string?>();
+            string? cursor = null;
+            do
+            {
+                using HttpResponseMessage page = await GetAsync(
+                    client,
+                    $"/api/v1/libraries/{libraryId:D}/books?limit=2&sort={sort}" +
+                    (cursor is null ? string.Empty : $"&cursor={Uri.EscapeDataString(cursor)}"),
+                    cookie,
+                    cancellationToken);
+                Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+                using JsonDocument body = await ReadJsonAsync(page, cancellationToken);
+                titles.AddRange(ReadTitles(body.RootElement.GetProperty("items").EnumerateArray().ToArray()));
+                cursor = body.RootElement.GetProperty("nextCursor").GetString();
+                if (sort == "Title" && cursor is not null)
+                {
+                    // A cursor does not continue another order.
+                    using HttpResponseMessage mixed = await GetAsync(
+                        client,
+                        $"/api/v1/libraries/{libraryId:D}/books?sort=Author&cursor={Uri.EscapeDataString(cursor)}",
+                        cookie,
+                        cancellationToken);
+                    await AssertProblemAsync(
+                        mixed,
+                        HttpStatusCode.BadRequest,
+                        "legivum.libraries.book_cursor_invalid",
+                        cancellationToken);
+                }
+            }
+            while (cursor is not null && titles.Count < 10);
+            Assert.Equal(expected, titles);
+        }
+
+        using HttpResponseMessage unknown = await GetAsync(
+            client,
+            $"/api/v1/libraries/{libraryId:D}/books?sort=1",
+            cookie,
+            cancellationToken);
+        await AssertProblemAsync(
+            unknown,
+            HttpStatusCode.BadRequest,
+            "legivum.libraries.book_sort_invalid",
+            cancellationToken);
+    }
+
     private static async Task<Guid> AddBookAsync(
         HttpClient client,
         Guid libraryId,
@@ -301,7 +380,8 @@ public sealed class LibraryBookListingIntegrationTests(
         string author,
         CancellationToken cancellationToken,
         int? pageCount = null,
-        int? publicationYear = null)
+        int? publicationYear = null,
+        string? publisher = null)
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -310,11 +390,12 @@ public sealed class LibraryBookListingIntegrationTests(
             Content = JsonContent.Create(new
             {
                 title,
-                authors = new[] { author },
+                authors = author.Length == 0 ? null : new[] { author },
                 format = "Print",
                 copyMedium = "Physical",
                 pageCount,
                 publicationYear,
+                publisher,
             }),
         };
         AddMutationHeaders(request, cookie, csrf);

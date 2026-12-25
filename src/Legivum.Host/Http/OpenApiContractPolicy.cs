@@ -232,6 +232,10 @@ internal static class OpenApiContractPolicy
                 state.Description =
                     "Copy lifecycle state. Defaults to Active.";
                 SetStringEnum(GetMutableSchema(state), "Active", "Archived");
+                OpenApiParameter sort = GetParameter(operation, "sort");
+                sort.Description =
+                    "Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last.";
+                SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year");
             }
 
             if (operation.OperationId is "listReadingSessions")

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 export type Crumb = Readonly<{
   label: string;
   to: string;
   state?: unknown;
+  /** The reader came from there, so this goes back instead of opening it anew. */
+  back?: boolean;
 }>;
 
 // Page heading with an optional breadcrumb trail. `book` titles (library and
@@ -49,12 +51,26 @@ export function Breadcrumbs({
   crumbs,
 }: Readonly<{ crumbs: readonly Crumb[] }>) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   return (
     <nav aria-label={t("ui.breadcrumb")}>
       <ol className="crumbs">
         {crumbs.map((crumb) => (
           <li key={crumb.to}>
-            <Link to={crumb.to} state={crumb.state}>
+            <Link
+              to={crumb.to}
+              state={crumb.state}
+              onClick={(event) => {
+                const newTab =
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey;
+                if (crumb.back !== true || newTab) return;
+                event.preventDefault();
+                void navigate(-1);
+              }}
+            >
               {crumb.label}
             </Link>
           </li>

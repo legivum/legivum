@@ -28,7 +28,7 @@ internal sealed class LibraryBookLookReader(LegivumDbContext database) : ILibrar
             from cover in database.Set<BookCover>().AsNoTracking()
             join spine in database.Set<CoverObject>().AsNoTracking() on cover.SpineObjectId equals spine.Id into spines
             from spine in spines.DefaultIfEmpty()
-            where (cover.Design != null || cover.SpineObjectId != null) &&
+            where (cover.Design != null || cover.ObjectId != null || cover.SpineObjectId != null) &&
                 libraryIds.Contains(cover.LibraryId) &&
                 entryIds.Contains(cover.CatalogEntryId)
             select new
@@ -36,6 +36,8 @@ internal sealed class LibraryBookLookReader(LegivumDbContext database) : ILibrar
                 cover.LibraryId,
                 cover.CatalogEntryId,
                 cover.Design,
+                HasCover = cover.ObjectId != null,
+                cover.Revision,
                 Width = (int?)spine.Width,
                 Height = (int?)spine.Height,
             })
@@ -46,7 +48,9 @@ internal sealed class LibraryBookLookReader(LegivumDbContext database) : ILibrar
                 Key: new LibraryBookKey(row.LibraryId, row.CatalogEntryId),
                 Look: new LibraryBookLook(
                     row.Design,
-                    row.Width / (double?)row.Height is double aspect ? Math.Round(aspect, 3) : null)))
+                    row.Width / (double?)row.Height is double aspect ? Math.Round(aspect, 3) : null,
+                    row.HasCover,
+                    row.Revision)))
             .Where(row => wanted.Contains(row.Key))
             .ToDictionary(row => row.Key, row => row.Look);
     }

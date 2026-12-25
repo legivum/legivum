@@ -2,6 +2,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { createLegivumApiClient } from "../../../shared/api/apiClient";
+import { keepPicturesFor } from "../api/coverCache";
 import { PrivateBookCover } from "./PrivateBookCover";
 
 const libraryId = "11111111-1111-7111-8111-111111111111";
@@ -60,6 +61,45 @@ it("revokes private object URLs when the authenticated client changes", async ()
     expect(view.container.querySelector("img")).toBeNull();
   });
   expect(revoke).toHaveBeenCalledWith(firstUrl);
+});
+
+it("shows a known photo again without asking, and forgets it on sign-out", async () => {
+  const asked: string[] = [];
+  const reader = client((input) => {
+    asked.push(
+      new URL(new Request(input).url).pathname.split("/").at(-1) ?? "",
+    );
+    return Promise.resolve(coverContent());
+  });
+  const cover = (revision: number) => (
+    <PrivateBookCover
+      client={reader}
+      libraryId={libraryId}
+      catalogEntryId={catalogEntryId}
+      refreshVersion={0}
+      offline={false}
+      known={{ present: true, revision }}
+    />
+  );
+  const view = render(cover(1));
+  await waitFor(() => {
+    expect(view.container.querySelector("img")).not.toBeNull();
+  });
+  view.unmount();
+  const again = render(cover(1));
+  // At once, and without a request.
+  expect(again.container.querySelector("img")).not.toBeNull();
+  expect(asked).toEqual(["content"]);
+  again.rerender(cover(2));
+  await waitFor(() => {
+    expect(asked).toEqual(["content", "content"]);
+  });
+  again.unmount();
+
+  const revoke = vi.spyOn(URL, "revokeObjectURL");
+  keepPicturesFor(null);
+  expect(revoke).toHaveBeenCalledTimes(2);
+  expect(render(cover(2)).container.querySelector("img")).toBeNull();
 });
 
 it("does not attach a late cover response after account or instance change", async () => {
