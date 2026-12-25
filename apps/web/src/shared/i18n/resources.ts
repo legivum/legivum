@@ -5,6 +5,101 @@ export const resources = {
         returnHome: "Return home",
         skipToContent: "Skip to content",
       },
+      assistants: {
+        title: "Assistants",
+        intro:
+          "Let Claude or another AI assistant look at your books. It can read what you allow and change nothing.",
+        loading: "Loading your keys…",
+        copy: "Copy",
+        copyLabel: "Copy: {{label}}",
+        copied: "Copied.",
+        copyFailed: "Could not copy. Select the text and copy it yourself.",
+        error: {
+          title: "Your keys could not be loaded.",
+          description: "Check your connection and try again.",
+          retry: "Try again",
+        },
+        permissions: {
+          label: "What it may read",
+          "books-read": {
+            name: "Books",
+            hint: "The books in your libraries and their details.",
+          },
+          "reading-read": {
+            name: "Reading",
+            hint: "What you are reading, what you have read and when.",
+          },
+          "locations-read": {
+            name: "Places",
+            hint: "Where each book stands in your home.",
+          },
+          "notes-read": {
+            name: "Notes",
+            hint: "What you wrote about your books and reading sessions.",
+          },
+        },
+        keys: {
+          title: "Access keys",
+          empty: "No assistant has access yet. Create a key to connect one.",
+          neverUsed: "Never used",
+          lastUsed: "Last used {{date}}",
+          ends: {
+            Active: "Ends {{date}}",
+            Expired: "Ended {{date}}",
+            Revoked: "Revoked",
+          },
+          ended_one: "{{count}} ended key",
+          ended_other: "{{count}} ended keys",
+          revoke: "Revoke",
+          revokeNamed: "Revoke {{name}}",
+          confirm: "Revoke {{name}}?",
+          confirmRevoke: "Revoke now",
+          keep: "Keep",
+          revoked: "{{name}} no longer has access.",
+          revokeFailed: "The key could not be revoked. Try again.",
+        },
+        address: {
+          title: "Server address",
+          label: "Address for assistants",
+          https: "Assistants use this address together with a key.",
+          computer:
+            "This address works only on the computer Legivum runs on. Assistants on the web need a domain with HTTPS.",
+          network:
+            "This address works only on your own network, and traffic to it is not encrypted. Assistants on the web need a domain with HTTPS.",
+        },
+        create: {
+          open: "Create key",
+          title: "Create an access key",
+          name: "Name",
+          nameHint: "The program that will use it, so you recognize it later.",
+          lifetime: "Works for",
+          days_one: "{{count}} day",
+          days_other: "{{count}} days",
+          password: "Your password",
+          passwordHint:
+            "A key keeps working after you sign out, so confirm that it is you.",
+          submit: "Create key",
+          submitting: "Creating…",
+          failures: {
+            permissions: "Choose Books or Reading.",
+            "wrong-password": "The password is not correct.",
+            "rate-limited": "Too many attempts. Wait a minute, then try again.",
+            limit: "You have 20 working keys. Revoke one first.",
+            error: "The key could not be created. Try again.",
+          },
+        },
+        created: {
+          title: "Your key is ready",
+          once: "Copy it now. It is shown only this once.",
+          command: "Command for Claude Code",
+          commandHint:
+            "Run it in a terminal, then ask Claude about your books.",
+          key: "Key alone",
+          keyHint:
+            "For other programs. Send it as “Authorization: Bearer” and the key.",
+          done: "Done",
+        },
+      },
       auth: {
         loading: "Checking your session…",
         instance: {
@@ -1087,6 +1182,7 @@ export const resources = {
         close: "Close",
         breadcrumb: "Breadcrumb",
         account: "Account",
+        assistants: "Assistants",
         searchPlaceholder: "Search books",
         bookActions: "Actions for {{title}}",
         mark: {
@@ -1123,6 +1219,102 @@ export const resources = {
       actions: {
         returnHome: "Ana sayfaya dön",
         skipToContent: "İçeriğe geç",
+      },
+      assistants: {
+        title: "Asistanlar",
+        intro:
+          "Claude veya başka bir yapay zekâ asistanı kitaplarına bakabilsin. Yalnızca izin verdiklerini okur, hiçbir şeyi değiştiremez.",
+        loading: "Anahtarların yükleniyor…",
+        copy: "Kopyala",
+        copyLabel: "Kopyala: {{label}}",
+        copied: "Kopyalandı.",
+        copyFailed: "Kopyalanamadı. Metni seçip kendin kopyala.",
+        error: {
+          title: "Anahtarların yüklenemedi.",
+          description: "Bağlantını kontrol edip yeniden dene.",
+          retry: "Yeniden dene",
+        },
+        permissions: {
+          label: "Neleri okuyabilsin",
+          "books-read": {
+            name: "Kitaplar",
+            hint: "Kütüphanelerindeki kitaplar ve bilgileri.",
+          },
+          "reading-read": {
+            name: "Okumalar",
+            hint: "Ne okuduğun, neleri ne zaman bitirdiğin.",
+          },
+          "locations-read": {
+            name: "Yerler",
+            hint: "Her kitabın evde nerede durduğu.",
+          },
+          "notes-read": {
+            name: "Notlar",
+            hint: "Kitapların ve okuma seansların için yazdıkların.",
+          },
+        },
+        keys: {
+          title: "Erişim anahtarları",
+          empty:
+            "Henüz hiçbir asistanın erişimi yok. Bağlamak için bir anahtar oluştur.",
+          neverUsed: "Hiç kullanılmadı",
+          lastUsed: "Son kullanım {{date}}",
+          ends: {
+            Active: "Bitiş {{date}}",
+            Expired: "{{date}} tarihinde bitti",
+            Revoked: "İptal edildi",
+          },
+          ended_one: "Biten {{count}} anahtar",
+          ended_other: "Biten {{count}} anahtar",
+          revoke: "İptal et",
+          revokeNamed: "{{name}} anahtarını iptal et",
+          confirm: "{{name}} iptal edilsin mi?",
+          confirmRevoke: "Şimdi iptal et",
+          keep: "Vazgeç",
+          revoked: "{{name}} artık erişemiyor.",
+          revokeFailed: "Anahtar iptal edilemedi. Yeniden dene.",
+        },
+        address: {
+          title: "Sunucu adresi",
+          label: "Asistanların kullanacağı adres",
+          https: "Asistanlar bu adresi bir anahtarla birlikte kullanır.",
+          computer:
+            "Bu adres yalnızca Legivum’un çalıştığı bilgisayarda işe yarar. Web’deki asistanlar için HTTPS’li bir alan adı gerekir.",
+          network:
+            "Bu adres yalnızca kendi ağında işe yarar ve trafiği şifreli değildir. Web’deki asistanlar için HTTPS’li bir alan adı gerekir.",
+        },
+        create: {
+          open: "Anahtar oluştur",
+          title: "Erişim anahtarı oluştur",
+          name: "Ad",
+          nameHint: "Kullanacak programın adı; sonra tanımana yarar.",
+          lifetime: "Geçerlilik",
+          days_one: "{{count}} gün",
+          days_other: "{{count}} gün",
+          password: "Parolan",
+          passwordHint:
+            "Anahtar, oturumu kapatsan da çalışır; bu yüzden sen olduğunu doğrula.",
+          submit: "Anahtar oluştur",
+          submitting: "Oluşturuluyor…",
+          failures: {
+            permissions: "Kitaplar veya Okumalar iznini seç.",
+            "wrong-password": "Parola doğru değil.",
+            "rate-limited":
+              "Çok fazla deneme. Bir dakika bekleyip yeniden dene.",
+            limit: "Çalışan 20 anahtarın var. Önce birini iptal et.",
+            error: "Anahtar oluşturulamadı. Yeniden dene.",
+          },
+        },
+        created: {
+          title: "Anahtarın hazır",
+          once: "Şimdi kopyala. Yalnızca bu kez gösteriliyor.",
+          command: "Claude Code komutu",
+          commandHint: "Terminalde çalıştır, sonra Claude’a kitaplarını sor.",
+          key: "Yalnızca anahtar",
+          keyHint:
+            "Başka programlar için. “Authorization: Bearer” ve anahtar olarak gönderilir.",
+          done: "Bitti",
+        },
       },
       auth: {
         loading: "Oturumun denetleniyor…",
@@ -2200,6 +2392,7 @@ export const resources = {
         close: "Kapat",
         breadcrumb: "Sayfa yolu",
         account: "Hesap",
+        assistants: "Asistanlar",
         searchPlaceholder: "Kitap ara",
         bookActions: "{{title}} için işlemler",
         mark: {

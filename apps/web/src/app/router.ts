@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 
+import { AssistantsRoute } from "../modules/assistants";
 import {
   LoginRoute,
   ResetPasswordRoute,
@@ -75,6 +76,10 @@ export const appRoutes = [
       {
         path: "reading/:readingId",
         Component: ReadingDetailRoute,
+      },
+      {
+        path: "assistants",
+        Component: AssistantsRoute,
       },
       {
         path: "search",

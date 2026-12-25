@@ -23,7 +23,13 @@ import {
 import { useDocumentLanguage } from "../../shared/i18n/useDocumentLanguage";
 import { BrandMark } from "../../shared/ui/BrandMark";
 import { Icon, type IconName } from "../../shared/ui/Icon";
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../shared/ui/Menu";
+import {
+  Menu,
+  MenuItem,
+  MenuLabel,
+  MenuLink,
+  MenuSeparator,
+} from "../../shared/ui/Menu";
 import {
   readThemePreference,
   storeThemePreference,
@@ -315,6 +321,10 @@ export function AccountMenu() {
             ? t("auth.shell.adminBadge")
             : null}
         </MenuLabel>
+        <MenuSeparator />
+        <MenuLink to="/assistants" icon="key">
+          {t("ui.assistants")}
+        </MenuLink>
         <MenuSeparator />
         <LanguageMenuItems />
         <MenuSeparator />
