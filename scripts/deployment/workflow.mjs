@@ -41,78 +41,183 @@ const PLAYWRIGHT_PROVISIONING = new Set([
   "corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium",
 ]);
 
-export const AGGREGATE_RESULTS_EXPRESSION = "${{ join(needs.*.result, ' ') }}";
-export const AGGREGATE_SCRIPT = `echo "gate results: \${GATE_RESULTS}"
+// Playwright splits every journey over these parts; together they are test-e2e.
+const E2E_SHARD_COMMANDS = new Set([
+  "./scripts/legivum test-e2e 1/2",
+  "./scripts/legivum test-e2e 2/2",
+]);
+
+const CHECKOUT_STEP = {
+  uses: CHECKOUT_ACTION,
+  with: { "persist-credentials": false },
+};
+const SETUP_DOTNET_STEP = {
+  uses: SETUP_DOTNET_ACTION,
+  with: { "global-json-file": "global.json" },
+};
+const SETUP_NODE_STEP = {
+  uses: SETUP_NODE_ACTION,
+  with: { "node-version-file": ".node-version" },
+};
+const BOOTSTRAP_STEP = { run: "./scripts/legivum bootstrap" };
+const ALL_BROWSERS_STEP = {
+  run: "corepack pnpm --filter @legivum/web exec playwright install --with-deps",
+};
+
+// The only job that may produce an output. It reads the two commits of the
+// pull request merge and says whether the server gates are needed.
+const SCOPE_JOB_NAME = "scope";
+const EXPECTED_SCOPE_JOB = Object.freeze({
+  name: SCOPE_JOB_NAME,
+  permissions: { contents: "read" },
+  "runs-on": "ubuntu-latest",
+  "timeout-minutes": 5,
+  outputs: { server: "${{ steps.scope.outputs.server }}" },
+  steps: [
+    {
+      uses: CHECKOUT_ACTION,
+      with: { "persist-credentials": false, "fetch-depth": 2 },
+    },
+    SETUP_NODE_STEP,
+    { id: "scope", run: "./scripts/legivum ci-scope" },
+  ],
+});
+
+const SERVER_CONDITION = "${{ needs.scope.outputs.server == 'true' }}";
+
+const EXPECTED_GATE_JOBS = Object.freeze({
+  static: {
+    timeout: 20,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_DOTNET_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      { run: "./scripts/legivum format-check" },
+      { run: "./scripts/legivum lint" },
+      { run: "./scripts/legivum typecheck" },
+      { run: "./scripts/legivum test-contract" },
+      { run: "./scripts/legivum test-architecture" },
+      { run: "./scripts/legivum test-migration" },
+      { run: "./scripts/legivum build-production" },
+    ],
+  },
+  fast: {
+    timeout: 20,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_DOTNET_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      {
+        run: "corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium",
+      },
+      { run: "./scripts/legivum test-fast" },
+    ],
+  },
+  "e2e-1": {
+    timeout: 20,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      ALL_BROWSERS_STEP,
+      { run: "./scripts/legivum test-e2e 1/2" },
+    ],
+  },
+  "e2e-2": {
+    timeout: 20,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      ALL_BROWSERS_STEP,
+      { run: "./scripts/legivum test-e2e 2/2" },
+    ],
+  },
+  security: {
+    timeout: 30,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_DOTNET_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      { run: "./scripts/legivum test-security" },
+    ],
+  },
+  integration: {
+    server: true,
+    timeout: 30,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_DOTNET_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      { run: "./scripts/legivum test-integration" },
+    ],
+  },
+  deployment: {
+    server: true,
+    timeout: 30,
+    steps: [
+      CHECKOUT_STEP,
+      SETUP_DOTNET_STEP,
+      SETUP_NODE_STEP,
+      BOOTSTRAP_STEP,
+      { run: "./scripts/legivum test-deployment" },
+    ],
+  },
+});
+
+const REQUIRED_NEEDS = Object.freeze([
+  SCOPE_JOB_NAME,
+  ...Object.keys(EXPECTED_GATE_JOBS),
+]);
+
+function isServerGate(jobName) {
+  return (
+    Object.hasOwn(EXPECTED_GATE_JOBS, jobName) &&
+    EXPECTED_GATE_JOBS[jobName].server === true
+  );
+}
+
+function resultsExpression(jobNames) {
+  return jobNames.map((name) => `\${{ needs.${name}.result }}`).join(" ");
+}
+
+export const AGGREGATE_ENVIRONMENT = Object.freeze({
+  SERVER_SCOPE: "${{ needs.scope.outputs.server }}",
+  GATE_RESULTS: resultsExpression(
+    REQUIRED_NEEDS.filter((name) => !isServerGate(name)),
+  ),
+  SERVER_RESULTS: resultsExpression(REQUIRED_NEEDS.filter(isServerGate)),
+});
+// A server gate must succeed when the scope asks for it and must be skipped
+// when it does not. An unknown scope, a failure or a cancellation is red.
+export const AGGREGATE_SCRIPT = `case "\${SERVER_SCOPE}" in
+  true) server_expected='success' ;;
+  false) server_expected='skipped' ;;
+  *)
+    echo "::error::The change scope is unknown."
+    exit 1
+    ;;
+esac
+echo "gate results: \${GATE_RESULTS}"
 for result in \${GATE_RESULTS}; do
   if [ "\${result}" != 'success' ]; then
     echo "::error::A required gate did not succeed (\${result})."
     exit 1
   fi
 done
+echo "server gate results: \${SERVER_RESULTS} (expected \${server_expected})"
+for result in \${SERVER_RESULTS}; do
+  if [ "\${result}" != "\${server_expected}" ]; then
+    echo "::error::A server gate did not end as expected (\${result})."
+    exit 1
+  fi
+done
 echo "All required gates succeeded."
 `;
-
-const EXPECTED_GATE_JOBS = Object.freeze({
-  verify: {
-    timeout: 30,
-    steps: [
-      { uses: CHECKOUT_ACTION, with: { "persist-credentials": false } },
-      {
-        uses: SETUP_DOTNET_ACTION,
-        with: { "global-json-file": "global.json" },
-      },
-      {
-        uses: SETUP_NODE_ACTION,
-        with: { "node-version-file": ".node-version" },
-      },
-      { run: "./scripts/legivum bootstrap" },
-      {
-        run: "corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium",
-      },
-      { run: "./scripts/legivum format-check" },
-      { run: "./scripts/legivum lint" },
-      { run: "./scripts/legivum typecheck" },
-      { run: "./scripts/legivum test-fast" },
-      { run: "./scripts/legivum test-contract" },
-      { run: "./scripts/legivum test-architecture" },
-      { run: "./scripts/legivum test-migration" },
-      { run: "./scripts/legivum test-integration" },
-      { run: "./scripts/legivum build-production" },
-    ],
-  },
-  e2e: {
-    timeout: 30,
-    steps: [
-      { uses: CHECKOUT_ACTION, with: { "persist-credentials": false } },
-      {
-        uses: SETUP_NODE_ACTION,
-        with: { "node-version-file": ".node-version" },
-      },
-      { run: "./scripts/legivum bootstrap" },
-      {
-        run: "corepack pnpm --filter @legivum/web exec playwright install --with-deps",
-      },
-      { run: "./scripts/legivum test-e2e" },
-    ],
-  },
-  container: {
-    timeout: 45,
-    steps: [
-      { uses: CHECKOUT_ACTION, with: { "persist-credentials": false } },
-      {
-        uses: SETUP_DOTNET_ACTION,
-        with: { "global-json-file": "global.json" },
-      },
-      {
-        uses: SETUP_NODE_ACTION,
-        with: { "node-version-file": ".node-version" },
-      },
-      { run: "./scripts/legivum bootstrap" },
-      { run: "./scripts/legivum test-deployment" },
-      { run: "./scripts/legivum test-security" },
-    ],
-  },
-});
 
 function requireObject(value, message) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -128,6 +233,9 @@ function unexpectedKeys(value, allowed) {
 function exactCanonicalCommand(value) {
   if (typeof value !== "string") {
     return null;
+  }
+  if (E2E_SHARD_COMMANDS.has(value)) {
+    return "test-e2e";
   }
   const match = /^\.\/scripts\/legivum ([a-z0-9-]+)$/.exec(value);
   return match && CANONICAL_COMMANDS.has(match[1]) ? match[1] : null;
@@ -208,10 +316,22 @@ function evaluateRunStep(step, context, violations) {
 
 function evaluateGateJob(job, jobName, fileName, violations) {
   const context = `${fileName} job "${jobName}"`;
-  const unexpected = unexpectedKeys(
-    job,
-    new Set(["name", "permissions", "runs-on", "timeout-minutes", "steps"]),
-  );
+  const allowed = new Set([
+    "name",
+    "permissions",
+    "runs-on",
+    "timeout-minutes",
+    "steps",
+  ]);
+  if (isServerGate(jobName)) {
+    allowed.add("needs").add("if");
+    if (job.needs !== SCOPE_JOB_NAME || job.if !== SERVER_CONDITION) {
+      violations.push(
+        `${context}: may be left out only by the exact scope condition`,
+      );
+    }
+  }
+  const unexpected = unexpectedKeys(job, allowed);
   for (const field of unexpected) {
     if (field === "uses" || field === "secrets" || field === "with") {
       violations.push(
@@ -320,6 +440,12 @@ export function evaluateWorkflowPolicy(workflow, { fileName }) {
     if (isOrchestrationJob(fileName, jobName)) {
       continue;
     }
+    if (fileName === CANONICAL_WORKFLOW_FILE && jobName === SCOPE_JOB_NAME) {
+      if (!isDeepStrictEqual(job, EXPECTED_SCOPE_JOB)) {
+        violations.push(`${fileName}: the scope job must match its contract`);
+      }
+      continue;
+    }
     evaluateGateJob(job, jobName, fileName, violations);
   }
 
@@ -368,13 +494,13 @@ export function evaluateAggregateJob(
       "the required job must use the exact if: ${{ always() }} condition",
     );
   }
-  const expectedNeeds = Object.keys(EXPECTED_GATE_JOBS).sort();
+  const expectedNeeds = [...REQUIRED_NEEDS].sort();
   const needs = Array.isArray(aggregate.needs)
     ? [...aggregate.needs].sort()
     : [];
   if (!isDeepStrictEqual(needs, expectedNeeds)) {
     violations.push(
-      "the required job needs set must be exactly verify, e2e, container",
+      `the required job needs set must be exactly ${REQUIRED_NEEDS.join(", ")}`,
     );
   }
   if (!isDeepStrictEqual(aggregate.permissions, {})) {
@@ -388,7 +514,7 @@ export function evaluateAggregateJob(
   }
   const expectedStep = {
     name: "Assert every gate succeeded",
-    env: { GATE_RESULTS: AGGREGATE_RESULTS_EXPRESSION },
+    env: AGGREGATE_ENVIRONMENT,
     run: AGGREGATE_SCRIPT,
   };
   if (!isDeepStrictEqual(aggregate.steps, [expectedStep])) {
@@ -403,13 +529,10 @@ export function evaluateAggregateJob(
 export function evaluateCanonicalWorkflow(workflow) {
   const jobs = requireObject(workflow.jobs, "workflow must declare jobs.");
   const violations = [];
-  const expectedJobNames = [
-    ...Object.keys(EXPECTED_GATE_JOBS),
-    AGGREGATE_JOB_NAME,
-  ].sort();
+  const expectedJobNames = [...REQUIRED_NEEDS, AGGREGATE_JOB_NAME].sort();
   if (!isDeepStrictEqual(Object.keys(jobs).sort(), expectedJobNames)) {
     violations.push(
-      "ci.yml jobs must be exactly verify, e2e, container, required",
+      `ci.yml jobs must be exactly ${REQUIRED_NEEDS.join(", ")}, ${AGGREGATE_JOB_NAME}`,
     );
   }
   for (const [jobName, contract] of Object.entries(EXPECTED_GATE_JOBS)) {

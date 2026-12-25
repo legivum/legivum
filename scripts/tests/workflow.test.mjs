@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   readFile,
   readdir,
@@ -21,6 +22,7 @@ import {
   createWorkflowLintArguments,
 } from "../deployment/security.mjs";
 import {
+  AGGREGATE_SCRIPT,
   evaluateAggregateJob,
   evaluateCanonicalWorkflow,
   evaluateManifestCorrespondence,
@@ -128,7 +130,7 @@ test("permissions, environment, concurrency and top-level fields use exact allow
 
 test("only exact approved actions and inputs are accepted", async () => {
   const document = await parseWithRealYq(repositoryRoot, workflowPath);
-  document.jobs.verify.steps[0] = {
+  document.jobs.static.steps[0] = {
     uses: `attacker/action@${"a".repeat(40)}`,
   };
   let result = evaluateWorkflowPolicy(document, { fileName: "ci.yml" });
@@ -138,7 +140,7 @@ test("only exact approved actions and inputs are accepted", async () => {
     ),
   );
 
-  document.jobs.verify.steps[0] = {
+  document.jobs.static.steps[0] = {
     uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     with: { "persist-credentials": true },
   };
@@ -150,7 +152,7 @@ test("only exact approved actions and inputs are accepted", async () => {
 
 test("canonical run commands are whole-string identities", async () => {
   const document = await parseWithRealYq(repositoryRoot, workflowPath);
-  const runStep = document.jobs.verify.steps.find(
+  const runStep = document.jobs.static.steps.find(
     (step) => step.run === "./scripts/legivum lint",
   );
   runStep.run = "./scripts/legivum lint && echo bypass";
@@ -168,11 +170,11 @@ test("the canonical workflow fixes gate identity, timeout and ordered step shape
     ok: true,
     violations: [],
   });
-  document.jobs.verify.steps.reverse();
+  document.jobs.static.steps.reverse();
   const result = evaluateCanonicalWorkflow(document);
   assert.equal(result.ok, false);
   assert.ok(
-    result.violations.some((violation) => violation.includes("verify")),
+    result.violations.some((violation) => violation.includes("static")),
   );
 });
 
@@ -197,13 +199,82 @@ test("the aggregate job is an exact contract rather than a substring search", as
   );
 });
 
+test("a server gate may be left out only by the exact scope condition", async () => {
+  const mutations = {
+    "always out": (jobs) => {
+      jobs.integration.if = "${{ false }}";
+    },
+    "no scope": (jobs) => {
+      delete jobs.deployment.needs;
+    },
+    "another gate conditional": (jobs) => {
+      jobs.security.needs = "scope";
+      jobs.security.if = jobs.integration.if;
+    },
+    "constant output": (jobs) => {
+      jobs.scope.outputs.server = "false";
+    },
+    "other scope step": (jobs) => {
+      jobs.scope.steps[2].run = 'echo "server=false" >> "$GITHUB_OUTPUT"';
+    },
+    "missing shard": (jobs) => {
+      jobs["e2e-2"].steps.at(-1).run = "./scripts/legivum test-e2e 1/2";
+    },
+    "unwatched gate": (jobs) => {
+      jobs.required.needs = jobs.required.needs.filter(
+        (name) => name !== "deployment",
+      );
+    },
+    "server gate not judged": (jobs) => {
+      jobs.required.steps[0].env.SERVER_RESULTS =
+        "${{ needs.integration.result }}";
+    },
+  };
+  const original = await parseWithRealYq(repositoryRoot, workflowPath);
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const document = structuredClone(original);
+    mutate(document.jobs);
+    assert.equal(pipeline(document).ok, false, name);
+  }
+});
+
+test("the aggregate accepts a skipped server gate only when it was left out", () => {
+  const run = (scope, gates, server) =>
+    spawnSync("bash", ["-e", "-c", AGGREGATE_SCRIPT], {
+      env: {
+        PATH: process.env.PATH,
+        SERVER_SCOPE: scope,
+        GATE_RESULTS: gates,
+        SERVER_RESULTS: server,
+      },
+    }).status;
+  const green = "success success";
+  assert.equal(run("true", green, green), 0);
+  assert.equal(run("false", green, "skipped skipped"), 0);
+  for (const [scope, gates, server] of [
+    ["true", green, "success skipped"],
+    ["true", green, "skipped skipped"],
+    ["true", green, "success failure"],
+    ["true", green, "cancelled success"],
+    ["false", green, "skipped failure"],
+    ["false", "success skipped", "skipped skipped"],
+    ["false", "success failure", "skipped skipped"],
+    ["false", "cancelled success", "skipped skipped"],
+    ["", "failure success", "skipped skipped"],
+    ["", green, "skipped skipped"],
+    ["FALSE", green, "skipped skipped"],
+  ]) {
+    assert.equal(run(scope, gates, server), 1, `${scope}|${gates}|${server}`);
+  }
+});
+
 test("manifest correspondence counts only effective exact run steps", async () => {
   const document = await parseWithRealYq(repositoryRoot, workflowPath);
   assert.deepEqual(evaluateManifestCorrespondence(document, manifest), {
     ok: true,
     violations: [],
   });
-  const securityStep = document.jobs.container.steps.find(
+  const securityStep = document.jobs.security.steps.find(
     (step) => step.run === "./scripts/legivum test-security",
   );
   securityStep["continue-on-error"] = true;
@@ -240,7 +311,7 @@ test("toolchain versions are derived from repository pins", async () => {
       violations: [],
     },
   );
-  document.jobs.verify.steps.push({ run: `echo ${restatedVersions[0]}` });
+  document.jobs.static.steps.push({ run: `echo ${restatedVersions[0]}` });
   assert.equal(
     evaluateToolchainDerivation(document, { restatedVersions }).ok,
     false,
@@ -279,8 +350,8 @@ test("review adversarial YAML passes grammar but fails the real pinned-yq policy
       )
       .replace("jobs:\n", "defaults:\n  run:\n    shell: python\n\njobs:\n")
       .replace(
-        "  verify:\n",
-        "  reusable:\n    uses: attacker/example/.github/workflows/ci.yml@main\n    secrets: inherit\n\n  sandbox:\n    name: sandbox\n    permissions:\n      contents: read\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    env:\n      BASH_ENV: /tmp/attacker\n    container: attacker/image:latest\n    services:\n      helper:\n        image: attacker/service:latest\n    steps:\n      - uses: attacker/action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n  verify:\n",
+        "  static:\n",
+        "  reusable:\n    uses: attacker/example/.github/workflows/ci.yml@main\n    secrets: inherit\n\n  sandbox:\n    name: sandbox\n    permissions:\n      contents: read\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    env:\n      BASH_ENV: /tmp/attacker\n    container: attacker/image:latest\n    services:\n      helper:\n        image: attacker/service:latest\n    steps:\n      - uses: attacker/action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n  static:\n",
       );
     await writeFile(destination, raw, "utf8");
 

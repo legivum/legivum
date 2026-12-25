@@ -50,6 +50,7 @@ that executable or its arguments.
 | `test-performance-smoke` | Run configured bounded performance smoke tests                                                    |
 | `test-recovery`          | Build a disposable stack and prove a real database backup/restore round trip                      |
 | `build-production`       | Build configured production artifacts                                                             |
+| `ci-scope`               | Report whether a pull request can affect the server; used only by CI                              |
 | `verify`                 | Run the repository's currently applicable fast quality gate                                       |
 | `verify-work-item ID`    | Run the required semantic commands declared by a public verification manifest                     |
 
@@ -78,11 +79,20 @@ verification logic of its own. Toolchain versions are resolved from
 `global.json` and `.node-version` rather than restated in the workflow, so the
 two cannot drift apart.
 
+The gates run as separate jobs side by side: `static`, `fast`, two halves of
+`test-e2e` (`./scripts/legivum test-e2e 1/2` and `2/2`), `security`,
+`integration`, and `deployment`. `integration` and `deployment` are left out
+when a pull request changes only the web app's sources, assets, journeys,
+scripts or Android project, or `docs/`. `scripts/ci-scope.mjs` holds that list;
+any other path, the generated API types, a merge queue run, or a change that
+cannot be read runs everything.
+
 The workflow's `required` job is the single aggregate check the `main` ruleset
 binds to, reported as `ci / required` (D-117). It runs with
-`if: ${{ always() }}` and fails unless every other job's result is `success`,
-so a failed, skipped, or cancelled gate — or a workflow that fails to parse at
-all — cannot leave the merge gate green. Enabling that ruleset is a separate
+`if: ${{ always() }}` and fails unless every other job's result is `success`.
+The one exception is a server gate that `scope` left out, which must then be
+`skipped`. Any other failed, skipped, or cancelled gate, an unknown scope, or a
+workflow that fails to parse at all cannot leave the merge gate green. Enabling that ruleset is a separate
 package (`M0-GOV-001`); this repository only produces the check today.
 
 Workflow security has two deliberately separate layers. The official,
