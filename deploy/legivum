@@ -1,0 +1,431 @@
+#!/usr/bin/env sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Installs and looks after one Legivum on this machine.
+#
+# Everything it creates stays beside this file: settings in .env, generated
+# passwords in secrets/, backups in backups/. Books live in Docker volumes.
+# It is one function called on the last line, so that an update may replace the
+# file while it runs.
+set -eu
+
+RELEASES=${LEGIVUM_RELEASES:-https://github.com/legivum/legivum/releases}
+IMAGE_NAME=${LEGIVUM_IMAGE_NAME:-ghcr.io/legivum/legivum}
+BUNDLE=legivum-selfhost.tar.gz
+
+say() { printf '%s\n' "$*"; }
+fail() { printf 'legivum: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: ./legivum <command>
+
+  setup [options]      install and start Legivum, then print the first sign-in link
+      --local              open it on this computer only (default)
+      --lan [ADDRESS]      open it on your home network, without encryption
+      --domain NAME        open it at https://NAME; ports 80 and 443 must reach here
+      --origin https://…   you already have HTTPS in front (Tailscale, a proxy)
+      --port NUMBER        port on this computer (default 8080)
+  update [VERSION]     back up, then move to the newest or the given version
+  backup               save the books and covers to backups/
+  backups              list the backups
+  restore NAME         put a backup back in place of what is there now
+  start | stop | status | logs
+  setup-link           a new link for creating the first account
+  accounts             list the accounts
+  reset-link NAME      a link for choosing a new password
+EOF
+}
+
+setting() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 || true; }
+
+# Writes one setting and leaves the others, and their comments, as they are.
+save_setting() {
+  touch .env
+  awk -v key="$1" -v value="$2" '
+    index($0, key "=") == 1 { if (!done) print key "=" value; done = 1; next }
+    { print }
+    END { if (!done) print key "=" value }
+  ' .env > .env.new
+  chmod 600 .env.new
+  mv .env.new .env
+}
+
+project() {
+  name=${LEGIVUM_PROJECT:-$(setting LEGIVUM_PROJECT)}
+  printf '%s' "${name:-legivum}"
+}
+
+compose() {
+  files='-f compose.yaml'
+  case $(setting LEGIVUM_ACCESS) in
+    lan) files="$files -f compose.insecure-http.yaml" ;;
+    domain) files="$files -f compose.https.yaml" ;;
+  esac
+  # shellcheck disable=SC2086 # The list holds no names from outside.
+  docker compose -p "$(project)" --env-file .env $files "$@"
+}
+
+need_docker() {
+  command -v docker >/dev/null 2>&1 ||
+    fail 'Docker is needed. Install it from https://docs.docker.com/engine/install/ and try again.'
+  docker compose version >/dev/null 2>&1 ||
+    fail 'The Docker Compose plugin is needed: https://docs.docker.com/compose/install/'
+  docker info >/dev/null 2>&1 ||
+    fail 'Docker is not running, or this user may not use it.'
+}
+
+need_setup() {
+  [ -f .env ] && [ -f secrets/postgres-password ] || fail 'Not set up yet. Run ./legivum setup first.'
+}
+
+random_hex() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
+private_address() {
+  case $1 in
+    *[!0-9.]* | '') return 1 ;;
+    10.*.*.* | 192.168.*.* | 172.1[6-9].*.* | 172.2[0-9].*.* | 172.3[01].*.*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+own_address() {
+  if command -v ip >/dev/null 2>&1; then
+    ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1
+  elif command -v ipconfig >/dev/null 2>&1; then
+    ipconfig getifaddr en0 2>/dev/null || true
+  fi
+}
+
+ask() {
+  # Also works when the installer itself is read from a pipe.
+  printf '%s ' "$1" > /dev/tty
+  IFS= read -r answer < /dev/tty || answer=
+  printf '%s' "$answer"
+}
+
+can_ask() { [ -t 1 ] && (: < /dev/tty) 2>/dev/null; }
+
+choose_access() {
+  {
+    say 'How will you open Legivum?'
+    say '  1) on this computer only'
+    say '  2) from phones and computers at home (not encrypted)'
+    say '  3) from anywhere, at my own domain (HTTPS)'
+    say '  4) through HTTPS I already have, such as Tailscale or a proxy'
+  } > /dev/tty
+  case $(ask 'Choose 1-4 [1]:') in
+    '' | 1) access=local ;;
+    2) access=lan ;;
+    3) access=domain; domain=$(ask 'Domain name, for example books.example.org:') ;;
+    4) access=proxy; origin=$(ask 'Address, for example https://pc.tail1234.ts.net:') ;;
+    *) fail 'Choose a number from 1 to 4.' ;;
+  esac
+}
+
+# Waits for the application itself: the one-shot migrator has ended by then.
+start_and_wait() {
+  compose up --detach --wait --remove-orphans
+}
+
+command_setup() {
+  access= address= domain= origin= port=
+  while [ "$#" -gt 0 ]; do
+    case $1 in
+      --local) access=local ;;
+      --lan)
+        access=lan
+        case ${2:-} in '' | --*) ;; *) address=$2; shift ;; esac
+        ;;
+      --domain) access=domain; domain=${2:-}; [ "$#" -gt 1 ] && shift ;;
+      --origin) access=proxy; origin=${2:-}; [ "$#" -gt 1 ] && shift ;;
+      --port) port=${2:-}; [ "$#" -gt 1 ] && shift ;;
+      *) fail "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  need_docker
+
+  # Books of another folder's Legivum would be opened with a new password, or
+  # worse, taken for this one's.
+  if [ ! -f secrets/postgres-password ] &&
+    docker volume inspect "$(project)_database-data" >/dev/null 2>&1; then
+    fail "This computer already has a Legivum named \"$(project)\", set up from another folder.
+Use that folder, or choose another name: LEGIVUM_PROJECT=legivum2 ./legivum setup"
+  fi
+
+  [ -n "$access" ] || access=$(setting LEGIVUM_ACCESS)
+  if [ -z "$access" ]; then
+    if can_ask; then choose_access; else access=local; fi
+  fi
+  [ -n "$port" ] || port=$(setting LEGIVUM_APP_PORT)
+  port=${port:-8080}
+  case $port in *[!0-9]*) fail 'The port is a number.' ;; esac
+  [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail 'The port is between 1 and 65535.'
+
+  case $access in
+    local) origin=http://127.0.0.1:$port ;;
+    lan)
+      [ -n "$address" ] || address=$(setting LEGIVUM_INSECURE_HTTP_BIND)
+      [ -n "$address" ] || address=$(own_address)
+      private_address "$address" ||
+        fail "\"$address\" is not a home network address. Give one: ./legivum setup --lan 192.168.1.20"
+      origin=http://$address:$port
+      ;;
+    domain)
+      [ -n "$domain" ] || domain=$(setting LEGIVUM_DOMAIN)
+      case $domain in
+        '' | *[!A-Za-z0-9.-]* | .* | -* | *. | *..*) fail 'Give a domain name such as books.example.org.' ;;
+        *.*) ;;
+        *) fail 'Give a full domain name such as books.example.org.' ;;
+      esac
+      origin=https://$domain
+      ;;
+    proxy)
+      [ -n "$origin" ] || origin=$(setting LEGIVUM_ORIGIN)
+      origin=${origin%/}
+      case $origin in
+        https://*[!A-Za-z0-9.:-]*) fail 'Give only the address, such as https://pc.tail1234.ts.net.' ;;
+        https://?*) ;;
+        *) fail 'The address starts with https://.' ;;
+      esac
+      ;;
+    *) fail "Unknown LEGIVUM_ACCESS in .env: $access" ;;
+  esac
+
+  umask 077
+  mkdir -p secrets backups
+  chmod 700 secrets backups
+  if [ ! -f secrets/postgres-password ]; then
+    password=$(random_hex)
+    printf 'Host=database;Port=5432;Database=legivum;Username=legivum;Password=%s' "$password" > secrets/database-connection
+    printf '%s\n' "$password" > secrets/postgres-password
+    unset password
+  fi
+  # The containers read these as another user; the folder keeps others out.
+  chmod 644 secrets/postgres-password secrets/database-connection
+
+  if [ ! -f .env ]; then
+    say '# Settings of this Legivum. ./legivum setup changes how it is opened.' > .env
+  fi
+  uid=$(id -u) gid=$(id -g)
+  if [ "$uid" -eq 0 ]; then
+    # Backups are never written as root.
+    uid=1000 gid=1000
+    chown 1000:1000 backups
+  fi
+  image=${LEGIVUM_IMAGE:-$(setting LEGIVUM_IMAGE)}
+  save_setting LEGIVUM_PROJECT "$(project)"
+  save_setting LEGIVUM_IMAGE "${image:-$IMAGE_NAME:$(cat VERSION)}"
+  save_setting LEGIVUM_ACCESS "$access"
+  save_setting LEGIVUM_ORIGIN "$origin"
+  save_setting LEGIVUM_APP_PORT "$port"
+  [ "$access" != lan ] || save_setting LEGIVUM_INSECURE_HTTP_BIND "$address"
+  [ "$access" != domain ] || save_setting LEGIVUM_DOMAIN "$domain"
+  save_setting ConnectionStrings__Database_FILE ./secrets/database-connection
+  save_setting LEGIVUM_DB_PASSWORD_FILE ./secrets/postgres-password
+  save_setting LEGIVUM_BACKUP_DIRECTORY ./backups
+  save_setting LEGIVUM_RECOVERY_UID "$uid"
+  save_setting LEGIVUM_RECOVERY_GID "$gid"
+
+  say 'Starting Legivum. The first time takes a few minutes.'
+  start_and_wait || fail 'Legivum did not start. See ./legivum logs'
+  say ''
+  say "Legivum is running at $origin"
+  if link=$(compose run --rm admin setup-link 2>/dev/null); then
+    say 'Open this link within 15 minutes to create your account:'
+    say ''
+    printf '%s\n' "$link"
+    say ''
+    say 'Too late? ./legivum setup-link gives a new one.'
+  fi
+}
+
+backup_name() {
+  case $1 in
+    legivum-backup-*[!A-Za-z0-9-]* | '') return 1 ;;
+    legivum-backup-*) [ -d "backups/$1" ] ;;
+    *) return 1 ;;
+  esac
+}
+
+# Prints only the name of the new backup.
+make_backup() {
+  result=$(compose run --rm backup) || return 1
+  made=$(printf '%s\n' "$result" | sed -n 's/^Backup completed: //p')
+  backup_name "$made" || return 1
+  printf '%s' "$made"
+}
+
+command_backup() {
+  need_setup
+  made=$(make_backup) || fail 'The backup could not be made. Is Legivum running?'
+  say "Saved to backups/$made"
+  say 'Keep a copy on another device: this one goes with the disk.'
+}
+
+command_backups() {
+  found=
+  for one in backups/legivum-backup-*; do
+    [ -f "$one/manifest.txt" ] || continue
+    found=1
+    say "${one#backups/}  $(sed -n 's/^created_at=//p' "$one/manifest.txt")"
+  done
+  [ -n "$found" ] || say 'There are no backups yet.'
+}
+
+database() { compose exec -T -e PGOPTIONS='-c client_min_messages=warning' database "$@"; }
+sql() { database psql --no-psqlrc --set=ON_ERROR_STOP=1 -qAt -U legivum "$@"; }
+
+rename_database() {
+  sql -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$1'" >/dev/null &&
+    sql -d postgres -c "ALTER DATABASE $1 RENAME TO $2" >/dev/null
+}
+
+# Puts a backup in place. The present books stay beside it until Legivum runs
+# with the restored ones, and come back if it does not.
+put_back() {
+  artifact=$1
+  compose run --rm --entrypoint /opt/legivum/recovery/verify-artifact.sh backup "/backups/$artifact" >/dev/null ||
+    { say 'This backup is damaged.' >&2; return 1; }
+  compose up --detach --wait database >/dev/null || return 1
+  compose stop app >/dev/null 2>&1 || true
+
+  sql -d postgres -c 'DROP DATABASE IF EXISTS legivum_restoring' >/dev/null || return 1
+  sql -d postgres -c 'CREATE DATABASE legivum_restoring' >/dev/null || return 1
+  database pg_restore --exit-on-error --no-owner --no-privileges -U legivum -d legivum_restoring \
+    < "backups/$artifact/database.dump" >/dev/null || return 1
+  wanted=$(sed -n 's/^latest_migration=//p' "backups/$artifact/manifest.txt")
+  came=$(sql -d legivum_restoring -c 'SELECT "MigrationId" FROM operations."__EFMigrationsHistory" ORDER BY 1 DESC LIMIT 1') || return 1
+  [ "$wanted" = "$came" ] || return 1
+  # Phones must not go on from a place in the history that is gone.
+  sql -d legivum_restoring -c 'UPDATE libraries.library_sync_stream SET incarnation = gen_random_uuid() WHERE singleton' >/dev/null || return 1
+
+  # Pictures have names of their own, so these only add to what is there.
+  if [ -s "backups/$artifact/objects.txt" ]; then
+    tar -C "backups/$artifact/objects" -cf - . |
+      compose run --rm --no-deps -T --entrypoint sh app -c '
+        cd /var/lib/legivum/media/covers && tar --no-overwrite-dir -xf - &&
+        find . -type f ! -perm 640 -exec chmod 640 {} +' || return 1
+  fi
+
+  sql -d postgres -c 'DROP DATABASE IF EXISTS legivum_before' >/dev/null || return 1
+  rename_database legivum legivum_before || return 1
+  if rename_database legivum_restoring legivum && start_and_wait >/dev/null 2>&1; then
+    sql -d postgres -c 'DROP DATABASE legivum_before' >/dev/null || true
+    return 0
+  fi
+  compose stop app >/dev/null 2>&1 || true
+  sql -d postgres -c 'DROP DATABASE IF EXISTS legivum_restoring' >/dev/null || true
+  rename_database legivum legivum_restoring 2>/dev/null || true
+  rename_database legivum_before legivum || return 2
+  start_and_wait >/dev/null 2>&1 || true
+  return 1
+}
+
+command_restore() {
+  need_setup
+  sure=
+  [ "${2:-}" != --yes ] || sure=yes
+  backup_name "${1:-}" || fail 'Which backup? ./legivum backups lists their names.'
+  if [ -z "$sure" ]; then
+    can_ask || fail 'Add --yes to replace the present books without asking.'
+    say "This replaces everything in this Legivum with $1."
+    [ "$(ask 'Type yes to go on:')" = yes ] || fail 'Nothing was changed.'
+  fi
+  say 'Saving the present state first.'
+  before=$(make_backup) || fail 'The present state could not be saved, so nothing was changed.'
+  say "Saved to backups/$before"
+  put_back "$1" || fail "The backup could not be put in place. What was there before is kept, also in backups/$before"
+  say "Restored $1"
+}
+
+fetch() {
+  if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then wget -q "$1" -O "$2"
+  else fail 'curl or wget is needed.'
+  fi
+}
+
+check_sum() {
+  # The list names the bundle; its folder is not ours to choose.
+  wanted=$(sed -n "s/^\([0-9a-f]\{64\}\)  $BUNDLE\$/\1/p" "$2")
+  if command -v sha256sum >/dev/null 2>&1; then actual=$(sha256sum < "$1"); else actual=$(shasum -a 256 < "$1"); fi
+  [ -n "$wanted" ] && [ "$wanted" = "${actual%% *}" ]
+}
+
+place_files() {
+  for one in legivum compose.yaml compose.runtime.yaml compose.recovery.yaml \
+    compose.insecure-http.yaml compose.https.yaml Caddyfile VERSION LICENSE README.md; do
+    [ -f "$1/$one" ] || return 1
+    cp "$1/$one" "$one.new" && mv "$one.new" "$one" || return 1
+  done
+  mkdir -p scripts/recovery
+  for one in artifact.sh backup.sh restore-check.sh verify-artifact.sh; do
+    cp "$1/scripts/recovery/$one" "scripts/recovery/$one.new" &&
+      mv "scripts/recovery/$one.new" "scripts/recovery/$one" || return 1
+  done
+  chmod 755 legivum scripts/recovery/*.sh
+  # The backup container reads them as this folder's owner.
+  chmod 644 ./*.yaml Caddyfile VERSION
+}
+
+command_update() {
+  need_setup
+  need_docker
+  version=${1:-}
+  version=${version#v}
+  case $version in *[!A-Za-z0-9.-]*) fail 'A version looks like 0.2.0.' ;; esac
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 1' HUP INT TERM
+  if [ -n "$version" ]; then from=$RELEASES/download/v$version; else from=$RELEASES/latest/download; fi
+  fetch "$from/$BUNDLE" "$work/$BUNDLE" && fetch "$from/SHA256SUMS" "$work/SHA256SUMS" ||
+    fail 'The new version could not be downloaded.'
+  check_sum "$work/$BUNDLE" "$work/SHA256SUMS" || fail 'The download is damaged; nothing was changed.'
+  mkdir "$work/new" "$work/old"
+  tar -xzf "$work/$BUNDLE" -C "$work/new" --strip-components=1 || fail 'The download could not be opened.'
+  now=$(cat VERSION) next=$(cat "$work/new/VERSION")
+  if [ "$now" = "$next" ] && [ -z "$version" ]; then
+    say "Legivum $now is the newest version."
+    return 0
+  fi
+  say "Updating Legivum $now to $next"
+  image=$(setting LEGIVUM_IMAGE)
+  docker pull -q "$IMAGE_NAME:$next" >/dev/null || fail 'The new version could not be downloaded.'
+
+  # Nothing may change between the backup and the new version.
+  compose stop app >/dev/null
+  made=$(make_backup) || { compose start app >/dev/null; fail 'The backup failed, so nothing was changed.'; }
+  say "Saved to backups/$made"
+  tar -cf - legivum ./*.yaml Caddyfile VERSION LICENSE README.md scripts | tar -xf - -C "$work/old"
+  if place_files "$work/new" && save_setting LEGIVUM_IMAGE "$IMAGE_NAME:$next" && start_and_wait; then
+    say "Legivum $next is running at $(setting LEGIVUM_ORIGIN)"
+    return 0
+  fi
+  say "Version $next did not start. Going back to $now."
+  compose stop app >/dev/null 2>&1 || true
+  place_files "$work/old"
+  save_setting LEGIVUM_IMAGE "$image"
+  put_back "$made" || fail "Legivum could not go back by itself. Your books are safe in backups/$made"
+  fail "Legivum $now is running again, with your books as they were."
+}
+
+main() {
+  cd -- "$(dirname -- "$0")"
+  command=${1:-}
+  [ "$#" -eq 0 ] || shift
+  case $command in
+    setup | backup | backups | restore | update) "command_$command" "$@" ;;
+    start) need_setup; start_and_wait ;;
+    stop) need_setup; compose stop ;;
+    status) need_setup; compose ps --all ;;
+    logs) need_setup; compose logs --tail 200 "$@" ;;
+    setup-link) need_setup; compose run --rm admin setup-link ;;
+    accounts) need_setup; compose run --rm admin list-accounts ;;
+    reset-link) need_setup; compose run --rm admin reset-link "${1:?Whose? ./legivum accounts lists the names.}" ;;
+    '' | help | -h | --help) usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+main "$@"; exit
