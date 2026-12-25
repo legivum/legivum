@@ -80,7 +80,7 @@ export function BookMenu({
               label: t("reading.start.open"),
               to: `/reading/${outcome.readingId}`,
             }
-          : undefined,
+          : { label: t("reading.rating.rate"), to: copyPath },
       );
     } else if (outcome.kind === "failed") {
       notify(outcome.message);

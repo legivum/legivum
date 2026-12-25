@@ -1024,6 +1024,80 @@
     color: var(--warn);
   }
 
+  /* A reader's own rating: five stars that act as one slider. */
+  .star {
+    display: block;
+    width: var(--star-size, 1rem);
+    height: var(--star-size, 1rem);
+    flex: none;
+  }
+
+  .star__outline {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+  }
+
+  .star__fill {
+    fill: var(--brand);
+    stroke: var(--brand);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+  }
+
+  .star-rating {
+    --star-size: 2rem;
+
+    display: inline-flex;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    /* Sliding along the stars rates; up and down still scrolls the page. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: coarse) {
+    .star-rating {
+      --star-size: 2.75rem;
+    }
+  }
+
+  .work-rating {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .work-rating__label {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 620;
+  }
+
+  .work-rating__row {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+    margin-inline-start: -0.125rem;
+  }
+
+  .work-rating__value {
+    min-width: 1.75rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .rating-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1875rem;
+    color: var(--ink);
+    font-weight: 620;
+  }
+
   .progress {
     height: 0.375rem;
     overflow: hidden;

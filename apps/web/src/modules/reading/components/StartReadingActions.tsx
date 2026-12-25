@@ -16,6 +16,7 @@ export function StartReadingActions({
   readingState,
   stateLoaded,
   stateAvailable,
+  onCompleted,
 }: Readonly<{
   client: LegivumApiClient;
   targetKind: "LibraryCatalogEntry" | "SharedEdition";
@@ -24,6 +25,8 @@ export function StartReadingActions({
   readingState: ReadingState | null;
   stateLoaded: boolean;
   stateAvailable: boolean;
+  /** Stays on the page after recording a finished book. */
+  onCompleted?: () => void;
 }>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -31,7 +34,9 @@ export function StartReadingActions({
   const [pending, setPending] = useState<"Reading" | "Completed" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const openId = openReadingId(readingState);
-  const hasCompleted = readingState?.hasCompleted === true;
+  // Recorded here, before the page has read the state again.
+  const [recorded, setRecorded] = useState(false);
+  const hasCompleted = recorded || readingState?.hasCompleted === true;
 
   const start = async (status: "Reading" | "Completed") => {
     setMessage(null);
@@ -42,6 +47,11 @@ export function StartReadingActions({
     );
     setPending(null);
     if (outcome.kind === "created") {
+      if (status === "Completed" && onCompleted !== undefined) {
+        setRecorded(true);
+        onCompleted();
+        return;
+      }
       await navigate(`/reading/${outcome.readingId}`);
     } else if (outcome.kind === "failed") {
       setMessage(outcome.message);

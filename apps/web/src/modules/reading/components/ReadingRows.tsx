@@ -12,6 +12,7 @@ import {
   type ReadingAttempt,
   type ReadingListItem,
 } from "../api/readingApi";
+import { RatingMark } from "./StarRating";
 
 export function ReadingRows({
   client,
@@ -89,6 +90,9 @@ function ReadingRow({
             </span>
             {progress === null || progress === "" ? null : (
               <span className="font-semibold text-ink">{progress}</span>
+            )}
+            {attempt !== null || item.rating == null ? null : (
+              <RatingMark stars={Number(item.rating.stars)} />
             )}
             <span>{date}</span>
           </p>
