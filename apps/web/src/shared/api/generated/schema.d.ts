@@ -877,6 +877,77 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/reading-sessions/completed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record a past reading session
+     * @description Adds a completed session. The client-generated ID makes the request safe to repeat.
+     */
+    post: operations["recordReadingSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-sessions/{sessionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Correct a completed reading session */
+    put: operations["correctReadingSession"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-sessions/{sessionId}/trash": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move a reading session to trash */
+    post: operations["trashReadingSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-sessions/{sessionId}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore a reading session from trash */
+    post: operations["restoreReadingSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/sync/libraries": {
     parameters: {
       query?: never;
@@ -1291,6 +1362,22 @@ export interface components {
       /** Format: date */
       finishedOn: null | string;
     };
+    CorrectReadingSessionRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      /** Format: uuid */
+      readingId: null | string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endedAt: string;
+      timeZoneId: string;
+      /** Format: int16 */
+      utcOffsetMinutes: number | string;
+      note?: null | string;
+      /** @default true */
+      timesKnown: boolean;
+    };
     CreateLibraryInvitationRequest: {
       /** @enum {string} */
       role: "Admin" | "Editor" | "Viewer";
@@ -1621,6 +1708,7 @@ export interface components {
     ReadingSessionListResponse: {
       active: null | components["schemas"]["ReadingSessionResponse"];
       items: components["schemas"]["ReadingSessionResponse"][];
+      nextCursor: null | string;
     };
     ReadingSessionResponse: {
       /** Format: uuid */
@@ -1639,9 +1727,15 @@ export interface components {
       utcOffsetMinutes: number | string;
       note: null | string;
       /** @enum {string} */
-      source: "Web";
+      source: "Web" | "Manual";
       /** Format: int64 */
       revision: number | string;
+      timesKnown: boolean;
+      overlapsAnother?: null | boolean;
+    };
+    ReadingSessionRevisionRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
     };
     ReadingStateListResponse: {
       items: components["schemas"]["ReadingStateResponse"][];
@@ -1653,6 +1747,22 @@ export interface components {
       readingId: string;
       currentStatus: null | string;
       hasCompleted: boolean;
+    };
+    RecordReadingSessionRequest: {
+      /** Format: uuid */
+      sessionId: string;
+      /** Format: uuid */
+      readingId: null | string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endedAt: string;
+      timeZoneId: string;
+      /** Format: int16 */
+      utcOffsetMinutes: number | string;
+      note?: null | string;
+      /** @default true */
+      timesKnown: boolean;
     };
     ReuseSharedBookRequest: {
       /** Format: uuid */
@@ -5345,6 +5455,9 @@ export interface operations {
     parameters: {
       query?: {
         readingId?: string;
+        trashed?: boolean;
+        /** @description Opaque cursor returned by the previous page. */
+        cursor?: string;
         /** @description Maximum recent sessions between 1 and 50. Defaults to 20. */
         limit?: number | string;
       };
@@ -5479,6 +5592,273 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["StopReadingSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  recordReadingSession: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordReadingSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  correctReadingSession: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["CorrectReadingSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  trashReadingSession: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["ReadingSessionRevisionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingSessionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  restoreReadingSession: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["ReadingSessionRevisionRequest"];
       };
     };
     responses: {

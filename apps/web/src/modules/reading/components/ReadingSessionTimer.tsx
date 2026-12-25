@@ -10,6 +10,8 @@ import {
   type ReadingAttempt,
   type ReadingSession,
 } from "../api/readingApi";
+import { deviceTimeZone } from "../state/sessionTime";
+import { durationText } from "../state/durationText";
 import { ReadingProgressForm } from "./ReadingProgressForm";
 
 export function ReadingSessionTimer({
@@ -17,15 +19,18 @@ export function ReadingSessionTimer({
   readingId,
   currentAttempt,
   onProgressChanged,
+  onSessionStopped,
+  onShowDays,
 }: Readonly<{
   client: LegivumApiClient;
   readingId: string;
   currentAttempt: ReadingAttempt | null;
   onProgressChanged: () => Promise<void>;
+  onSessionStopped: () => void;
+  onShowDays: () => void;
 }>) {
   const { t, i18n } = useTranslation();
   const [active, setActive] = useState<ReadingSession | null>(null);
-  const [history, setHistory] = useState<readonly ReadingSession[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
@@ -34,15 +39,15 @@ export function ReadingSessionTimer({
   const [stoppedSession, setStoppedSession] = useState<ReadingSession | null>(
     null,
   );
+  const [savedSeconds, setSavedSeconds] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    const outcome = await listReadingSessions(client, readingId);
+    const outcome = await listReadingSessions(client, readingId, { limit: 1 });
     if (outcome.kind !== "ok") {
       setState("error");
       return;
     }
     setActive(outcome.active);
-    setHistory(outcome.items);
     setNote(outcome.active?.note ?? "");
     setClock(Date.now());
     setState("ready");
@@ -66,12 +71,11 @@ export function ReadingSessionTimer({
     setPending(true);
     setMessage(null);
     setStoppedSession(null);
-    const timeZoneId =
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    setSavedSeconds(null);
     const outcome = await startReadingSession(
       client,
       readingId,
-      timeZoneId,
+      deviceTimeZone(),
       -new Date().getTimezoneOffset(),
       note.trim() === "" ? null : note,
     );
@@ -100,6 +104,12 @@ export function ReadingSessionTimer({
       setStoppedSession(
         outcome.session.readingId === readingId ? outcome.session : null,
       );
+      setSavedSeconds(
+        outcome.session.readingId === readingId
+          ? Number(outcome.session.durationSeconds ?? 0)
+          : null,
+      );
+      onSessionStopped();
       await load();
       return;
     }
@@ -208,6 +218,23 @@ export function ReadingSessionTimer({
             </p>
           )}
 
+          {savedSeconds === null ? null : (
+            <div className="row mt-4">
+              <p role="status" className="status-text">
+                {t("reading.session.saved", {
+                  duration: durationText(t, savedSeconds),
+                })}
+              </p>
+              <button
+                type="button"
+                onClick={onShowDays}
+                className="btn btn--ghost btn--sm"
+              >
+                {t("reading.session.showDays")}
+              </button>
+            </div>
+          )}
+
           {progressSession === null || currentAttempt === null ? null : (
             <div className="notice notice--success mt-5">
               <h3 className="t-h3">{t("reading.session.progressTitle")}</h3>
@@ -240,29 +267,6 @@ export function ReadingSessionTimer({
               </div>
             </div>
           )}
-
-          {history.length === 0 ? null : (
-            <div className="mt-7 border-t border-line pt-5">
-              <h3 className="t-h3">{t("reading.session.recent")}</h3>
-              <ol className="mt-3 grid gap-3">
-                {history.map((session) => (
-                  <li key={session.id} className="panel">
-                    <p className="font-semibold text-ink">
-                      {formatInterval(session, i18n.language)}
-                    </p>
-                    <p className="mt-1 text-sm text-muted">
-                      {formatDuration(Number(session.durationSeconds ?? 0))}
-                    </p>
-                    {session.note === null ? null : (
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink">
-                        {session.note}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
         </>
       )}
     </section>
@@ -292,17 +296,4 @@ function formatMoment(
     timeStyle: "medium",
     ...(timeZone === undefined ? {} : { timeZone }),
   }).format(new Date(value));
-}
-
-function formatInterval(session: ReadingSession, locale: string): string {
-  if (session.endedAt === null)
-    return formatMoment(session.startedAt, locale, session.timeZoneId);
-  const formatter = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: session.timeZoneId,
-  });
-  return `${formatter.format(new Date(session.startedAt))} – ${formatter.format(
-    new Date(session.endedAt),
-  )}`;
 }

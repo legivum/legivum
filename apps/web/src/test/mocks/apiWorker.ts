@@ -48,7 +48,7 @@ const handlers = [
     HttpResponse.json({ items: [], nextCursor: null }),
   ),
   http.get("/api/v1/reading-sessions", () =>
-    HttpResponse.json({ active: null, items: [] }),
+    HttpResponse.json({ active: null, items: [], nextCursor: null }),
   ),
   http.get("/api/v1/libraries/:libraryId/locations", () =>
     HttpResponse.json({ items: [], isTruncated: false }),
