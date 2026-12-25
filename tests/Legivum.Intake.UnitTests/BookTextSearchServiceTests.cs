@@ -252,12 +252,34 @@ public sealed class BookTextSearchServiceTests
     }
 
     [Theory]
-    [InlineData(true, "NotFound")]
-    [InlineData(false, "Unavailable")]
-    public async Task Search_CountsTheLastResortsAnswer(bool answers, string status) =>
+    [InlineData(true, true, "NotFound")]
+    [InlineData(true, false, "Unavailable")]
+    [InlineData(false, true, "Unavailable")]
+    [InlineData(false, false, "Unavailable")]
+    public async Task Search_SaysNobodyKnowsTheBookOnlyWhenEverySourceAnswered(
+        bool rankedAnswers,
+        bool lastAnswers,
+        string status) =>
         Assert.Equal(status, (await Service(
+            new RankedSource(rankedAnswers ? [] : null),
+            new LastResort(lastAnswers ? [] : null)).SearchAsync(
+                "tutunamayanlar", TestContext.Current.CancellationToken)).Status);
+
+    [Fact]
+    public async Task Search_NoticesASourceThatFailsOnlyWhenAskedAgain()
+    {
+        var library = new ExactSource(words => words.Count == 1 ? null : []);
+
+        Assert.Equal("Unavailable", (await Service(library, new LastResort([])).SearchAsync(
+            "COELHO 164 can", TestContext.Current.CancellationToken)).Status);
+        Assert.Equal(2, library.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Search_ShowsWhatWasFoundEvenWhenAnotherSourceFailed() =>
+        Assert.Equal("Found", (await Service(
             new RankedSource(null),
-            new LastResort(answers ? [] : null)).SearchAsync(
+            new LastResort([Book("Tutunamayanlar", "Oğuz Atay")])).SearchAsync(
                 "tutunamayanlar", TestContext.Current.CancellationToken)).Status);
 
     private static BookTextSearchService Service(params IBookTextSearchSource[] sources) =>

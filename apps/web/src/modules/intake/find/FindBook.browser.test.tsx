@@ -407,6 +407,17 @@ describe("finding a book by its cover", () => {
     expect(saved[0]?.photos.front).toBeInstanceOf(Blob);
   });
 
+  it("does not say a book is unknown when a catalogue did not answer", async () => {
+    pretendCamera();
+    serveSearch({ status: "Unavailable", candidates: [] });
+    await renderForm("THE TIME MACHINE");
+    await photograph();
+    expect(
+      await screen.findByText(/A book catalogue did not answer/u),
+    ).toBeVisible();
+    expect(screen.queryByText(/No book was found/u)).toBeNull();
+  });
+
   it("lets misread words be corrected, or the details typed in place", async () => {
     pretendCamera();
     const texts = serveSearch({ status: "NotFound", candidates: [] });

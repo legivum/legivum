@@ -16,7 +16,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
     internal const int MaximumResponseBytes = 64 * 1024;
     private const int MaximumEditionResponseBytes = 64 * 1024;
     private const int MaximumSearchResponseBytes = 128 * 1024;
-    // Someone is standing with a book in hand.
+    // Someone is standing with a book in hand. Waiting longer would not help:
+    // Open Library gives up on a slow search itself, after about 10.6 seconds.
     private static readonly TimeSpan MaximumTextSearchTime = TimeSpan.FromSeconds(10);
     public async Task<IsbnMetadataProviderResult> LookupAsync(
         string canonicalIsbn,

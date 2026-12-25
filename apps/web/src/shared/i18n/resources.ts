@@ -644,7 +644,7 @@ export const resources = {
             "not-found":
               "No book was found. Correct the words and search again.",
             unavailable:
-              "The book catalogues are not answering. Try again shortly.",
+              "A book catalogue did not answer, so your book may have been missed. Try again shortly or use other words.",
             network: "The search could not connect. Check your connection.",
           },
           result: {
@@ -1759,7 +1759,7 @@ export const resources = {
               "Yazı okunamadı. Kitap adını veya yazarı yaz ya da daha aydınlık bir yerde yeniden çek.",
             "not-found": "Kitap bulunamadı. Kelimeleri düzeltip yeniden ara.",
             unavailable:
-              "Kitap katalogları yanıt vermiyor. Birazdan yeniden dene.",
+              "Bir kitap kataloğu yanıt vermedi, kitabın orada olabilir. Birazdan yeniden dene ya da başka kelimelerle ara.",
             network: "Arama bağlanamadı. Bağlantını kontrol et.",
           },
           result: {
