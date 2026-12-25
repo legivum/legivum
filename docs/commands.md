@@ -103,7 +103,7 @@ digest-pinned Zizmor scanner owns generic GitHub Actions security analysis. It
 runs offline with strict collection, no configuration or inline ignores, no
 network, a read-only workspace, no capabilities, and no Docker socket.
 `scripts/deployment/workflow.mjs` owns only Legivum's narrow execution
-contract: the exact event and permission shape, one approved workflow, exact
+contract: the exact event and permission shape, the two approved workflows, exact
 digest-pinned action identities and inputs, exact canonical command steps, and
 the exact aggregate job. Unknown reusable workflows, containers, services,
 shells, environment surfaces, step conditions, and advisory failures are

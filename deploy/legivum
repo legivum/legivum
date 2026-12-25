@@ -128,7 +128,7 @@ start_and_wait() {
 }
 
 command_setup() {
-  access= address= domain= origin= port=
+  access="" address="" domain="" origin="" port=""
   while [ "$#" -gt 0 ]; do
     case $1 in
       --local) access=local ;;
