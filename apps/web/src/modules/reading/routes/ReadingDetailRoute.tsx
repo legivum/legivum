@@ -14,6 +14,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { Breadcrumbs, PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
+import { ReadingDaysPanel } from "../components/ReadingDaysPanel";
 import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
 import { ReadingLifecycleControls } from "../components/ReadingLifecycleControls";
 import { ReadingProgressForm } from "../components/ReadingProgressForm";
@@ -42,6 +43,8 @@ function AuthenticatedReadingDetail({
     "loading" | "ready" | "unavailable" | "error"
   >("loading");
   const [activeTab, setActiveTab] = useState<"reading" | "history">("reading");
+  // Counts the timer's stops, so the reading days show the session it saved.
+  const [stoppedSessions, setStoppedSessions] = useState(0);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tabs = ["reading", "history"] as const;
 
@@ -211,6 +214,13 @@ function AuthenticatedReadingDetail({
           readingId={reading.id}
           currentAttempt={currentAttempt}
           onProgressChanged={load}
+          onSessionStopped={() => {
+            setStoppedSessions((count) => count + 1);
+          }}
+          onShowDays={() => {
+            setActiveTab("history");
+            tabRefs.current[tabs.indexOf("history")]?.focus();
+          }}
         />
         {currentAttempt === null ? null : (
           <ReadingLifecycleControls
@@ -225,7 +235,15 @@ function AuthenticatedReadingDetail({
         role="tabpanel"
         aria-labelledby="reading-detail-tab-history"
         hidden={activeTab !== "history"}
+        className="grid gap-8"
       >
+        <ReadingDaysPanel
+          key={reading.id}
+          client={client}
+          readingId={reading.id}
+          locale={i18n.language}
+          refreshKey={stoppedSessions}
+        />
         <ReadingHistoryPanel
           client={client}
           attempts={reading.attempts}

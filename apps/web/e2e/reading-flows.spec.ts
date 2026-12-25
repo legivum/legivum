@@ -186,6 +186,7 @@ test("start a reading, record progress, and keep the attempt in personal history
         body: JSON.stringify({
           active: activeSession ? session : null,
           items: stoppedSession ? [session] : [],
+          nextCursor: null,
         }),
       });
     }
@@ -227,9 +228,11 @@ test("start a reading, record progress, and keep the attempt in personal history
   await page.getByLabel("Session note (optional)").fill("Session E2E note");
   await page.getByRole("button", { name: "Stop session" }).click();
   await expect(
-    page.getByRole("heading", { name: "Recent sessions" }),
+    page.getByText("Session saved: Less than a minute."),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Show reading days" }).click();
   await expect(page.getByText("Session E2E note")).toBeVisible();
+  await page.getByRole("tab", { name: "Reading" }).click();
   expect(sessionCsrf).toBe("csrf-token-value");
 
   await context.setOffline(true);
@@ -273,7 +276,9 @@ test("start a reading, record progress, and keep the attempt in personal history
     page.getByRole("heading", { name: "Current progress" }),
   ).toBeVisible();
   await breadcrumb(page, "Reading").click();
-  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Past readings" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "The Republic" }),
   ).toBeVisible();

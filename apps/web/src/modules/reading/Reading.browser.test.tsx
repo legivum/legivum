@@ -249,7 +249,7 @@ describe("reading", () => {
         ),
       ),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [] }),
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
@@ -324,7 +324,7 @@ describe("reading", () => {
       authenticatedMe(),
       http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [] }),
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
     );
     await renderApplication(`/reading/${readingId}`);
@@ -377,7 +377,7 @@ describe("reading", () => {
         }),
       ),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [] }),
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
@@ -580,7 +580,7 @@ describe("reading", () => {
     const startedAt = new Date(Date.now() - 10_000).toISOString();
     const endedAt = new Date().toISOString();
     let progressBody: unknown;
-    let listCalls = 0;
+    let stopped = false;
     let readingDetailCalls = 0;
     const sessionDetail = {
       ...detail,
@@ -605,12 +605,12 @@ describe("reading", () => {
         return HttpResponse.json(sessionDetail);
       }),
       http.get("/api/v1/reading-sessions", () => {
-        listCalls += 1;
         return HttpResponse.json(
-          listCalls === 1
-            ? { active: null, items: [] }
+          !stopped
+            ? { active: null, items: [], nextCursor: null }
             : {
                 active: null,
+                nextCursor: null,
                 items: [
                   {
                     id: sessionId,
@@ -647,8 +647,9 @@ describe("reading", () => {
           { status: 201 },
         ),
       ),
-      http.post("/api/v1/reading-sessions/:sessionId/stop", () =>
-        HttpResponse.json({
+      http.post("/api/v1/reading-sessions/:sessionId/stop", () => {
+        stopped = true;
+        return HttpResponse.json({
           id: sessionId,
           readingId,
           readingTitle: detail.title,
@@ -660,8 +661,8 @@ describe("reading", () => {
           note: "Compared the opening argument",
           source: "Web",
           revision: 2,
-        }),
-      ),
+        });
+      }),
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
         async ({ request }) => {
@@ -700,9 +701,12 @@ describe("reading", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "Recent sessions" }),
+      screen.getByText("Session saved: Less than a minute."),
     ).toBeVisible();
-    expect(screen.getByText("00:00:10")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show reading days" }),
+    );
+    expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
     expect(screen.getByText("Compared the opening argument")).toBeVisible();
     await waitFor(() => {
       expect(progressBody).toEqual({
@@ -739,7 +743,7 @@ describe("reading", () => {
         HttpResponse.json(currentDetail()),
       ),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [] }),
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
       http.put(
         "/api/v1/reading-attempts/:attemptId/status",
@@ -785,7 +789,7 @@ describe("reading", () => {
       authenticatedMe(),
       http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [] }),
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
     );
     await renderApplication(`/reading/${readingId}`);
@@ -857,7 +861,7 @@ describe("reading", () => {
         HttpResponse.json(historyDetail()),
       ),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [] }),
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
       http.post("/api/v1/reading-attempts/:attemptId/trash", () => {
         trashedAt = "2026-08-18T12:00:00Z";

@@ -237,19 +237,32 @@ export type ListReadingSessionsOutcome =
       readonly kind: "ok";
       readonly active: ReadingSession | null;
       readonly items: readonly ReadingSession[];
+      readonly nextCursor: string | null;
     }
   | ReadFailure;
 
 export async function listReadingSessions(
   client: LegivumApiClient,
   readingId: string,
+  { limit, cursor }: Readonly<{ limit: number; cursor?: string | undefined }>,
 ): Promise<ListReadingSessionsOutcome> {
   try {
     const { data, response } = await client.GET("/api/v1/reading-sessions", {
-      params: { query: { readingId, limit: 20 } },
+      params: {
+        query: {
+          readingId,
+          limit,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+      },
     });
     if (data !== undefined) {
-      return { kind: "ok", active: data.active, items: data.items };
+      return {
+        kind: "ok",
+        active: data.active,
+        items: data.items,
+        nextCursor: data.nextCursor,
+      };
     }
     return readFailure(response.status);
   } catch {
@@ -296,6 +309,85 @@ export async function stopReadingSession(
         },
       },
     );
+    if (data !== undefined) return { kind: "ok", session: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export interface ReadingSessionEntry {
+  readonly readingId: string | null;
+  readonly startedAt: string;
+  readonly endedAt: string;
+  readonly timeZoneId: string;
+  readonly utcOffsetMinutes: number;
+  readonly note: string | null;
+}
+
+export async function recordReadingSession(
+  client: LegivumApiClient,
+  sessionId: string,
+  entry: ReadingSessionEntry,
+): Promise<ReadingSessionMutationOutcome> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/reading-sessions/completed",
+      {
+        body: { sessionId, ...entry },
+        params: { header: { "X-CSRF-Token": "managed-by-auth-provider" } },
+      },
+    );
+    if (data === undefined) return mutationFailure(response.status);
+    // An earlier attempt whose answer was lost had already saved the session,
+    // perhaps before the reader changed the form: save what it says now.
+    return response.status === 200
+      ? await correctReadingSession(client, sessionId, data.revision, entry)
+      : { kind: "ok", session: data };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function correctReadingSession(
+  client: LegivumApiClient,
+  sessionId: string,
+  expectedRevision: number | string,
+  entry: ReadingSessionEntry,
+): Promise<ReadingSessionMutationOutcome> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/reading-sessions/{sessionId}",
+      {
+        body: { expectedRevision, ...entry },
+        params: {
+          path: { sessionId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", session: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function moveReadingSession(
+  client: LegivumApiClient,
+  sessionId: string,
+  expectedRevision: number | string,
+  action: "trash" | "restore",
+): Promise<ReadingSessionMutationOutcome> {
+  try {
+    const path = `/api/v1/reading-sessions/{sessionId}/${action}` as const;
+    const { data, response } = await client.POST(path, {
+      body: { expectedRevision },
+      params: {
+        path: { sessionId },
+        header: { "X-CSRF-Token": "managed-by-auth-provider" },
+      },
+    });
     if (data !== undefined) return { kind: "ok", session: data };
     return mutationFailure(response.status);
   } catch {
