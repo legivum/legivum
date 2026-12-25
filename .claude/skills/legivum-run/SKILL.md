@@ -1,19 +1,19 @@
 ---
 name: legivum-run
-description: Launch the real Legivum application (backend, database and web UI) in an isolated Docker review stack, sign in, seed realistic books, and capture screenshots of every main screen at wide and narrow widths, light and dark, English and Turkish. Use this whenever you need to see Legivum running, check a UI change in the real app rather than Storybook, reproduce a UI bug, collect visual evidence for a change, or review the interface — even if the user only says "run it", "show me", "take screenshots", or "check how it looks". Never use the default `legivum` compose project: it holds the user's own library data.
+description: Launch the real Legivum application (backend, database and web UI) in an isolated Docker review stack, sign in, seed realistic books, and capture screenshots of every main screen at wide and narrow widths, light and dark, English and Turkish. Use this whenever you need to see Legivum running, check a UI change in the real app rather than Storybook, reproduce a UI bug, collect visual evidence for a change, or review the interface — even if the user only says "run it", "show me", "take screenshots", or "check how it looks". Never use the default `legivum` compose project: it may hold somebody's own library.
 ---
 
 # Running Legivum for review
 
 The real application composes permissions, data and components in ways
 Storybook stories do not, so UI work is judged here. This skill starts a
-disposable stack beside any stack the user already runs and never touches it.
+disposable stack beside any stack that already runs and never touches it.
 
-## Safety: the user's data lives in the `legivum` project
+## Safety: the `legivum` project may hold somebody's own library
 
 `compose.yaml` declares `name: legivum`. Running `docker compose up`, `down`
-or `down --volumes` from the repository root without `-p` acts on the stack
-that holds the user's real books. Always go through
+or `down --volumes` from the repository root without `-p` acts on that project,
+and an installed Legivum uses the same name. Always go through
 `scripts/review-stack.sh`, which:
 
 - uses a project whose name must contain `review` (default
@@ -25,9 +25,9 @@ that holds the user's real books. Always go through
 - serves on loopback port 8091 so it does not collide with port 8080.
 
 Do not stop, restart, or remove containers or volumes whose names start with
-`legivum-` or `legivum_` without `review` in them. If the user asks you to use
-their real data, ask first, and never run migrations from a newer image
-against their volume.
+`legivum-` or `legivum_` without `review` in them. Use a real library only when
+its owner asks for it and confirms, and never run migrations from a newer image
+against its volume.
 
 ## Steps
 
@@ -115,7 +115,7 @@ can sign in to it over USB without exposing the server on the network:
    `ANDROID_HOME=$HOME/Android/Sdk`, then `corepack pnpm run
    android:build:debug` in `apps/web`).
 2. Install with `adb install -r` so the app keeps its data; never uninstall
-   without asking, the app may hold unsent changes for the user's own server.
+   without asking: the app may hold unsent changes for its owner's server.
 3. `adb reverse tcp:8091 tcp:8091`, then point the app at
    `http://127.0.0.1:8091` ("Use another instance").
 4. After installing over an older build, launch the app twice: the old service

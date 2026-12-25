@@ -1,0 +1,29 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Leave out passwords and links that let someone in.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The file VERSION in your legivum folder has it.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where do you use it?
+      placeholder: Firefox on Linux, or the Android app on Android 14
+  - type: textarea
+    id: more
+    attributes:
+      label: Messages or pictures
+      description: Optional. `./legivum logs` shows the messages of the server. Read them before you paste them.

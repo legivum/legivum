@@ -930,26 +930,29 @@ test("version mismatch artifacts do not contain captured command output", async 
 
 test("the documented toolchain matches the declared roll-forward policy", async () => {
   // The existing gates only check that the documented token is accepted. That
-  // stays green if global.json is tightened to `disable` while README keeps
+  // stays green if global.json is tightened to `disable` while CONTRIBUTING keeps
   // advertising a feature band, so the policy itself must be asserted too.
   const globalConfiguration = JSON.parse(
     await readFile(path.join(repositoryRoot, "global.json"), "utf8"),
   );
-  const readme = await readFile(path.join(repositoryRoot, "README.md"), "utf8");
+  const guide = await readFile(
+    path.join(repositoryRoot, "CONTRIBUTING.md"),
+    "utf8",
+  );
   const policy = globalConfiguration.sdk.rollForward ?? "latestPatch";
-  const advertisesBand = /feature band/i.test(readme);
+  const advertisesBand = /feature band/i.test(guide);
 
   if (policy === "latestPatch") {
     assert.equal(
       advertisesBand,
       true,
-      "global.json rolls forward within the feature band, so README must document a band rather than a single patch",
+      "global.json rolls forward within the feature band, so CONTRIBUTING must document a band rather than a single patch",
     );
   } else {
     assert.equal(
       advertisesBand,
       false,
-      `global.json pins rollForward: ${policy}, so README must not advertise a feature band`,
+      `global.json pins rollForward: ${policy}, so CONTRIBUTING must not advertise a feature band`,
     );
   }
 });
@@ -1118,15 +1121,21 @@ test("the documented toolchain satisfies the repository SDK pin", async () => {
   const globalConfiguration = JSON.parse(
     await readFile(path.join(repositoryRoot, "global.json"), "utf8"),
   );
-  const readme = await readFile(path.join(repositoryRoot, "README.md"), "utf8");
-  const documented = /^- \.NET SDK `([^`]+)`/m.exec(readme);
+  const guide = await readFile(
+    path.join(repositoryRoot, "CONTRIBUTING.md"),
+    "utf8",
+  );
+  const documented = /^- \.NET SDK `([^`]+)`/m.exec(guide);
 
-  assert.ok(documented, "README must document the required .NET SDK version");
+  assert.ok(
+    documented,
+    "CONTRIBUTING must document the required .NET SDK version",
+  );
   const result = evaluateSdkVersion(documented[1], globalConfiguration.sdk);
   assert.equal(
     result.accepted,
     true,
-    `README documents ${documented[1]}, which global.json rejects`,
+    `CONTRIBUTING documents ${documented[1]}, which global.json rejects`,
   );
 });
 

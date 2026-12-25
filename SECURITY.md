@@ -2,38 +2,34 @@
 
 ## Supported versions
 
-Legivum has no released or supported version yet. Security work still follows
-responsible disclosure and receives priority during foundation development.
+Version 0.1.0 is the first supported version. Security fixes go into the newest
+release only, so please [update](docs/install.md#update) before you report a
+problem.
 
 ## Reporting a vulnerability
 
-Do not open a public issue or discussion for a suspected vulnerability.
-
-Use GitHub's private security advisory form for this repository:
+Do not open a public issue for a suspected vulnerability. Use GitHub's private
+form:
 
 <https://github.com/legivum/legivum/security/advisories/new>
 
-Include only the information needed to reproduce and assess the issue:
+If you cannot use it, write to <ssonmezarda@gmail.com>. E-mail is not encrypted
+end to end, so describe the problem in general terms first and leave out the
+exploit.
 
-- affected revision or version;
-- expected and observed behavior;
-- minimal reproduction steps;
-- security and privacy impact;
-- any known workaround.
+Please include:
 
-Do not include real user data, production credentials, access tokens, private
-keys, or unrelated secrets. If the advisory form is unavailable, contact a
-repository owner through an already established private channel and request a
-secure reporting path before sending exploit details.
+- the version;
+- what you expected and what happened;
+- the shortest way to reproduce it;
+- what an attacker could do with it;
+- a workaround, if you know one.
 
-## Response expectations
+Do not send real user data, passwords, access tokens or private keys.
 
-The project will acknowledge a valid private report, assess severity and
-affected boundaries, coordinate a fix and regression test, and agree on
-disclosure timing with the reporter. Exact response-time commitments will be
-published before the first supported release.
+## What to expect
 
-Security fixes are not complete without a test that detects the vulnerability
-class. Authentication, authorization, privacy, destructive migration, sync,
-backup/restore, file upload, and secret-handling changes receive heightened
-review.
+Legivum is maintained by one person in their spare time, so no response time is
+promised, but security reports come before other work. You will be told whether
+the problem is confirmed, and the time of publication is agreed with you. A fix
+comes with a test that would have caught the problem.

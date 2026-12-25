@@ -1,108 +1,104 @@
 # Legivum
 
-Legivum is an open-source, self-hostable platform for personal and shared
-libraries. It is designed to keep bibliographic works, editions, physical or
-digital copies, reading progress, and reading activity distinct while still
-making the collection easy to search and use.
+Legivum keeps track of the books you own and what you read. It runs on a
+computer of your own, so your library stays with you, and the people you live
+with can share it. You open it in a browser or in the Android app.
 
-## Status
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/shelf-dark.webp">
+  <img src="docs/images/shelf-light.webp" alt="A library shown as two shelves of book spines, sorted by title" width="800">
+</picture>
 
-Legivum is in private development. There is no versioned installable release,
-hosted service, stable API, or supported upgrade path yet. The repository will
-remain private until a separate public-readiness review is complete.
+It is meant for people with shelves at home who want to know what is on them:
+which edition, in which room, read or not. You need a Linux computer that can
+run Docker, such as a home server or a NAS.
 
-The repository now includes a usable self-hosted Base: accounts, shared
-libraries, book copies, reading records, backup/restore, and responsive web
-intake. An Android debug APK, barcode/OCR intake, and limited offline behavior
-are under active development. Planned capabilities are summarized in the
-[public roadmap](ROADMAP.md); it is intentionally not a release commitment.
+## What it does
 
-## Project principles
+- **Add a book by photographing its cover.** Legivum reads the title, looks the
+  book up and suggests its details. You can also scan the barcode, type the
+  ISBN, or type everything yourself.
+- **See your books as covers or on a shelf.** Your own photos of covers and
+  spines are used where you took them. Other books get a drawn cover whose
+  layout and colour you can choose.
+- **Know which copy you have.** Each copy has a place, a binding, a condition
+  and a private note. Printed books, e-books and audiobooks fit side by side.
+- **Follow your reading.** Record your progress, time a session, and keep the
+  history of books you finished, set aside or read again. Your reading belongs
+  to your account, also in a shared library.
+- **Share a library.** Invite people with a link and choose whether they may
+  look, edit or manage.
+- **Search all your libraries** by title, contributor or ISBN, and filter by
+  room or by what you have not read yet.
+- **Look without a connection.** A browser that has shown your libraries before
+  can open the saved book lists again, over HTTPS or on the same computer. See
+  [what works offline](docs/offline.md).
 
-- Self-hosting must remain a first-class, low-friction path.
-- The same codebase must support a multi-user hosted deployment.
-- Web and mobile clients must be responsive, accessible, and offline-capable.
-- Public APIs and integrations must make user data portable and automation
-  practical.
-- Privacy and authorization are enforced at query and data boundaries, not
-  added as UI-only checks.
-- Features are delivered as usable vertical slices with automated evidence.
+The interface is in English and Turkish, light and dark.
 
-## Contributing
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-covers-dark.webp">
+    <img src="docs/images/phone-covers-light.webp" alt="The same library as covers on a phone" width="240">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-photo-dark.webp">
+    <img src="docs/images/phone-photo-light.webp" alt="A photographed cover with its four corners marked, ready to be straightened" width="240">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-reading-dark.webp">
+    <img src="docs/images/phone-reading-light.webp" alt="Books being read, with the current page of each, and the reading history" width="240">
+  </picture>
+</p>
 
-The repository is not accepting public contributions while it is private.
-The contribution contract is already documented so the project can open
-without changing engineering expectations. See [CONTRIBUTING.md](CONTRIBUTING.md)
-and [AGENTS.md](AGENTS.md).
+## A young project
 
-Security issues must follow [SECURITY.md](SECURITY.md), not a public issue.
+Version 0.1.0 is the first release. One person maintains Legivum in their spare
+time, so expect rough edges and keep [backups](docs/install.md#back-up-and-restore).
+You cannot import or export a book list yet, and the programming interface may
+change between versions. The [roadmap](ROADMAP.md) says what may come next, and
+the [changelog](CHANGELOG.md) what each version brought.
 
-## Licensing
+## Install
 
-Legivum uses a component-based license model:
-
-- server-side components are licensed under `AGPL-3.0-only`;
-- client applications, public contracts, SDKs, MCP integrations, and
-  integration examples are licensed under `Apache-2.0`.
-
-The exact path matrix and canonical license texts are in [LICENSE](LICENSE).
-The Legivum name and marks are governed separately by
-[TRADEMARKS.md](TRADEMARKS.md).
-
-Public project material is maintained in English. The product UI will be
-localized, including English and Turkish.
-
-## Development
-
-The repository contains the pinned monorepo toolchain, product modules, and a
-source-built container deployment. This is still a development checkout, not a
-versioned production release or supported upgrade channel.
-
-Required toolchain:
-
-- .NET SDK `10.0.100`, or any newer patch in the same `10.0.1xx` feature band
-- Node.js `24.18.0` LTS
-- pnpm `11.17.0` through Corepack
-
-The .NET SDK is pinned as a feature band rather than a single patch because
-`global.json` declares `rollForward: latestPatch`. Bootstrap accepts every SDK
-that policy accepts and rejects everything else, so the documented toolchain
-and the enforced pin cannot drift apart. The shipped container image stays
-byte-deterministic through its tag- and digest-pinned SDK image.
-
-Bootstrap and validate the current workspace on Unix with:
+On a Linux computer with [Docker](https://docs.docker.com/engine/install/):
 
 ```bash
-./scripts/legivum bootstrap
-./scripts/legivum verify
+curl -fsSL https://github.com/legivum/legivum/releases/latest/download/install.sh | sh
 ```
 
-On PowerShell, replace `./scripts/legivum` with `./scripts/legivum.ps1`.
-The bootstrap command validates all pinned tool versions and disables
-dependency lifecycle scripts by design. The complete provider-neutral command
-contract is documented in [docs/commands.md](docs/commands.md).
+It asks how you want to open Legivum, starts it and prints a link for creating
+your account. [Install Legivum](docs/install.md) explains the choices, updates,
+backups and removal. To run the containers by hand or build them from source,
+see the [self-hosting guide](docs/self-hosting.md).
 
-Every pull request runs the same commands through `ci / required`, the single
-GitHub Actions check the `main` branch protection binds to. It always reports
-a result, so a failed, skipped, or cancelled gate cannot merge silently;
-`docs/commands.md` documents the workflow's exact contract.
+## The Android app
 
-## Local self-host evaluation
+Download the `.apk` file from the
+[releases page](https://github.com/legivum/legivum/releases) and open it on a
+phone with Android 7 or newer. On first start, enter the address of your
+Legivum. The app needs a connection to start; it is not in an app store.
 
-The current Compose topology is available for source-based local evaluation.
-It binds to loopback by default; an explicit, insecure trusted-private-LAN
-override is available for local Android testing. It is not a public-network
-production profile or a stable release.
-Follow the [self-hosting guide](docs/self-hosting.md) for its exact requirements,
-security boundary, secret-file setup, and lifecycle commands. Installing a
-release with one command is described in [Install Legivum](docs/install.md); it
-works once the first release is published.
+On other phones, use the browser.
 
-## PWA and offline boundary
+## Where book details come from
 
-The production web build is installable as a Progressive Web App. Its current
-offline behavior and privacy boundary are documented in
-[docs/offline.md](docs/offline.md).
+Legivum asks [Open Library](https://openlibrary.org), the union catalogue of
+Turkish libraries for Turkish books, and a library catalogue of your choice if
+you add one. They receive the ISBN or the words you search for, never your
+account or your photos. More in
+[where book details come from](docs/book-sources.md).
 
-Where book details come from, and how to connect a library catalogue, is
-documented in [docs/book-sources.md](docs/book-sources.md).
+## Take part
+
+[Report a bug or suggest an idea](https://github.com/legivum/legivum/issues/new/choose).
+To change the code or the documentation, start with
+[CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as
+described in [SECURITY.md](SECURITY.md).
+
+## Licences
+
+The server is licensed under `AGPL-3.0-only`. The web and Android apps, the API
+description and the documentation are licensed under `Apache-2.0`.
+[LICENSE](LICENSE) lists which part has which licence. The name and the logo are
+covered by [TRADEMARKS.md](TRADEMARKS.md).

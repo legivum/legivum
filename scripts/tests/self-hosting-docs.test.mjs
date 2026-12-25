@@ -258,11 +258,19 @@ test("the self-host guide documents verified backup without a production restore
   assert.deepEqual(manifest.allowSkippedCommands, []);
 });
 
-test("README and self-host guide contain no broken relative links", async () => {
+test("public documents contain no broken relative links", async () => {
   const readme = await readRepositoryFile("README.md");
   assert.match(readme, /\[self-hosting guide\]\(docs\/self-hosting\.md\)/u);
 
-  await assertRelativeMarkdownLinksExist("README.md");
-  await assertRelativeMarkdownLinksExist("docs/self-hosting.md");
-  await assertRelativeMarkdownLinksExist("docs/install.md");
+  for (const document of [
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "ROADMAP.md",
+    "CHANGELOG.md",
+    "docs/self-hosting.md",
+    "docs/install.md",
+  ]) {
+    await assertRelativeMarkdownLinksExist(document);
+  }
 });

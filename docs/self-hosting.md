@@ -3,12 +3,10 @@
 To simply install and use Legivum, follow [Install Legivum](install.md). This
 page is for running the containers by hand, from source.
 
-This guide describes source-based local evaluation of Legivum's current
-application. It is not an installable release or a supported production upgrade
-path. First-administrator setup, local username/password authentication,
-libraries and book intake, secure web sessions, and a verified PostgreSQL
-backup/restore-check workflow exist. A first-class TLS deployment profile does
-not exist yet.
+This guide describes source-based local evaluation of Legivum: building the
+image from this repository and running its containers yourself. It is not a
+supported production upgrade path. Updates, restoring a backup in place and
+HTTPS for your own domain belong to the [installation](install.md).
 
 The supplied Compose topology publishes Legivum only at `127.0.0.1` by
 default. HTTPS through an operator-managed reverse proxy remains the
@@ -376,13 +374,13 @@ service; these source coordinates are never used as a restore destination.
 
 ## Updates and compatibility
 
-There is no released predecessor or supported upgrade path at M0. To evaluate
-a newer source revision, review its repository changes and migration notes,
-build a new explicit image tag, and run the repository verification gates
-before changing `LEGIVUM_IMAGE`. Never use `latest` as an implicit production
+An installation updates with `./legivum update`; see
+[Install Legivum](install.md#update). A source build has no supported upgrade
+path. To evaluate a newer source revision, review its repository changes and
+migration notes, build a new explicit image tag, and run the repository
+verification gates before changing `LEGIVUM_IMAGE`. Never use `latest` as an implicit production
 update policy. The backup manifest records compatibility evidence but does not
-create a supported downgrade or rollback promise; release versioning, image
-provenance, and rollback procedures remain future work.
+create a supported downgrade or rollback promise.
 
 ## Dependency and license inventory
 
