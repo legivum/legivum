@@ -48,6 +48,66 @@ export const DISTRIBUTED_NUGET_PACKAGES = Object.freeze([
     "https://github.com/dotnet/efcore",
   ),
   dependency(
+    "Microsoft.Extensions.AI.Abstractions",
+    "11.1.0",
+    "MIT",
+    "https://github.com/dotnet/extensions",
+  ),
+  dependency(
+    "Microsoft.Extensions.Caching.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.Configuration.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.Diagnostics.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.FileProviders.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.Hosting.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.Logging.Abstractions",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.Options",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
+    "Microsoft.Extensions.Primitives",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
+  ),
+  dependency(
     "Microsoft.IdentityModel.Abstractions",
     "8.19.2",
     "MIT",
@@ -82,6 +142,24 @@ export const DISTRIBUTED_NUGET_PACKAGES = Object.freeze([
     "2.7.5",
     "MIT",
     "https://github.com/microsoft/OpenAPI.NET",
+  ),
+  dependency(
+    "ModelContextProtocol",
+    "2.5.0",
+    "Apache-2.0",
+    "https://github.com/modelcontextprotocol/csharp-sdk",
+  ),
+  dependency(
+    "ModelContextProtocol.AspNetCore",
+    "2.5.0",
+    "Apache-2.0",
+    "https://github.com/modelcontextprotocol/csharp-sdk",
+  ),
+  dependency(
+    "ModelContextProtocol.Core",
+    "2.5.0",
+    "Apache-2.0",
+    "https://github.com/modelcontextprotocol/csharp-sdk",
   ),
   dependency(
     "Npgsql",
@@ -208,6 +286,12 @@ export const DISTRIBUTED_NUGET_PACKAGES = Object.freeze([
     "4.152.1",
     "MIT",
     "https://github.com/mono/SkiaSharp",
+  ),
+  dependency(
+    "System.Diagnostics.DiagnosticSource",
+    "11.0.1",
+    "MIT",
+    "https://github.com/dotnet/dotnet",
   ),
 ]);
 

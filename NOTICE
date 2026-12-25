@@ -22,12 +22,25 @@ Published .NET application packages:
 - Microsoft.EntityFrameworkCore 10.0.11 | MIT | https://github.com/dotnet/efcore
 - Microsoft.EntityFrameworkCore.Abstractions 10.0.11 | MIT | https://github.com/dotnet/efcore
 - Microsoft.EntityFrameworkCore.Relational 10.0.11 | MIT | https://github.com/dotnet/efcore
+- Microsoft.Extensions.AI.Abstractions 11.1.0 | MIT | https://github.com/dotnet/extensions
+- Microsoft.Extensions.Caching.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.Configuration.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.DependencyInjection.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.Diagnostics.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.FileProviders.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.Hosting.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.Logging.Abstractions 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.Options 11.0.1 | MIT | https://github.com/dotnet/dotnet
+- Microsoft.Extensions.Primitives 11.0.1 | MIT | https://github.com/dotnet/dotnet
 - Microsoft.IdentityModel.Abstractions 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 - Microsoft.IdentityModel.JsonWebTokens 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 - Microsoft.IdentityModel.Logging 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 - Microsoft.IdentityModel.Protocols 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 - Microsoft.IdentityModel.Tokens 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 - Microsoft.OpenApi 2.7.5 | MIT | https://github.com/microsoft/OpenAPI.NET
+- ModelContextProtocol 2.5.0 | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk
+- ModelContextProtocol.AspNetCore 2.5.0 | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk
+- ModelContextProtocol.Core 2.5.0 | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk
 - Npgsql 10.0.3 | PostgreSQL | https://github.com/npgsql/npgsql
 - Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 | PostgreSQL | https://github.com/npgsql/efcore.pg
 - OpenIddict.Abstractions 7.7.0 | Apache-2.0 | https://github.com/openiddict/openiddict-core
@@ -49,6 +62,7 @@ Published .NET application packages:
 - OpenTelemetry.Instrumentation.AspNetCore 1.17.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-dotnet
 - SkiaSharp 4.152.1 | MIT | https://github.com/mono/SkiaSharp
 - SkiaSharp.NativeAssets.Linux.NoDependencies 4.152.1 | MIT | https://github.com/mono/SkiaSharp
+- System.Diagnostics.DiagnosticSource 11.0.1 | MIT | https://github.com/dotnet/dotnet
 
 Resolved production frontend packages:
 
@@ -141,6 +155,12 @@ Legivum also uses the following Microsoft components licensed under MIT:
   Microsoft.IdentityModel.Logging, Microsoft.IdentityModel.Protocols and
   Microsoft.IdentityModel.Tokens 8.19.2
 - Microsoft.Bcl.Cryptography 10.0.16
+- Microsoft.Extensions.AI.Abstractions 11.1.0
+- Microsoft.Extensions.Caching.Abstractions, Configuration.Abstractions,
+  DependencyInjection.Abstractions, Diagnostics.Abstractions,
+  FileProviders.Abstractions, Hosting.Abstractions, Logging.Abstractions,
+  Options and Primitives 11.0.1
+- System.Diagnostics.DiagnosticSource 11.0.1
 
 Copyright (c) Microsoft Corporation. All rights reserved.
 
@@ -170,6 +190,15 @@ LICENSES/Apache-2.0.txt:
 - OpenIddict.Validation.AspNetCore
 - OpenIddict.Validation.DataProtection
 - OpenIddict.Validation.ServerIntegration
+
+Legivum uses the Model Context Protocol C# SDK 2.5.0 licensed under
+Apache-2.0. It is © Model Context Protocol a Series of LF Projects, LLC. Its
+packages distribute no NOTICE file; the Apache-2.0 terms are reproduced in
+LICENSES/Apache-2.0.txt:
+
+- ModelContextProtocol
+- ModelContextProtocol.AspNetCore
+- ModelContextProtocol.Core
 
 The OpenTelemetry .NET packages include the following third-party notices:
 
