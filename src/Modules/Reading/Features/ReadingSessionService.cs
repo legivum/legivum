@@ -11,6 +11,7 @@ internal sealed class ReadingSessionService(
     TimeProvider timeProvider)
 {
     private const string OneActiveConstraint = "ux_reading_sessions_one_active";
+    private const string PrimaryKeyConstraint = "pk_reading_sessions";
 
     internal async Task<ReadingSessionResult> StartAsync(
         Guid accountId,
@@ -71,10 +72,13 @@ internal sealed class ReadingSessionService(
     internal async Task<ReadingSessionResult> ListAsync(
         Guid accountId,
         Guid? readingId,
+        string? cursorValue,
         int limit,
         CancellationToken cancellationToken)
     {
-        if (readingId == Guid.Empty || limit is < 1 or > 50)
+        ReadingCursor cursor = default;
+        if (readingId == Guid.Empty || limit is < 1 or > 50 ||
+            cursorValue is not null && !ReadingCursorCodec.TryDecode(cursorValue, out cursor))
         {
             return ReadingSessionResult.Invalid;
         }
@@ -89,27 +93,168 @@ internal sealed class ReadingSessionService(
         ReadingSessionResponse? active = await ReadActiveAsync(accountId, cancellationToken);
         IQueryable<ReadingSession> query = database.Set<ReadingSession>()
             .AsNoTracking()
-            .Where(session => session.AccountId == accountId && session.EndedAt != null);
+            .Where(session => session.AccountId == accountId &&
+                session.EndedAt != null && session.TrashedAt == null);
         if (readingId is not null)
         {
             query = query.Where(session => session.ReadingId == readingId);
         }
+        if (cursorValue is not null)
+        {
+            query = query.Where(session =>
+                session.StartedAt < cursor.At ||
+                session.StartedAt == cursor.At &&
+                session.Id.CompareTo(cursor.Id) < 0);
+        }
         List<ReadingSessionRow> rows = await Project(query
             .OrderByDescending(session => session.StartedAt)
             .ThenByDescending(session => session.Id)
-            .Take(limit))
+            .Take(limit + 1))
             .ToListAsync(cancellationToken);
+        string? nextCursor = null;
+        if (rows.Count > limit)
+        {
+            rows.RemoveAt(limit);
+            nextCursor = ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].StartedAt, rows[^1].Id));
+        }
         IReadOnlyList<ReadingSessionResponse> items = [.. rows.Select(ToResponse)];
-        return ReadingSessionResult.Listed(new ReadingSessionListResponse(active, items));
+        return ReadingSessionResult.Listed(
+            new ReadingSessionListResponse(active, items, nextCursor));
     }
 
-    internal async Task<ReadingSessionResult> StopAsync(
+    internal Task<ReadingSessionResult> StopAsync(
         Guid accountId,
         Guid sessionId,
         StopReadingSessionRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        return ChangeAsync(
+            accountId,
+            sessionId,
+            request.ExpectedRevision,
+            session => session.Stop(timeProvider.GetUtcNow(), request.Note),
+            cancellationToken);
+    }
+
+    internal async Task<ReadingSessionResult> RecordAsync(
+        Guid accountId,
+        RecordReadingSessionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.ReadingId is Guid readingId &&
+            !await OwnsReadingAsync(accountId, readingId, cancellationToken))
+        {
+            return ReadingSessionResult.NotFound;
+        }
+        ReadingSessionResponse? existing = await ReadByIdAsync(
+            accountId,
+            request.SessionId,
+            cancellationToken);
+        if (existing is not null)
+        {
+            return ReadingSessionResult.Existing(existing);
+        }
+
+        ReadingSession session;
+        try
+        {
+            session = ReadingSession.Record(
+                request.SessionId,
+                accountId,
+                request.ReadingId,
+                request.StartedAt.ToUniversalTime(),
+                request.EndedAt.ToUniversalTime(),
+                request.TimeZoneId,
+                request.UtcOffsetMinutes,
+                request.Note,
+                timeProvider.GetUtcNow());
+            database.Add(session);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            database.ChangeTracker.Clear();
+            return ReadingSessionResult.Invalid;
+        }
+        catch (DbUpdateException exception) when (IsPrimaryKeyViolation(exception))
+        {
+            database.ChangeTracker.Clear();
+            // A concurrent repeat of the same request, unless the ID is not ours.
+            existing = await ReadByIdAsync(accountId, request.SessionId, cancellationToken);
+            return existing is null
+                ? ReadingSessionResult.Conflict
+                : ReadingSessionResult.Existing(existing);
+        }
+        return ReadingSessionResult.Created(
+            await ReadChangedAsync(accountId, session, cancellationToken));
+    }
+
+    internal async Task<ReadingSessionResult> CorrectAsync(
+        Guid accountId,
+        Guid sessionId,
+        CorrectReadingSessionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.ReadingId is Guid readingId &&
+            !await OwnsReadingAsync(accountId, readingId, cancellationToken))
+        {
+            return ReadingSessionResult.NotFound;
+        }
+        return await ChangeAsync(
+            accountId,
+            sessionId,
+            request.ExpectedRevision,
+            session => session.Correct(
+                request.ReadingId,
+                request.StartedAt.ToUniversalTime(),
+                request.EndedAt.ToUniversalTime(),
+                request.TimeZoneId,
+                request.UtcOffsetMinutes,
+                request.Note,
+                timeProvider.GetUtcNow()),
+            cancellationToken);
+    }
+
+    internal Task<ReadingSessionResult> MoveToTrashAsync(
+        Guid accountId,
+        Guid sessionId,
+        ReadingSessionRevisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ChangeAsync(
+            accountId,
+            sessionId,
+            request.ExpectedRevision,
+            session => session.MoveToTrash(timeProvider.GetUtcNow()),
+            cancellationToken);
+    }
+
+    internal Task<ReadingSessionResult> RestoreAsync(
+        Guid accountId,
+        Guid sessionId,
+        ReadingSessionRevisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ChangeAsync(
+            accountId,
+            sessionId,
+            request.ExpectedRevision,
+            session => session.Restore(timeProvider.GetUtcNow()),
+            cancellationToken);
+    }
+
+    private async Task<ReadingSessionResult> ChangeAsync(
+        Guid accountId,
+        Guid sessionId,
+        long expectedRevision,
+        Action<ReadingSession> change,
+        CancellationToken cancellationToken)
+    {
         ReadingSession? session = await database.Set<ReadingSession>()
             .SingleOrDefaultAsync(
                 candidate => candidate.Id == sessionId && candidate.AccountId == accountId,
@@ -118,14 +263,14 @@ internal sealed class ReadingSessionService(
         {
             return ReadingSessionResult.NotFound;
         }
-        if (request.ExpectedRevision != session.Revision)
+        if (expectedRevision != session.Revision)
         {
             return ReadingSessionResult.RevisionConflict;
         }
 
         try
         {
-            session.Stop(timeProvider.GetUtcNow(), request.Note);
+            change(session);
             await database.SaveChangesAsync(cancellationToken);
         }
         catch (ArgumentException)
@@ -143,10 +288,35 @@ internal sealed class ReadingSessionService(
             database.ChangeTracker.Clear();
             return ReadingSessionResult.RevisionConflict;
         }
+        return ReadingSessionResult.Updated(
+            await ReadChangedAsync(accountId, session, cancellationToken));
+    }
 
-        ReadingSessionResponse updated = await ReadByIdAsync(accountId, session.Id, cancellationToken)
-            ?? throw new InvalidOperationException("The stopped reading session could not be read.");
-        return ReadingSessionResult.Updated(updated);
+    private Task<bool> OwnsReadingAsync(
+        Guid accountId,
+        Guid readingId,
+        CancellationToken cancellationToken) =>
+        database.Set<ReadingRecord>().AsNoTracking().AnyAsync(
+            reading => reading.Id == readingId && reading.AccountId == accountId,
+            cancellationToken);
+
+    private async Task<ReadingSessionResponse> ReadChangedAsync(
+        Guid accountId,
+        ReadingSession session,
+        CancellationToken cancellationToken)
+    {
+        // A running timer ends in the future as far as overlaps are concerned.
+        bool overlaps = session.StartedAt < session.EndedAt &&
+            await database.Set<ReadingSession>().AsNoTracking().AnyAsync(
+                other => other.AccountId == accountId &&
+                    other.Id != session.Id &&
+                    other.TrashedAt == null &&
+                    other.StartedAt < session.EndedAt &&
+                    (other.EndedAt == null || other.EndedAt > session.StartedAt),
+                cancellationToken);
+        ReadingSessionResponse changed = await ReadByIdAsync(accountId, session.Id, cancellationToken)
+            ?? throw new InvalidOperationException("The changed reading session could not be read.");
+        return changed with { OverlapsAnother = overlaps };
     }
 
     private async Task<ReadingSessionResponse?> ReadActiveAsync(
@@ -203,6 +373,13 @@ internal sealed class ReadingSessionService(
             session.Note,
             session.Source,
             session.Revision);
+
+    private static bool IsPrimaryKeyViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: PrimaryKeyConstraint,
+        };
 
     private static bool IsOneActiveViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException

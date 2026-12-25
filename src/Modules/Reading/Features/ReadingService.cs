@@ -127,9 +127,9 @@ internal sealed class ReadingService(
         if (cursorValue is not null)
         {
             query = query.Where(reading =>
-                reading.UpdatedAt < cursor.ActivityAt ||
-                reading.UpdatedAt == cursor.ActivityAt &&
-                reading.Id.CompareTo(cursor.ReadingId) < 0);
+                reading.UpdatedAt < cursor.At ||
+                reading.UpdatedAt == cursor.At &&
+                reading.Id.CompareTo(cursor.Id) < 0);
         }
 
         List<ReadingListRow> rows = await query

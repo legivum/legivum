@@ -27,11 +27,15 @@ internal sealed class ReadingSessionConfiguration : IEntityTypeConfiguration<Rea
             table.HasCheckConstraint(
                 "ck_reading_sessions_note",
                 "note IS NULL OR char_length(note) BETWEEN 1 AND 2000");
-            table.HasCheckConstraint("ck_reading_sessions_source", "source = 'Web'");
+            table.HasCheckConstraint("ck_reading_sessions_source", "source IN ('Web', 'Manual')");
             table.HasCheckConstraint("ck_reading_sessions_revision", "revision >= 1");
             table.HasCheckConstraint(
                 "ck_reading_sessions_timestamps",
                 "created_at <= updated_at AND updated_at >= started_at");
+            table.HasCheckConstraint(
+                "ck_reading_sessions_trash",
+                "trashed_at IS NULL OR " +
+                "(ended_at IS NOT NULL AND created_at <= trashed_at AND trashed_at <= updated_at)");
         });
         builder.HasKey(value => value.Id).HasName("pk_reading_sessions");
         builder.Property(value => value.Id).HasColumnName("id").ValueGeneratedNever();
@@ -43,6 +47,7 @@ internal sealed class ReadingSessionConfiguration : IEntityTypeConfiguration<Rea
         builder.Property(value => value.UtcOffsetMinutes).HasColumnName("utc_offset_minutes");
         builder.Property(value => value.Note).HasColumnName("note").HasMaxLength(2_000);
         builder.Property(value => value.Source).HasColumnName("source").HasMaxLength(24).HasConversion<string>();
+        builder.Property(value => value.TrashedAt).HasColumnName("trashed_at");
         builder.Property(value => value.Revision).HasColumnName("revision")
             .HasDefaultValue(1L).IsConcurrencyToken();
         builder.Property(value => value.CreatedAt).HasColumnName("created_at");

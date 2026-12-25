@@ -18,7 +18,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 28;
+    private const int ExpectedMigrationCount = 29;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -106,6 +106,47 @@ public sealed class MigrationRunnerTests
         Assert.Equal("Existing Publisher", await ExecuteScalarAsync(
             connectionString,
             "SELECT publisher FROM catalog.editions WHERE id = '90000000-0000-0000-0000-000000000002';",
+            timeout.Token));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ReadingSessionJournal_KeepsExistingTimerSessions()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using var provider = BuildProvider(connectionString);
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
+        var migrator = context.Database.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("20261224221543_CopyBindings", timeout.Token);
+
+        const string seed = """
+            INSERT INTO reading.sessions
+                (id, account_id, reading_id, started_at, ended_at, time_zone_id,
+                 utc_offset_minutes, note, source, revision, created_at, updated_at)
+            VALUES ('90000000-0000-0000-0000-000000000003',
+                    '90000000-0000-0000-0000-000000000004', NULL,
+                    NOW() - INTERVAL '1 hour', NOW(), 'UTC', 0, 'Existing note',
+                    'Web', 2, NOW() - INTERVAL '1 hour', NOW());
+            """;
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync(timeout.Token);
+            await using var command = new NpgsqlCommand(seed, connection);
+            await command.ExecuteNonQueryAsync(timeout.Token);
+        }
+
+        await migrator.MigrateAsync(cancellationToken: timeout.Token);
+        Assert.Equal("Existing note", await ExecuteScalarAsync(
+            connectionString,
+            "SELECT note FROM reading.sessions WHERE source = 'Web' AND revision = 2 AND trashed_at IS NULL;",
             timeout.Token));
     }
 

@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Legivum.Modules.Reading.Features;
 
-internal readonly record struct ReadingCursor(DateTimeOffset ActivityAt, Guid ReadingId);
+internal readonly record struct ReadingCursor(DateTimeOffset At, Guid Id);
 
 internal static class ReadingCursorCodec
 {
@@ -11,8 +11,8 @@ internal static class ReadingCursorCodec
     internal static string Encode(ReadingCursor cursor)
     {
         Span<byte> bytes = stackalloc byte[TokenByteCount];
-        BinaryPrimitives.WriteInt64BigEndian(bytes, cursor.ActivityAt.UtcTicks);
-        cursor.ReadingId.TryWriteBytes(bytes[sizeof(long)..], bigEndian: true, out _);
+        BinaryPrimitives.WriteInt64BigEndian(bytes, cursor.At.UtcTicks);
+        cursor.Id.TryWriteBytes(bytes[sizeof(long)..], bigEndian: true, out _);
         return Convert.ToBase64String(bytes);
     }
 

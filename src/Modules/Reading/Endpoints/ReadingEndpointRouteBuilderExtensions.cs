@@ -100,7 +100,65 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapPost("/api/v1/reading-sessions/completed", RecordReadingSessionAsync)
+            .WithName("recordReadingSession")
+            .WithSummary("Record a past reading session")
+            .WithDescription("Adds a completed session. The client-generated ID makes the request safe to repeat.")
+            .WithTags("Reading")
+            .Produces<ReadingSessionResponse>(StatusCodes.Status200OK)
+            .Produces<ReadingSessionResponse>(StatusCodes.Status201Created)
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        MapSessionMutation<CorrectReadingSessionRequest>(endpoints, HttpMethods.Put, "/api/v1/reading-sessions/{sessionId:guid}", "correctReadingSession", "Correct a completed reading session", (service, accountId, sessionId, request, token) => service.CorrectAsync(accountId, sessionId, request, token));
+        MapSessionMutation<ReadingSessionRevisionRequest>(endpoints, HttpMethods.Post, "/api/v1/reading-sessions/{sessionId:guid}/trash", "trashReadingSession", "Move a reading session to trash", (service, accountId, sessionId, request, token) => service.MoveToTrashAsync(accountId, sessionId, request, token));
+        MapSessionMutation<ReadingSessionRevisionRequest>(endpoints, HttpMethods.Post, "/api/v1/reading-sessions/{sessionId:guid}/restore", "restoreReadingSession", "Restore a reading session from trash", (service, accountId, sessionId, request, token) => service.RestoreAsync(accountId, sessionId, request, token));
         return endpoints;
+    }
+
+    private static void MapSessionMutation<TRequest>(
+        IEndpointRouteBuilder endpoints,
+        string method,
+        string pattern,
+        string name,
+        string summary,
+        Func<ReadingSessionService, Guid, Guid, TRequest, CancellationToken, Task<ReadingSessionResult>> mutation)
+    {
+        endpoints.MapMethods(
+                pattern,
+                [method],
+                async (
+                    Guid sessionId,
+                    TRequest request,
+                    HttpContext context,
+                    IAntiforgery antiforgery,
+                    IAuthenticatedRequestActorAccessor actorAccessor,
+                    ReadingSessionService service,
+                    CancellationToken cancellationToken) =>
+                {
+                    AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+                        context,
+                        antiforgery,
+                        actorAccessor,
+                        cancellationToken);
+                    return actor is null
+                        ? AuthenticationOrCsrfProblem(context)
+                        : MapSessionChange(await mutation(
+                            service,
+                            actor.AccountId,
+                            sessionId,
+                            request,
+                            cancellationToken));
+                })
+            .WithName(name)
+            .WithSummary(summary)
+            .WithTags("Reading")
+            .Produces<ReadingSessionResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
     }
 
     private static void MapAttemptMutation<TRequest>(
@@ -377,6 +435,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         IAuthenticatedRequestActorAccessor actorAccessor,
         ReadingSessionService service,
         Guid? readingId = null,
+        string? cursor = null,
         int limit = 20,
         CancellationToken cancellationToken = default)
     {
@@ -389,6 +448,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         ReadingSessionResult result = await service.ListAsync(
             actor.AccountId,
             readingId,
+            cursor,
             limit,
             cancellationToken);
         return result.Status switch
@@ -418,21 +478,54 @@ public static class ReadingEndpointRouteBuilderExtensions
         {
             return AuthenticationOrCsrfProblem(context);
         }
-        ReadingSessionResult result = await service.StopAsync(
+        return MapSessionChange(await service.StopAsync(
             actor.AccountId,
             sessionId,
             request,
+            cancellationToken));
+    }
+
+    private static async Task<IResult> RecordReadingSessionAsync(
+        RecordReadingSessionRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingSessionService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return AuthenticationOrCsrfProblem(context);
+        }
+        ReadingSessionResult result = await service.RecordAsync(
+            actor.AccountId,
+            request,
             cancellationToken);
         return result.Status switch
+        {
+            ReadingSessionResultStatus.Created => Results.Json(
+                result.Session,
+                statusCode: StatusCodes.Status201Created),
+            ReadingSessionResultStatus.Existing => TypedResults.Ok(result.Session),
+            _ => MapSessionChange(result),
+        };
+    }
+
+    private static IResult MapSessionChange(ReadingSessionResult result) =>
+        result.Status switch
         {
             ReadingSessionResultStatus.Updated => TypedResults.Ok(result.Session),
             ReadingSessionResultStatus.Invalid => InvalidProblem(),
             ReadingSessionResultStatus.NotFound => NotFoundProblem(),
             ReadingSessionResultStatus.Conflict => ConflictProblem("session_conflict"),
             ReadingSessionResultStatus.RevisionConflict => ConflictProblem("revision_conflict"),
-            _ => throw new InvalidOperationException("The session stop result is invalid."),
+            _ => throw new InvalidOperationException("The session change result is invalid."),
         };
-    }
 
     private static IResult MapMutation(ReadingResult result) =>
         result.Status switch

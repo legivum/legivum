@@ -89,6 +89,10 @@ internal static class OpenApiContractPolicy
                 "startReadingSession" or
                 "listReadingSessions" or
                 "stopReadingSession" or
+                "recordReadingSession" or
+                "correctReadingSession" or
+                "trashReadingSession" or
+                "restoreReadingSession" or
                 "applySyncReadingProgress" or
                 "pullSyncLibraries")
             {
@@ -151,6 +155,10 @@ internal static class OpenApiContractPolicy
                 "restoreReadingAttempt" or
                 "startReadingSession" or
                 "stopReadingSession" or
+                "recordReadingSession" or
+                "correctReadingSession" or
+                "trashReadingSession" or
+                "restoreReadingSession" or
                 "applySyncReadingProgress")
             {
                 AddRequiredHeader(
@@ -187,7 +195,11 @@ internal static class OpenApiContractPolicy
                 };
             }
 
-            if (operation.OperationId is "listLibraries" or "listLibraryBooks" or "listReadings")
+            if (operation.OperationId is
+                "listLibraries" or
+                "listLibraryBooks" or
+                "listReadings" or
+                "listReadingSessions")
             {
                 OpenApiParameter limit = GetParameter(operation, "limit");
                 limit.Description = "Page size between 1 and 50. Defaults to 20.";
@@ -608,8 +620,10 @@ internal static class OpenApiContractPolicy
         {
             SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
         }
-        else if (declaringType ==
-                 "Legivum.Modules.Reading.Contracts.StartReadingSessionRequest")
+        else if (declaringType is
+                 "Legivum.Modules.Reading.Contracts.StartReadingSessionRequest" or
+                 "Legivum.Modules.Reading.Contracts.RecordReadingSessionRequest" or
+                 "Legivum.Modules.Reading.Contracts.CorrectReadingSessionRequest")
         {
             if (propertyName == "TimeZoneId")
             {
@@ -636,7 +650,7 @@ internal static class OpenApiContractPolicy
                      "Legivum.Modules.Reading.Contracts.ReadingSessionResponse" &&
                  propertyName == "Source")
         {
-            SetStringEnum(schema, "Web");
+            SetStringEnum(schema, "Web", "Manual");
         }
     }
 
