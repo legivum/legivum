@@ -40,6 +40,7 @@ export function CopyDetailRoute() {
   const { libraryId, copyId } = useParams();
   const location = useLocation();
   const libraryName = readLibraryName(location.state);
+  const cameFromList = readCameFromList(location.state);
 
   if (status === "loading") return <CopyPending />;
   if (status === "setup-required") return <Navigate to="/setup" replace />;
@@ -52,6 +53,7 @@ export function CopyDetailRoute() {
       client={apiClient}
       libraryId={libraryId}
       copyId={copyId}
+      cameFromList={cameFromList}
       {...(libraryName === undefined ? {} : { libraryName })}
     />
   );
@@ -62,10 +64,13 @@ export function AuthenticatedCopyDetail({
   libraryId,
   copyId,
   libraryName,
+  cameFromList = false,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   copyId: string;
+  /** The page before this one is the library's list. */
+  cameFromList?: boolean;
   libraryName?: string | undefined;
 }>) {
   const { t } = useTranslation();
@@ -231,6 +236,7 @@ export function AuthenticatedCopyDetail({
               label: name ?? t("books.title"),
               to: `/libraries/${libraryId}/books`,
               state: { libraryName: name },
+              back: cameFromList,
             },
           ]}
         />
@@ -474,6 +480,15 @@ function formatKey(format: CopyDetail["format"]): string {
   if (format === "EBook") return "books.formats.ebook";
   if (format === "Audiobook") return "books.formats.audiobook";
   return "books.formats.print";
+}
+
+function readCameFromList(state: unknown): boolean {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    "fromList" in state &&
+    state.fromList === true
+  );
 }
 
 function readLibraryName(state: unknown): string | undefined {

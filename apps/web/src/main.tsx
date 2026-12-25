@@ -8,6 +8,7 @@ import { registerPwaServiceWorker } from "./app/pwa/registerServiceWorker";
 import "./app/styles.css";
 import { createAppI18n } from "./shared/i18n/i18n";
 import { installNativeBackHandling } from "./shared/platform/nativeBackButton";
+import { turnOffPageZoom } from "./shared/platform/nativePageZoom";
 import { isNativeAndroidApp } from "./shared/platform/runtimePlatform";
 import {
   applyThemePreference,
@@ -16,7 +17,10 @@ import {
 
 // Apply the reader's theme before the first paint.
 applyThemePreference(readThemePreference());
-if (isNativeAndroidApp()) installNativeBackHandling();
+if (isNativeAndroidApp()) {
+  installNativeBackHandling();
+  turnOffPageZoom();
+}
 
 async function bootstrap(): Promise<void> {
   const rootElement = document.querySelector<HTMLElement>("#root");

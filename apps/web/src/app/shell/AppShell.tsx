@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  ScrollRestoration,
+  useNavigate,
+} from "react-router";
 
 import {
   AuthProvider,
   DeleteLocalDataDialog,
   useAuth,
 } from "../../modules/identity-access";
+import { keepPicturesFor } from "../../modules/media";
 import { ReadingProgressSyncProvider } from "../../modules/reading";
 import { OfflineDataProvider, useLocalDataStore } from "../../offline";
 import {
@@ -73,6 +80,10 @@ function AuthenticatedAppShell() {
   } = useAuth();
   useDocumentLanguage();
   const signedIn = status === "authenticated";
+  // Private pictures do not outlive the session they were fetched in.
+  useEffect(() => {
+    if (!signedIn) keepPicturesFor(null);
+  }, [signedIn]);
 
   // Keyed by value: confirming an offline session keeps its open partition.
   const accountId = signedIn ? account?.accountId : undefined;
@@ -98,6 +109,8 @@ function AuthenticatedAppShell() {
       >
         <ReadingProgressSyncProvider>
           <SessionNotices />
+          {/* Back returns to the same place; a new page starts at its top. */}
+          <ScrollRestoration />
           <div className="min-h-dvh">
             <a className="skip-link" href="#main-content">
               {t("actions.skipToContent")}

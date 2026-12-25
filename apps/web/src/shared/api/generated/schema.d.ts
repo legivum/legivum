@@ -1101,6 +1101,10 @@ export interface components {
       publicationYear?: null | number | string;
       /** Format: double */
       spineAspect?: null | number | string;
+      /** @default false */
+      hasCover: boolean;
+      /** Format: int64 */
+      coverRevision?: null | number | string;
     };
     BookListResponse: {
       items: components["schemas"]["BookListItemResponse"][];
@@ -3001,6 +3005,8 @@ export interface operations {
         cursor?: string;
         /** @description Copy lifecycle state. Defaults to Active. */
         state?: "Active" | "Archived";
+        /** @description Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last. */
+        sort?: "Newest" | "Title" | "Author" | "Publisher" | "Year";
       };
       header?: never;
       path: {

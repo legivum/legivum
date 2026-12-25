@@ -76,7 +76,11 @@ public sealed record BookListItemResponse(
     string? CoverDesign = null,
     int? PublicationYear = null,
     // Width over height of the photographed spine; null without a photo.
-    double? SpineAspect = null);
+    double? SpineAspect = null,
+    // Whether the front was photographed, and the revision of the book's
+    // photos, so a client asks only for pictures that exist and it lacks.
+    bool HasCover = false,
+    long? CoverRevision = null);
 
 public sealed record BookListResponse(
     IReadOnlyList<BookListItemResponse> Items,

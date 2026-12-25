@@ -62,6 +62,7 @@ async function renderApplication(
       <RouterProvider router={router} />
     </I18nextProvider>,
   );
+  return router;
 }
 
 async function openNewLibrary(label: string) {
@@ -1009,11 +1010,180 @@ describe("library books", () => {
     ).toBeVisible();
     expect(screen.getByRole("article", { name: book.title })).toBeVisible();
     expect(screen.getByText(book.authors[0])).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+    // The end of the list is near, so the next page comes by itself.
     expect(
       await screen.findByRole("heading", { name: second.title }),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: book.title })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  // Books with their own works, two pages of them.
+  const manyBooks = Array.from({ length: 80 }, (_, index) => {
+    const suffix = String(index).padStart(12, "0");
+    return {
+      ...book,
+      id: `01989d56-e1db-7d8f-8f38-${suffix}`,
+      catalogEntryId: `01989d56-e1db-7d8f-9f38-${suffix}`,
+      workId: `01989d56-e1db-7d8f-af38-${suffix}`,
+      title: `Book ${String(index)}`,
+      hasCover: index === 0,
+      coverRevision: index === 0 ? 3 : null,
+    };
+  });
+  const serveManyBooks = (requests: URL[] = []) => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [library], nextCursor: null }),
+      ),
+      http.get("/api/v1/libraries/:libraryId/books", ({ request }) => {
+        const url = new URL(request.url);
+        requests.push(url);
+        const second = url.searchParams.has("cursor");
+        return HttpResponse.json({
+          items: second ? manyBooks.slice(50) : manyBooks.slice(0, 50),
+          nextCursor: second ? null : "next",
+        });
+      }),
+      http.get("/api/v1/reading-states", ({ request }) => {
+        const ids = new URL(request.url).searchParams.get("workIds") ?? "";
+        // The server's own limit.
+        return ids.split(",").length > 50
+          ? HttpResponse.json({}, { status: 400 })
+          : HttpResponse.json({ items: [] });
+      }),
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:entryId/cover/content",
+        () => HttpResponse.json({}, { status: 404 }),
+      ),
+    );
+    return requests;
+  };
+
+  it("offers reading actions for every book of a long list", async () => {
+    serveManyBooks();
+    await renderApplication(undefined, `/libraries/${library.id}/books`);
+    await screen.findByRole("article", { name: "Book 0" });
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    for (const name of ["Book 79", "Book 0"]) {
+      await openBookActions(
+        await screen.findByRole("article", { name }, { timeout: 8_000 }),
+      );
+      await waitFor(() => {
+        expect(
+          screen.getByRole("menuitem", { name: "Mark as read" }),
+        ).toBeEnabled();
+      });
+      await userEvent.keyboard("{Escape}");
+    }
+  });
+
+  it("keeps the books when the next ones cannot be loaded", async () => {
+    let broken = true;
+    serveManyBooks();
+    apiWorker.use(
+      http.get("/api/v1/libraries/:libraryId/books", ({ request }) =>
+        new URL(request.url).searchParams.has("cursor")
+          ? broken
+            ? HttpResponse.json({}, { status: 500 })
+            : HttpResponse.json({ items: [manyBooks[1]], nextCursor: null })
+          : HttpResponse.json({ items: [manyBooks[0]], nextCursor: "next" }),
+      ),
+    );
+    await renderApplication(undefined, `/libraries/${library.id}/books`);
+    expect(
+      await screen.findByText("The next books could not be loaded."),
+    ).toBeVisible();
+    expect(screen.getByRole("article", { name: "Book 0" })).toBeVisible();
+    broken = false;
+    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(
+      await screen.findByRole("article", { name: "Book 1" }),
+    ).toBeVisible();
+  });
+
+  it("asks for the chosen order and remembers it", async () => {
+    const requests = serveManyBooks();
+    await renderApplication(undefined, `/libraries/${library.id}/books`);
+    await screen.findByRole("article", { name: "Book 0" });
+    expect(requests[0]?.searchParams.get("sort")).toBe("Newest");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Order"),
+      "Publisher A–Z",
+    );
+    await waitFor(() => {
+      expect(requests.at(-1)?.searchParams.get("sort")).toBe("Publisher");
+    });
+    cleanup();
+    await renderApplication(undefined, `/libraries/${library.id}/books`);
+    expect(await screen.findByLabelText("Order")).toHaveValue("Publisher");
+  });
+
+  it("comes back from a book to the same place, without fetching covers again", async () => {
+    const requests = serveManyBooks();
+    let pictures = 0;
+    const picture = await new OffscreenCanvas(2, 3)
+      .getContext("2d")
+      ?.canvas.convertToBlob({ type: "image/jpeg" });
+    if (picture === undefined) throw new Error("No picture.");
+    apiWorker.use(
+      http.get(
+        "/api/v1/libraries/:libraryId/catalog-entries/:entryId/cover/content",
+        () => {
+          pictures += 1;
+          return new HttpResponse(picture, {
+            headers: { "Content-Type": "image/jpeg" },
+          });
+        },
+      ),
+      http.get("/api/v1/libraries/:libraryId/copies/:copyId", () =>
+        HttpResponse.json({}, { status: 404 }),
+      ),
+    );
+    const router = await renderApplication(
+      undefined,
+      `/libraries/${library.id}/books`,
+    );
+    const first = await screen.findByRole("article", { name: "Book 0" });
+    await waitFor(() => {
+      expect(first.querySelector("img")).not.toBeNull();
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Shelf" }));
+    await userEvent.click(screen.getByRole("button", { name: "Covers" }));
+    expect(
+      screen.getByRole("article", { name: "Book 0" }).querySelector("img"),
+    ).not.toBeNull();
+
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const far = await screen.findByRole(
+      "article",
+      { name: "Book 70" },
+      { timeout: 8_000 },
+    );
+    far.scrollIntoView({ block: "center" });
+    const place = window.scrollY;
+    expect(place).toBeGreaterThan(500);
+    // Each page is asked for once.
+    expect(
+      requests.filter(({ searchParams }) => searchParams.has("cursor")),
+    ).toHaveLength(1);
+    await userEvent.click(within(far).getByRole("link"));
+    await screen.findByText("This copy is unavailable.");
+    expect(window.scrollY).toBe(0);
+
+    await router.navigate(-1);
+    expect(
+      await screen.findByRole("article", { name: "Book 70" }),
+    ).toBeVisible();
+    expect(Math.abs(window.scrollY - place)).toBeLessThan(5);
+    // The refresh that follows does not shorten the list.
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Loading…" })).toBeNull();
+    });
+    expect(screen.getByRole("article", { name: "Book 79" })).toBeVisible();
+    expect(Math.abs(window.scrollY - place)).toBeLessThan(5);
+    expect(pictures).toBe(1);
   });
 
   it("keeps the library name while switching to archived books", async () => {

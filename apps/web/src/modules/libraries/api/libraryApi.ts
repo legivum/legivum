@@ -421,11 +421,21 @@ export type ListLibraryBooksOutcome =
         "forbidden" | "not-found" | "invalid" | "unavailable" | "error";
     };
 
+export const bookListSorts = [
+  "Newest",
+  "Title",
+  "Author",
+  "Publisher",
+  "Year",
+] as const;
+export type BookListSort = (typeof bookListSorts)[number];
+
 export async function listLibraryBooks(
   client: LegivumApiClient,
   libraryId: string,
   state: CopyLifecycleState,
   cursor?: string,
+  sort: BookListSort = "Newest",
 ): Promise<ListLibraryBooksOutcome> {
   try {
     const { data, response } = await client.GET(
@@ -434,8 +444,9 @@ export async function listLibraryBooks(
         params: {
           path: { libraryId },
           query: {
-            limit: 20,
+            limit: 50,
             state,
+            sort,
             ...(cursor === undefined ? {} : { cursor }),
           },
         },

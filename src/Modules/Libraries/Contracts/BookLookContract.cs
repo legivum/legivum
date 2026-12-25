@@ -2,10 +2,15 @@ namespace Legivum.Modules.Libraries.Contracts;
 
 public sealed record LibraryBookKey(Guid LibraryId, Guid CatalogEntryId);
 
-// How a library's books look (owned by Media): the generated cover it chose and
-// the width of a photographed spine, as a share of its height. Callers pass keys
-// they have already authorized; books with neither are absent.
-public sealed record LibraryBookLook(string? CoverDesign, double? SpineAspect);
+// How a library's books look (owned by Media): the generated cover it chose,
+// whether the front was photographed, and the width of a photographed spine, as
+// a share of its height. The revision changes with any of them. Callers pass
+// keys they have already authorized; books with none of these are absent.
+public sealed record LibraryBookLook(
+    string? CoverDesign,
+    double? SpineAspect,
+    bool HasCover,
+    long Revision);
 
 public interface ILibraryBookLookReader
 {

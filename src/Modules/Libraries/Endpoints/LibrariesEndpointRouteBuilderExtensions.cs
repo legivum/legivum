@@ -732,6 +732,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
         [FromQuery] int? limit,
         [FromQuery] string? cursor,
         [FromQuery] string? state,
+        [FromQuery] string? sort,
         HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] ListLibraryBooksService service,
@@ -757,17 +758,41 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "legivum.libraries.book_limit_invalid");
         }
 
+        BookListSort requestedSort = BookListSort.Newest;
+        if (sort is not null &&
+            (!Enum.TryParse(sort, ignoreCase: false, out requestedSort) ||
+             !string.Equals(requestedSort.ToString(), sort, StringComparison.Ordinal)))
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "The book order is invalid.",
+                "legivum.libraries.book_sort_invalid");
+        }
+
         BookCursor? position = null;
+        Guid? afterCopyId = null;
         if (cursor is not null)
         {
-            if (!BookCursorCodec.TryDecode(cursor, out BookCursor decoded))
+            bool valid;
+            if (requestedSort == BookListSort.Newest)
+            {
+                valid = BookCursorCodec.TryDecode(cursor, out BookCursor decoded);
+                position = decoded;
+            }
+            else
+            {
+                // A cursor only continues the order it came from.
+                valid = TitleCursorTokenCodec.TryDecode(cursor, out string order, out Guid copyId) &&
+                    string.Equals(order, sort, StringComparison.Ordinal);
+                afterCopyId = copyId;
+            }
+            if (!valid)
             {
                 return Problem(
                     StatusCodes.Status400BadRequest,
                     "The book list cursor is invalid.",
                     "legivum.libraries.book_cursor_invalid");
             }
-            position = decoded;
         }
 
         BookListState requestedState;
@@ -793,13 +818,22 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "legivum.libraries.book_state_invalid");
         }
 
-        ListLibraryBooksResult result = await service.ListAsync(
-            actor.AccountId,
-            libraryId,
-            boundedLimit,
-            position,
-            requestedState,
-            cancellationToken);
+        ListLibraryBooksResult result = requestedSort == BookListSort.Newest
+            ? await service.ListAsync(
+                actor.AccountId,
+                libraryId,
+                boundedLimit,
+                position,
+                requestedState,
+                cancellationToken)
+            : await service.ListSortedAsync(
+                actor.AccountId,
+                libraryId,
+                boundedLimit,
+                afterCopyId,
+                requestedState,
+                requestedSort,
+                cancellationToken);
         return result.Status switch
         {
             ListLibraryBooksStatus.Found => TypedResults.Ok(result.Response),

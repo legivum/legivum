@@ -1856,6 +1856,15 @@
               "enum": ["Active", "Archived"],
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last.",
+            "schema": {
+              "enum": ["Newest", "Title", "Author", "Publisher", "Year"],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6052,6 +6061,15 @@
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": ["null", "number", "string"],
             "format": "double"
+          },
+          "hasCover": {
+            "type": "boolean",
+            "default": false
+          },
+          "coverRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int64"
           }
         }
       },

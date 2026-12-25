@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { getBookCover, getBookCoverBytes } from "../api/bookCoverApi";
+import { keepPicture, keepPicturesFor, keptPicture } from "../api/coverCache";
 import type { BookSide } from "../photo/corners";
+
+/** What a list already says about a book's photo. */
+export type KnownPhoto = Readonly<{
+  present: boolean;
+  revision: number | string;
+}>;
 
 export function PrivateBookCover({
   client,
@@ -11,37 +18,67 @@ export function PrivateBookCover({
   refreshVersion,
   offline,
   side = "front",
+  known,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   catalogEntryId: string;
+  /** Increment to ask again; not needed for what a list says. */
   refreshVersion: number;
   offline: boolean;
-  /** Lists already say which books have a photographed spine. */
   side?: BookSide;
+  /** Without it the server is asked whether there is a photo. */
+  known?: KnownPhoto | undefined;
 }>) {
+  const book = `${libraryId}/${catalogEntryId}/${side}`;
+  const present = known?.present ?? true;
+  const revision = known?.revision;
   const [image, setImage] = useState<{
-    key: string;
+    book: string;
     client: LegivumApiClient;
     url: string;
-  } | null>(null);
-  const key = `${libraryId}/${catalogEntryId}/${side}/${String(refreshVersion)}`;
+  } | null>(() => {
+    const url =
+      revision === undefined
+        ? null
+        : keptPicture(client, `${book}/${String(revision)}`);
+    return url === null ? null : { book, client, url };
+  });
 
   useEffect(() => {
-    if (offline) return;
+    keepPicturesFor(client);
+    if (offline || !present) return;
     const controller = new AbortController();
     const cancelled = () => controller.signal.aborted;
-    const urls = new Set<string>();
+    const show = (url: string) => {
+      setImage((current) =>
+        current?.url === url && current.client === client
+          ? current
+          : { book, client, url },
+      );
+    };
     const load = async () => {
-      if (side === "front") {
-        const metadata = await getBookCover(
+      let version = revision;
+      if (version === undefined) {
+        const answer = await getBookCover(
           client,
           libraryId,
           catalogEntryId,
           controller.signal,
         );
-        if (cancelled() || metadata.kind !== "ok" || !metadata.metadata.present)
+        if (cancelled() || answer.kind !== "ok") return;
+        const { metadata } = answer;
+        if (side === "spine" ? !metadata.spinePresent : !metadata.present) {
+          setImage(null);
           return;
+        }
+        version = metadata.revision;
+      }
+      const key = `${book}/${String(version)}`;
+      const kept = keptPicture(client, key);
+      if (kept !== null) {
+        show(kept);
+        return;
       }
       const content = await getBookCoverBytes(
         client,
@@ -51,18 +88,27 @@ export function PrivateBookCover({
         controller.signal,
       );
       if (cancelled() || content.kind !== "ok") return;
-      const url = URL.createObjectURL(content.blob);
-      urls.add(url);
-      setImage({ key, client, url });
+      show(keepPicture(client, key, content.blob));
     };
     void load();
     return () => {
       controller.abort();
-      for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [catalogEntryId, client, key, libraryId, offline, side]);
+  }, [
+    book,
+    catalogEntryId,
+    client,
+    libraryId,
+    offline,
+    present,
+    refreshVersion,
+    revision,
+    side,
+  ]);
 
-  if (offline || image?.key !== key || image.client !== client) return null;
+  // An older photo of the same book stays until the new one is here.
+  if (offline || !present || image?.book !== book || image.client !== client)
+    return null;
   return (
     <img
       src={image.url}

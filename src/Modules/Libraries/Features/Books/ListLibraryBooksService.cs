@@ -2,7 +2,10 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Domain;
+using Legivum.Modules.Libraries.Features.Search;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Legivum.Modules.Libraries.Features.Books;
 
@@ -71,7 +74,91 @@ internal sealed class ListLibraryBooksService(
         {
             rows.RemoveAt(limit);
         }
+        string? nextCursor = hasMore
+            ? BookCursorCodec.Encode(new BookCursor(
+                rows[^1].CreatedAt,
+                rows[^1].CopyId))
+            : null;
+        return ListLibraryBooksResult.Found(
+            await ToResponseAsync(libraryId, page.Role, rows, nextCursor, cancellationToken));
+    }
 
+    /// <summary>
+    /// One page in another order than newest first. The position is the last
+    /// copy shown: its keys are read again, so the cursor stays small and works
+    /// for every order.
+    /// </summary>
+    internal async Task<ListLibraryBooksResult> ListSortedAsync(
+        Guid accountId,
+        Guid libraryId,
+        int limit,
+        Guid? afterCopyId,
+        BookListState state,
+        BookListSort sort,
+        CancellationToken cancellationToken)
+    {
+        LibraryRole? role = await database.Set<LibraryMembership>()
+            .AsNoTracking()
+            .Where(membership =>
+                membership.LibraryId == libraryId &&
+                membership.AccountId == accountId)
+            .Select(membership => (LibraryRole?)membership.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (role is null)
+        {
+            return ListLibraryBooksResult.NotFound;
+        }
+        if (!LibraryBookAccessPolicy.CanList(role.Value))
+        {
+            return ListLibraryBooksResult.Forbidden;
+        }
+
+        CopyState copyState = state == BookListState.Archived
+            ? CopyState.Archived
+            : CopyState.Active;
+        List<Guid> order = await database.Database
+            .SqlQueryRaw<Guid>(
+                LibraryBookOrder.Sql(sort),
+                new NpgsqlParameter("library_id", libraryId),
+                new NpgsqlParameter("state", copyState.ToString()),
+                new NpgsqlParameter("after", NpgsqlDbType.Uuid)
+                {
+                    Value = (object?)afterCopyId ?? DBNull.Value,
+                },
+                new NpgsqlParameter("take", limit + 1))
+            .ToListAsync(cancellationToken);
+        bool hasMore = order.Count > limit;
+        if (hasMore)
+        {
+            order.RemoveAt(limit);
+        }
+        Dictionary<Guid, BookCopyPageRow> found = await database.Set<Copy>()
+            .AsNoTracking()
+            .Where(copy => copy.LibraryId == libraryId && order.Contains(copy.Id))
+            .Select(copy => new BookCopyPageRow(
+                copy.Id,
+                copy.CatalogEntryId,
+                copy.Medium,
+                copy.State,
+                copy.HideFromPublic,
+                copy.Revision,
+                copy.CreatedAt))
+            .ToDictionaryAsync(row => row.CopyId, cancellationToken);
+        List<BookCopyPageRow> rows = [.. order.Where(found.ContainsKey).Select(id => found[id])];
+        string? nextCursor = hasMore
+            ? TitleCursorTokenCodec.Encode(sort.ToString(), order[^1])
+            : null;
+        return ListLibraryBooksResult.Found(
+            await ToResponseAsync(libraryId, role.Value, rows, nextCursor, cancellationToken));
+    }
+
+    private async Task<BookListResponse> ToResponseAsync(
+        Guid libraryId,
+        LibraryRole role,
+        List<BookCopyPageRow> rows,
+        string? nextCursor,
+        CancellationToken cancellationToken)
+    {
         IReadOnlyDictionary<Guid, CatalogBookProjection> projections =
             await ReadCatalogAsync(rows, cancellationToken);
         IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await bookLooks.ReadAsync(
@@ -102,22 +189,19 @@ internal sealed class ListLibraryBooksService(
                     catalog.Translators,
                     row.State.ToString(),
                     row.HideFromPublic,
-                    LibraryBookAccessPolicy.CanAdd(page.Role),
+                    LibraryBookAccessPolicy.CanAdd(role),
                     row.Revision,
                     row.CreatedAt,
                     catalog.PageCount,
                     catalog.DurationSeconds,
                     look?.CoverDesign,
                     catalog.PublicationYear,
-                    look?.SpineAspect);
+                    look?.SpineAspect,
+                    look?.HasCover ?? false,
+                    look?.Revision);
             }),
         ];
-        string? nextCursor = hasMore
-            ? BookCursorCodec.Encode(new BookCursor(
-                rows[^1].CreatedAt,
-                rows[^1].CopyId))
-            : null;
-        return ListLibraryBooksResult.Found(new BookListResponse(items, nextCursor));
+        return new BookListResponse(items, nextCursor);
     }
 
     private async Task<IReadOnlyDictionary<Guid, CatalogBookProjection>> ReadCatalogAsync(
@@ -167,6 +251,71 @@ internal enum BookListState
 {
     Active,
     Archived,
+}
+
+internal enum BookListSort
+{
+    Newest,
+    Title,
+    Author,
+    Publisher,
+    Year,
+}
+
+/// <summary>
+/// The copies of one library in a reader's order, as SQL. Every order ends with
+/// the folded title and the copy, so that it is complete.
+/// </summary>
+internal static class LibraryBookOrder
+{
+    // A leading 0 or 1 puts books without the value last.
+    private const string AuthorKey = """
+        COALESCE((
+            SELECT '0' || regexp_replace(author.search_credited_as, '^.*\s', '') ||
+                   ' ' || author.search_credited_as
+            FROM catalog.work_contributions author
+            WHERE author.work_id = edition.work_id AND author.scope_key = edition.scope_key
+            ORDER BY author.position
+            LIMIT 1), '1')
+        """;
+
+    private const string YearKey =
+        "COALESCE('0' || lpad((9999 - edition.publication_year)::text, 4, '0'), '1')";
+
+    private const string Template = """
+        WITH keyed AS (
+            SELECT copy.id, copy.state, __KEY__ AS key, COALESCE(edition.search_title, '') AS title
+            FROM libraries.copies copy
+            JOIN catalog.library_editions binding
+              ON binding.id = copy.catalog_entry_id AND binding.library_id = copy.library_id
+            JOIN catalog.editions edition
+              ON edition.id = binding.edition_id AND edition.scope_key = binding.edition_scope_key
+            WHERE copy.library_id = @library_id
+        )
+        SELECT id AS "Value"
+        FROM keyed
+        WHERE state = @state
+          AND (@after IS NULL OR
+               (key, title, id) > (SELECT last.key, last.title, last.id FROM keyed last WHERE last.id = @after))
+        ORDER BY key, title, id
+        LIMIT @take
+        """;
+
+    private static readonly string PublisherKey =
+        $"COALESCE('0' || {SearchKey.Sql("edition.publisher")}, '1')";
+
+    // Authors sort by surname, taken to be the last word of the name.
+    internal static string Sql(BookListSort sort) => Template.Replace(
+        "__KEY__",
+        sort switch
+        {
+            BookListSort.Title => "''",
+            BookListSort.Author => AuthorKey,
+            BookListSort.Publisher => PublisherKey,
+            BookListSort.Year => YearKey,
+            _ => throw new ArgumentOutOfRangeException(nameof(sort)),
+        },
+        StringComparison.Ordinal);
 }
 
 internal sealed record BookCopyPageRow(
