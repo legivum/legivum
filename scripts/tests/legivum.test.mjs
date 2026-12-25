@@ -52,10 +52,12 @@ function runFixtureCommand(executable, arguments_, cwd) {
 async function createCliFixture(prefix) {
   const fixtureRoot = await mkdtemp(path.join(tmpdir(), prefix));
   await mkdir(path.join(fixtureRoot, "scripts"), { recursive: true });
-  await cp(
-    path.join(repositoryRoot, "scripts", "legivum.mjs"),
-    path.join(fixtureRoot, "scripts", "legivum.mjs"),
-  );
+  for (const file of ["legivum.mjs", "ci-scope.mjs"]) {
+    await cp(
+      path.join(repositoryRoot, "scripts", file),
+      path.join(fixtureRoot, "scripts", file),
+    );
+  }
   await writeFile(
     path.join(fixtureRoot, "package.json"),
     `${JSON.stringify(
@@ -130,6 +132,7 @@ test("command surface contains every canonical command", () => {
       "test-performance-smoke",
       "test-recovery",
       "build-production",
+      "ci-scope",
       "verify",
       "verify-work-item",
     ],
@@ -163,6 +166,20 @@ test("parseCliArguments requires exactly one work-item ID", () => {
 test("parseCliArguments rejects unknown commands and extra arguments", () => {
   assert.throws(() => parseCliArguments(["unknown-command"]), ContractError);
   assert.throws(() => parseCliArguments(["lint", "extra"]), ContractError);
+});
+
+test("test-e2e accepts one valid shard and nothing else", () => {
+  assert.deepEqual(parseCliArguments(["test-e2e"]), {
+    command: "test-e2e",
+    workItemId: null,
+  });
+  assert.equal(parseCliArguments(["test-e2e", "2/2"]).shard, "2/2");
+  for (const rest of [["3/2"], ["0/2"], ["--ui"], ["1/2", "2/2"], [""]]) {
+    assert.throws(
+      () => parseCliArguments(["test-e2e", ...rest]),
+      ContractError,
+    );
+  }
 });
 
 test("work-item IDs reject path traversal and ambiguous values", () => {
@@ -687,10 +704,12 @@ test("work-item CLI fails when a required command is entirely skipped", async ()
       recursive: true,
     });
     await mkdir(path.join(fixtureRoot, "scripts"), { recursive: true });
-    await cp(
-      path.join(repositoryRoot, "scripts", "legivum.mjs"),
-      path.join(fixtureRoot, "scripts", "legivum.mjs"),
-    );
+    for (const file of ["legivum.mjs", "ci-scope.mjs"]) {
+      await cp(
+        path.join(repositoryRoot, "scripts", file),
+        path.join(fixtureRoot, "scripts", file),
+      );
+    }
     await writeFile(
       path.join(fixtureRoot, "package.json"),
       `${JSON.stringify(
@@ -1005,7 +1024,7 @@ test("bootstrap can be a required verification command", () => {
 test("mutating and recursive commands stay out of manifests", () => {
   // format rewrites the tree and verify/verify-work-item would recurse, so they
   // must never become verification gates even though bootstrap now can.
-  for (const command of ["format", "verify", "verify-work-item"]) {
+  for (const command of ["format", "ci-scope", "verify", "verify-work-item"]) {
     assert.throws(
       () =>
         validateManifest(

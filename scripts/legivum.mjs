@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  appendFile,
   mkdir,
   readFile,
   readdir,
@@ -7,6 +8,8 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { affectsServer, readPullRequestDiff } from "./ci-scope.mjs";
 
 export const COMMANDS = Object.freeze([
   "bootstrap",
@@ -25,17 +28,20 @@ export const COMMANDS = Object.freeze([
   "test-performance-smoke",
   "test-recovery",
   "build-production",
+  "ci-scope",
   "verify",
   "verify-work-item",
 ]);
 
 // Commands a verification manifest may require. `format` rewrites the working
-// tree and `verify`/`verify-work-item` would recurse, so they stay out.
+// tree, `ci-scope` checks nothing and `verify`/`verify-work-item` would recurse,
+// so they stay out.
 // `bootstrap` is included deliberately: it owns the toolchain pin checks, and
 // leaving it outside this set is why a broken pin could pass every gate.
 const VERIFICATION_COMMANDS = new Set(
   COMMANDS.filter(
-    (command) => !["format", "verify", "verify-work-item"].includes(command),
+    (command) =>
+      !["format", "ci-scope", "verify", "verify-work-item"].includes(command),
   ),
 );
 
@@ -54,6 +60,7 @@ export const EXIT_CODES = Object.freeze({
 });
 
 const STATUS_VALUES = new Set(["passed", "failed", "skipped"]);
+const E2E_SHARD_PATTERN = /^([1-9])\/([1-9])$/;
 const WORK_ITEM_PATTERN = /^[A-Z][A-Z0-9-]{2,63}$/;
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "..");
@@ -69,6 +76,11 @@ export class ContractError extends Error {
 
 export function isValidWorkItemId(value) {
   return typeof value === "string" && WORK_ITEM_PATTERN.test(value);
+}
+
+export function isValidShard(value) {
+  const match = E2E_SHARD_PATTERN.exec(value);
+  return match !== null && Number(match[1]) <= Number(match[2]);
 }
 
 export function parseCliArguments(arguments_) {
@@ -91,6 +103,16 @@ export function parseCliArguments(arguments_) {
     }
 
     return { command, workItemId: rest[0] };
+  }
+
+  if (command === "test-e2e" && rest.length > 0) {
+    if (rest.length !== 1 || !isValidShard(rest[0])) {
+      throw new ContractError(
+        "test-e2e accepts one optional shard such as 1/2.",
+      );
+    }
+
+    return { command, workItemId: null, shard: rest[0] };
   }
 
   if (rest.length !== 0) {
@@ -522,11 +544,21 @@ async function hasSolutionProjects() {
   return /<Project\b/.test(solution);
 }
 
-async function runOptionalPackageScript(packageManifest, scriptName, stepName) {
+async function runOptionalPackageScript(
+  packageManifest,
+  scriptName,
+  stepName,
+  scriptArguments = [],
+) {
   if (typeof packageManifest.scripts?.[scriptName] !== "string") {
     return skippedStep(stepName, `Package script is not configured: ${scriptName}`);
   }
-  return runProcessStep(stepName, "corepack", ["pnpm", "run", scriptName]);
+  return runProcessStep(stepName, "corepack", [
+    "pnpm",
+    "run",
+    scriptName,
+    ...scriptArguments,
+  ]);
 }
 
 export function packageScriptRequirement(packageManifest, scriptName) {
@@ -583,6 +615,7 @@ async function toolingJavaScriptFiles() {
   }
   return [
     path.join("scripts", "legivum.mjs"),
+    path.join("scripts", "ci-scope.mjs"),
     ...deploymentFiles,
     ...testFiles,
   ];
@@ -790,7 +823,26 @@ export function exitCodeForExecution(status, steps) {
     : EXIT_CODES.verification;
 }
 
-async function executeLeafCommand(command) {
+// Tells the workflow which gates this change needs. Outside a pull request, or
+// when the change cannot be read, the answer is every gate.
+async function runCiScope() {
+  const startedAt = Date.now();
+  const eventName = process.env.GITHUB_EVENT_NAME ?? "";
+  const diff =
+    eventName === "pull_request"
+      ? await readPullRequestDiff((arguments_) =>
+          captureProcess("git", arguments_),
+        )
+      : null;
+  const line = `server=${String(affectsServer({ eventName, diff }))}`;
+  console.log(line);
+  if (process.env.GITHUB_OUTPUT) {
+    await appendFile(process.env.GITHUB_OUTPUT, `${line}\n`, "utf8");
+  }
+  return passedStep("ci-scope", Date.now() - startedAt);
+}
+
+async function executeLeafCommand(command, { shard = null } = {}) {
   const packageManifest = await readPackageManifest();
   const solutionHasProjects = await hasSolutionProjects();
 
@@ -1042,6 +1094,7 @@ async function executeLeafCommand(command) {
           packageManifest,
           "test:e2e",
           "package-test-e2e",
+          shard === null ? [] : [`--shard=${shard}`],
         ),
       ];
     case "test-migration":
@@ -1132,6 +1185,9 @@ async function executeLeafCommand(command) {
         ),
       ];
     }
+
+    case "ci-scope":
+      return [await runCiScope()];
 
     default:
       throw new ContractError(`Command cannot execute as a leaf: ${command}`);
@@ -1288,7 +1344,9 @@ export async function runCli(arguments_, now = () => new Date()) {
     execution = await executeWorkItemVerification(parsed.workItemId);
   } else {
     execution = {
-      steps: await executeLeafCommand(parsed.command),
+      steps: await executeLeafCommand(parsed.command, {
+        shard: parsed.shard,
+      }),
       statusOverride: null,
     };
   }
