@@ -42,6 +42,7 @@ const unsafePrecacheUrls = precacheUrls.filter(
     url !== "index.html" &&
     url !== "manifest.webmanifest" &&
     url !== "pwa-icon.svg" &&
+    url !== "favicon.svg" &&
     !url.startsWith("assets/"),
 );
 if (unsafePrecacheUrls.length > 0) {

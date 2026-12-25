@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
+import { BrandMark } from "../../../shared/ui/BrandMark";
+
 // A single card for signing in, first-time setup, password reset and
-// connecting to an instance. A small shelf of bindings is the only decoration.
-const authShelf = [2, 0, 3, 13, 7] as const;
+// connecting to an instance. The turtle is the only decoration.
 
 export function AuthScreen({
   title,
@@ -16,11 +17,7 @@ export function AuthScreen({
   return (
     <section className="auth">
       <div className="auth__card">
-        <span className="auth__shelf" aria-hidden>
-          {authShelf.map((cloth) => (
-            <span key={cloth} className={`cloth-${String(cloth)}`} />
-          ))}
-        </span>
+        <BrandMark className="auth__mark" />
         <div>
           <h1 className="t-title">{title}</h1>
           {subtitle === undefined ? null : (
