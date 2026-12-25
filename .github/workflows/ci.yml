@@ -5,9 +5,13 @@
 # own: if a gate behaves differently here, the runner is fixed rather than the
 # workflow special-cased.
 #
+# Gates run side by side. A pull request that changes only the web app or the
+# docs leaves out `integration` and `deployment`; scripts/ci-scope.mjs lists the
+# paths that allow it, and anything else runs everything.
+#
 # The `required` job is the single aggregate check the main ruleset binds to
-# (D-117). It always reports, so no path filter, skip or cancellation can make
-# the merge gate silently disappear.
+# (D-117). It always reports, and accepts a skipped gate only when `scope` left
+# that gate out, so no other skip or cancellation can turn it green.
 
 name: ci
 
@@ -29,8 +33,108 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
-  verify:
-    name: verify
+  scope:
+    name: scope
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.scope.outputs.server }}
+    steps:
+      # Two commits: the merge GitHub tests and the main it would land on.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - id: scope
+        run: ./scripts/legivum ci-scope
+
+  static:
+    name: static
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      - run: ./scripts/legivum format-check
+      - run: ./scripts/legivum lint
+      - run: ./scripts/legivum typecheck
+      - run: ./scripts/legivum test-contract
+      - run: ./scripts/legivum test-architecture
+      - run: ./scripts/legivum test-migration
+      - run: ./scripts/legivum build-production
+
+  fast:
+    name: fast
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      # bootstrap does not provision browsers. test-fast drives a real Chromium.
+      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium
+      - run: ./scripts/legivum test-fast
+
+  e2e-1:
+    name: e2e-1
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps
+      - run: ./scripts/legivum test-e2e 1/2
+
+  e2e-2:
+    name: e2e-2
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - run: ./scripts/legivum bootstrap
+      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps
+      - run: ./scripts/legivum test-e2e 2/2
+
+  security:
+    name: security
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -46,22 +150,12 @@ jobs:
         with:
           node-version-file: .node-version
       - run: ./scripts/legivum bootstrap
-      # test-fast includes the Vitest browser project, which drives a real
-      # Chromium through Playwright. bootstrap does not provision browsers, so
-      # the binary is installed here; only Chromium is needed for this job.
-      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps chromium
-      - run: ./scripts/legivum format-check
-      - run: ./scripts/legivum lint
-      - run: ./scripts/legivum typecheck
-      - run: ./scripts/legivum test-fast
-      - run: ./scripts/legivum test-contract
-      - run: ./scripts/legivum test-architecture
-      - run: ./scripts/legivum test-migration
-      - run: ./scripts/legivum test-integration
-      - run: ./scripts/legivum build-production
+      - run: ./scripts/legivum test-security
 
-  e2e:
-    name: e2e
+  integration:
+    name: integration
+    needs: scope
+    if: ${{ needs.scope.outputs.server == 'true' }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -70,20 +164,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version-file: .node-version
       - run: ./scripts/legivum bootstrap
-      # Browser binaries are provisioning, not a gate; the gate itself is below.
-      - run: corepack pnpm --filter @legivum/web exec playwright install --with-deps
-      - run: ./scripts/legivum test-e2e
+      - run: ./scripts/legivum test-integration
 
-  container:
-    name: container
+  deployment:
+    name: deployment
+    needs: scope
+    if: ${{ needs.scope.outputs.server == 'true' }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -96,13 +193,13 @@ jobs:
           node-version-file: .node-version
       - run: ./scripts/legivum bootstrap
       - run: ./scripts/legivum test-deployment
-      - run: ./scripts/legivum test-security
 
   # The canonical required check. Bound to the main ruleset by M0-GOV-001.
   required:
     name: required
     if: ${{ always() }}
-    needs: [verify, e2e, container]
+    needs:
+      [scope, static, fast, e2e-1, e2e-2, security, integration, deployment]
     permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -112,12 +209,37 @@ jobs:
         # than being interpolated into the script body, so no expression value
         # can ever be evaluated as shell.
         env:
-          GATE_RESULTS: ${{ join(needs.*.result, ' ') }}
+          SERVER_SCOPE: ${{ needs.scope.outputs.server }}
+          GATE_RESULTS: >-
+            ${{ needs.scope.result }}
+            ${{ needs.static.result }}
+            ${{ needs.fast.result }}
+            ${{ needs.e2e-1.result }}
+            ${{ needs.e2e-2.result }}
+            ${{ needs.security.result }}
+          SERVER_RESULTS: >-
+            ${{ needs.integration.result }}
+            ${{ needs.deployment.result }}
         run: |
+          case "${SERVER_SCOPE}" in
+            true) server_expected='success' ;;
+            false) server_expected='skipped' ;;
+            *)
+              echo "::error::The change scope is unknown."
+              exit 1
+              ;;
+          esac
           echo "gate results: ${GATE_RESULTS}"
           for result in ${GATE_RESULTS}; do
             if [ "${result}" != 'success' ]; then
               echo "::error::A required gate did not succeed (${result})."
+              exit 1
+            fi
+          done
+          echo "server gate results: ${SERVER_RESULTS} (expected ${server_expected})"
+          for result in ${SERVER_RESULTS}; do
+            if [ "${result}" != "${server_expected}" ]; then
+              echo "::error::A server gate did not end as expected (${result})."
               exit 1
             fi
           done
