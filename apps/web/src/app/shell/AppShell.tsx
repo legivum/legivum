@@ -21,6 +21,7 @@ import {
   LanguageSwitcher,
 } from "../../shared/i18n/LanguageSwitcher";
 import { useDocumentLanguage } from "../../shared/i18n/useDocumentLanguage";
+import { BrandMark } from "../../shared/ui/BrandMark";
 import { Icon, type IconName } from "../../shared/ui/Icon";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../shared/ui/Menu";
 import {
@@ -119,9 +120,7 @@ function AuthenticatedAppShell() {
             <header className="appbar">
               <div className="appbar__inner">
                 <Link className="brand" to="/" aria-label="Legivum">
-                  <span className="brand__mark" aria-hidden>
-                    L
-                  </span>
+                  <BrandMark className="brand__mark" />
                   <span className="brand__name">Legivum</span>
                 </Link>
 

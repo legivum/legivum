@@ -61,6 +61,7 @@ Shared building blocks live in `apps/web/src/shared/ui`:
 | `ToastProvider`, `useToast`                 | Confirming an action taken in place; pass `urgent` for failures the reader must act on    |
 | `BookCover`, `bookCloth`                    | Covers with a generated binding, reading ribbon, read seal and format badge; shelf spines |
 | `Icon`                                      | The stroke icon set; icons are always decorative                                          |
+| `BrandMark`                                 | The turtle logo in `currentColor`; decorative. Logo files are in `apps/web/brand`         |
 
 CSS components in `app/styles.css` cover the rest: `.btn` (`--primary`,
 `--secondary`, `--ghost`, `--danger`, `--sm`, `--icon`, `--block`), `.field`,
