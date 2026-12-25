@@ -50,6 +50,9 @@ internal static class OpenApiContractPolicy
             if (operation.OperationId is
                 "getCurrentAccount" or
                 "logoutCurrentSession" or
+                "listAccessKeys" or
+                "createAccessKey" or
+                "revokeAccessKey" or
                 "createLibrary" or
                 "listLibraries" or
                 "createLibraryInvitation" or
@@ -373,9 +376,41 @@ internal static class OpenApiContractPolicy
                 schema,
                 invitationType.FullName,
                 invitationProperty);
+            ConfigureAccessKeyProperty(
+                schema,
+                invitationType.FullName,
+                invitationProperty);
         }
 
         return Task.CompletedTask;
+    }
+
+    private static void ConfigureAccessKeyProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        switch (declaringType, propertyName)
+        {
+            case ("Legivum.Modules.IdentityAccess.Contracts.AccessKeyResponse", "Status"):
+                SetStringEnum(schema, "Active", "Expired", "Revoked");
+                break;
+            case ("Legivum.Modules.IdentityAccess.Contracts.CreateAccessKeyRequest", "ExpiresInDays"):
+                schema.Type = JsonSchemaType.Integer;
+                schema.Pattern = null;
+                schema.Enum =
+                [
+                    JsonValue.Create(7),
+                    JsonValue.Create(30),
+                    JsonValue.Create(90),
+                    JsonValue.Create(365),
+                ];
+                break;
+            case ("Legivum.Modules.IdentityAccess.Contracts.CreateAccessKeyRequest", "Permissions"):
+                schema.MinItems = 1;
+                schema.MaxItems = 4;
+                break;
+        }
     }
 
     // Values the API already returns as fixed strings, published as enums so

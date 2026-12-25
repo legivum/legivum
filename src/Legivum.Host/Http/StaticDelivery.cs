@@ -25,6 +25,7 @@ internal static class StaticDelivery
     [
         "/health/live",
         "/health/ready",
+        "/mcp",
     ];
 
     internal static IApplicationBuilder UseLegivumStaticDelivery(

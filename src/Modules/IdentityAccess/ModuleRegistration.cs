@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Domain;
 using Legivum.Modules.IdentityAccess.Endpoints;
+using Legivum.Modules.IdentityAccess.Features.AccessKeys;
 using Legivum.Modules.IdentityAccess.Features.AccountCapabilities;
 using Legivum.Modules.IdentityAccess.Features.Auditing;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
@@ -86,6 +87,10 @@ public static class ModuleRegistration
         services.AddScoped<NativeAuthorizationService>();
         services.AddScoped<NativeClientProvisioner>();
         services.AddScoped<TokenProtectionKeyStore>();
+        services.AddScoped<PasswordConfirmation>();
+        services.AddSingleton<AccessKeyHasher>();
+        services.AddScoped<AccessKeyService>();
+        services.AddScoped<IAssistantAuthenticator, AccessKeyAuthenticator>();
         services.AddNativeTokenRateLimit();
 
         // The OAuth entity stores live in the single LegivumDbContext. They are
