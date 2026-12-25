@@ -33,6 +33,7 @@ const evening: ReadingSession = {
   note: "The cave",
   source: "Web",
   revision: 2,
+  timesKnown: true,
 };
 const morning: ReadingSession = {
   ...evening,
@@ -56,7 +57,11 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-async function openDays(items: readonly ReadingSession[], language = "en") {
+async function openDays(
+  items: readonly ReadingSession[],
+  language = "en",
+  trashed: readonly ReadingSession[] = [],
+) {
   window.localStorage.setItem("legivum.language", language);
   apiWorker.use(
     authenticatedMe(),
@@ -71,8 +76,12 @@ async function openDays(items: readonly ReadingSession[], language = "en") {
         isHistoryTruncated: false,
       }),
     ),
-    http.get("/api/v1/reading-sessions", () =>
-      HttpResponse.json({ active: null, items, nextCursor: null }),
+    http.get("/api/v1/reading-sessions", ({ request }) =>
+      HttpResponse.json({
+        active: null,
+        items: isTrash(request) ? trashed : items,
+        nextCursor: null,
+      }),
     ),
   );
   const i18n = await createAppI18n({ storage: window.localStorage });
@@ -87,6 +96,10 @@ async function openDays(items: readonly ReadingSession[], language = "en") {
   await userEvent.click(
     await screen.findByRole("tab", { name: /^(History|Geçmiş)$/u }),
   );
+}
+
+function isTrash(request: Request): boolean {
+  return new URL(request.url).searchParams.get("trashed") === "true";
 }
 
 async function openMenuItem(time: RegExp, name: string) {
@@ -147,7 +160,7 @@ describe("reading days", () => {
       within(dialog).getByRole("button", { name: "Save session" }),
     );
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "Enter the day, the start",
+      "Enter the day and a duration",
     );
 
     await userEvent.fill(within(dialog).getByLabelText("Day"), "2026-08-02");
@@ -187,7 +200,75 @@ describe("reading days", () => {
       timeZoneId: deviceZone,
       utcOffsetMinutes: 0 - start.getTimezoneOffset(),
       note: "On the train",
+      timesKnown: true,
     });
+  });
+
+  it("records only the day and the duration when the time is forgotten", async () => {
+    let body: Record<string, unknown> = {};
+    await openDays([]);
+    apiWorker.use(
+      http.post("/api/v1/reading-sessions/completed", async ({ request }) => {
+        body = (await request.clone().json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            ...morning,
+            startedAt: body.startedAt,
+            endedAt: body.endedAt,
+            timeZoneId: body.timeZoneId,
+            timesKnown: false,
+            overlapsAnother: false,
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Add past session" }),
+    );
+    await userEvent.fill(screen.getByLabelText("Day"), "2026-08-02");
+    await userEvent.fill(screen.getByLabelText("Duration (minutes)"), "30");
+    expect(screen.getByLabelText("Start")).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Save session" }));
+
+    expect(await screen.findByText("Time not given")).toBeVisible();
+    expect(screen.getByText("30 min")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Sunday, August 2, 2026" }),
+    ).toBeVisible();
+    expect(body).toMatchObject({
+      startedAt: new Date("2026-08-02T00:00").toISOString(),
+      endedAt: new Date("2026-08-02T00:30").toISOString(),
+      timesKnown: false,
+    });
+  });
+
+  it("brings back a session deleted on an earlier visit", async () => {
+    await openDays([evening], "en", [morning]);
+    apiWorker.use(
+      http.post("/api/v1/reading-sessions/:sessionId/restore", () =>
+        HttpResponse.json({
+          ...morning,
+          revision: 3,
+          overlapsAnother: false,
+        }),
+      ),
+    );
+    await userEvent.click(await screen.findByText("Deleted sessions"));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /^Restore: Saturday, August 1, 2026, 9:00\sAM/u,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", {
+          name: /^Actions for the session 9:00\sAM/u,
+        }),
+      ).toHaveFocus();
+    });
+    expect(screen.queryByText("Deleted sessions")).not.toBeInTheDocument();
   });
 
   it("does not record a session that has not ended", async () => {
@@ -239,6 +320,7 @@ describe("reading days", () => {
       timeZoneId: "Europe/Istanbul",
       utcOffsetMinutes: 180,
       note: "The divided line",
+      timesKnown: true,
     });
   });
 
@@ -252,10 +334,12 @@ describe("reading days", () => {
           { status: 409 },
         ),
       ),
-      http.get("/api/v1/reading-sessions", () =>
+      http.get("/api/v1/reading-sessions", ({ request }) =>
         HttpResponse.json({
           active: null,
-          items: [{ ...evening, note: "From the phone", revision: 3 }],
+          items: isTrash(request)
+            ? []
+            : [{ ...evening, note: "From the phone", revision: 3 }],
           nextCursor: null,
         }),
       ),
@@ -315,9 +399,11 @@ describe("reading days", () => {
     apiWorker.use(
       http.get("/api/v1/reading-sessions", ({ request }) =>
         HttpResponse.json(
-          new URL(request.url).searchParams.get("cursor") === "next"
-            ? { active: null, items: [dayBefore], nextCursor: null }
-            : { active: null, items: [evening], nextCursor: "next" },
+          isTrash(request)
+            ? { active: null, items: [], nextCursor: null }
+            : new URL(request.url).searchParams.get("cursor") === "next"
+              ? { active: null, items: [dayBefore], nextCursor: null }
+              : { active: null, items: [evening], nextCursor: "next" },
         ),
       ),
     );

@@ -604,9 +604,10 @@ describe("reading", () => {
         readingDetailCalls += 1;
         return HttpResponse.json(sessionDetail);
       }),
-      http.get("/api/v1/reading-sessions", () => {
+      http.get("/api/v1/reading-sessions", ({ request }) => {
         return HttpResponse.json(
-          !stopped
+          !stopped ||
+            new URL(request.url).searchParams.get("trashed") === "true"
             ? { active: null, items: [], nextCursor: null }
             : {
                 active: null,
@@ -623,6 +624,7 @@ describe("reading", () => {
                     utcOffsetMinutes: 180,
                     note: "Compared the opening argument",
                     source: "Web",
+                    timesKnown: true,
                     revision: 2,
                   },
                 ],
@@ -642,6 +644,7 @@ describe("reading", () => {
             utcOffsetMinutes: 180,
             note: null,
             source: "Web",
+            timesKnown: true,
             revision: 1,
           },
           { status: 201 },
@@ -660,6 +663,7 @@ describe("reading", () => {
           utcOffsetMinutes: 180,
           note: "Compared the opening argument",
           source: "Web",
+          timesKnown: true,
           revision: 2,
         });
       }),

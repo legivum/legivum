@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
@@ -33,6 +34,9 @@ export function ReadingDaysPanel({
   // Deleted here and still offered back in their old place.
   const [deleted, setDeleted] = useState<readonly ReadingSession[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  // Deleted on an earlier visit.
+  const [trash, setTrash] = useState<readonly ReadingSession[]>([]);
+  const [trashCursor, setTrashCursor] = useState<string | null>(null);
   const [editing, setEditing] = useState<ReadingSession | "new" | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [message, setMessage] = useState<
@@ -53,14 +57,7 @@ export function ReadingDaysPanel({
         return;
       }
       setSessions((current) =>
-        after === undefined
-          ? outcome.items
-          : [
-              ...current,
-              ...outcome.items.filter(
-                (item) => !current.some((known) => known.id === item.id),
-              ),
-            ],
+        after === undefined ? outcome.items : append(current, outcome.items),
       );
       setCursor(outcome.nextCursor);
       setState("ready");
@@ -68,9 +65,34 @@ export function ReadingDaysPanel({
     [client, readingId],
   );
 
+  // The list stands without the trash, so a failure here stays quiet until
+  // the reader asks for more of it.
+  const loadTrash = useCallback(
+    async (after?: string) => {
+      const outcome = await listReadingSessions(client, readingId, {
+        limit: PAGE_SIZE,
+        cursor: after,
+        trashed: true,
+      });
+      if (outcome.kind !== "ok") {
+        if (after !== undefined) setMessage("error");
+        return;
+      }
+      setTrash((current) =>
+        after === undefined ? outcome.items : append(current, outcome.items),
+      );
+      setTrashCursor(outcome.nextCursor);
+    },
+    [client, readingId],
+  );
+
   useEffect(() => {
     queueMicrotask(() => void load());
   }, [load, refreshKey]);
+
+  useEffect(() => {
+    queueMicrotask(() => void loadTrash());
+  }, [loadTrash]);
 
   useEffect(() => {
     if (focusRow.current === null) return;
@@ -106,17 +128,24 @@ export function ReadingDaysPanel({
         setDeleted((current) => [...current, outcome.session]);
       } else {
         setDeleted(without);
+        setTrash(without);
         keep(outcome.session);
       }
     } else if (outcome.kind === "conflict") {
       setDeleted(without);
-      await load();
+      await Promise.all([load(), loadTrash()]);
       setMessage("conflict");
     } else {
       setMessage("error");
     }
   };
 
+  // What was deleted on this visit is still offered in its place above.
+  const olderTrash = trash.filter(
+    (session) =>
+      !deleted.some((known) => known.id === session.id) &&
+      !sessions.some((known) => known.id === session.id),
+  );
   const days = groupByDay([
     ...sessions.map((session) => ({ session, isDeleted: false })),
     ...deleted.map((session) => ({ session, isDeleted: true })),
@@ -177,11 +206,7 @@ export function ReadingDaysPanel({
               </div>
               <ul className="item-list">
                 {entries.map(({ session, isDeleted }) => {
-                  const time = formatInterval(
-                    session,
-                    locale,
-                    t("reading.days.nextDay"),
-                  );
+                  const time = sessionLabel(session, locale, t);
                   return (
                     <li key={session.id} id={rowId(session.id)} tabIndex={-1}>
                       {isDeleted ? (
@@ -206,10 +231,12 @@ export function ReadingDaysPanel({
                                 {time}
                               </span>{" "}
                               <span className="ml-1 text-sm text-muted">
-                                {durationText(
-                                  t,
-                                  Number(session.durationSeconds ?? 0),
-                                )}
+                                {session.timesKnown
+                                  ? durationText(
+                                      t,
+                                      Number(session.durationSeconds ?? 0),
+                                    )
+                                  : t("reading.days.timeUnknown")}
                               </span>
                             </p>
                             {session.timeZoneId === deviceTimeZone() ? null : (
@@ -262,6 +289,60 @@ export function ReadingDaysPanel({
           {t("reading.loadMore")}
         </button>
       )}
+      {olderTrash.length === 0 ? null : (
+        <details className="mt-6">
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-brand">
+            {t("reading.days.trash")}
+          </summary>
+          <ul className="item-list mt-2">
+            {olderTrash.map((session) => {
+              const time = sessionLabel(session, locale, t);
+              const { day } = wallClock(
+                new Date(session.startedAt),
+                session.timeZoneId,
+              );
+              return (
+                <li key={session.id}>
+                  <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <p className="m-0 text-sm font-semibold">
+                        {formatDay(day, locale)}
+                      </p>
+                      <p className="m-0 text-sm text-muted">{time}</p>
+                      {session.note === null ? null : (
+                        <p className="m-0 truncate text-sm text-muted">
+                          {session.note}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={t("reading.days.restoreSession", {
+                        day: formatDay(day, locale),
+                        time,
+                      })}
+                      disabled={pendingId === session.id}
+                      className="btn btn--secondary btn--sm flex-none"
+                      onClick={() => void move(session, "restore")}
+                    >
+                      {t("reading.history.restore")}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {trashCursor === null ? null : (
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm mt-3"
+              onClick={() => void loadTrash(trashCursor)}
+            >
+              {t("reading.loadMore")}
+            </button>
+          )}
+        </details>
+      )}
       {editing === null ? null : (
         <ReadingSessionDialog
           client={client}
@@ -279,6 +360,16 @@ export function ReadingDaysPanel({
       )}
     </section>
   );
+}
+
+function append(
+  current: readonly ReadingSession[],
+  more: readonly ReadingSession[],
+): readonly ReadingSession[] {
+  return [
+    ...current,
+    ...more.filter((item) => !current.some((known) => known.id === item.id)),
+  ];
 }
 
 interface DayEntry {
@@ -324,11 +415,16 @@ function formatDay(day: string, locale: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
-function formatInterval(
+// What names a session: its clock times, or how long it was when nobody knows
+// them.
+function sessionLabel(
   session: ReadingSession,
   locale: string,
-  nextDay: string,
+  t: TFunction,
 ): string {
+  if (!session.timesKnown) {
+    return durationText(t, Number(session.durationSeconds ?? 0));
+  }
   const start = new Date(session.startedAt);
   const end = new Date(session.endedAt ?? session.startedAt);
   const formatter = new Intl.DateTimeFormat(locale, {
@@ -338,5 +434,5 @@ function formatInterval(
   const crossesMidnight =
     wallClock(start, session.timeZoneId).day !==
     wallClock(end, session.timeZoneId).day;
-  return `${formatter.format(start)} – ${formatter.format(end)}${crossesMidnight ? ` (${nextDay})` : ""}`;
+  return `${formatter.format(start)} – ${formatter.format(end)}${crossesMidnight ? ` (${t("reading.days.nextDay")})` : ""}`;
 }

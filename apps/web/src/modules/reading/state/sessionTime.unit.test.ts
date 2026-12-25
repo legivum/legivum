@@ -4,6 +4,7 @@ import {
   changeTimes,
   instantAt,
   sessionInterval,
+  untimedInterval,
   utcOffsetMinutes,
   wallClock,
   type SessionTimes,
@@ -86,6 +87,27 @@ describe("session times", () => {
     ]);
     expect(changeTimes(times, "minutes", "", istanbul).end).toBe("");
     expect(changeTimes(times, "end", "", istanbul).minutes).toBe("");
+  });
+
+  it("keeps a duration written without any clock time", () => {
+    const times = write([["minutes", "45"]]);
+    expect(times).toMatchObject({ start: "", end: "", minutes: "45" });
+    expect(untimedInterval(times, istanbul)).toEqual({
+      startedAt: new Date("2026-07-31T21:00:00Z"),
+      endedAt: new Date("2026-07-31T21:45:00Z"),
+    });
+    // Emptying both times forgets them, not how long the reading took.
+    const forgotten = write(
+      [
+        ["start", ""],
+        ["end", ""],
+      ],
+      istanbul,
+      { ...blank, start: "20:10", end: "20:55", minutes: "45" },
+    );
+    expect(untimedInterval(forgotten, istanbul)).not.toBeNull();
+    expect(untimedInterval({ ...times, start: "20:10" }, istanbul)).toBeNull();
+    expect(untimedInterval({ ...times, minutes: "" }, istanbul)).toBeNull();
   });
 
   it("takes an end before the start as the next day", () => {

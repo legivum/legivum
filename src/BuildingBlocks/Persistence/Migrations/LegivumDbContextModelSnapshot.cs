@@ -2206,6 +2206,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("time_zone_id");
 
+                    b.Property<bool>("TimesKnown")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("times_known");
+
                     b.Property<DateTimeOffset?>("TrashedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("trashed_at");
@@ -2246,6 +2252,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_reading_sessions_source", "source IN ('Web', 'Manual')");
 
                             t.HasCheckConstraint("ck_reading_sessions_time_order", "ended_at IS NULL OR ended_at >= started_at");
+
+                            t.HasCheckConstraint("ck_reading_sessions_times_known", "times_known OR ended_at IS NOT NULL");
 
                             t.HasCheckConstraint("ck_reading_sessions_timestamps", "created_at <= updated_at AND updated_at >= started_at");
 

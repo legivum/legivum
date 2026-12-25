@@ -5172,6 +5172,14 @@
             }
           },
           {
+            "name": "trashed",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Opaque cursor returned by the previous page.",
@@ -7097,6 +7105,10 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "timesKnown": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -8195,7 +8207,8 @@
           "utcOffsetMinutes",
           "note",
           "source",
-          "revision"
+          "revision",
+          "timesKnown"
         ],
         "type": "object",
         "properties": {
@@ -8242,6 +8255,9 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["integer", "string"],
             "format": "int64"
+          },
+          "timesKnown": {
+            "type": "boolean"
           },
           "overlapsAnother": {
             "type": ["null", "boolean"]
@@ -8333,6 +8349,10 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "timesKnown": {
+            "type": "boolean",
+            "default": true
           }
         }
       },

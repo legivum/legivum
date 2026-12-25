@@ -67,6 +67,7 @@ public sealed class ReadingSessionJournalIntegrationTests(
         await RecordIsRepeatableAndValidatedAsync();
         await CorrectionNeedsTheLatestRevisionAsync();
         await TrashHidesTheSessionUntilItIsRestoredAsync();
+        await UnknownTimesCarryOnlyTheDurationAsync();
         await OtherAccountsAreNotFoundAsync();
         await PagesKeepEverySessionReachableAsync();
     }
@@ -162,6 +163,7 @@ public sealed class ReadingSessionJournalIntegrationTests(
             HttpStatusCode.OK, HttpMethod.Post, $"{Sessions}/{id:D}/trash",
             new { expectedRevision = 1 });
         Assert.DoesNotContain(id, await ListedAsync());
+        Assert.Equal([id], await ListedAsync(trashed: true));
         await ExpectProblemAsync(
             HttpStatusCode.Conflict, "legivum.reading.session_conflict",
             HttpMethod.Put, $"{Sessions}/{id:D}",
@@ -181,6 +183,38 @@ public sealed class ReadingSessionJournalIntegrationTests(
         Assert.Equal(3, restored.RootElement.GetProperty("revision").GetInt64());
         Assert.True(restored.RootElement.GetProperty("overlapsAnother").GetBoolean());
         Assert.Contains(id, await ListedAsync());
+        Assert.Empty(await ListedAsync(trashed: true));
+    }
+
+    private async Task UnknownTimesCarryOnlyTheDurationAsync()
+    {
+        // The day starts at 21:00 UTC in Istanbul; a timed session shares that hour.
+        DateTimeOffset day = Evening.AddDays(4).AddHours(4);
+        using JsonDocument timed = await ExpectAsync(
+            HttpStatusCode.Created, HttpMethod.Post, $"{Sessions}/completed",
+            Recording(Guid.CreateVersion7(), day, day.AddMinutes(30)));
+        Assert.True(timed.RootElement.GetProperty("timesKnown").GetBoolean());
+
+        var id = Guid.CreateVersion7();
+        using JsonDocument untimed = await ExpectAsync(
+            HttpStatusCode.Created, HttpMethod.Post, $"{Sessions}/completed",
+            Recording(id, day, day.AddMinutes(50), timesKnown: false));
+        Assert.False(untimed.RootElement.GetProperty("timesKnown").GetBoolean());
+        Assert.False(untimed.RootElement.GetProperty("overlapsAnother").GetBoolean());
+        Assert.Equal(3_000, untimed.RootElement.GetProperty("durationSeconds").GetInt64());
+
+        // Nor does a timed session overlap one whose time nobody knows.
+        using JsonDocument later = await ExpectAsync(
+            HttpStatusCode.Created, HttpMethod.Post, $"{Sessions}/completed",
+            Recording(Guid.CreateVersion7(), day.AddMinutes(35), day.AddMinutes(45)));
+        Assert.False(later.RootElement.GetProperty("overlapsAnother").GetBoolean());
+
+        // Remembering the time later makes it an ordinary session.
+        using JsonDocument remembered = await ExpectAsync(
+            HttpStatusCode.OK, HttpMethod.Put, $"{Sessions}/{id:D}",
+            Correction(1, day, day.AddMinutes(50), null));
+        Assert.True(remembered.RootElement.GetProperty("timesKnown").GetBoolean());
+        Assert.True(remembered.RootElement.GetProperty("overlapsAnother").GetBoolean());
     }
 
     private async Task OtherAccountsAreNotFoundAsync()
@@ -239,7 +273,8 @@ public sealed class ReadingSessionJournalIntegrationTests(
         DateTimeOffset endedAt,
         string? note = null,
         short offset = 180,
-        Guid? reading = null) =>
+        Guid? reading = null,
+        bool timesKnown = true) =>
         new
         {
             sessionId,
@@ -249,6 +284,7 @@ public sealed class ReadingSessionJournalIntegrationTests(
             timeZoneId = "Europe/Istanbul",
             utcOffsetMinutes = offset,
             note,
+            timesKnown,
         };
 
     private object Correction(
@@ -268,10 +304,10 @@ public sealed class ReadingSessionJournalIntegrationTests(
             note,
         };
 
-    private async Task<IReadOnlyList<Guid>> ListedAsync()
+    private async Task<IReadOnlyList<Guid>> ListedAsync(bool trashed = false)
     {
         using JsonDocument list = await ExpectAsync(
-            HttpStatusCode.OK, HttpMethod.Get, $"{Sessions}?readingId={readingId:D}&limit=50");
+            HttpStatusCode.OK, HttpMethod.Get, $"{Sessions}?readingId={readingId:D}&limit=50&trashed={trashed}");
         Assert.Equal(JsonValueKind.Null, list.RootElement.GetProperty("nextCursor").ValueKind);
         return [.. Ids(list)];
     }

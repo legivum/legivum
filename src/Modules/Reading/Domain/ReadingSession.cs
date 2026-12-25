@@ -15,6 +15,9 @@ internal sealed class ReadingSession
     internal short UtcOffsetMinutes { get; private set; }
     internal string? Note { get; private set; }
     internal ReadingSessionSource Source { get; private set; }
+    // False when only the day and the duration are known; the start then stands
+    // for the day, not for a time.
+    internal bool TimesKnown { get; private set; } = true;
     internal DateTimeOffset? TrashedAt { get; private set; }
     internal long Revision { get; private set; }
     internal DateTimeOffset CreatedAt { get; private set; }
@@ -63,6 +66,7 @@ internal sealed class ReadingSession
         string timeZoneId,
         short utcOffsetMinutes,
         string? note,
+        bool timesKnown,
         DateTimeOffset now)
     {
         if (id == Guid.Empty || accountId == Guid.Empty || readingId == Guid.Empty)
@@ -83,6 +87,7 @@ internal sealed class ReadingSession
             UtcOffsetMinutes = utcOffsetMinutes,
             Note = ReadingText.OptionalPlainText(note, 2_000, nameof(note)),
             Source = ReadingSessionSource.Manual,
+            TimesKnown = timesKnown,
             Revision = 1,
             CreatedAt = now,
             UpdatedAt = now,
@@ -97,6 +102,7 @@ internal sealed class ReadingSession
         string timeZoneId,
         short utcOffsetMinutes,
         string? note,
+        bool timesKnown,
         DateTimeOffset now)
     {
         EnsureCompletedAndPresent();
@@ -115,6 +121,7 @@ internal sealed class ReadingSession
         TimeZoneId = canonicalTimeZoneId;
         UtcOffsetMinutes = utcOffsetMinutes;
         Note = canonicalNote;
+        TimesKnown = timesKnown;
         Touch(now);
     }
 

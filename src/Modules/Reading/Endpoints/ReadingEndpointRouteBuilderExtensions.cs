@@ -435,6 +435,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         IAuthenticatedRequestActorAccessor actorAccessor,
         ReadingSessionService service,
         Guid? readingId = null,
+        bool trashed = false,
         string? cursor = null,
         int limit = 20,
         CancellationToken cancellationToken = default)
@@ -448,6 +449,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         ReadingSessionResult result = await service.ListAsync(
             actor.AccountId,
             readingId,
+            trashed,
             cursor,
             limit,
             cancellationToken);

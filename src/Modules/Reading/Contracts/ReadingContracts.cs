@@ -109,7 +109,10 @@ public sealed record RecordReadingSessionRequest(
     DateTimeOffset EndedAt,
     string TimeZoneId,
     short UtcOffsetMinutes,
-    string? Note = null);
+    string? Note = null,
+    // False when the reader knows only the day and how long they read: the
+    // interval then starts with the day and carries nothing but the duration.
+    bool TimesKnown = true);
 
 public sealed record CorrectReadingSessionRequest(
     long ExpectedRevision,
@@ -118,7 +121,8 @@ public sealed record CorrectReadingSessionRequest(
     DateTimeOffset EndedAt,
     string TimeZoneId,
     short UtcOffsetMinutes,
-    string? Note = null);
+    string? Note = null,
+    bool TimesKnown = true);
 
 public sealed record ReadingSessionRevisionRequest(long ExpectedRevision);
 
@@ -134,6 +138,7 @@ public sealed record ReadingSessionResponse(
     string? Note,
     string Source,
     long Revision,
+    bool TimesKnown,
     // Set when a session was recorded or corrected: whether it shares time with
     // another one. Overlaps are allowed; the reader is only told.
     bool? OverlapsAnother = null);

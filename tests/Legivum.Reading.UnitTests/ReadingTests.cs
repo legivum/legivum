@@ -304,7 +304,7 @@ public sealed class ReadingTests
         Guid readingId = Guid.CreateVersion7();
 
         session.Correct(
-            readingId, Now.AddHours(-5), Now.AddHours(-4), "Europe/Istanbul", 180, " fixed ", Now);
+            readingId, Now.AddHours(-5), Now.AddHours(-4), "Europe/Istanbul", 180, " fixed ", false, Now);
 
         Assert.Equal(readingId, session.ReadingId);
         Assert.Equal(Now.AddHours(-5), session.StartedAt);
@@ -312,6 +312,7 @@ public sealed class ReadingTests
         Assert.Equal("Europe/Istanbul", session.TimeZoneId);
         Assert.Equal("fixed", session.Note);
         Assert.Equal(ReadingSessionSource.Web, session.Source);
+        Assert.False(session.TimesKnown);
         Assert.Equal(3, session.Revision);
     }
 
@@ -322,7 +323,7 @@ public sealed class ReadingTests
             Guid.CreateVersion7(), Now.AddHours(-3), Now.AddHours(-2));
 
         Assert.ThrowsAny<ArgumentException>(() => session.Correct(
-            null, Now.AddHours(-1), Now, "UTC", 0, new string('x', 2_001), Now));
+            null, Now.AddHours(-1), Now, "UTC", 0, new string('x', 2_001), true, Now));
 
         Assert.Equal(Now.AddHours(-3), session.StartedAt);
         Assert.Equal(1, session.Revision);
@@ -337,7 +338,7 @@ public sealed class ReadingTests
         session.MoveToTrash(Now.AddMinutes(1));
         Assert.True(session.IsTrashed);
         Assert.Throws<InvalidOperationException>(() => session.Correct(
-            null, Now.AddHours(-3), Now.AddHours(-2), "UTC", 0, null, Now.AddMinutes(2)));
+            null, Now.AddHours(-3), Now.AddHours(-2), "UTC", 0, null, true, Now.AddMinutes(2)));
         Assert.Throws<InvalidOperationException>(() => session.MoveToTrash(Now.AddMinutes(2)));
 
         session.Restore(Now.AddMinutes(3));
@@ -353,7 +354,7 @@ public sealed class ReadingTests
 
         Assert.Throws<InvalidOperationException>(() => session.MoveToTrash(Now));
         Assert.Throws<InvalidOperationException>(() => session.Correct(
-            null, Now, Now, "UTC", 0, null, Now));
+            null, Now, Now, "UTC", 0, null, true, Now));
     }
 
     private static ReadingSession RecordPastSession(
@@ -361,7 +362,7 @@ public sealed class ReadingTests
         DateTimeOffset startedAt,
         DateTimeOffset endedAt) =>
         ReadingSession.Record(
-            id, Guid.CreateVersion7(), null, startedAt, endedAt, "UTC", 0, null, Now);
+            id, Guid.CreateVersion7(), null, startedAt, endedAt, "UTC", 0, null, true, Now);
 
     private static ReadingRecord CreateReading() =>
         ReadingRecord.Create(

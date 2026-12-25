@@ -33,6 +33,9 @@ internal sealed class ReadingSessionConfiguration : IEntityTypeConfiguration<Rea
                 "ck_reading_sessions_timestamps",
                 "created_at <= updated_at AND updated_at >= started_at");
             table.HasCheckConstraint(
+                "ck_reading_sessions_times_known",
+                "times_known OR ended_at IS NOT NULL");
+            table.HasCheckConstraint(
                 "ck_reading_sessions_trash",
                 "trashed_at IS NULL OR " +
                 "(ended_at IS NOT NULL AND created_at <= trashed_at AND trashed_at <= updated_at)");
@@ -47,6 +50,8 @@ internal sealed class ReadingSessionConfiguration : IEntityTypeConfiguration<Rea
         builder.Property(value => value.UtcOffsetMinutes).HasColumnName("utc_offset_minutes");
         builder.Property(value => value.Note).HasColumnName("note").HasMaxLength(2_000);
         builder.Property(value => value.Source).HasColumnName("source").HasMaxLength(24).HasConversion<string>();
+        builder.Property(value => value.TimesKnown).HasColumnName("times_known")
+            .HasDefaultValue(true).HasSentinel(true);
         builder.Property(value => value.TrashedAt).HasColumnName("trashed_at");
         builder.Property(value => value.Revision).HasColumnName("revision")
             .HasDefaultValue(1L).IsConcurrencyToken();

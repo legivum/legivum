@@ -1375,6 +1375,8 @@ export interface components {
       /** Format: int16 */
       utcOffsetMinutes: number | string;
       note?: null | string;
+      /** @default true */
+      timesKnown: boolean;
     };
     CreateLibraryInvitationRequest: {
       /** @enum {string} */
@@ -1728,6 +1730,7 @@ export interface components {
       source: "Web" | "Manual";
       /** Format: int64 */
       revision: number | string;
+      timesKnown: boolean;
       overlapsAnother?: null | boolean;
     };
     ReadingSessionRevisionRequest: {
@@ -1758,6 +1761,8 @@ export interface components {
       /** Format: int16 */
       utcOffsetMinutes: number | string;
       note?: null | string;
+      /** @default true */
+      timesKnown: boolean;
     };
     ReuseSharedBookRequest: {
       /** Format: uuid */
@@ -5450,6 +5455,7 @@ export interface operations {
     parameters: {
       query?: {
         readingId?: string;
+        trashed?: boolean;
         /** @description Opaque cursor returned by the previous page. */
         cursor?: string;
         /** @description Maximum recent sessions between 1 and 50. Defaults to 20. */

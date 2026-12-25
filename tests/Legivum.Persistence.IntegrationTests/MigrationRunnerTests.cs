@@ -146,7 +146,7 @@ public sealed class MigrationRunnerTests
         await migrator.MigrateAsync(cancellationToken: timeout.Token);
         Assert.Equal("Existing note", await ExecuteScalarAsync(
             connectionString,
-            "SELECT note FROM reading.sessions WHERE source = 'Web' AND revision = 2 AND trashed_at IS NULL;",
+            "SELECT note FROM reading.sessions WHERE source = 'Web' AND revision = 2 AND trashed_at IS NULL AND times_known;",
             timeout.Token));
     }
 

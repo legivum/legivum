@@ -72,6 +72,7 @@ internal sealed class ReadingSessionService(
     internal async Task<ReadingSessionResult> ListAsync(
         Guid accountId,
         Guid? readingId,
+        bool trashed,
         string? cursorValue,
         int limit,
         CancellationToken cancellationToken)
@@ -94,7 +95,7 @@ internal sealed class ReadingSessionService(
         IQueryable<ReadingSession> query = database.Set<ReadingSession>()
             .AsNoTracking()
             .Where(session => session.AccountId == accountId &&
-                session.EndedAt != null && session.TrashedAt == null);
+                session.EndedAt != null && session.TrashedAt != null == trashed);
         if (readingId is not null)
         {
             query = query.Where(session => session.ReadingId == readingId);
@@ -169,6 +170,7 @@ internal sealed class ReadingSessionService(
                 request.TimeZoneId,
                 request.UtcOffsetMinutes,
                 request.Note,
+                request.TimesKnown,
                 timeProvider.GetUtcNow());
             database.Add(session);
             await database.SaveChangesAsync(cancellationToken);
@@ -214,6 +216,7 @@ internal sealed class ReadingSessionService(
                 request.TimeZoneId,
                 request.UtcOffsetMinutes,
                 request.Note,
+                request.TimesKnown,
                 timeProvider.GetUtcNow()),
             cancellationToken);
     }
@@ -306,11 +309,13 @@ internal sealed class ReadingSessionService(
         CancellationToken cancellationToken)
     {
         // A running timer ends in the future as far as overlaps are concerned.
-        bool overlaps = session.StartedAt < session.EndedAt &&
+        // Without clock times there is nothing to compare.
+        bool overlaps = session.TimesKnown && session.StartedAt < session.EndedAt &&
             await database.Set<ReadingSession>().AsNoTracking().AnyAsync(
                 other => other.AccountId == accountId &&
                     other.Id != session.Id &&
                     other.TrashedAt == null &&
+                    other.TimesKnown &&
                     other.StartedAt < session.EndedAt &&
                     (other.EndedAt == null || other.EndedAt > session.StartedAt),
                 cancellationToken);
@@ -356,7 +361,8 @@ internal sealed class ReadingSessionService(
             session.UtcOffsetMinutes,
             session.Note,
             session.Source.ToString(),
-            session.Revision));
+            session.Revision,
+            session.TimesKnown));
 
     private static ReadingSessionResponse ToResponse(ReadingSessionRow session) =>
         new(
@@ -372,7 +378,8 @@ internal sealed class ReadingSessionService(
             session.UtcOffsetMinutes,
             session.Note,
             session.Source,
-            session.Revision);
+            session.Revision,
+            session.TimesKnown);
 
     private static bool IsPrimaryKeyViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException
@@ -399,7 +406,8 @@ internal sealed record ReadingSessionRow(
     short UtcOffsetMinutes,
     string? Note,
     string Source,
-    long Revision);
+    long Revision,
+    bool TimesKnown);
 
 internal sealed record ReadingSessionResult(
     ReadingSessionResultStatus Status,

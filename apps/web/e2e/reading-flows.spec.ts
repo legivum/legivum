@@ -165,7 +165,8 @@ test("start a reading, record progress, and keep the attempt in personal history
   );
   await page.route("**/api/v1/reading-sessions**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const { pathname: path, searchParams } = new URL(request.url());
+    const inTrash = searchParams.get("trashed") === "true";
     const session = {
       id: sessionId,
       readingId,
@@ -178,6 +179,7 @@ test("start a reading, record progress, and keep the attempt in personal history
       note: stoppedSession ? "Session E2E note" : null,
       source: "Web",
       revision: stoppedSession ? 2 : 1,
+      timesKnown: true,
     };
     if (request.method() === "GET" && path === "/api/v1/reading-sessions") {
       return route.fulfill({
@@ -185,7 +187,7 @@ test("start a reading, record progress, and keep the attempt in personal history
         contentType: "application/json",
         body: JSON.stringify({
           active: activeSession ? session : null,
-          items: stoppedSession ? [session] : [],
+          items: stoppedSession && !inTrash ? [session] : [],
           nextCursor: null,
         }),
       });

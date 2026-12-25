@@ -13,12 +13,14 @@ import {
   changeTimes,
   deviceTimeZone,
   sessionInterval,
+  untimedInterval,
   utcOffsetMinutes,
   wallClock,
   type SessionTimes,
 } from "../state/sessionTime";
 
-type FormError = "incomplete" | "future" | "invalid" | "conflict" | "error";
+type FormError =
+  "incomplete" | "future" | "dayTooShort" | "invalid" | "conflict" | "error";
 
 // Adds a past session, or corrects the one given.
 export function ReadingSessionDialog({
@@ -61,7 +63,7 @@ export function ReadingSessionDialog({
       return;
     }
     if (entry.endedAt.getTime() > Date.now()) {
-      setError("future");
+      setError(entry.timesKnown ? "future" : "dayTooShort");
       return;
     }
     setPending(true);
@@ -73,6 +75,7 @@ export function ReadingSessionDialog({
       timeZoneId: timeZone,
       utcOffsetMinutes: utcOffsetMinutes(entry.startedAt, timeZone),
       note: note.trim() === "" ? null : note,
+      timesKnown: entry.timesKnown,
     };
     const outcome = await (session === null
       ? recordReadingSession(client, newSessionId, values)
@@ -90,7 +93,8 @@ export function ReadingSessionDialog({
     );
   };
 
-  const timesInvalid = error === "incomplete" || error === "future";
+  const timesInvalid =
+    error === "incomplete" || error === "future" || error === "dayTooShort";
   const described = `${id}-hint${error === null ? "" : ` ${id}-error`}`;
   return (
     <Dialog
@@ -122,7 +126,6 @@ export function ReadingSessionDialog({
             <span className="field__label">{t("reading.days.form.start")}</span>
             <input
               type="time"
-              required
               value={times.start}
               aria-invalid={timesInvalid}
               aria-describedby={described}
@@ -136,7 +139,6 @@ export function ReadingSessionDialog({
             <span className="field__label">{t("reading.days.form.end")}</span>
             <input
               type="time"
-              required
               value={times.end}
               aria-invalid={timesInvalid}
               aria-describedby={described}
@@ -224,11 +226,11 @@ function initialTimes(
     return { day: today, start: "", end: "", minutes: "" };
   }
   const start = wallClock(new Date(session.startedAt), timeZone);
-  const end = wallClock(new Date(session.endedAt), timeZone).time;
+  const end = wallClock(new Date(session.endedAt), timeZone);
   return {
     day: start.day,
-    start: start.time,
-    end,
+    start: session.timesKnown ? start.time : "",
+    end: session.timesKnown ? end.time : "",
     minutes: String(Math.round(Number(session.durationSeconds ?? 0) / 60)),
   };
 }
@@ -241,21 +243,28 @@ function entryTimes(
   times: SessionTimes,
   timeZone: string,
 ) {
-  const sameStart = times.day === initial.day && times.start === initial.start;
-  if (session?.endedAt != null && sameStart && times.end === initial.end) {
+  const unchanged =
+    times.day === initial.day &&
+    times.start === initial.start &&
+    times.end === initial.end &&
+    times.minutes === initial.minutes;
+  if (session?.endedAt != null && unchanged) {
     return {
       startedAt: new Date(session.startedAt),
       endedAt: new Date(session.endedAt),
       startedAtText: session.startedAt,
       endedAtText: session.endedAt,
+      timesKnown: session.timesKnown,
     };
   }
-  const interval = sessionInterval(times, timeZone);
+  const untimed = untimedInterval(times, timeZone);
+  const interval = untimed ?? sessionInterval(times, timeZone);
   return interval === null
     ? null
     : {
         ...interval,
         startedAtText: interval.startedAt.toISOString(),
         endedAtText: interval.endedAt.toISOString(),
+        timesKnown: untimed === null,
       };
 }

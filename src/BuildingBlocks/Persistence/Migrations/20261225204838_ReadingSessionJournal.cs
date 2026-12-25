@@ -16,6 +16,14 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 schema: "reading",
                 table: "sessions");
 
+            migrationBuilder.AddColumn<bool>(
+                name: "times_known",
+                schema: "reading",
+                table: "sessions",
+                type: "boolean",
+                nullable: false,
+                defaultValue: true);
+
             migrationBuilder.AddColumn<DateTimeOffset>(
                 name: "trashed_at",
                 schema: "reading",
@@ -28,6 +36,12 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 schema: "reading",
                 table: "sessions",
                 sql: "source IN ('Web', 'Manual')");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_reading_sessions_times_known",
+                schema: "reading",
+                table: "sessions",
+                sql: "times_known OR ended_at IS NOT NULL");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_reading_sessions_trash",
@@ -45,7 +59,17 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                 table: "sessions");
 
             migrationBuilder.DropCheckConstraint(
+                name: "ck_reading_sessions_times_known",
+                schema: "reading",
+                table: "sessions");
+
+            migrationBuilder.DropCheckConstraint(
                 name: "ck_reading_sessions_trash",
+                schema: "reading",
+                table: "sessions");
+
+            migrationBuilder.DropColumn(
+                name: "times_known",
                 schema: "reading",
                 table: "sessions");
 

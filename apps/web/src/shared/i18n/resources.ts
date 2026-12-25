@@ -890,6 +890,9 @@ export const resources = {
           deleted: "Session deleted: {{time}}",
           undo: "Undo",
           nextDay: "next day",
+          timeUnknown: "Time not given",
+          trash: "Deleted sessions",
+          restoreSession: "Restore: {{day}}, {{time}}",
           overlap:
             "This session shares time with another one. It is saved; correct it if that was not intended.",
           conflict:
@@ -906,12 +909,14 @@ export const resources = {
             start: "Start",
             end: "End",
             minutes: "Duration (minutes)",
-            hint: "Fill in the end or the duration; the other follows. An end earlier than the start counts as the next day.",
+            hint: "Fill in the end or the duration; the other follows. If you do not remember the time, the duration alone is enough.",
             timeZone: "Times are in the time zone {{timeZone}}.",
             save: "Save session",
             incomplete:
-              "Enter the day, the start, and an end or a duration under 24 hours.",
+              "Enter the day and a duration under 24 hours, or a start and an end.",
             future: "A session cannot end in the future.",
+            dayTooShort:
+              "That day has not lasted this long yet. Check the day and the duration.",
             invalid: "The session could not be saved with these details.",
             conflict:
               "This session changed elsewhere. Close this form and open it again to see the latest version.",
@@ -2000,6 +2005,9 @@ export const resources = {
           deleted: "Seans silindi: {{time}}",
           undo: "Geri al",
           nextDay: "ertesi gün",
+          timeUnknown: "Saati belirtilmedi",
+          trash: "Silinen seanslar",
+          restoreSession: "Geri yükle: {{day}}, {{time}}",
           overlap:
             "Bu seans başka bir seansla aynı zamana denk geliyor. Kaydedildi; istemeden olduysa düzeltebilirsin.",
           conflict: "Bu seans başka yerde değişti. Şimdi son hâli görünüyor.",
@@ -2015,12 +2023,14 @@ export const resources = {
             start: "Başlangıç",
             end: "Bitiş",
             minutes: "Süre (dakika)",
-            hint: "Bitişi ya da süreyi yaz; diğeri kendiliğinden dolar. Başlangıçtan erken bir bitiş ertesi gün sayılır.",
+            hint: "Bitişi ya da süreyi yaz; diğeri kendiliğinden dolar. Saati hatırlamıyorsan yalnız süreyi yazman yeterli.",
             timeZone: "Saatler {{timeZone}} saat dilimindedir.",
             save: "Seansı kaydet",
             incomplete:
-              "Günü, başlangıcı ve bitişi ya da 24 saatten kısa bir süreyi gir.",
+              "Günü ve 24 saatten kısa bir süreyi ya da başlangıç ve bitişi gir.",
             future: "Seans gelecekte bitemez.",
+            dayTooShort:
+              "O gün henüz bu kadar sürmedi. Günü ve süreyi kontrol et.",
             invalid: "Seans bu bilgilerle kaydedilemedi.",
             conflict:
               "Bu seans başka yerde değişti. Son hâlini görmek için bu formu kapatıp yeniden aç.",

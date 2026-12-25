@@ -91,6 +91,23 @@ export function sessionInterval(
   return { startedAt, endedAt };
 }
 
+// Only the day and the duration are known: the interval starts with the day and
+// means nothing but its length.
+export function untimedInterval(
+  times: SessionTimes,
+  timeZone: string,
+): SessionInterval | null {
+  const minutes = wholeMinutes(times.minutes);
+  if (times.start !== "" || times.end !== "" || minutes === null) return null;
+  const startedAt = instantAt(times.day, "00:00", timeZone);
+  return startedAt === null
+    ? null
+    : {
+        startedAt,
+        endedAt: new Date(startedAt.getTime() + minutes * MINUTE),
+      };
+}
+
 // The end and the duration say the same thing, so writing one fills the other.
 // A new start moves the end and keeps the duration.
 export function changeTimes(
@@ -100,11 +117,15 @@ export function changeTimes(
   timeZone: string,
 ): SessionTimes {
   const next = { ...current, [field]: value };
-  const minutes = /^\d+$/u.test(next.minutes) ? Number(next.minutes) : 0;
-  const hasMinutes = minutes > 0 && minutes < DAY_MINUTES;
+  const minutes = wholeMinutes(next.minutes) ?? 0;
+  const hasMinutes = minutes > 0;
   if (field === "end" || (field !== "minutes" && !hasMinutes)) {
-    if (next.end === "")
-      return field === "end" ? { ...next, minutes: "" } : next;
+    if (next.end === "") {
+      // With no start either, the duration stands on its own.
+      return field === "end" && next.start !== ""
+        ? { ...next, minutes: "" }
+        : next;
+    }
     if (next.start === "") {
       return hasMinutes ? { ...next, start: shift(next.end, -minutes) } : next;
     }
@@ -126,6 +147,11 @@ export function changeTimes(
     end: wallClock(new Date(startedAt.getTime() + minutes * MINUTE), timeZone)
       .time,
   };
+}
+
+function wholeMinutes(text: string): number | null {
+  const minutes = /^\d+$/u.test(text) ? Number(text) : 0;
+  return minutes > 0 && minutes < DAY_MINUTES ? minutes : null;
 }
 
 function durationMinutes({ startedAt, endedAt }: SessionInterval): number {

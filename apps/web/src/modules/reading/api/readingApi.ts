@@ -244,7 +244,15 @@ export type ListReadingSessionsOutcome =
 export async function listReadingSessions(
   client: LegivumApiClient,
   readingId: string,
-  { limit, cursor }: Readonly<{ limit: number; cursor?: string | undefined }>,
+  {
+    limit,
+    cursor,
+    trashed = false,
+  }: Readonly<{
+    limit: number;
+    cursor?: string | undefined;
+    trashed?: boolean | undefined;
+  }>,
 ): Promise<ListReadingSessionsOutcome> {
   try {
     const { data, response } = await client.GET("/api/v1/reading-sessions", {
@@ -252,6 +260,7 @@ export async function listReadingSessions(
         query: {
           readingId,
           limit,
+          trashed,
           ...(cursor === undefined ? {} : { cursor }),
         },
       },
@@ -323,6 +332,7 @@ export interface ReadingSessionEntry {
   readonly timeZoneId: string;
   readonly utcOffsetMinutes: number;
   readonly note: string | null;
+  readonly timesKnown: boolean;
 }
 
 export async function recordReadingSession(
