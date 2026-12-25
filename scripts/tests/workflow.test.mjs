@@ -39,6 +39,7 @@ const repositoryRoot = path.resolve(
 );
 const workflowsDir = path.join(repositoryRoot, ".github", "workflows");
 const workflowPath = ".github/workflows/ci.yml";
+const releasePath = ".github/workflows/release.yml";
 
 const manifest = JSON.parse(
   await readFile(
@@ -58,9 +59,14 @@ const restatedVersions = [
   packageManifest.engines.pnpm,
 ];
 
-function pipeline(document, paths = [workflowPath]) {
+const release = await parseWithRealYq(repositoryRoot, releasePath);
+
+function pipeline(document, more = [[releasePath, release]]) {
   return evaluateWorkflowCollection(
-    new Map(paths.map((entry) => [entry, structuredClone(document)])),
+    new Map([
+      [workflowPath, structuredClone(document)],
+      ...structuredClone(more),
+    ]),
     { manifest, restatedVersions },
   );
 }
@@ -318,16 +324,46 @@ test("toolchain versions are derived from repository pins", async () => {
   );
 });
 
-test("only ci.yml is an approved workflow execution surface", async () => {
+test("only ci.yml and release.yml are approved workflow execution surfaces", async () => {
   const document = await parseWithRealYq(repositoryRoot, workflowPath);
-  const result = pipeline(document, [
-    workflowPath,
-    ".github/workflows/release.yml",
-  ]);
-  assert.equal(result.ok, false);
-  assert.ok(result.violations.some((violation) => violation.includes("only")));
+  for (const more of [
+    [],
+    [
+      [releasePath, release],
+      [".github/workflows/other.yml", document],
+    ],
+  ]) {
+    const result = pipeline(document, more);
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.violations.some((violation) => violation.includes("only")),
+    );
+  }
   assert.equal(isOrchestrationJob("release.yml", "required"), false);
   assert.equal(isOrchestrationJob("ci.yml", "required"), true);
+});
+
+test("the release workflow cannot gain a trigger, a permission or a step unnoticed", async () => {
+  const document = await parseWithRealYq(repositoryRoot, workflowPath);
+  for (const change of [
+    (one) => (one.on.pull_request_target = null),
+    (one) => (one.on.push.branches = ["main"]),
+    (one) => (one.permissions.contents = "write"),
+    (one) => (one.jobs.image.permissions["id-token"] = "write"),
+    (one) => delete one.jobs.android.environment,
+    (one) =>
+      (one.jobs.image.steps[1].env.KEY =
+        "${{ secrets.ANDROID_KEYSTORE_BASE64 }}"),
+    (one) => one.jobs.draft.steps.push({ run: "true" }),
+    (one) => (one.jobs.image.steps[0].uses = "actions/checkout@v7"),
+  ]) {
+    const changed = structuredClone(release);
+    change(changed);
+    const result = pipeline(document, [[releasePath, changed]]);
+    assert.deepEqual(result.violations, [
+      "release.yml must match its exact contract",
+    ]);
+  }
 });
 
 test("review adversarial YAML passes grammar but fails the real pinned-yq policy pipeline", async () => {
@@ -440,6 +476,7 @@ test("the audited workflow and manifest exist", async () => {
   const entries = await readdir(workflowsDir);
   assert.deepEqual(entries.filter((entry) => /\.ya?ml$/.test(entry)).sort(), [
     "ci.yml",
+    "release.yml",
   ]);
   assert.equal(manifest.workItemId, "M0-CI-001");
   assert.ok(manifest.requiredCommands.length > 0);

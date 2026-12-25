@@ -55,8 +55,8 @@ docker build --target runtime --tag legivum:0.0.0-local .
 
 The Dockerfile uses digest-pinned official base images. Local builds currently
 support `linux/amd64` and `linux/arm64`, the shared platform set of all build and
-runtime stages. Multi-architecture publishing is deferred to the release and CI
-work; this repository does not currently publish a registry manifest.
+runtime stages. The images of a release are published for both processor types
+at `ghcr.io/legivum/legivum`; [Release Legivum](releasing.md) describes how.
 
 ## Configure the deployment
 

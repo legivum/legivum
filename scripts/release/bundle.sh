@@ -7,9 +7,9 @@ version=${1:?version}
 output=${2:?output folder}
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' ||
   { printf 'A version looks like 0.1.0.\n' >&2; exit 2; }
-root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 mkdir -p "$output"
-output=$(CDPATH= cd -- "$output" && pwd)
+output=$(CDPATH='' cd -- "$output" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 into=$work/legivum

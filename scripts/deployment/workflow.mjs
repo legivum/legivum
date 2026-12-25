@@ -1,6 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 
 import { DeploymentContractError } from "./contract.mjs";
+import {
+  RELEASE_WORKFLOW_PATH,
+  evaluateReleaseWorkflow,
+} from "./release-workflow.mjs";
 
 const CANONICAL_WORKFLOW_FILE = "ci.yml";
 const CANONICAL_WORKFLOW_PATH = ".github/workflows/ci.yml";
@@ -619,7 +623,7 @@ export function evaluateToolchainDerivation(workflow, { restatedVersions }) {
 
 // This is the one policy pipeline used by test-security and by the real-yq
 // regression tests. Requiring the exact workflow collection prevents an
-// unreviewed second workflow from acquiring a new execution surface.
+// unreviewed workflow from acquiring a new execution surface.
 export function evaluateWorkflowCollection(
   workflows,
   { manifest, restatedVersions },
@@ -631,11 +635,18 @@ export function evaluateWorkflowCollection(
   }
   const violations = [];
   if (
-    !isDeepStrictEqual([...workflows.keys()].sort(), [CANONICAL_WORKFLOW_PATH])
+    !isDeepStrictEqual([...workflows.keys()].sort(), [
+      CANONICAL_WORKFLOW_PATH,
+      RELEASE_WORKFLOW_PATH,
+    ])
   ) {
     violations.push(
-      "the approved workflow set must contain only .github/workflows/ci.yml",
+      "the approved workflow set must contain only ci.yml and release.yml",
     );
+  }
+  const releaseWorkflow = workflows.get(RELEASE_WORKFLOW_PATH);
+  if (releaseWorkflow !== undefined) {
+    violations.push(...evaluateReleaseWorkflow(releaseWorkflow).violations);
   }
   const ciWorkflow = workflows.get(CANONICAL_WORKFLOW_PATH);
   if (ciWorkflow !== undefined) {

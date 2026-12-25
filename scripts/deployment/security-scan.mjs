@@ -636,6 +636,7 @@ async function scanToStaging(tag, root, containerNames, onStaging) {
     "Dockerfile",
     ".dockerignore",
     ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
   ]);
   await lintWorkflows(workspaceDir, containerNames);
   await docker(createImageBuildArguments({ contextPath: ".", tag }), {

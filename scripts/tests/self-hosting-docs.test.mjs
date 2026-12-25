@@ -165,7 +165,7 @@ test("public self-host documentation keeps network exposure opt-in and bounded",
     "External PostgreSQL",
     "compose.external-db.yaml",
     "does not provision",
-    "Multi-architecture publishing is deferred",
+    "published for both processor types",
     "docker compose run --rm admin setup-link",
     "LEGIVUM_ORIGIN",
     "Data Protection",
@@ -270,6 +270,7 @@ test("public documents contain no broken relative links", async () => {
     "CHANGELOG.md",
     "docs/self-hosting.md",
     "docs/install.md",
+    "docs/releasing.md",
   ]) {
     await assertRelativeMarkdownLinksExist(document);
   }

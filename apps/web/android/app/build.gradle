@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+// A release says its version and key in the environment; anything else is a
+// development build.
+def releaseVersion = System.getenv('LEGIVUM_VERSION') ?: ''
+def releaseKey = System.getenv('LEGIVUM_ANDROID_KEYSTORE') ?: ''
+
+static int versionCodeOf(String version) {
+    if (version.isEmpty()) return 1
+    def (major, minor, patch) = version.tokenize('-').first().tokenize('.')*.toInteger()
+    if (minor > 999 || patch > 999) throw new GradleException('The version is too long for Android.')
+    return major * 1_000_000 + minor * 1_000 + patch
+}
+
 android {
     namespace = "io.github.legivum.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +19,8 @@ android {
         applicationId "io.github.legivum.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode versionCodeOf(releaseVersion)
+        versionName releaseVersion ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +28,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKey) {
+                storeFile file(releaseKey)
+                storeType 'PKCS12'
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'legivum'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseKey) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
