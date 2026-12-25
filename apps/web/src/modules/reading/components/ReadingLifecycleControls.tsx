@@ -7,6 +7,7 @@ import {
   type ReadingAttempt,
   type ReadingStatus,
 } from "../api/readingApi";
+import { useToReadActions } from "../state/useToReadActions";
 
 export function ReadingLifecycleControls({
   client,
@@ -18,6 +19,7 @@ export function ReadingLifecycleControls({
   onChanged: () => Promise<void>;
 }>) {
   const { t } = useTranslation();
+  const { noticeFinished } = useToReadActions(client);
   const [pending, setPending] = useState(false);
   const [confirmation, setConfirmation] = useState<
     "Completed" | "Abandoned" | null
@@ -35,6 +37,7 @@ export function ReadingLifecycleControls({
     );
     if (outcome.kind === "ok") {
       setConfirmation(null);
+      if (status === "Completed") void noticeFinished(attempt.id);
       await onChanged();
     } else if (outcome.kind !== "unauthorized") {
       if (outcome.kind === "conflict") await onChanged();

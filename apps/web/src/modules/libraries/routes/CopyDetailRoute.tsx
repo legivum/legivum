@@ -8,7 +8,11 @@ import { Menu, MenuItem } from "../../../shared/ui/Menu";
 import { Breadcrumbs } from "../../../shared/ui/PageHeader";
 import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
-import { StartReadingActions, useReadingStates } from "../../reading";
+import {
+  StartReadingActions,
+  ToReadButton,
+  useReadingStates,
+} from "../../reading";
 import {
   changeLibraryCopyState,
   createLibraryLocation,
@@ -318,6 +322,14 @@ export function AuthenticatedCopyDetail({
               readingState={readingStates.byWorkId.get(metadata.workId) ?? null}
               stateLoaded={readingStates.loaded}
               stateAvailable={readingStates.available}
+            />
+          )}
+          {metadata === null ? null : (
+            <ToReadButton
+              client={client}
+              workId={metadata.workId}
+              catalogEntryId={copy.catalogEntryId}
+              title={copy.title}
             />
           )}
           <EditionFacts copy={copy} metadata={metadata} />

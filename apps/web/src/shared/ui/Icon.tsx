@@ -4,6 +4,12 @@ const paths = {
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  grip: "M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01",
+  list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  arrowUp: "M12 19V5M6 11l6-6 6 6",
+  arrowDown: "M12 5v14M6 13l6 6 6-6",
+  toTop: "M5 4h14M12 20V8M6.5 13.5 12 8l5.5 5.5",
+  toBottom: "M5 20h14M12 4v12M6.5 10.5 12 16l5.5-5.5",
   search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4-4",
   close: "M6 6l12 12M18 6 6 18",
   check: "M5 12.5l4.5 4.5L19 7",
@@ -49,7 +55,7 @@ export function Icon({
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === "more" ? 3 : 1.75}
+      strokeWidth={name === "more" || name === "grip" ? 3 : 1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

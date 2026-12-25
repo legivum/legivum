@@ -2,8 +2,10 @@ import { useTranslation } from "react-i18next";
 
 import {
   openReadingId,
+  ToReadMenuItem,
   useStartReading,
   type ReadingState,
+  type ToReadIndex,
 } from "../../reading";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
@@ -26,6 +28,7 @@ export function BookMenu({
   isInstanceAdmin,
   readingState,
   readingReady,
+  toRead,
   onEdit,
   onEditCover,
   onPromoted,
@@ -38,6 +41,7 @@ export function BookMenu({
   isInstanceAdmin: boolean;
   readingState: ReadingState | null;
   readingReady: boolean;
+  toRead: ToReadIndex;
   onEdit: () => void;
   onEditCover: () => void;
   onPromoted: () => Promise<boolean>;
@@ -140,6 +144,13 @@ export function BookMenu({
           )}
         </>
       )}
+      <ToReadMenuItem
+        client={client}
+        index={toRead}
+        workId={book.workId}
+        catalogEntryId={book.catalogEntryId}
+        title={book.title}
+      />
       <MenuSeparator />
       <MenuLink icon="book" to={copyPath} state={{ libraryName }}>
         {t("books.card.manageCopy")}

@@ -1,6 +1,9 @@
 export { ReadingDetailRoute } from "./routes/ReadingDetailRoute";
 export { ReadingRoute } from "./routes/ReadingRoute";
 export { StartReadingActions } from "./components/StartReadingActions";
+export { ToReadButton } from "./components/ToReadButton";
+export { ToReadMenuItem } from "./components/ToReadMenuItem";
+export { useToReadWorks, type ToReadIndex } from "./state/useToReadWorks";
 export { openReadingId, useStartReading } from "./state/startReading";
 export { useReadingStates } from "./state/useReadingStates";
 export { ReadingProgressSyncProvider } from "./sync/ReadingProgressSyncProvider";

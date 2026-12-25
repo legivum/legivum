@@ -18,7 +18,7 @@ in the [changelog](CHANGELOG.md).
 
 - A reading journal for notes and thoughts about a book.
 - Start the Android app without a connection, and do more offline.
-- Lists and reading goals.
+- More lists besides the one of books to read, and reading goals.
 
 ## Later
 
