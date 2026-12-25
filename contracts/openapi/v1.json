@@ -418,7 +418,7 @@
       "get": {
         "tags": ["Intake"],
         "summary": "Find books by words from their cover",
-        "description": "Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written.",
+        "description": "Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written. The status is Found, NotFound when every source answered without a match, or Unavailable when nothing was found but a source did not answer.",
         "operationId": "searchIntakeBooks",
         "parameters": [
           {
