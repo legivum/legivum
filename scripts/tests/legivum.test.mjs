@@ -349,6 +349,19 @@ test("dotnet test suites target isolated projects and fail on zero tests", () =>
       ],
     },
     {
+      name: "dotnet-test-intake-unit",
+      arguments: [
+        "test",
+        "--project",
+        "tests/Legivum.Intake.UnitTests/Legivum.Intake.UnitTests.csproj",
+        "--configuration",
+        "Release",
+        "--",
+        "--filter-not-trait",
+        "Category=Integration",
+      ],
+    },
+    {
       name: "dotnet-test-libraries-unit",
       arguments: [
         "test",
@@ -454,6 +467,24 @@ test("architecture suite targets its isolated project", () => {
       ],
     },
   ]);
+});
+
+test("every .NET test project belongs to a suite", async () => {
+  // A project missing here still compiles in CI, so nothing shows that its
+  // tests never run. Performance projects have their own command.
+  const projects = (
+    await readdir(path.join(repositoryRoot, "tests"), { withFileTypes: true })
+  )
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => !name.endsWith(".PerformanceTests"))
+    .map((name) => `tests/${name}/${name}.csproj`);
+  const run = ["fast", "integration", "architecture"].flatMap((suite) =>
+    dotnetTestInvocations(suite).map(({ arguments: arguments_ }) =>
+      arguments_.at(arguments_.indexOf("--project") + 1),
+    ),
+  );
+  assert.deepEqual(run.sort(), projects.sort());
 });
 
 test("required package scripts cannot become silent architecture skips", () => {

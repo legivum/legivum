@@ -298,6 +298,11 @@ export function dotnetTestInvocations(testSuite) {
           "tests/Legivum.Catalog.UnitTests/Legivum.Catalog.UnitTests.csproj",
       },
       {
+        name: "dotnet-test-intake-unit",
+        project:
+          "tests/Legivum.Intake.UnitTests/Legivum.Intake.UnitTests.csproj",
+      },
+      {
         name: "dotnet-test-libraries-unit",
         project:
           "tests/Legivum.Libraries.UnitTests/Legivum.Libraries.UnitTests.csproj",
