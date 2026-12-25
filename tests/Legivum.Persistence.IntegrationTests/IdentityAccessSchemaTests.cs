@@ -35,6 +35,7 @@ public sealed class IdentityAccessSchemaTests
         string[] tables = await ReadTableNamesAsync(database.GetConnectionString(), timeout.Token);
         Assert.Equal(
         [
+            "access_keys",
             "accounts",
             "instance_setup",
             "local_credentials",

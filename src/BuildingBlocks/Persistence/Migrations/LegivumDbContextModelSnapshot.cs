@@ -756,6 +756,88 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.AccessKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<short>("HashVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("hash_version");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.PrimitiveCollection<string[]>("Permissions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("permissions");
+
+                    b.Property<string>("PublicId")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("public_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("uuid")
+                        .HasColumnName("security_stamp");
+
+                    b.HasKey("Id")
+                        .HasName("pk_access_keys");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_access_keys_public_id");
+
+                    b.HasIndex("AccountId", "CreatedAt")
+                        .HasDatabaseName("ix_access_keys_account_id_created_at");
+
+                    b.ToTable("access_keys", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_access_keys_name", "btrim(name) <> ''");
+
+                            t.HasCheckConstraint("ck_access_keys_permissions", "cardinality(permissions) > 0");
+
+                            t.HasCheckConstraint("ck_access_keys_public_id", "public_id ~ '^[0-9a-f]{16}$'");
+
+                            t.HasCheckConstraint("ck_access_keys_secret_hash", "octet_length(secret_hash) = 32 AND hash_version > 0");
+
+                            t.HasCheckConstraint("ck_access_keys_security_stamp", "security_stamp <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_access_keys_timestamps", "created_at < expires_at AND (last_used_at IS NULL OR last_used_at >= created_at) AND (revoked_at IS NULL OR revoked_at >= created_at)");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1070,7 +1152,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary IN ('Owner', 'Admin', 'Editor', 'Viewer'))");
 
-                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary <> '')");
+                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND authorization_summary <> '' AND (library_id IS NOT NULL) = (resource_type <> 'AccessKey'))");
 
                             t.HasCheckConstraint("ck_security_audit_events_retention", "retention_policy_version > 0 AND occurred_at < expires_at");
 
@@ -2749,6 +2831,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_work_titles_works_work_scope");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.AccessKey", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_access_keys_accounts_account_id");
                 });
 
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>
