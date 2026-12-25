@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Design;
 using Catalog = Legivum.Modules.Catalog;
 using Libraries = Legivum.Modules.Libraries;
 using Media = Legivum.Modules.Media;
+using Planning = Legivum.Modules.Planning;
 using Reading = Legivum.Modules.Reading;
 using Sync = Legivum.Modules.Sync;
 
@@ -29,6 +30,7 @@ public sealed class LegivumDbContextFactory
                 Reading.ModuleRegistration.CreateModelConfiguration(),
                 Sync.ModuleRegistration.CreateModelConfiguration(),
                 Media.ModuleRegistration.CreateModelConfiguration(),
+                Planning.ModuleRegistration.CreateModelConfiguration(),
             ]);
     }
 }

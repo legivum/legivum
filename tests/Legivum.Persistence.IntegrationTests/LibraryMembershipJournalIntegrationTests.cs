@@ -3,6 +3,7 @@ using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ public sealed partial class LibraryMembershipJournalIntegrationTests : IAsyncLif
         collection.AddCatalogModule();
         collection.AddLibrariesModule();
         collection.AddReadingModule();
+        collection.AddPlanningModule();
         collection.AddSyncModule();
         collection.AddMediaModule();
         services = collection.BuildServiceProvider();

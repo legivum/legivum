@@ -21,6 +21,7 @@
     <ProjectReference Include="../../src/Legivum.Migrator/Legivum.Migrator.csproj" />
     <ProjectReference Include="../../src/Modules/Catalog/Legivum.Modules.Catalog.csproj" />
     <ProjectReference Include="../../src/Modules/Libraries/Legivum.Modules.Libraries.csproj" />
+    <ProjectReference Include="../../src/Modules/Planning/Legivum.Modules.Planning.csproj" />
     <ProjectReference Include="../../src/Modules/Reading/Legivum.Modules.Reading.csproj" />
     <ProjectReference Include="../../src/Modules/Sync/Legivum.Modules.Sync.csproj" />
   </ItemGroup>
