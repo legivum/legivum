@@ -1962,6 +1962,175 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lists");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lists_account_to_read")
+                        .HasFilter("kind = 'ToRead'");
+
+                    b.ToTable("lists", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_lists_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_lists_kind", "kind IN ('ToRead')");
+
+                            t.HasCheckConstraint("ck_lists_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_lists_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookListEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Author")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("author");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("CreationFingerprint")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("creation_fingerprint");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
+                    b.PrimitiveCollection<Guid[]>("DeclinedWorkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("declined_work_ids");
+
+                    b.Property<Guid?>("FinishedAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finished_attempt_id");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("TakenOffAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_off_at");
+
+                    b.Property<string>("TakenOffReason")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("taken_off_reason");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_list_entries");
+
+                    b.HasIndex("ListId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_list_entries_list_creation_request");
+
+                    b.HasIndex("ListId", "TakenOffAt")
+                        .HasDatabaseName("ix_list_entries_list_taken_off")
+                        .HasFilter("taken_off_at IS NOT NULL");
+
+                    b.HasIndex("ListId", "WorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_list_entries_list_work")
+                        .HasFilter("work_id IS NOT NULL AND taken_off_at IS NULL");
+
+                    b.HasIndex("ListId", "Position", "Id")
+                        .HasDatabaseName("ix_list_entries_list_position")
+                        .HasFilter("taken_off_at IS NULL");
+
+                    b.ToTable("list_entries", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_list_entries_author", "author IS NULL OR (char_length(author) BETWEEN 1 AND 300 AND author = btrim(author) AND author !~ E'[\\r\\n]')");
+
+                            t.HasCheckConstraint("ck_list_entries_declined_works", "cardinality(declined_work_ids) <= 50");
+
+                            t.HasCheckConstraint("ck_list_entries_identity", "(work_id IS NULL OR work_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND creation_request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND octet_length(creation_fingerprint) = 32");
+
+                            t.HasCheckConstraint("ck_list_entries_note", "note IS NULL OR char_length(note) BETWEEN 1 AND 500");
+
+                            t.HasCheckConstraint("ck_list_entries_position", "position >= 1");
+
+                            t.HasCheckConstraint("ck_list_entries_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_list_entries_taken_off", "(taken_off_at IS NULL AND taken_off_reason IS NULL AND finished_attempt_id IS NULL) OR (taken_off_at IS NOT NULL AND taken_off_reason = 'Removed' AND finished_attempt_id IS NULL) OR (taken_off_at IS NOT NULL AND taken_off_reason = 'Finished' AND finished_attempt_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_list_entries_timestamps", "created_at <= updated_at");
+
+                            t.HasCheckConstraint("ck_list_entries_title", "char_length(title) BETWEEN 1 AND 500 AND title = btrim(title) AND title !~ E'[\\r\\n]'");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2967,6 +3136,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasConstraintName("fk_cover_operations_book_covers_resource");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookListEntry", b =>
+                {
+                    b.HasOne("Legivum.Modules.Planning.Domain.BookList", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_list_entries_lists_list_id");
+                });
+
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
                 {
                     b.HasOne("Legivum.Modules.Reading.Domain.ReadingAttempt", null)
@@ -3031,6 +3210,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
                 {
                     b.Navigation("Titles");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookList", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingAttempt", b =>
