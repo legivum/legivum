@@ -28,34 +28,30 @@ internal sealed class AssistantAccessMiddleware(RequestDelegate next)
             return;
         }
 
-        using RateLimitLease address = rateLimits.AcquireForAddress(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
-        if (!address.IsAcquired)
+        string credential = string.Empty;
+        string? recognized =
+            context.Request.Headers.Authorization.Count == 1 &&
+            BearerCredentialPolicy.TryReadToken(context.Request.Headers.Authorization, out credential)
+                ? await authenticator.RecognizeAsync(credential, context.RequestAborted)
+                : null;
+        if (recognized is null)
         {
-            TooManyRequests(context);
+            Unauthorized(context);
             return;
         }
 
-        AssistantActor? actor =
-            context.Request.Headers.Authorization.Count == 1 &&
-            BearerCredentialPolicy.TryReadToken(context.Request.Headers.Authorization, out string credential)
-                ? await authenticator.AuthenticateAsync(credential, context.RequestAborted)
-                : null;
+        using RateLimitLease lease = await rateLimits.AcquireAsync(recognized, context.RequestAborted);
+        if (!lease.IsAcquired)
+        {
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.Response.Headers.RetryAfter = "60";
+            return;
+        }
+
+        AssistantActor? actor = await authenticator.AuthenticateAsync(credential, context.RequestAborted);
         if (actor is null)
         {
-            // The same answer for a missing, unknown, expired and revoked
-            // credential: it says nothing about which one it was.
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers.WWWAuthenticate = "Bearer";
-            return;
-        }
-
-        using RateLimitLease credentialLease = await rateLimits.AcquireForCredentialAsync(
-            actor.CredentialId,
-            context.RequestAborted);
-        if (!credentialLease.IsAcquired)
-        {
-            TooManyRequests(context);
+            Unauthorized(context);
             return;
         }
 
@@ -70,9 +66,11 @@ internal sealed class AssistantAccessMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static void TooManyRequests(HttpContext context)
+    // The same answer for a missing, invented, expired and revoked credential:
+    // it says nothing about which one it was.
+    private static void Unauthorized(HttpContext context)
     {
-        context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        context.Response.Headers.RetryAfter = "60";
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        context.Response.Headers.WWWAuthenticate = "Bearer";
     }
 }

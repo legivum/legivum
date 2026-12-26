@@ -1,6 +1,8 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Legivum.Modules.IdentityAccess.Contracts;
+using Legivum.Modules.IdentityAccess.Features.AccessKeys;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -41,7 +43,7 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
         string secret = created.RootElement.GetProperty("secret").GetString()!;
         JsonElement key = created.RootElement.GetProperty("key");
         Guid keyId = key.GetProperty("id").GetGuid();
-        Assert.Matches("^legivum_key_[0-9a-f]{16}_[0-9a-f]{64}$", secret);
+        Assert.Matches("^legivum_key_[0-9a-f]{16}_[0-9a-f]{64}_[0-9a-f]{16}$", secret);
         Assert.Equal("Claude Code", key.GetProperty("name").GetString());
         Assert.Equal(
             ["books:read", "reading:read"],
@@ -59,7 +61,7 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
             HttpStatusCode.OK,
             Cancellation);
         string listing = listed.RootElement.GetRawText();
-        string secretPart = secret[^64..];
+        string secretPart = secret[29..93];
         Assert.DoesNotContain(secretPart, listing, StringComparison.Ordinal);
         Assert.DoesNotContain(secret[..28], listing, StringComparison.Ordinal);
         Assert.Equal("https://library.example/mcp", listed.RootElement.GetProperty("endpoint").GetString());
@@ -180,13 +182,14 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
         TestKey key = await instance.MintKeyAsync(instance.Owner, Books);
         TestKey expired = await instance.MintKeyAsync(
             instance.Owner, Books, age: TimeSpan.FromDays(8), lifetime: TimeSpan.FromDays(7));
-        string wrongSecret = key.Token[..^1] + (key.Token[^1] == '0' ? '1' : '0');
+        string wrongSeal = key.Token[..^1] + (key.Token[^1] == '0' ? '1' : '0');
+        string wrongSecret = key.Token[..92] + (key.Token[92] == '0' ? '1' : '0') + key.Token[93..];
         TestKey other = await instance.MintKeyAsync(instance.Owner, Books);
         string mixed = key.Token[..29] + other.Token[29..];
 
         string?[] refused =
         [
-            null, "", "x", expired.Token, wrongSecret, mixed,
+            null, "", "x", expired.Token, wrongSeal, wrongSecret, mixed, key.Token[..93],
             key.Token.ToUpperInvariant(), key.Token + "0", key.Token[..^2],
         ];
         foreach (string? token in refused)
@@ -320,6 +323,47 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
         Assert.Contains(HttpStatusCode.OK, statuses);
         Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
         Assert.Equal(HttpStatusCode.OK, await instance.ListToolsStatusAsync(calm.Token));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Flood_OfStrangers_CostsNoLookupAndStopsNoRealKey()
+    {
+        TestKey idle = await instance.MintKeyAsync(instance.Owner, Books);
+        TestKey ended = await instance.MintKeyAsync(instance.Owner, Books);
+        Assert.Equal(HttpStatusCode.OK, await instance.ListToolsStatusAsync(ended.Token));
+        await instance.ExecuteSqlAsync(
+            "UPDATE identity.access_keys SET revoked_at = now() WHERE id = @id", ("id", ended.Id));
+
+        // Everyone comes from one address here, as behind a tunnel.
+        instance.Factory.CapturedLogs.Clear();
+        for (int call = 0; call < 700; call++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await instance.ListToolsStatusAsync(token: null));
+            string invented = AccessKeyToken.Format(
+                Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)),
+                RandomNumberGenerator.GetBytes(32),
+                RandomNumberGenerator.GetBytes(AccessKeyToken.SealBytes));
+            Assert.Equal(HttpStatusCode.Unauthorized, await instance.ListToolsStatusAsync(invented));
+        }
+        Assert.DoesNotContain(instance.Factory.CapturedLogs.Snapshot(), IsQuery);
+
+        // A key nobody used until now works, and the check above can fail.
+        Assert.Equal(HttpStatusCode.OK, await instance.ListToolsStatusAsync(idle.Token));
+        Assert.Contains(instance.Factory.CapturedLogs.Snapshot(), IsQuery);
+
+        // A key that worked and was revoked is refused, and its former owner can
+        // exhaust only the room of that key.
+        var statuses = new HashSet<HttpStatusCode>();
+        for (int call = 0; call < 125; call++)
+        {
+            statuses.Add(await instance.ListToolsStatusAsync(ended.Token));
+        }
+        Assert.Equal([HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests], statuses.Order());
+        Assert.Equal(HttpStatusCode.OK, await instance.ListToolsStatusAsync(idle.Token));
+
+        static bool IsQuery(string entry) =>
+            entry.Contains("Database.Command", StringComparison.Ordinal);
     }
 
     private static object Creation(string[] permissions, int expiresInDays, string password) =>

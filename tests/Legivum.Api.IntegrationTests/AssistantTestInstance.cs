@@ -96,9 +96,11 @@ public sealed class AssistantTestInstance : IAsyncLifetime
     {
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<LegivumDbContext>();
-        (string token, string publicId, byte[] secret) = AccessKeyToken.Generate();
-        byte[] hash = await scope.ServiceProvider.GetRequiredService<AccessKeyHasher>()
-            .HashAsync(publicId, secret, CancellationToken.None);
+        (string publicId, byte[] secret) = AccessKeyToken.Generate();
+        var hasher = scope.ServiceProvider.GetRequiredService<AccessKeyHasher>();
+        byte[] hash = await hasher.HashAsync(publicId, secret, CancellationToken.None);
+        string token = AccessKeyToken.Format(
+            publicId, secret, await hasher.SealAsync(publicId, secret, CancellationToken.None));
         CryptographicOperations.ZeroMemory(secret);
         Guid stamp = await database.Set<Account>()
             .Where(candidate => candidate.Id == account.Id)

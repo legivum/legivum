@@ -13,11 +13,25 @@ internal sealed class AccessKeyAuthenticator(
 {
     private static readonly TimeSpan LastUsedPrecision = TimeSpan.FromMinutes(1);
 
+    public async Task<string?> RecognizeAsync(
+        string credential,
+        CancellationToken cancellationToken)
+    {
+        if (!AccessKeyToken.TryParse(credential, out string publicId, out byte[] secret, out byte[] seal))
+        {
+            return null;
+        }
+
+        byte[] expected = await hasher.SealAsync(publicId, secret, cancellationToken);
+        CryptographicOperations.ZeroMemory(secret);
+        return CryptographicOperations.FixedTimeEquals(expected, seal) ? $"key:{publicId}" : null;
+    }
+
     public async Task<AssistantActor?> AuthenticateAsync(
         string credential,
         CancellationToken cancellationToken)
     {
-        if (!AccessKeyToken.TryParse(credential, out string publicId, out byte[] secret))
+        if (!AccessKeyToken.TryParse(credential, out string publicId, out byte[] secret, out _))
         {
             return null;
         }
