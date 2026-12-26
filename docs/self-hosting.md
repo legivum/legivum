@@ -322,7 +322,12 @@ the key ring.
 If the `data-protection-keys` volume is lost or deleted, every previously issued
 antiforgery cookie and token is invalidated and any payload protected with the
 old keys can no longer be read; the application generates a fresh key ring
-automatically. An already-established session cookie and its database record are
+automatically. The same happens when a database is restored beside another key
+ring. Legivum then replaces its sealed sign-in keys: Android devices sign in
+again, and access keys and connected assistants are ended. If you have a copy of
+the old key ring, put it into the volume before the first start, or this has
+already happened. For the same reason, two installations with key rings of their
+own must never share one database. An already-established session cookie and its database record are
 not cryptographically invalidated by key loss: the next call to
 `GET /api/v1/auth/me` mints fresh antiforgery material for that browser, so a
 still-valid session keeps working and no user account data is lost. Ordinary

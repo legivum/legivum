@@ -650,6 +650,15 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: "Forbidden");
     }
 
+    // Every access key, connected assistant and signed-in phone ended with them.
+    internal static SecurityAuditEvent SignInKeysReplaced(DateTimeOffset occurredAt) =>
+        Create(
+            "SignInKeysReplaced",
+            "Succeeded",
+            "KeyRingLost",
+            AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt);
+
     internal static SecurityAuditEvent RetentionCleanup(DateTimeOffset occurredAt) =>
         Create(
             "SecurityAuditRetentionCleanup",

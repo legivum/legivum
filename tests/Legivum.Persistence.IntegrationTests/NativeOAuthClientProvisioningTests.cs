@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
@@ -8,8 +9,10 @@ using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Sync;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -151,6 +154,50 @@ public sealed class NativeOAuthClientProvisioningTests
             StringComparison.Ordinal);
     }
 
+    // What happens when a backup is restored on another computer.
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TokenProtectionKeys_WithAnotherKeyRing_AreReplacedAndEndAssistantAccess()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        string oldRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        string newRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+
+        TokenProtectionKeyMaterial before;
+        await using (ServiceProvider provider = BuildProvider(connectionString, oldRing))
+        {
+            await MigrationRunner.RunAsync(provider, timeout.Token);
+            before = await EnsureKeysAsync(provider, timeout.Token);
+        }
+        await AddAssistantAccessAsync(connectionString, timeout.Token);
+
+        TokenProtectionKeyMaterial moved;
+        await using (ServiceProvider provider = BuildProvider(connectionString, newRing))
+        {
+            moved = await EnsureKeysAsync(provider, timeout.Token);
+        }
+        Assert.NotEqual(before.SigningKeyPkcs8, moved.SigningKeyPkcs8);
+        Assert.NotEqual(before.EncryptionKey, moved.EncryptionKey);
+        Assert.Equal(1, await KeySetRowCountAsync(connectionString, timeout.Token));
+        Assert.Equal(0, await ActiveAssistantAccessAsync(connectionString, timeout.Token));
+
+        // The next start finds a key set it can open and leaves access alone.
+        await AddAssistantAccessAsync(connectionString, timeout.Token);
+        await using (ServiceProvider provider = BuildProvider(connectionString, newRing))
+        {
+            TokenProtectionKeyMaterial again = await EnsureKeysAsync(provider, timeout.Token);
+            Assert.Equal(moved.EncryptionKey, again.EncryptionKey);
+        }
+        Assert.Equal(2, await ActiveAssistantAccessAsync(connectionString, timeout.Token));
+    }
+
     private static async Task<TokenProtectionKeyMaterial> EnsureKeysAsync(
         IServiceProvider services,
         CancellationToken cancellationToken)
@@ -158,6 +205,103 @@ public sealed class NativeOAuthClientProvisioningTests
         await using AsyncServiceScope scope = services.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<TokenProtectionKeyStore>();
         return await store.EnsureAsync(cancellationToken);
+    }
+
+    // The ring is cached, so key files put back into a running server are not
+    // seen at once. The stored key set has to survive until the next start.
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TokenProtectionKeys_WhenTheKeyFileIsBackButNotLoaded_AreKept()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        string oldRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        string newRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        TokenProtectionKeyMaterial before;
+        await using (ServiceProvider provider = BuildProvider(connectionString, oldRing))
+        {
+            await MigrationRunner.RunAsync(provider, timeout.Token);
+            before = await EnsureKeysAsync(provider, timeout.Token);
+        }
+        await AddAssistantAccessAsync(connectionString, timeout.Token);
+
+        // A ring in memory that does not know the old key yet, over a folder
+        // that holds it again. It must not be replaced on that ring's word.
+        Directory.CreateDirectory(newRing);
+        foreach (string file in Directory.GetFiles(oldRing))
+        {
+            File.Copy(file, Path.Combine(newRing, Path.GetFileName(file)));
+        }
+        string staleRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        await using (ServiceProvider stale = BuildProvider(connectionString, staleRing))
+        await using (ServiceProvider provider = BuildProvider(connectionString, newRing))
+        await using (AsyncServiceScope scope = provider.CreateAsyncScope())
+        {
+            var store = new TokenProtectionKeyStore(
+                scope.ServiceProvider.GetRequiredService<LegivumDbContext>(),
+                stale.GetRequiredService<IDataProtectionProvider>(),
+                provider.GetRequiredService<IKeyManager>(),
+                TimeProvider.System,
+                NullLogger<TokenProtectionKeyStore>.Instance);
+            await Assert.ThrowsAnyAsync<CryptographicException>(() => store.EnsureAsync(timeout.Token));
+        }
+        Assert.Equal(2, await ActiveAssistantAccessAsync(connectionString, timeout.Token));
+
+        await using (ServiceProvider provider = BuildProvider(connectionString, newRing))
+        {
+            TokenProtectionKeyMaterial after = await EnsureKeysAsync(provider, timeout.Token);
+            Assert.Equal(before.EncryptionKey, after.EncryptionKey);
+        }
+    }
+
+    // One access key and one connected assistant that still work.
+    private static async Task AddAssistantAccessAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO identity.accounts
+                (id, username, normalized_username, status, is_instance_admin,
+                 security_stamp, created_at, updated_at)
+            VALUES (@account, 'Mover', 'MOVER', 'Active', TRUE, gen_random_uuid(), NOW(), NOW())
+            ON CONFLICT (id) DO NOTHING;
+            INSERT INTO identity.access_keys
+                (id, account_id, public_id, secret_hash, hash_version, name, permissions,
+                 security_stamp, created_at, expires_at)
+            VALUES (gen_random_uuid(), @account, substr(md5(random()::text), 1, 16),
+                    decode(repeat('ab', 32), 'hex'), 1, 'Reader', ARRAY['books:read'],
+                    gen_random_uuid(), NOW() + INTERVAL '1 hour', NOW() + INTERVAL '1 day');
+            INSERT INTO identity.assistant_connections
+                (id, account_id, client_id, client_name, permissions,
+                 security_stamp, created_at, activated_at, expires_at)
+            VALUES (gen_random_uuid(), @account, 'https://assistant.example/client', 'Assistant',
+                    ARRAY['books:read'], gen_random_uuid(), NOW(), NOW(), NOW() + INTERVAL '1 day');
+            """,
+            connection);
+        command.Parameters.AddWithValue("account", Guid.Parse("3a0c7a52-6d1f-4b9e-9a43-2f6f0d5c1e77"));
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task<long> ActiveAssistantAccessAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT (SELECT COUNT(*) FROM identity.access_keys WHERE revoked_at IS NULL) + " +
+            "(SELECT COUNT(*) FROM identity.assistant_connections WHERE revoked_at IS NULL);",
+            connection);
+        return Assert.IsType<long>(await command.ExecuteScalarAsync(cancellationToken));
     }
 
     private static async Task<long> KeySetRowCountAsync(

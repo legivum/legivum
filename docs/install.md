@@ -75,6 +75,8 @@ first, and stays if the backup cannot be put in place.
 
 To move to another computer, install Legivum there, copy the backup into its
 `backups` folder and restore it.
+A backup holds no sign-in secrets, so sign in again on your phones there, and
+connect your assistants once more.
 
 ## When something is wrong
 
