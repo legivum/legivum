@@ -94,6 +94,7 @@ internal static class HostApplication
         app.UseBrowserProtectionHeaders();
         app.UseExceptionHandler();
         app.UseLegivumHealthEndpoints();
+        app.UseTokenRequestRecognition();
         app.UseRateLimiter();
         // The cross-origin grant is confined to the bearer API surface; the
         // OAuth protocol endpoints and the served web assets stay same-origin.

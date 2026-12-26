@@ -181,6 +181,7 @@ public static class ModuleRegistration
                     RevokeReplayedRefreshTokenSessionHandler.Descriptor);
                 options.AddEventHandler(RevokeNativeGrantSessionHandler.Descriptor);
                 options.AddEventHandler(AttachAssistantIssuerHandler.Descriptor);
+                options.AddEventHandler(RememberIssuedCodeHandler.Descriptor);
 
                 var aspNetCore = options.UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
