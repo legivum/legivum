@@ -54,6 +54,13 @@ public interface IAssistantAuthenticator
     // this instance cannot offer that.
     string? ResourceMetadataAddress { get; }
 
+    // Tells whether this server issued the credential at some time. Null for
+    // anything else, and an invented one never causes a read. The name identifies it
+    // for limits only: it may have ended since, so it never grants access.
+    Task<string?> RecognizeAsync(
+        string credential,
+        CancellationToken cancellationToken);
+
     // Null for every credential that does not work now: malformed, unknown,
     // expired, revoked, or owned by an account that is no longer active.
     Task<AssistantActor?> AuthenticateAsync(

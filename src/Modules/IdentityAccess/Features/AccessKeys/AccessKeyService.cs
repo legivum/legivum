@@ -69,8 +69,12 @@ internal sealed class AccessKeyService(
                     : AccessKeyCreationStatus.WrongPassword);
         }
 
-        (string token, string publicId, byte[] secret) = AccessKeyToken.Generate();
+        (string publicId, byte[] secret) = AccessKeyToken.Generate();
         byte[] secretHash = await hasher.HashAsync(publicId, secret, cancellationToken);
+        string token = AccessKeyToken.Format(
+            publicId,
+            secret,
+            await hasher.SealAsync(publicId, secret, cancellationToken));
         CryptographicOperations.ZeroMemory(secret);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);

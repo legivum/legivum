@@ -2,48 +2,57 @@ using System.Security.Cryptography;
 
 namespace Legivum.Modules.IdentityAccess.Features.AccessKeys;
 
-// legivum_key_<16 hex public id>_<64 hex secret>. The fixed shape lets secret
-// scanners recognise a leaked key, and lets the server refuse anything else
-// before it asks the database.
+// legivum_key_<16 hex public id>_<64 hex secret>_<16 hex seal>. The fixed shape
+// lets secret scanners recognise a leaked key. The seal is a keyed checksum over
+// the rest: it opens nothing, but only this server can make one, so an invented
+// key is refused without asking the database.
 internal static class AccessKeyToken
 {
     internal const string Prefix = "legivum_key_";
+    internal const int SealBytes = 8;
     private const int PublicIdBytes = 8;
     private const int SecretBytes = 32;
     private const int PublicIdLength = PublicIdBytes * 2;
-    private const int TokenLength = 12 + PublicIdLength + 1 + (SecretBytes * 2);
+    private const int SecretStart = 12 + PublicIdLength + 1;
+    private const int SealStart = SecretStart + (SecretBytes * 2) + 1;
+    private const int TokenLength = SealStart + (SealBytes * 2);
 
-    internal static (string Token, string PublicId, byte[] Secret) Generate()
-    {
-        string publicId = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(PublicIdBytes));
-        byte[] secret = RandomNumberGenerator.GetBytes(SecretBytes);
-        return (
-            $"{Prefix}{publicId}_{Convert.ToHexStringLower(secret)}",
-            publicId,
-            secret);
-    }
+    internal static (string PublicId, byte[] Secret) Generate() => (
+        Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(PublicIdBytes)),
+        RandomNumberGenerator.GetBytes(SecretBytes));
 
-    internal static bool TryParse(string? token, out string publicId, out byte[] secret)
+    internal static string Format(string publicId, byte[] secret, byte[] seal) =>
+        $"{Prefix}{publicId}_{Convert.ToHexStringLower(secret)}_{Convert.ToHexStringLower(seal)}";
+
+    internal static bool TryParse(
+        string? token,
+        out string publicId,
+        out byte[] secret,
+        out byte[] seal)
     {
         publicId = string.Empty;
         secret = [];
+        seal = [];
         if (token is null ||
             token.Length != TokenLength ||
             !token.StartsWith(Prefix, StringComparison.Ordinal) ||
-            token[Prefix.Length + PublicIdLength] != '_')
+            token[SecretStart - 1] != '_' ||
+            token[SealStart - 1] != '_')
         {
             return false;
         }
 
-        string id = token.Substring(Prefix.Length, PublicIdLength);
-        string encodedSecret = token[(Prefix.Length + PublicIdLength + 1)..];
-        if (!IsLowerHex(id) || !IsLowerHex(encodedSecret))
+        string id = token[Prefix.Length..(SecretStart - 1)];
+        string encodedSecret = token[SecretStart..(SealStart - 1)];
+        string encodedSeal = token[SealStart..];
+        if (!IsLowerHex(id) || !IsLowerHex(encodedSecret) || !IsLowerHex(encodedSeal))
         {
             return false;
         }
 
         publicId = id;
         secret = Convert.FromHexString(encodedSecret);
+        seal = Convert.FromHexString(encodedSeal);
         return true;
     }
 

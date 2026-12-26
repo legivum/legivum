@@ -22,6 +22,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Server;
+using OpenIddict.Validation;
 
 namespace Legivum.Modules.IdentityAccess;
 
@@ -197,6 +198,10 @@ public static class ModuleRegistration
                 // so a revoked grant stops working immediately instead of at
                 // access-token expiry.
                 options.EnableTokenEntryValidation();
+                // Legivum issues no reference access tokens. Without this, every
+                // invented token would be looked up in the database as one.
+                options.RemoveEventHandler(
+                    OpenIddictValidationHandlers.Protection.ValidateReferenceTokenIdentifier.Descriptor);
                 options.EnableAuthorizationEntryValidation();
 
                 options.UseAspNetCore();

@@ -221,13 +221,16 @@ internal sealed class AssistantConnectionService(
         return principal;
     }
 
+    // The connection a token names, if the token is for the assistant endpoint.
+    internal Guid? ReadConnection(ClaimsPrincipal principal) =>
+        principal.HasAudience(policy.Resource) ? ReadConnectionId(principal) : null;
+
     internal async Task<AssistantActor?> AuthenticateAsync(
         ClaimsPrincipal principal,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(principal);
-        if (!principal.HasAudience(policy.Resource) ||
-            ReadConnectionId(principal) is not { } connectionId ||
+        if (ReadConnection(principal) is not { } connectionId ||
             await FindActiveAsync(connectionId, cancellationToken) is not { } connection ||
             principal.FindFirst(OpenIddictConstants.Claims.Subject)?.Value != connection.AccountId.ToString())
         {
