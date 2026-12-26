@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "workItemId": "M7-MCP-003",
+  "requiredCommands": [
+    "format-check",
+    "lint",
+    "typecheck",
+    "test-fast",
+    "test-integration",
+    "test-architecture",
+    "test-contract",
+    "test-migration",
+    "test-security",
+    "test-deployment",
+    "build-production"
+  ],
+  "allowSkippedCommands": []
+}

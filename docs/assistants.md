@@ -4,8 +4,10 @@ An assistant such as Claude can look at your Legivum library: which books you
 own, what you are reading and what you have read. You can then ask it for the
 next book to read from your own shelf, or how your reading year went.
 
-An assistant can only read. It cannot add, change or delete anything, and it
-never sees accounts, passwords, invitations, backups or settings.
+An assistant reads what you allow. The only thing it can change is your **To
+read** list, and only if you tick that as well. It cannot change your library,
+copies, readings, ratings or settings, and it never sees accounts, passwords,
+invitations or backups.
 
 Legivum speaks the [Model Context Protocol](https://modelcontextprotocol.io)
 (MCP) at one address: your Legivum address followed by `/mcp`. There is nothing
@@ -29,17 +31,38 @@ the **Assistants** page.
    choose what it may read.
 3. Enter your password and copy the key. It is shown only once.
 
-| Permission | What the assistant can read                                                 | At first |
-| ---------- | --------------------------------------------------------------------------- | -------- |
-| Books      | Titles, authors, publisher and other details of the books in your libraries | on       |
-| Reading    | What you are reading, your progress, what you finished and when             | on       |
-| Places     | Where a copy stands in your home                                            | off      |
-| Notes      | What you wrote about your copies and reading sessions                       | off      |
+| Permission              | What it opens                                                                         | At first |
+| ----------------------- | ------------------------------------------------------------------------------------- | -------- |
+| Books                   | Titles, authors, publisher and other details of the books in your libraries           | on       |
+| Reading                 | What you are reading, your progress, what you finished and when, and your own ratings | on       |
+| To read                 | Your list of books to read                                                            | on       |
+| Places                  | Where a copy stands in your home                                                      | off      |
+| Notes                   | What you wrote about your copies, reading sessions and the books on your list         | off      |
+| Change the To read list | Adding, correcting, moving and taking off books on that list                          | off      |
 
 A key works for 90 days unless you choose 7, 30 or 365. It opens what your
 account can open at that moment, including libraries others share with you: if
 you leave a library, the key can no longer see it. A key works only at `/mcp`,
 not in the rest of Legivum.
+
+## Let it change your list
+
+With **Change the To read list**, an assistant can add a book from your library,
+or one you do not have by title and author. It can correct a book that was typed
+by name, move a book and take one off. The title of a book in your library can
+be changed only in Legivum.
+
+Each request changes one book. Nothing can clear the list. If a book is already
+on it, the assistant is told so instead of adding it again. For
+30 days it can put a book that was taken off back in its place. One key or
+connection can make at most 20 changes a minute and 100 a day.
+
+Programs such as Claude Code normally ask you before each change. Keep it that
+way: a sentence hidden in a book's description or a note could try to talk an
+assistant into something you did not ask for.
+
+A key or connection never gains this later. To allow it, create a new key or
+connect again.
 
 ## Claude Code
 
@@ -109,6 +132,7 @@ private network address you allowed.
 - "Which books do I own but have not started? Suggest three for a long trip."
 - "What did I finish this year, and what does that say about my taste?"
 - "Do I have anything by Ursula K. Le Guin?"
+- "Put the first of those on my list, right at the top."
 
 ## Keep it safe
 

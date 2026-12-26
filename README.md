@@ -92,8 +92,9 @@ account or your photos. More in
 ## Ask an assistant about your books
 
 You can let Claude or another AI assistant read your library, so it can suggest
-the next book from your own shelf. You choose what it sees, and it can change
-nothing. See [connect an AI assistant](docs/assistants.md).
+the next book from your own shelf. You choose what it sees. If you allow it, it
+can also keep your list of books to read; it can change nothing else. See
+[connect an AI assistant](docs/assistants.md).
 
 ## Take part
 
