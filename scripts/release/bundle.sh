@@ -25,7 +25,10 @@ cp "$root/compose.insecure-http.yaml" "$root/LICENSE" "$into"
     sed 's|source: scripts/recovery$|source: ./scripts/recovery|'
 } > "$into/compose.yaml"
 grep -q 'condition: service_completed_successfully' "$into/compose.yaml"
-! grep -qE 'extends:|: /home/' "$into/compose.yaml"
+if grep -qE 'extends:|: /home/' "$into/compose.yaml"; then
+  printf 'The compose file still leans on another file or on this computer.\n' >&2
+  exit 1
+fi
 cp "$root/deploy/compose.https.yaml" "$root/deploy/Caddyfile" "$root/deploy/legivum" "$root/deploy/README.md" "$into"
 cp "$root"/scripts/recovery/artifact.sh "$root"/scripts/recovery/backup.sh \
   "$root"/scripts/recovery/restore-check.sh "$root"/scripts/recovery/verify-artifact.sh "$into/scripts/recovery"

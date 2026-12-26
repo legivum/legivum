@@ -19,16 +19,16 @@ internal static class MigrationRunner
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        await using var scope = services.CreateAsyncScope();
-        LegivumDbContext dbContext = scope.ServiceProvider
-            .GetRequiredService<LegivumDbContext>();
+        // Not through the DbContext, which hides a failure worth waiting for
+        // inside an InvalidOperationException.
+        var dataSource = services.GetRequiredService<NpgsqlDataSource>();
         long started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             try
             {
-                await dbContext.Database.OpenConnectionAsync(cancellationToken);
-                await dbContext.Database.CloseConnectionAsync();
+                await using NpgsqlConnection connection =
+                    await dataSource.OpenConnectionAsync(cancellationToken);
                 return;
             }
             catch (NpgsqlException exception) when (

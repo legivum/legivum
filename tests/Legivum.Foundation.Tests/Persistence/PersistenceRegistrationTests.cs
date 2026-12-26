@@ -48,4 +48,32 @@ public sealed class PersistenceRegistrationTests
         Assert.Equal(TimeSpan.FromSeconds(3), readiness.Timeout);
         Assert.Equal(["ready"], readiness.Tags);
     }
+
+    // Without it every program complains about a missing Kerberos library.
+    [Theory]
+    [InlineData("Host=127.0.0.1;Database=legivum", GssEncryptionMode.Disable)]
+    [InlineData(
+        "Host=127.0.0.1;Database=legivum;GSS Encryption Mode=Require",
+        GssEncryptionMode.Require)]
+    public async Task AddLegivumPersistence_TriesKerberosOnlyWhenAsked(
+        string connectionString,
+        GssEncryptionMode expected)
+    {
+        var services = new ServiceCollection();
+        services.AddLegivumPersistence(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ConnectionStrings:Database"] = connectionString,
+                    })
+                .Build());
+
+        await using var provider = services.BuildServiceProvider();
+        var used = new NpgsqlConnectionStringBuilder(
+            provider.GetRequiredService<NpgsqlDataSource>().ConnectionString);
+
+        Assert.Equal(expected, used.GssEncryptionMode);
+        Assert.Equal("legivum", used.Database);
+    }
 }
