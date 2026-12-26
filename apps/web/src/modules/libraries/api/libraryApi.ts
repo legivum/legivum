@@ -843,3 +843,70 @@ export async function promoteCatalogEntry(
     return { kind: "error" };
   }
 }
+
+export type PublisherOutcomeKind =
+  "invalid" | "unauthorized" | "forbidden" | "not-found" | "error";
+
+function publisherFailure(status: number): { kind: PublisherOutcomeKind } {
+  if (status === 400) return { kind: "invalid" };
+  if (status === 401) return { kind: "unauthorized" };
+  if (status === 403) return { kind: "forbidden" };
+  if (status === 404) return { kind: "not-found" };
+  return { kind: "error" };
+}
+
+export async function listLibraryPublishers(
+  client: LegivumApiClient,
+  libraryId: string,
+): Promise<
+  | {
+      readonly kind: "ok";
+      readonly items: readonly { name: string; bookCount: number }[];
+    }
+  | { readonly kind: PublisherOutcomeKind }
+> {
+  try {
+    const { data, response } = await client.GET(
+      "/api/v1/libraries/{libraryId}/publishers",
+      { params: { path: { libraryId } } },
+    );
+    if (data === undefined) return publisherFailure(response.status);
+    return {
+      kind: "ok",
+      items: data.items.map((item) => ({
+        name: item.name,
+        bookCount: Number(item.bookCount),
+      })),
+    };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function renameLibraryPublishers(
+  client: LegivumApiClient,
+  libraryId: string,
+  names: readonly string[],
+  newName: string,
+): Promise<
+  | { readonly kind: "ok"; readonly changedBooks: number }
+  | { readonly kind: PublisherOutcomeKind }
+> {
+  try {
+    const { data, response } = await client.POST(
+      "/api/v1/libraries/{libraryId}/publishers/rename",
+      {
+        body: { names: [...names], newName },
+        params: {
+          path: { libraryId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    return data === undefined
+      ? publisherFailure(response.status)
+      : { kind: "ok", changedBooks: Number(data.changedBooks) };
+  } catch {
+    return { kind: "error" };
+  }
+}
