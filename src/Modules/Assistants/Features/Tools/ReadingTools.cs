@@ -44,7 +44,7 @@ internal sealed class ReadingTools(
     [RequiresPermission(AssistantPermissions.ReadingRead)]
     [Description(
         "Lists the books the user finished or gave up, the latest finish date first. " +
-        "Includes books that are no longer in a library. Returns one page; follow nextCursor.")]
+        "Includes the user's own ratings and books that are no longer in a library. Returns one page; follow nextCursor.")]
     public async Task<CallToolResult> ListHistoryAsync(
         [Description("Only finished or only abandoned readings. Both when left out.")]
         FinishedReadingStatus? status = null,
@@ -82,5 +82,6 @@ internal sealed class ReadingTools(
             reading.FinishedOn,
             reading.LatestProgress is { } progress
                 ? new ReadingProgressData(progress.Value, progress.Unit, progress.OccurredAt)
-                : null);
+                : null,
+            reading.Stars);
 }

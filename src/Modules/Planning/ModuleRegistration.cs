@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Planning.Contracts;
 using Legivum.Modules.Planning.Features.ToRead;
 using Legivum.Modules.Planning.Infrastructure;
 using Legivum.Modules.Reading.Contracts;
@@ -20,6 +21,7 @@ public static class ModuleRegistration
         services.AddScoped<ToReadStore>();
         services.AddScoped<ToReadProjector>();
         services.AddScoped<ToReadService>();
+        services.AddScoped<IAssistantToReadList, AssistantToReadList>();
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<IReadingCompletionHandler, FinishedBookHandler>());
         return services;

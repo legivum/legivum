@@ -240,6 +240,7 @@ internal sealed class AssistantConnectionService(
         await RecordUseAsync(connection, cancellationToken);
         return new AssistantActor(
             connection.AccountId,
+            AssistantCredentialKind.Connection,
             connection.Id,
             [.. connection.Permissions.Where(principal.HasScope)]);
     }

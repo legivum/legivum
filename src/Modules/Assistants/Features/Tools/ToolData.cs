@@ -28,6 +28,39 @@ public enum BookOrder
     Title,
 }
 
+public sealed record ToReadListData(
+    [property: Description("Pass this to move_book_to_read.")]
+    long ListRevision,
+    int TotalCount,
+    [property: Description("In the user's order, the next book to read first.")]
+    IReadOnlyList<ToReadEntryData> Entries,
+    [property: Description("Pass this as skip to get the next page. Null on the last page.")]
+    int? NextSkip,
+    IReadOnlyList<string> NotShared);
+
+public sealed record ToReadEntryData(
+    Guid EntryId,
+    string Title,
+    string? Author,
+    [property: Description("Use with get_book. Null when no library of the user has the book.")]
+    Guid? BookId,
+    [property: Description("True for a book somebody typed by name; only such an entry can be edited.")]
+    bool TypedByName,
+    [property: Description("Whether the user is reading the book now or has paused it.")]
+    bool? ReadingNow,
+    string? Note,
+    DateTimeOffset AddedAt,
+    [property: Description("Pass this when you edit or remove the entry.")]
+    long Revision);
+
+public sealed record ToReadChangeData(
+    bool Changed,
+    long ListRevision,
+    ToReadEntryData Entry,
+    [property: Description("The entry before an edit, so it can be undone.")]
+    ToReadEntryData? Previous,
+    IReadOnlyList<string> NotShared);
+
 public sealed record BookSearchData(
     IReadOnlyList<BookData> Books,
     [property: Description("Matching books in all. Present on the first page only.")]
@@ -52,6 +85,8 @@ public sealed record BookData(
     string? ReadingStatus,
     [property: Description("Whether the user has finished this book at least once.")]
     bool? HasBeenRead,
+    [property: Description("The user's own rating, half a star to five. Null when not rated.")]
+    decimal? Stars,
     [property: Description("Where the copy stands in the house.")]
     string? Location,
     DateTimeOffset AddedAt);
@@ -76,6 +111,8 @@ public sealed record BookDetailData(
     string? Location,
     [property: Description("The note the user keeps with this copy.")]
     string? Note,
+    [property: Description("The user's own rating, half a star to five. Null when not rated.")]
+    decimal? Stars,
     [property: Description("Each time the user read this book, the latest first.")]
     IReadOnlyList<ReadingData>? Readings,
     [property: Description("The latest reading sessions of this book, newest first.")]
@@ -91,7 +128,9 @@ public sealed record ReadingData(
     string Status,
     DateOnly? StartedOn,
     DateOnly? FinishedOn,
-    ReadingProgressData? Progress);
+    ReadingProgressData? Progress,
+    [property: Description("The user's own rating of the book, half a star to five. Null when not rated.")]
+    decimal? Stars);
 
 public sealed record ReadingProgressData(
     decimal Value,

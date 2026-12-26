@@ -435,7 +435,7 @@ internal static class OpenApiContractPolicy
                 break;
             case ("Legivum.Modules.IdentityAccess.Contracts.CreateAccessKeyRequest", "Permissions"):
                 schema.MinItems = 1;
-                schema.MaxItems = 4;
+                schema.MaxItems = 6;
                 break;
         }
     }

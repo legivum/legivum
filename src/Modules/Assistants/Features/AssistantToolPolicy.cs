@@ -21,7 +21,7 @@ internal sealed class RequiresPermissionAttribute(string permission) : Attribute
 
 internal static partial class AssistantToolPolicy
 {
-    internal static readonly Type[] ToolTypes = [typeof(BookTools), typeof(ReadingTools)];
+    internal static readonly Type[] ToolTypes = [typeof(BookTools), typeof(ReadingTools), typeof(ToReadTools)];
 
     private static readonly FrozenDictionary<string, string> PermissionByTool = ToolTypes
         .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
@@ -64,16 +64,24 @@ internal static partial class AssistantToolPolicy
             string? tool = context.Params?.Name;
             ILogger logger = context.Services!.GetRequiredService<ILoggerFactory>()
                 .CreateLogger("Legivum.Modules.Assistants.Tools");
-            if (tool is null || !PermissionByTool.ContainsKey(tool))
+            if (tool is null || !PermissionByTool.TryGetValue(tool, out string? permission))
             {
                 throw new McpProtocolException("Unknown tool.", McpErrorCode.InvalidParams);
             }
-            if (!Allows(actor, tool))
+            if (!actor.Can(permission))
             {
                 ToolRefused(logger, tool, actor.CredentialId);
                 return ToolResults.Error(
                     "This access does not include the permission for this tool. " +
                     "To allow it, the user has to connect again or create a key that includes it.");
+            }
+
+            if (permission == AssistantPermissions.ListsWrite &&
+                !context.Services!.GetRequiredService<AssistantRateLimits>().MayChange(actor.CredentialId))
+            {
+                ToolLimited(logger, tool, actor.CredentialId);
+                return ToolResults.Error(
+                    "Too many changes in a short time. Nothing was done. Tell the user, and try again later.");
             }
 
             long started = Stopwatch.GetTimestamp();
@@ -114,6 +122,12 @@ internal static partial class AssistantToolPolicy
         Level = LogLevel.Information,
         Message = "Assistant tool {Tool} was refused to credential {CredentialId}: missing permission.")]
     private static partial void ToolRefused(ILogger logger, string tool, Guid credentialId);
+
+    [LoggerMessage(
+        EventId = 7104,
+        Level = LogLevel.Information,
+        Message = "Assistant tool {Tool} was refused to credential {CredentialId}: too many changes.")]
+    private static partial void ToolLimited(ILogger logger, string tool, Guid credentialId);
 
     [LoggerMessage(
         EventId = 7103,

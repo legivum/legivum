@@ -73,6 +73,24 @@ internal sealed class BookListEntry
         return true;
     }
 
+    // Mends what was typed. The title of a known work comes from the library.
+    internal void Correct(BookListBook book, string? note, DateTimeOffset now)
+    {
+        if (WorkId is not null || book.WorkId is not null)
+        {
+            throw new InvalidOperationException("The list entry is not a typed book.");
+        }
+        string? canonicalNote = PlanningText.Note(note);
+        if (book.Title == Title && book.Author == Author && canonicalNote == Note)
+        {
+            return;
+        }
+        Title = book.Title;
+        Author = book.Author;
+        Note = canonicalNote;
+        Advance(now);
+    }
+
     internal void Connect(BookListBook book, DateTimeOffset now)
     {
         if (WorkId is not null || book.WorkId is null)

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog.Contracts;
+using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Planning.Contracts;
 using Legivum.Modules.Planning.Domain;
@@ -15,6 +16,7 @@ internal sealed class ToReadService(
     ToReadProjector projector,
     ICatalogReadingTargetReader catalogTargets,
     ILibraryReadingAccessReader libraryAccess,
+    IAssistantAuditRecorder assistantAudit,
     TimeProvider timeProvider)
 {
     private const int MaximumRecentlyFinished = 10;
@@ -77,7 +79,8 @@ internal sealed class ToReadService(
         Guid accountId,
         Guid requestId,
         AddToReadEntryRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AssistantActor? assistant = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         BookListBook book;
@@ -147,12 +150,19 @@ internal sealed class ToReadService(
                     {
                         return new(ToReadStatus.Ok, list, listed);
                     }
+                    // A reader sees the list and may want the same title twice.
+                    // An assistant is told about the first one instead.
+                    if (assistant is not null && FindSame(list, book) is BookListEntry same)
+                    {
+                        return new(ToReadStatus.Ok, list, same);
+                    }
                 }
                 return new(
                     ToReadStatus.Created,
                     list,
                     list.Add(book, note, new BookListRequest(requestId, fingerprint), now));
             },
+            Audit.For(assistant, AssistantListChange.Added),
             cancellationToken);
     }
 
@@ -188,7 +198,8 @@ internal sealed class ToReadService(
         Guid accountId,
         Guid entryId,
         MoveToReadEntryRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AssistantActor? assistant = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         return ChangeEntryAsync(
@@ -209,14 +220,16 @@ internal sealed class ToReadService(
                 list.Move(entry, request.AfterEntryId, now);
                 return ToReadStatus.Ok;
             },
-            cancellationToken);
+            cancellationToken,
+            Audit.For(assistant, AssistantListChange.Moved));
     }
 
     internal Task<ToReadResult> RemoveAsync(
         Guid accountId,
         Guid entryId,
         RemoveToReadEntryRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AssistantActor? assistant = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         return ChangeEntryAsync(
@@ -235,13 +248,15 @@ internal sealed class ToReadService(
                 list.TakeOff(entry, TakenOffReason.Removed, null, now);
                 return ToReadStatus.Ok;
             },
-            cancellationToken);
+            cancellationToken,
+            Audit.For(assistant, AssistantListChange.Removed));
     }
 
     internal Task<ToReadResult> PutBackAsync(
         Guid accountId,
         Guid entryId,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        AssistantActor? assistant = null) =>
         ChangeEntryAsync(
             accountId,
             entryId,
@@ -257,7 +272,48 @@ internal sealed class ToReadService(
                 }
                 return ToReadStatus.Ok;
             },
-            cancellationToken);
+            cancellationToken,
+            Audit.For(assistant, AssistantListChange.PutBack));
+
+    // Mends the title, author or note of a book that was typed by name.
+    internal Task<ToReadResult> CorrectAsync(
+        AssistantActor assistant,
+        Guid entryId,
+        long expectedRevision,
+        string? title,
+        string? author,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(assistant);
+        return ChangeEntryAsync(
+            assistant.AccountId,
+            entryId,
+            (list, entry, now) =>
+            {
+                if (!entry.IsListed)
+                {
+                    return ToReadStatus.NotFound;
+                }
+                if (entry.WorkId is not null)
+                {
+                    return ToReadStatus.StateConflict;
+                }
+                if (entry.Revision != expectedRevision)
+                {
+                    return ToReadStatus.RevisionConflict;
+                }
+                BookListBook book = BookListBook.Wanted(title ?? entry.Title, author ?? entry.Author);
+                if (FindSame(list, book, entry) is not null)
+                {
+                    return ToReadStatus.AlreadyListed;
+                }
+                entry.Correct(book, note ?? entry.Note, now);
+                return ToReadStatus.Ok;
+            },
+            cancellationToken,
+            Audit.For(assistant, AssistantListChange.Corrected));
+    }
 
     internal async Task<ToReadResult> ConnectAsync(
         Guid accountId,
@@ -354,7 +410,8 @@ internal sealed class ToReadService(
         Guid accountId,
         Guid entryId,
         Func<BookList, BookListEntry, DateTimeOffset, ToReadStatus> change,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        Audit? audit = null) =>
         ChangeAsync(
             accountId,
             entryId,
@@ -365,12 +422,14 @@ internal sealed class ToReadService(
                     ? new(ToReadStatus.NotFound)
                     : new(change(list, entry, now), list, entry));
             },
+            audit,
             cancellationToken);
 
     private async Task<ToReadResult> ChangeAsync(
         Guid accountId,
         Guid? entryId,
         Func<BookList?, DateTimeOffset, Task<Change>> change,
+        Audit? audit,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -404,6 +463,11 @@ internal sealed class ToReadService(
             return changed.Status;
         }
 
+        // In the same transaction as the change, and only when there is one.
+        if (audit is not null && database.ChangeTracker.HasChanges())
+        {
+            assistantAudit.RecordReadingListChange(audit.Assistant, audit.Change);
+        }
         await database.SaveChangesAsync(cancellationToken);
         DateTimeOffset expired = now - UndoWindow;
         await database.Set<BookListEntry>()
@@ -421,6 +485,31 @@ internal sealed class ToReadService(
             new ToReadChangeResponse(owner.Revision, responses[0]));
     }
 
+    // The same title, as the search compares it, unless two named authors differ.
+    private static BookListEntry? FindSame(
+        BookList list,
+        BookListBook book,
+        BookListEntry? except = null)
+    {
+        string title = Key(book.Title);
+        string author = Key(book.Author);
+        return list.InOrder().FirstOrDefault(entry =>
+        {
+            string listedAuthor = Key(entry.Author);
+            return entry != except &&
+                Key(entry.Title) == title &&
+                (author.Length == 0 ||
+                 listedAuthor.Length == 0 ||
+                 author.Contains(listedAuthor, StringComparison.Ordinal) ||
+                 listedAuthor.Contains(author, StringComparison.Ordinal));
+        });
+
+        static string Key(string? text) => string.Join(
+            ' ',
+            SearchKey.Fold(text ?? string.Empty)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
     private static bool IsRightAfter(BookList list, BookListEntry entry, Guid? afterEntryId)
     {
         IReadOnlyList<BookListEntry> order = list.InOrder();
@@ -430,6 +519,12 @@ internal sealed class ToReadService(
 
     private static Guid[] ListedWorks(IReadOnlyCollection<BookListEntry> entries) =>
         [.. entries.Where(entry => entry.WorkId is not null).Select(entry => entry.WorkId!.Value)];
+
+    private sealed record Audit(AssistantActor Assistant, AssistantListChange Change)
+    {
+        internal static Audit? For(AssistantActor? assistant, AssistantListChange change) =>
+            assistant is null ? null : new(assistant, change);
+    }
 
     private sealed record Change(
         ToReadStatus Status,

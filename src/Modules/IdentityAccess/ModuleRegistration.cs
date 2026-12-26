@@ -92,6 +92,7 @@ public static class ModuleRegistration
         services.AddScoped<PasswordConfirmation>();
         services.AddSingleton<AccessKeyHasher>();
         services.AddScoped<AccessKeyService>();
+        services.AddScoped<IAssistantAuditRecorder, AssistantAuditRecorder>();
         services.AddScoped<AccessKeyAuthenticator>();
         services.AddScoped<IAssistantAuthenticator, HttpContextAssistantAuthenticator>();
         services.AddSingleton<AssistantSignInPolicy>();

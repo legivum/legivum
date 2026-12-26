@@ -11,7 +11,9 @@ public sealed record AccountReading(
     string Status,
     DateOnly? StartedOn,
     DateOnly? FinishedOn,
-    ReadingProgressResponse? LatestProgress);
+    ReadingProgressResponse? LatestProgress,
+    // The account's own rating of the book, half a star to five.
+    decimal? Stars);
 
 public sealed record AccountReadingPage(
     IReadOnlyList<AccountReading> Items,
@@ -20,7 +22,8 @@ public sealed record AccountReadingPage(
 public sealed record AccountBookReadings(
     IReadOnlyList<AccountReading> Readings,
     // The latest sessions of this book, newest first.
-    IReadOnlyList<ReadingSessionResponse> Sessions);
+    IReadOnlyList<ReadingSessionResponse> Sessions,
+    decimal? Stars);
 
 // Readings counted by status. A book read twice counts twice.
 public sealed record AccountReadingSummary(
@@ -54,6 +57,12 @@ public interface IAccountReadingReader
     Task<AccountBookReadings> ReadBookAsync(
         Guid accountId,
         Guid catalogEntryId,
+        CancellationToken cancellationToken);
+
+    // The account's own ratings of these works; unrated ones are absent.
+    Task<IReadOnlyDictionary<Guid, decimal>> ReadStarsAsync(
+        Guid accountId,
+        IReadOnlyCollection<Guid> workIds,
         CancellationToken cancellationToken);
 
     Task<AccountReadingSummary> SummarizeAsync(
