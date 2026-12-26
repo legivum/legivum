@@ -102,6 +102,56 @@ public sealed class CompositeIsbnMetadataProviderTests
         Assert.Equal(1, fallback.RequestCount);
     }
 
+    [Fact]
+    public async Task Lookup_TakesLostTurkishLettersFromAnotherSource()
+    {
+        IsbnMetadataProviderCandidate stripped = Candidate("OpenLibrary") with
+        {
+            Title = "Tanrisal Ongoru Uzerine",
+            Publisher = "Is Bankasi",
+            Translators = [],
+        };
+        var other = new StubSource(
+            IsbnMetadataProviderResult.Found(Candidate("Google") with { Publisher = "İş Bankası", PageCount = 999 }),
+            priority: 100);
+        var provider = new CompositeIsbnMetadataProvider(
+            [new StubSource(IsbnMetadataProviderResult.Found(stripped)), other]);
+
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            stripped.Isbn,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("Tanrısal Öngörü Üzerine", result.Candidate!.Title);
+        Assert.Equal("İş Bankası", result.Candidate.Publisher);
+        // Everything else stays with the source that was preferred.
+        Assert.Equal("OpenLibrary", result.Candidate.Provider);
+        Assert.Equal(144, result.Candidate.PageCount);
+        Assert.Equal(1, other.RequestCount);
+    }
+
+    [Fact]
+    public async Task Lookup_DoesNotWaitLongForABetterSpelling()
+    {
+        IsbnMetadataProviderCandidate plain = Candidate("OpenLibrary") with
+        {
+            Title = "Devlet",
+            Publisher = "Metis",
+            Translators = [],
+        };
+        var slow = new CancellableSource(priority: 100);
+        var provider = new CompositeIsbnMetadataProvider(
+            [new StubSource(IsbnMetadataProviderResult.Found(plain)), slow]);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        IsbnMetadataProviderResult result = await provider.LookupAsync(
+            plain.Isbn,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(plain, result.Candidate);
+        Assert.True(slow.WasCancelled);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10));
+    }
+
     private static IsbnMetadataProviderCandidate Candidate(string provider) => new(
         "9786253841423",
         "Tanrısal öngörü üzerine",
@@ -131,8 +181,9 @@ public sealed class CompositeIsbnMetadataProviderTests
         }
     }
 
-    private sealed class CancellableSource : IIsbnMetadataSource
+    private sealed class CancellableSource(int priority = 0) : IIsbnMetadataSource
     {
+        public int Priority { get; } = priority;
         internal bool WasCancelled { get; private set; }
 
         public async Task<IsbnMetadataProviderResult> LookupAsync(

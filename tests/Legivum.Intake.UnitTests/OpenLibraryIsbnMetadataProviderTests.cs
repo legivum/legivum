@@ -396,7 +396,7 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
     }
 
     [Fact]
-    public async Task Search_AsksForAnyWordAndReadsTheClosestEdition()
+    public async Task Search_AsksForATitleWithItsAuthorAndReadsTheClosestEdition()
     {
         var handler = new StubHandler(_ => Response(
             """
@@ -417,7 +417,138 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
         Assert.Equal("Can Yayınları", book.Publisher);
         Assert.Equal(1996, book.PublicationYear);
         Assert.Equal(["Paulo Coelho"], book.Authors);
-        Assert.Contains("q=simyaci%20OR%20coelho&", handler.LastRequestUri!.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Equal(
+            "(alternative_title:(simyaci OR coelho) AND author_name:(simyaci OR coelho)) OR (simyaci AND coelho)",
+            SearchQuery(handler.LastRequestUri!));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task Search_FindsAMisreadTitleByItsAuthorWithoutAskingForAnyWord()
+    {
+        var handler = new StubHandler(_ => Response(SearchAnswer("The Time Machine", "H. G. Wells")));
+
+        IReadOnlyList<IntakeBookCandidate>? found = await CreateProvider(handler).SearchAsync(
+            ["TIME", "MACHLNE", "WELLS"], TestContext.Current.CancellationToken);
+
+        Assert.Equal("The Time Machine", Assert.Single(found!).Title);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData("""{"docs":[]}""")]
+    [InlineData("""{"docs":[{"title":"Unrelated","author_name":["Kurk Someone"]}]}""")]
+    public async Task Search_AsksForAnyWordWhenNoTitleFits(string firstAnswer)
+    {
+        var queries = new List<string>();
+        var handler = new StubHandler(request =>
+        {
+            queries.Add(SearchQuery(request.RequestUri!));
+            return Response(queries.Count == 1
+                ? firstAnswer
+                : SearchAnswer("Kürk Mantolu Madonna", "Sabahattin Ali"));
+        });
+
+        IReadOnlyList<IntakeBookCandidate>? found = await CreateProvider(handler).SearchAsync(
+            ["Kürk", "Mantolu", "Modonna"], TestContext.Current.CancellationToken);
+
+        Assert.Equal("Kürk Mantolu Madonna", Assert.Single(found!).Title);
+        Assert.Equal(2, queries.Count);
+        Assert.Equal("kurk OR mantolu OR modonna", queries[1]);
+    }
+
+    [Theory]
+    [InlineData(true, "Simyacı")]
+    [InlineData(false, "Paulo Coelho")]
+    public async Task Search_AsksForTheBooksOfAnAuthorSeenAlone(bool answersAgain, string title)
+    {
+        var queries = new List<string>();
+        var handler = new StubHandler(request =>
+        {
+            queries.Add(SearchQuery(request.RequestUri!));
+            return queries.Count == 1 ? Response(SearchAnswer("Paulo Coelho", "Paulo Coelho"))
+                : answersAgain ? Response(SearchAnswer("Simyacı", "Paulo Coelho"))
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        });
+
+        IReadOnlyList<IntakeBookCandidate>? found = await CreateProvider(handler).SearchAsync(
+            ["PAuro", "COELHO"], TestContext.Current.CancellationToken);
+
+        Assert.Equal(title, Assert.Single(found!).Title);
+        Assert.Equal(2, queries.Count);
+        Assert.Equal("author_name:(paulo AND coelho)", queries[1]);
+    }
+
+    [Fact]
+    public async Task Search_WhenCallerCancels_PropagatesCancellation()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await CreateProvider(new DelayedHandler()).SearchAsync(["time", "machine"], cancellation.Token));
+    }
+
+    [Fact]
+    public async Task Search_DoesNotRequireEveryWordOfLongCoverText()
+    {
+        var handler = new StubHandler(_ => Response(SearchAnswer("a b c d e f g", "h")));
+
+        await CreateProvider(handler).SearchAsync(
+            ["a", "b", "c", "d", "e", "f", "g"], TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "alternative_title:(a OR b OR c OR d OR e OR f OR g) AND author_name:(a OR b OR c OR d OR e OR f OR g)",
+            SearchQuery(handler.LastRequestUri!));
+    }
+
+    [Fact]
+    public async Task Search_AsksOnceForASingleWord()
+    {
+        var handler = new StubHandler(_ => Response("""{"docs":[]}"""));
+
+        Assert.Empty((await CreateProvider(handler).SearchAsync(
+            ["Simyacı"], TestContext.Current.CancellationToken))!);
+
+        Assert.Equal("simyaci", SearchQuery(handler.LastRequestUri!));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task Search_DoesNotAskAgainAfterAFailure()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        Assert.Null(await CreateProvider(handler).SearchAsync(
+            ["time", "machine"], TestContext.Current.CancellationToken));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task Search_WhenTheWiderQuestionFails_IsNotAnEmptyAnswer()
+    {
+        int requests = 0;
+        var handler = new StubHandler(_ => ++requests == 1
+            ? Response("""{"docs":[]}""")
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        Assert.Null(await CreateProvider(handler).SearchAsync(
+            ["time", "machlne"], TestContext.Current.CancellationToken));
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task Search_BothQuestionsPassTheGateWithinOneTimeLimit()
+    {
+        // The second question has to wait longer than the whole search may take.
+        using var gate = OpenLibraryRequestGate.ForTests(
+            minimumInterval: TimeSpan.FromSeconds(30),
+            totalLookupTimeout: TimeSpan.FromMilliseconds(250),
+            maximumConcurrentLookups: 1);
+        var handler = new StubHandler(_ => Response("""{"docs":[]}"""));
+
+        Assert.Null(await CreateProvider(handler, gate).SearchAsync(
+            ["time", "machlne"], TestContext.Current.CancellationToken));
+        Assert.Equal(1, handler.RequestCount);
     }
 
     [Fact]
@@ -433,6 +564,12 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
     public async Task Search_WhenOpenLibraryIsTooSlow_IsNotAnEmptyAnswer() =>
         Assert.Null(await CreateProvider(new DelayedHandler()).SearchAsync(
             ["x"], TestContext.Current.CancellationToken));
+
+    private static string SearchQuery(Uri uri) =>
+        Uri.UnescapeDataString(uri.Query["?q=".Length..uri.Query.IndexOf('&', StringComparison.Ordinal)]);
+
+    private static string SearchAnswer(string title, string author) =>
+        $$"""{"docs":[{"title":"{{title}}","author_name":["{{author}}"]}]}""";
 
     private static OpenLibraryIsbnMetadataProvider CreateProvider(
         HttpMessageHandler handler,

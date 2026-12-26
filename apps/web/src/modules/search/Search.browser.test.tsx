@@ -104,6 +104,33 @@ describe("accessible book search", () => {
     expect(router.state.location.search).toBe("?q=Republic");
   });
 
+  it("keeps half-typed text when a filter is chosen and follows the address", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/libraries", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get("/api/v1/search/books", () =>
+        HttpResponse.json({ items: [searchItem], nextCursor: null }),
+      ),
+    );
+    const router = await renderApplication();
+    const field = await screen.findByLabelText("Search books");
+
+    await userEvent.type(field, "Repub");
+    await userEvent.click(screen.getByRole("button", { name: "Unread" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("?show=unread");
+    });
+    await screen.findByRole("link", { name: /The Republic/ });
+    expect(field).toHaveValue("Repub");
+
+    await router.navigate("/search?q=Plato");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Search books")).toHaveValue("Plato");
+    });
+  });
+
   it("keeps filters in the URL and loads locations for the selected library", async () => {
     const requestedUrls: string[] = [];
     apiWorker.use(
