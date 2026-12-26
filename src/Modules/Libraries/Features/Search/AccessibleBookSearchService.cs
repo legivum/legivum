@@ -12,6 +12,9 @@ internal sealed class AccessibleBookSearchService(
     LegivumDbContext database,
     ILibraryBookLookReader bookLooks)
 {
+    // The first word finds the candidates through the trigram indexes; the other
+    // words are then looked up on those candidates only. Each word may stand in
+    // a different place: "kemal memed" is an author and a title.
     private const string MatchingEditionsSql = """
         WITH matching_keys AS MATERIALIZED (
             SELECT edition.id, edition.scope_key
@@ -51,6 +54,26 @@ internal sealed class AccessibleBookSearchService(
             FROM catalog.editions edition
             JOIN matching_keys key
               ON key.id = edition.id AND key.scope_key = edition.scope_key
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM unnest(@other_patterns) AS other(pattern)
+                WHERE edition.search_title NOT LIKE other.pattern ESCAPE E'\\'
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM catalog.work_titles title
+                    WHERE title.work_id = edition.work_id AND title.scope_key = edition.scope_key
+                      AND title.search_value LIKE other.pattern ESCAPE E'\\')
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM catalog.work_contributions author
+                    WHERE author.work_id = edition.work_id AND author.scope_key = edition.scope_key
+                      AND author.search_credited_as LIKE other.pattern ESCAPE E'\\')
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM catalog.edition_contributions translator
+                    WHERE translator.edition_id = edition.id
+                      AND translator.scope_key = edition.scope_key
+                      AND translator.search_credited_as LIKE other.pattern ESCAPE E'\\'))
         )
         """;
 
@@ -304,6 +327,7 @@ internal sealed class AccessibleBookSearchService(
             NpgsqlDbType.Array | NpgsqlDbType.Text);
         Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);
         Add(command, "pattern", query.Pattern, NpgsqlDbType.Text);
+        Add(command, "other_patterns", query.OtherPatterns, NpgsqlDbType.Array | NpgsqlDbType.Text);
     }
 
     private static void Add(
