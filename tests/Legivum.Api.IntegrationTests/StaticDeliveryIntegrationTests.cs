@@ -98,6 +98,27 @@ public sealed class StaticDeliveryIntegrationTests
         Assert.DoesNotContain(IndexMarker, body, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("/")]
+    [InlineData("/missing-page")]
+    [InlineData(AssetPath)]
+    [InlineData("/health/live")]
+    [InlineData("/api/unknown")]
+    [InlineData("/connect/authorize")]
+    public async Task EveryAnswer_WhenRequested_ProtectsTheBrowser(string requestPath)
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(requestPath, timeout.Token);
+
+        Assert.Equal(
+            "frame-ancestors 'none'",
+            Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
+        Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task NonGetClientRoute_WhenRequested_DoesNotFallBackToShell()
