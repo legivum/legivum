@@ -3,6 +3,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Domain;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 
@@ -15,10 +16,11 @@ namespace Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 // with the persistent key ring that can unprotect it again. A migrator running
 // with a different Data Protection configuration would write material the host
 // could never read.
-internal sealed class TokenProtectionKeyStore(
+internal sealed partial class TokenProtectionKeyStore(
     LegivumDbContext database,
     IDataProtectionProvider dataProtectionProvider,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<TokenProtectionKeyStore> logger)
 {
     internal const string SigningPurpose = "Legivum.IdentityAccess.OAuth.SigningKey.v1";
     internal const string EncryptionPurpose = "Legivum.IdentityAccess.OAuth.EncryptionKey.v1";
@@ -27,22 +29,54 @@ internal sealed class TokenProtectionKeyStore(
         CancellationToken cancellationToken)
     {
         TokenProtectionKeySet? stored = await FindAsync(cancellationToken);
-        if (stored is not null)
+        if (stored is null)
+        {
+            return await CreateAsync(replaced: null, cancellationToken);
+        }
+
+        try
         {
             return Unprotect(stored);
         }
+        catch (CryptographicException)
+        {
+            // The database came here without its key ring: a backup restored on
+            // another computer, or a lost volume. Nothing can open the envelope
+            // again, and what was issued under it stopped working with it.
+            // Failing here would shut phones and assistants out for good.
+            return await CreateAsync(stored, cancellationToken);
+        }
+    }
 
+    private async Task<TokenProtectionKeyMaterial> CreateAsync(
+        TokenProtectionKeySet? replaced,
+        CancellationToken cancellationToken)
+    {
         using var signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         byte[] signingMaterial = signingKey.ExportPkcs8PrivateKey();
         byte[] encryptionMaterial =
             RandomNumberGenerator.GetBytes(TokenProtectionKeySet.EncryptionKeyLength);
-        database.Add(TokenProtectionKeySet.Create(
-            Protector(SigningPurpose).Protect(signingMaterial),
-            Protector(EncryptionPurpose).Protect(encryptionMaterial),
-            timeProvider.GetUtcNow()));
+        DateTimeOffset now = timeProvider.GetUtcNow();
         try
         {
+            // Sealed before anything is removed: a key ring that cannot be
+            // written leaves the stored key set as it is.
+            var created = TokenProtectionKeySet.Create(
+                Protector(SigningPurpose).Protect(signingMaterial),
+                Protector(EncryptionPurpose).Protect(encryptionMaterial),
+                now);
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            if (replaced is not null)
+            {
+                await RemoveAsync(replaced, now, cancellationToken);
+            }
+            database.Add(created);
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            if (replaced is not null)
+            {
+                KeySetReplaced(logger);
+            }
             return new TokenProtectionKeyMaterial(signingMaterial, encryptionMaterial);
         }
         catch (DbUpdateException)
@@ -59,6 +93,33 @@ internal sealed class TokenProtectionKeyStore(
         }
     }
 
+    // Access keys are hashed with this key set, and the tokens of connected
+    // assistants are sealed by the key ring that is gone. Both are dead already;
+    // ending them says so on the page where their owner looks.
+    private async Task RemoveAsync(
+        TokenProtectionKeySet replaced,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // Only the row that was read: another instance may have replaced it.
+        int removed = await database.Set<TokenProtectionKeySet>()
+            .Where(keySet =>
+                keySet.Id == replaced.Id &&
+                keySet.ProtectedSigningKey == replaced.ProtectedSigningKey)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (removed == 0)
+        {
+            return;
+        }
+        // The clock of another computer may be behind the stored times.
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE identity.access_keys SET revoked_at = GREATEST({now}, created_at, last_used_at) WHERE revoked_at IS NULL",
+            cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE identity.assistant_connections SET revoked_at = GREATEST({now}, created_at, activated_at, last_used_at) WHERE revoked_at IS NULL",
+            cancellationToken);
+    }
+
     private Task<TokenProtectionKeySet?> FindAsync(CancellationToken cancellationToken) =>
         database.Set<TokenProtectionKeySet>()
             .AsNoTracking()
@@ -73,6 +134,13 @@ internal sealed class TokenProtectionKeyStore(
 
     private IDataProtector Protector(string purpose) =>
         dataProtectionProvider.CreateProtector(purpose);
+
+    [LoggerMessage(
+        EventId = 2101,
+        Level = LogLevel.Warning,
+        Message = "The sign-in keys could not be opened with this key ring, so new ones were made. " +
+            "Phones sign in again; assistants need a new key or a new connection.")]
+    private static partial void KeySetReplaced(ILogger logger);
 }
 
 // SigningKeyPkcs8 is an ECDSA P-256 private key in PKCS#8 form; EncryptionKey
