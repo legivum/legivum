@@ -18,6 +18,7 @@ internal static class StaticDelivery
 
     private static readonly string[] ReservedPrefixes =
     [
+        "/.well-known/",
         "/api/",
         "/connect/",
         "/health/",

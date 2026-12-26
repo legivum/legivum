@@ -50,8 +50,12 @@ public sealed record AssistantActor(
 
 public interface IAssistantAuthenticator
 {
-    // Tells, without reading stored credentials, whether this server issued the
-    // credential at some time. Null for anything else. The name identifies it
+    // Where an assistant without a credential learns how to sign in; null when
+    // this instance cannot offer that.
+    string? ResourceMetadataAddress { get; }
+
+    // Tells whether this server issued the credential at some time. Null for
+    // anything else, and an invented one never causes a read. The name identifies it
     // for limits only: it may have ended since, so it never grants access.
     Task<string?> RecognizeAsync(
         string credential,

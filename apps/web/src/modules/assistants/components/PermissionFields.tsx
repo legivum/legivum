@@ -10,9 +10,11 @@ import {
 /** What an assistant may read. Places and notes are off until chosen. */
 export function PermissionFields({
   selected,
+  offered = assistantPermissions,
   onChange,
 }: Readonly<{
   selected: ReadonlySet<AssistantPermission>;
+  offered?: readonly AssistantPermission[];
   onChange: (selected: ReadonlySet<AssistantPermission>) => void;
 }>) {
   const { t } = useTranslation();
@@ -22,7 +24,7 @@ export function PermissionFields({
       <legend className="field__label p-0">
         {t("assistants.permissions.label")}
       </legend>
-      {assistantPermissions.map((permission) => {
+      {offered.map((permission) => {
         const inputId = `${id}-${permission.replace(":", "-")}`;
         return (
           <div key={permission}>

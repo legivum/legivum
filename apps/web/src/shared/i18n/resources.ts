@@ -38,6 +38,63 @@ export const resources = {
             hint: "What you wrote about your books and reading sessions.",
           },
         },
+        connected: {
+          title: "Signed-in assistants",
+          loading: "Loading assistants…",
+          empty:
+            "None yet. Add the server address below as a connector in Claude or ChatGPT; it will bring you back here to allow it.",
+          unavailable:
+            "Assistants on the web can sign in only when Legivum is open at a domain with HTTPS. Set that up on the server first; keys work without it.",
+          error: "The signed-in assistants could not be loaded.",
+          end: "Disconnect",
+          confirmEnd: "Disconnect now",
+          endFailed: "The assistant could not be disconnected. Try again.",
+          ended_one: "{{count}} ended connection",
+          ended_other: "{{count}} ended connections",
+        },
+        connect: {
+          loading: "Reading the request…",
+          title: "Let {{host}} read your library?",
+          subtitle:
+            "It calls itself “{{name}}”. You are signed in to {{instance}} as {{username}}.",
+          returns: "Your answer goes to {{host}}.",
+          deviceTitle: "This is a program on the device you are using.",
+          deviceWarning:
+            "Any program here could claim this name. Continue only if you have just started the connection yourself.",
+          readOnly:
+            "It can change nothing, and you can disconnect it at any time under Assistants.",
+          allow: "Allow",
+          refuse: "Don’t allow",
+          limit: "You have 20 connected assistants. Disconnect one first.",
+          failed: "The answer could not be sent. Try again.",
+          toAssistants: "Go to Assistants",
+          problems: {
+            https: {
+              title: "Assistants cannot sign in here yet.",
+              description:
+                "Legivum has to be open at a domain with HTTPS. On this computer you can use an access key instead.",
+            },
+            client: {
+              title: "This assistant could not be checked.",
+              description:
+                "Its description is missing or not valid, so nothing was shared. Try again later, or use an access key.",
+            },
+            busy: {
+              title: "Too many attempts.",
+              description:
+                "Wait a minute, then start again from the assistant.",
+            },
+            ended: {
+              title: "This request has ended.",
+              description: "Start the connection again from the assistant.",
+            },
+            error: {
+              title: "The request could not be read.",
+              description:
+                "Check your connection, then start again from the assistant.",
+            },
+          },
+        },
         keys: {
           title: "Access keys",
           empty: "No assistant has access yet. Create a key to connect one.",
@@ -51,8 +108,7 @@ export const resources = {
           ended_one: "{{count}} ended key",
           ended_other: "{{count}} ended keys",
           revoke: "Revoke",
-          revokeNamed: "Revoke {{name}}",
-          confirm: "Revoke {{name}}?",
+          confirm: "{{action}}: {{name}}",
           confirmRevoke: "Revoke now",
           keep: "Keep",
           revoked: "{{name}} no longer has access.",
@@ -61,7 +117,7 @@ export const resources = {
         address: {
           title: "Server address",
           label: "Address for assistants",
-          https: "Assistants use this address together with a key.",
+          https: "Assistants use this address, by signing in or with a key.",
           computer:
             "This address works only on the computer Legivum runs on. Assistants on the web need a domain with HTTPS.",
           network:
@@ -77,7 +133,7 @@ export const resources = {
           days_other: "{{count}} days",
           password: "Your password",
           passwordHint:
-            "A key keeps working after you sign out, so confirm that it is you.",
+            "This access lasts after you sign out, so confirm that it is you.",
           submit: "Create key",
           submitting: "Creating…",
           failures: {
@@ -1351,6 +1407,62 @@ export const resources = {
             hint: "Kitapların ve okuma seansların için yazdıkların.",
           },
         },
+        connected: {
+          title: "Oturum açan asistanlar",
+          loading: "Asistanlar yükleniyor…",
+          empty:
+            "Henüz yok. Aşağıdaki sunucu adresini Claude veya ChatGPT’ye bağlayıcı olarak ekle; izin vermen için seni buraya getirir.",
+          unavailable:
+            "Web’deki asistanlar ancak Legivum HTTPS’li bir alan adında açıksa oturum açabilir. Önce sunucuda bunu kur; anahtarlar bu olmadan da çalışır.",
+          error: "Oturum açan asistanlar yüklenemedi.",
+          end: "Bağlantıyı kes",
+          confirmEnd: "Şimdi kes",
+          endFailed: "Asistanın bağlantısı kesilemedi. Yeniden dene.",
+          ended_one: "Biten {{count}} bağlantı",
+          ended_other: "Biten {{count}} bağlantı",
+        },
+        connect: {
+          loading: "İstek okunuyor…",
+          title: "{{host}} kütüphaneni okuyabilsin mi?",
+          subtitle:
+            "Kendini “{{name}}” olarak tanıtıyor. {{instance}} adresinde {{username}} olarak oturum açtın.",
+          returns: "Yanıtın {{host}} adresine gider.",
+          deviceTitle: "Bu, kullandığın cihazdaki bir program.",
+          deviceWarning:
+            "Buradaki herhangi bir program bu adı kullanabilir. Yalnızca bağlantıyı az önce kendin başlattıysan devam et.",
+          readOnly:
+            "Hiçbir şeyi değiştiremez. Bağlantıyı istediğin an Asistanlar sayfasından kesebilirsin.",
+          allow: "İzin ver",
+          refuse: "İzin verme",
+          limit: "Bağlı 20 asistanın var. Önce birinin bağlantısını kes.",
+          failed: "Yanıt gönderilemedi. Yeniden dene.",
+          toAssistants: "Asistanlar sayfasına git",
+          problems: {
+            https: {
+              title: "Asistanlar burada henüz oturum açamaz.",
+              description:
+                "Legivum’un HTTPS’li bir alan adında açık olması gerekir. Bu bilgisayarda bunun yerine erişim anahtarı kullanabilirsin.",
+            },
+            client: {
+              title: "Bu asistan doğrulanamadı.",
+              description:
+                "Tanıtım belgesi yok veya geçersiz; bu yüzden hiçbir şey paylaşılmadı. Daha sonra yeniden dene ya da erişim anahtarı kullan.",
+            },
+            busy: {
+              title: "Çok fazla deneme.",
+              description: "Bir dakika bekle, sonra asistandan yeniden başlat.",
+            },
+            ended: {
+              title: "Bu isteğin süresi doldu.",
+              description: "Bağlantıyı asistandan yeniden başlat.",
+            },
+            error: {
+              title: "İstek okunamadı.",
+              description:
+                "Bağlantını kontrol et, sonra asistandan yeniden başlat.",
+            },
+          },
+        },
         keys: {
           title: "Erişim anahtarları",
           empty:
@@ -1365,8 +1477,7 @@ export const resources = {
           ended_one: "Biten {{count}} anahtar",
           ended_other: "Biten {{count}} anahtar",
           revoke: "İptal et",
-          revokeNamed: "{{name}} anahtarını iptal et",
-          confirm: "{{name}} iptal edilsin mi?",
+          confirm: "{{action}}: {{name}}",
           confirmRevoke: "Şimdi iptal et",
           keep: "Vazgeç",
           revoked: "{{name}} artık erişemiyor.",
@@ -1375,7 +1486,8 @@ export const resources = {
         address: {
           title: "Sunucu adresi",
           label: "Asistanların kullanacağı adres",
-          https: "Asistanlar bu adresi bir anahtarla birlikte kullanır.",
+          https:
+            "Asistanlar bu adresi oturum açarak ya da bir anahtarla kullanır.",
           computer:
             "Bu adres yalnızca Legivum’un çalıştığı bilgisayarda işe yarar. Web’deki asistanlar için HTTPS’li bir alan adı gerekir.",
           network:
@@ -1391,7 +1503,7 @@ export const resources = {
           days_other: "{{count}} gün",
           password: "Parolan",
           passwordHint:
-            "Anahtar, oturumu kapatsan da çalışır; bu yüzden sen olduğunu doğrula.",
+            "Bu erişim oturumu kapatsan da sürer; bu yüzden sen olduğunu doğrula.",
           submit: "Anahtar oluştur",
           submitting: "Oluşturuluyor…",
           failures: {

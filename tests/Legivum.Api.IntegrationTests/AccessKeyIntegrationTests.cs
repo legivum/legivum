@@ -204,7 +204,9 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
         inUrl.Headers.TryAddWithoutValidation("Cookie", $"{instance.Owner.Cookie}; token={key.Token}");
         using HttpResponseMessage response = await client.SendAsync(inUrl, Cancellation);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+        Assert.Equal(
+            "Bearer resource_metadata=\"https://library.example/.well-known/oauth-protected-resource/mcp\"",
+            response.Headers.WwwAuthenticate.ToString());
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Empty(await response.Content.ReadAsStringAsync(Cancellation));
     }
@@ -345,6 +347,8 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
                 RandomNumberGenerator.GetBytes(32),
                 RandomNumberGenerator.GetBytes(AccessKeyToken.SealBytes));
             Assert.Equal(HttpStatusCode.Unauthorized, await instance.ListToolsStatusAsync(invented));
+            string inventedToken = NativeOAuthFlow.Base64UrlEncode(RandomNumberGenerator.GetBytes(300));
+            Assert.Equal(HttpStatusCode.Unauthorized, await instance.ListToolsStatusAsync(inventedToken));
         }
         Assert.DoesNotContain(instance.Factory.CapturedLogs.Snapshot(), IsQuery);
 

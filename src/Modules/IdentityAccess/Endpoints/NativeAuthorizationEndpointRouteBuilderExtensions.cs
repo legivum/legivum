@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Legivum.Modules.IdentityAccess.Features.AssistantSignIn;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 using Microsoft.AspNetCore;
@@ -13,7 +14,8 @@ using OpenIddict.Server.AspNetCore;
 
 namespace Legivum.Modules.IdentityAccess.Endpoints;
 
-// RFC 6749 / 7636 / 7009 protocol surface for the native Android client. These
+// RFC 6749 / 7636 / 7009 protocol surface for the native Android client and,
+// through AssistantAuthorizationHandler, for assistants that sign in. These
 // are OAuth protocol endpoints, not Legivum CRUD resources: they are excluded
 // from the OpenAPI document and the generated TypeScript client on purpose, and
 // the standard AppAuth client speaks to them directly.
@@ -47,6 +49,7 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
         HttpContext context,
         [FromServices] SessionService sessionService,
         [FromServices] NativeAuthorizationService authorization,
+        [FromServices] AssistantAuthorizationHandler assistants,
         CancellationToken cancellationToken)
     {
         SetNoStore(context);
@@ -64,6 +67,11 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
             return Forbid(
                 OpenIddictConstants.Errors.InvalidRequest,
                 "The S256 code challenge method is required.");
+        }
+
+        if (AssistantSignInPolicy.IsAssistantClient(request.ClientId))
+        {
+            return await assistants.AuthorizeAsync(context, request, cancellationToken);
         }
 
         // OpenIddict exempts the standard openid and offline_access scopes from
@@ -111,6 +119,7 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
         HttpContext context,
         [FromServices] NativeAuthorizationService authorization,
         [FromServices] NativeGrantSessionStore sessions,
+        [FromServices] AssistantAuthorizationHandler assistants,
         CancellationToken cancellationToken)
     {
         SetNoStore(context);
@@ -132,6 +141,11 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
             return Forbid(
                 OpenIddictConstants.Errors.InvalidGrant,
                 "The supplied grant is no longer valid.");
+        }
+
+        if (AssistantConnectionService.ReadConnectionId(grant) is { } connectionId)
+        {
+            return await assistants.ExchangeAsync(request, grant, connectionId, cancellationToken);
         }
 
         Guid? accountId = NativeAuthorizationService.ReadAccountId(grant);
@@ -173,7 +187,7 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
             OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
-    private static string SignInRedirect(HttpContext context)
+    internal static string SignInRedirect(HttpContext context)
     {
         string returnUrl = context.Request.Path + context.Request.QueryString;
         return $"/login?returnUrl={Uri.EscapeDataString(returnUrl)}";
@@ -184,7 +198,7 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
             throw new InvalidOperationException(
                 "The OpenIddict server request could not be resolved.");
 
-    private static IResult Forbid(string error, string description) =>
+    internal static IResult Forbid(string error, string description) =>
         Results.Forbid(
             new AuthenticationProperties(new Dictionary<string, string?>
             {

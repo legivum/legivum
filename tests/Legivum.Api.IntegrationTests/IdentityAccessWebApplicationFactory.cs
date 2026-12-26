@@ -1,8 +1,11 @@
+using System.Net;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Contracts;
+using Legivum.Modules.IdentityAccess.Features.AssistantSignIn;
 using Legivum.Modules.Intake.Contracts;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +23,7 @@ namespace Legivum.Api.IntegrationTests;
 public sealed class IdentityAccessWebApplicationFactory
     : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    internal const string TestAddressHeader = "X-Test-Address";
     private const string PostgreSqlImage = "postgres:18.4-alpine";
     private readonly PostgreSqlContainer _database =
         new PostgreSqlBuilder(PostgreSqlImage)
@@ -45,6 +49,9 @@ public sealed class IdentityAccessWebApplicationFactory
     // Lets a test prove that a code path wrote no credential material to the
     // log pipeline. Reading is a snapshot; the sink stays writable.
     public CapturedLogSink CapturedLogs => logSink.Sink;
+
+    // Stands in for the web servers of assistants; tests never fetch anything.
+    internal StubClientMetadataSource ClientDocuments { get; } = new();
 
     public IIsbnMetadataProvider IntakeProviderOverride
     {
@@ -116,6 +123,9 @@ public sealed class IdentityAccessWebApplicationFactory
                 .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeyRing));
             services.RemoveAll<IIsbnMetadataProvider>();
             services.AddSingleton<IIsbnMetadataProvider>(intakeProvider);
+            services.AddSingleton<IStartupFilter, TestAddressFilter>();
+            services.RemoveAll<IClientMetadataSource>();
+            services.AddSingleton<IClientMetadataSource>(ClientDocuments);
         });
         // Verbose logging is requested on purpose so a secret-leak assertion is
         // meaningful, and the sink observes exactly what the host's own filters
@@ -127,6 +137,24 @@ public sealed class IdentityAccessWebApplicationFactory
             logging.ClearProviders();
             logging.AddProvider(logSink);
         });
+    }
+
+    // Password attempts are limited per account and address. A test that needs
+    // many sign-ins names a new address for each instead of waiting.
+    private sealed class TestAddressFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(static (context, following) =>
+            {
+                if (IPAddress.TryParse(context.Request.Headers[TestAddressHeader], out IPAddress? address))
+                {
+                    context.Connection.RemoteIpAddress = address;
+                }
+                return following(context);
+            });
+            next(app);
+        };
     }
 
     private sealed class CapturingLoggerProvider : ILoggerProvider

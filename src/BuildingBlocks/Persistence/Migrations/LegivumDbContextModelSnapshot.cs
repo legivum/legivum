@@ -897,6 +897,77 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.AssistantConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.PrimitiveCollection<string[]>("Permissions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("permissions");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("uuid")
+                        .HasColumnName("security_stamp");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assistant_connections");
+
+                    b.HasIndex("AccountId", "CreatedAt")
+                        .HasDatabaseName("ix_assistant_connections_account_id_created_at");
+
+                    b.ToTable("assistant_connections", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_assistant_connections_client_id", "client_id LIKE 'https://%'");
+
+                            t.HasCheckConstraint("ck_assistant_connections_client_name", "btrim(client_name) <> ''");
+
+                            t.HasCheckConstraint("ck_assistant_connections_permissions", "cardinality(permissions) > 0");
+
+                            t.HasCheckConstraint("ck_assistant_connections_security_stamp", "security_stamp <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_assistant_connections_timestamps", "created_at < expires_at AND (activated_at IS NULL OR activated_at >= created_at) AND (last_used_at IS NULL OR last_used_at >= created_at) AND (revoked_at IS NULL OR revoked_at >= created_at)");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>
                 {
                     b.Property<short>("Id")
@@ -1152,7 +1223,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary IN ('Owner', 'Admin', 'Editor', 'Viewer'))");
 
-                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND authorization_summary <> '' AND (library_id IS NOT NULL) = (resource_type <> 'AccessKey'))");
+                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND authorization_summary <> '' AND (library_id IS NOT NULL) = (resource_type NOT IN ('AccessKey', 'AssistantConnection')))");
 
                             t.HasCheckConstraint("ck_security_audit_events_retention", "retention_policy_version > 0 AND occurred_at < expires_at");
 
@@ -3062,6 +3133,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_access_keys_accounts_account_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.AssistantConnection", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assistant_connections_accounts_account_id");
                 });
 
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>

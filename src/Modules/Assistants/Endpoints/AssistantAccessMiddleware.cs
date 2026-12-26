@@ -36,7 +36,7 @@ internal sealed class AssistantAccessMiddleware(RequestDelegate next)
                 : null;
         if (recognized is null)
         {
-            Unauthorized(context);
+            Unauthorized(context, authenticator);
             return;
         }
 
@@ -51,7 +51,7 @@ internal sealed class AssistantAccessMiddleware(RequestDelegate next)
         AssistantActor? actor = await authenticator.AuthenticateAsync(credential, context.RequestAborted);
         if (actor is null)
         {
-            Unauthorized(context);
+            Unauthorized(context, authenticator);
             return;
         }
 
@@ -68,9 +68,11 @@ internal sealed class AssistantAccessMiddleware(RequestDelegate next)
 
     // The same answer for a missing, invented, expired and revoked credential:
     // it says nothing about which one it was.
-    private static void Unauthorized(HttpContext context)
+    private static void Unauthorized(HttpContext context, IAssistantAuthenticator authenticator)
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        context.Response.Headers.WWWAuthenticate = "Bearer";
+        context.Response.Headers.WWWAuthenticate = authenticator.ResourceMetadataAddress is { } metadata
+            ? $"Bearer resource_metadata=\"{metadata}\""
+            : "Bearer";
     }
 }

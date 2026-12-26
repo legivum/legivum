@@ -19,8 +19,9 @@ The first release.
 - Keep a list of the books you want to read, in your own order, including books
   you do not have yet.
 - Share a library by invitation, with different rights for each person.
-- Let an AI assistant such as Claude Code read your books and reading history,
-  with a key you can limit and revoke.
+- Let an AI assistant read your books and reading history: Claude Code with a
+  key, or Claude and ChatGPT on the web by signing in, if your Legivum is open
+  at a domain with HTTPS. You choose what it sees and can end it at any time.
 - Open the saved book lists in the browser without a connection.
 - An Android app for the same library.
 - English and Turkish, light and dark.

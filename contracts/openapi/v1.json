@@ -473,6 +473,250 @@
         ]
       }
     },
+    "/api/v1/account/assistant-connections": {
+      "get": {
+        "tags": ["Identity"],
+        "summary": "List the assistants the account signed in",
+        "description": "Returns at most 50 connections, working ones first.",
+        "operationId": "listAssistantConnections",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantConnectionListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/account/assistant-connections/{connectionId}": {
+      "delete": {
+        "tags": ["Identity"],
+        "summary": "Disconnect an assistant",
+        "description": "Ends every token of the connection at once. Repeating it is not an error.",
+        "operationId": "disconnectAssistant",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/account/assistant-requests/review": {
+      "post": {
+        "tags": ["Identity"],
+        "summary": "Read who asks to connect and for what",
+        "description": "Opens the sealed request that the authorization endpoint gave to the consent page.",
+        "operationId": "reviewAssistantRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/account/assistant-requests/answer": {
+      "post": {
+        "tags": ["Identity"],
+        "summary": "Allow or refuse an assistant",
+        "description": "Allowing requires the account password and at least one requested permission. Returns the path of this instance at which the browser finishes the sign-in.",
+        "operationId": "answerAssistantRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerAssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAccessProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/catalog/editions": {
       "get": {
         "tags": ["Catalog"],
@@ -7444,6 +7688,36 @@
           }
         }
       },
+      "AnswerAssistantRequest": {
+        "required": ["request", "allow"],
+        "type": "object",
+        "properties": {
+          "request": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "type": "string"
+          },
+          "allow": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": ["null", "array"],
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresInDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": ["null", "string"]
+          }
+        }
+      },
       "ApiProblemDetails": {
         "required": ["code", "traceId"],
         "type": "object",
@@ -7549,6 +7823,104 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["integer", "string"],
             "format": "int64"
+          }
+        }
+      },
+      "AssistantAnswerResponse": {
+        "required": ["continueAt"],
+        "type": "object",
+        "properties": {
+          "continueAt": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistantConnectionListResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantConnectionResponse"
+            }
+          }
+        }
+      },
+      "AssistantConnectionResponse": {
+        "required": [
+          "id",
+          "clientName",
+          "clientHost",
+          "permissions",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "lastUsedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "clientHost": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "enum": ["Active", "Expired", "Revoked"],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
+      "AssistantRequestResponse": {
+        "required": [
+          "clientName",
+          "clientHost",
+          "returnHost",
+          "returnsToThisDevice",
+          "requestedPermissions"
+        ],
+        "type": "object",
+        "properties": {
+          "clientName": {
+            "type": "string"
+          },
+          "clientHost": {
+            "type": "string"
+          },
+          "returnHost": {
+            "type": "string"
+          },
+          "returnsToThisDevice": {
+            "type": "boolean"
+          },
+          "requestedPermissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -9942,6 +10314,17 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          }
+        }
+      },
+      "ReviewAssistantRequest": {
+        "required": ["request"],
+        "type": "object",
+        "properties": {
+          "request": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "type": "string"
           }
         }
       },

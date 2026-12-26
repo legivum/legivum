@@ -101,6 +101,9 @@ internal static class HostApplication
             static context => context.Request.Path.StartsWithSegments(
                 NativeClientCorsPolicy.ProtectedApiPrefix),
             branch => branch.UseCors(NativeClientCorsPolicy.Name));
+        // Registers the client of an assistant's authorization request, because
+        // OpenIddict can only judge a client it knows. So this comes first.
+        app.UseAssistantSignIn();
         // OpenIddict is the only authentication scheme, and it is only needed
         // where it answers or authenticates a request: the OAuth protocol
         // endpoints, and API calls that present a bearer credential (its
@@ -109,17 +112,17 @@ internal static class HostApplication
         // endpoints never reach it, so they stay independent of the database.
         // No endpoint carries an authorization policy, so the authorization
         // middleware would add nothing.
-        // The assistant endpoint verifies its own credentials, which are not
-        // OAuth tokens, before anything else sees the request.
-        app.UseAssistantAccess();
         app.UseWhen(
             static context =>
-                !AssistantEndpointExtensions.IsAssistantRequest(context) &&
-                (context.Request.Path.StartsWithSegments(
+                context.Request.Path.StartsWithSegments(
                     NativeAuthorizationEndpointRouteBuilderExtensions.EndpointPrefix) ||
                 BearerCredentialPolicy.CarriesBearerCredential(
-                    context.Request.Headers.Authorization)),
+                    context.Request.Headers.Authorization),
             branch => branch.UseAuthentication());
+        // Decides who may use the assistant endpoint before anything else sees
+        // the request. A token from signing in is read by OpenIddict, so this
+        // follows the authentication middleware.
+        app.UseAssistantAccess();
         // WebApplication inserts UseAuthentication at the very front of the
         // pipeline whenever an authentication scheme is registered and it has
         // not seen the middleware on the outer builder. A branch writes that
@@ -134,6 +137,7 @@ internal static class HostApplication
         app.MapApiContract();
         app.MapIdentityAccessEndpoints();
         app.MapAccessKeyEndpoints();
+        app.MapAssistantSignInEndpoints();
         app.MapNativeAuthorizationEndpoints();
         app.MapCatalogEndpoints();
         app.MapIntakeEndpoints();

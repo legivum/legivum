@@ -97,6 +97,14 @@ export const appRoutes = [
         }),
       },
       {
+        path: "assistants/connect",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await import("../modules/assistants"))
+            .ConnectAssistantRoute,
+        }),
+      },
+      {
         path: "search",
         Component: SearchRoute,
       },

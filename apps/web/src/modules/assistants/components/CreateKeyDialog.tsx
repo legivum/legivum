@@ -7,14 +7,11 @@ import {
   assistantPermissions,
   createAccessKey,
   type AccessKey,
-  type AssistantPermission,
   type CreateAccessKeyOutcome,
-  type KeyLifetime,
 } from "../api/accessKeyApi";
+import { AccessTerms } from "./AccessTerms";
+import { initialTerms } from "./accessTermsValue";
 import { CopyField } from "./CopyField";
-import { PermissionFields } from "./PermissionFields";
-
-const lifetimes: readonly KeyLifetime[] = [7, 30, 90, 365];
 
 export function CreateKeyDialog({
   client,
@@ -30,11 +27,7 @@ export function CreateKeyDialog({
   const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState("Claude Code");
-  const [permissions, setPermissions] = useState<
-    ReadonlySet<AssistantPermission>
-  >(() => new Set<AssistantPermission>(["books:read", "reading:read"]));
-  const [lifetime, setLifetime] = useState<KeyLifetime>(90);
-  const [password, setPassword] = useState("");
+  const [terms, setTerms] = useState(initialTerms);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<
     Exclude<CreateAccessKeyOutcome["kind"], "created"> | "permissions" | null
@@ -43,6 +36,7 @@ export function CreateKeyDialog({
   const [secret, setSecret] = useState<string | null>(null);
 
   const submit = async () => {
+    const { permissions } = terms;
     if (!permissions.has("books:read") && !permissions.has("reading:read")) {
       setFailure("permissions");
       return;
@@ -52,11 +46,11 @@ export function CreateKeyDialog({
     const outcome = await createAccessKey(client, {
       name: name.trim(),
       permissions: assistantPermissions.filter((item) => permissions.has(item)),
-      expiresInDays: lifetime,
-      password,
+      expiresInDays: terms.lifetime,
+      password: terms.password,
     });
     setPending(false);
-    setPassword("");
+    setTerms((current) => ({ ...current, password: "" }));
     if (outcome.kind === "created") {
       setSecret(outcome.secret);
       onCreated(outcome.key);
@@ -129,47 +123,7 @@ export function CreateKeyDialog({
             {t("assistants.create.nameHint")}
           </p>
         </div>
-        <PermissionFields selected={permissions} onChange={setPermissions} />
-        <div className="field">
-          <label className="field__label" htmlFor={`${id}-lifetime`}>
-            {t("assistants.create.lifetime")}
-          </label>
-          <select
-            id={`${id}-lifetime`}
-            className="input input--short"
-            value={lifetime}
-            onChange={(event) => {
-              setLifetime(Number(event.target.value) as KeyLifetime);
-            }}
-          >
-            {lifetimes.map((days) => (
-              <option key={days} value={days}>
-                {t("assistants.create.days", { count: days })}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="field__label" htmlFor={`${id}-password`}>
-            {t("assistants.create.password")}
-          </label>
-          <input
-            id={`${id}-password`}
-            className="input"
-            type="password"
-            required
-            maxLength={128}
-            autoComplete="current-password"
-            aria-describedby={`${id}-password-hint`}
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-            }}
-          />
-          <p id={`${id}-password-hint`} className="field__hint">
-            {t("assistants.create.passwordHint")}
-          </p>
-        </div>
+        <AccessTerms value={terms} onChange={setTerms} />
         {failure === null ? null : (
           <p role="alert" className="field__error">
             {t(`assistants.create.failures.${failure}`)}

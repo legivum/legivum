@@ -264,8 +264,6 @@ internal sealed class SecurityAuditEvent
             throw new ArgumentException("Access key audit metadata is invalid.");
         }
 
-        bool sensitive = permissions.Contains(AssistantPermissions.LocationsRead) ||
-            permissions.Contains(AssistantPermissions.NotesRead);
         return Create(
             eventName,
             "Succeeded",
@@ -278,8 +276,106 @@ internal sealed class SecurityAuditEvent
             sessionId,
             resourceType: "AccessKey",
             resourceId: accessKeyId,
-            authorizationSummary: sensitive ? "ReadSensitive" : "Read");
+            authorizationSummary: SummarizePermissions(permissions));
     }
+
+    // A connected assistant is audited like a key: by record id and breadth.
+    internal static SecurityAuditEvent AssistantConnectionAllowed(
+        Guid accountId,
+        Guid sessionId,
+        Guid connectionId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Assistant audit metadata is invalid.");
+        return ForAssistantConnection(
+            "AssistantConnectionAllowed",
+            "Succeeded",
+            "OwnerRequested",
+            AuditRetentionClass.CriticalSecurityAdmin,
+            accountId,
+            sessionId,
+            connectionId,
+            permissions,
+            occurredAt);
+    }
+
+    internal static SecurityAuditEvent AssistantConnectionEnded(
+        Guid accountId,
+        Guid? sessionId,
+        Guid connectionId,
+        IReadOnlyList<string> permissions,
+        string reason,
+        DateTimeOffset occurredAt)
+    {
+        if (reason is not ("OwnerRequested" or "ClientRequested" or "RefreshTokenReuseDetected"))
+        {
+            throw new ArgumentException("Assistant audit metadata is invalid.", nameof(reason));
+        }
+
+        return ForAssistantConnection(
+            "AssistantConnectionEnded",
+            reason == "RefreshTokenReuseDetected" ? "Denied" : "Succeeded",
+            reason,
+            AuditRetentionClass.CriticalSecurityAdmin,
+            accountId,
+            sessionId,
+            connectionId,
+            permissions,
+            occurredAt);
+    }
+
+    internal static SecurityAuditEvent AssistantConnectionUsed(
+        Guid accountId,
+        Guid connectionId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt) =>
+        ForAssistantConnection(
+            "AssistantConnectionUsed",
+            "Succeeded",
+            "FirstUseOfDay",
+            AuditRetentionClass.StandardAccountLibrary,
+            accountId,
+            null,
+            connectionId,
+            permissions,
+            occurredAt);
+
+    private static SecurityAuditEvent ForAssistantConnection(
+        string eventName,
+        string outcome,
+        string reason,
+        string retentionClass,
+        Guid accountId,
+        Guid? sessionId,
+        Guid connectionId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        if (accountId == Guid.Empty || connectionId == Guid.Empty)
+        {
+            throw new ArgumentException("Assistant audit metadata is invalid.");
+        }
+
+        return Create(
+            eventName,
+            outcome,
+            reason,
+            retentionClass,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "AssistantConnection",
+            resourceId: connectionId,
+            authorizationSummary: SummarizePermissions(permissions));
+    }
+
+    private static string SummarizePermissions(IReadOnlyList<string> permissions) =>
+        permissions.Contains(AssistantPermissions.LocationsRead) ||
+        permissions.Contains(AssistantPermissions.NotesRead)
+            ? "ReadSensitive"
+            : "Read";
 
     private static SecurityAuditEvent ForNativeGrant(
         string eventName,
