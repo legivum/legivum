@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -633,6 +634,56 @@ public sealed class NativeOAuthIntegrationTests(
         Assert.Equal(HttpStatusCode.TooManyRequests, limitedResponse.StatusCode);
         Assert.True(limitedResponse.Headers.CacheControl?.NoStore);
         Assert.Equal(TimeSpan.FromSeconds(60), limitedResponse.Headers.RetryAfter?.Delta);
+    }
+
+    // Behind a tunnel or a reverse proxy a stranger and the reader's own phone
+    // come from the same address.
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NativeTokenEndpoint_FloodOfInventedCredentials_LeavesRoomForRealOnes()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using WebApplicationFactory<Program> isolatedFactory =
+            factory.WithWebHostBuilder(static _ => { });
+        using HttpClient client = isolatedFactory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"),
+                HandleCookies = false,
+                AllowAutoRedirect = false,
+            });
+        string cookie = await SignInAsync(client, timeout.Token);
+        string verifier = NativeOAuthFlow.CreateCodeVerifier();
+        string code = await AuthorizeAsync(client, cookie, verifier, "state-flood", timeout.Token);
+
+        string invented = NativeOAuthFlow.Base64UrlEncode(RandomNumberGenerator.GetBytes(300));
+        HttpStatusCode last = HttpStatusCode.OK;
+        for (var attempt = 0; attempt <= NativeTokenRateLimitPolicy.PermitLimit; attempt++)
+        {
+            using HttpRequestMessage request = attempt % 2 == 0
+                ? NativeOAuthFlow.RefreshTokenExchange(invented + attempt)
+                : NativeOAuthFlow.AuthorizationCodeExchange(invented + attempt, verifier);
+            using HttpResponseMessage response = await client.SendAsync(request, timeout.Token);
+            last = response.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
+
+        TokenResponse tokens = await ExchangeAsync(client, code, verifier, timeout.Token);
+        using HttpRequestMessage refresh = NativeOAuthFlow.RefreshTokenExchange(tokens.RefreshToken);
+        using HttpResponseMessage refreshed = await client.SendAsync(refresh, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+
+        // A real token that is used up has a limit too, and is refused before it.
+        for (var attempt = 1; attempt <= NativeTokenRateLimitPolicy.PermitLimit; attempt++)
+        {
+            using HttpRequestMessage replay = NativeOAuthFlow.RefreshTokenExchange(tokens.RefreshToken);
+            using HttpResponseMessage response = await client.SendAsync(replay, timeout.Token);
+            Assert.Equal(
+                attempt < NativeTokenRateLimitPolicy.PermitLimit
+                    ? HttpStatusCode.BadRequest
+                    : HttpStatusCode.TooManyRequests,
+                response.StatusCode);
+        }
     }
 
     [Fact]

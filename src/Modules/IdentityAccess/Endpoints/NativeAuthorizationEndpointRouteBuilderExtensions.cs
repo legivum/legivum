@@ -29,6 +29,17 @@ public static class NativeAuthorizationEndpointRouteBuilderExtensions
     internal const string TokenPath = "/connect/token";
     internal const string RevocationPath = "/connect/revoke";
 
+    // Gives real codes and tokens a rate limit of their own. Goes right before
+    // the rate limiter.
+    public static IApplicationBuilder UseTokenRequestRecognition(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseWhen(
+            static context => HttpMethods.IsPost(context.Request.Method) &&
+                context.Request.Path.Equals(TokenPath, StringComparison.OrdinalIgnoreCase),
+            NativeTokenRateLimitPolicy.UseRecognition);
+    }
+
     public static IEndpointRouteBuilder MapNativeAuthorizationEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
