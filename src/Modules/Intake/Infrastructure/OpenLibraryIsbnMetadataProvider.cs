@@ -19,6 +19,8 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
     // Someone is standing with a book in hand. Waiting longer would not help:
     // Open Library gives up on a slow search itself, after about 10.6 seconds.
     private static readonly TimeSpan MaximumTextSearchTime = TimeSpan.FromSeconds(10);
+    private const int MaximumWordsOfOneBook = 6;
+
     public async Task<IsbnMetadataProviderResult> LookupAsync(
         string canonicalIsbn,
         CancellationToken cancellationToken)
@@ -102,10 +104,73 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
         deadline.CancelAfter(requestGate.TotalLookupTimeout < MaximumTextSearchTime
             ? requestGate.TotalLookupTimeout
             : MaximumTextSearchTime);
+        // Letters and digits only, so no word can act as query syntax.
+        string[] folded = [.. words.Select(BookText.Fold)];
+        IReadOnlyList<IntakeBookCandidate>? likely =
+            await AskSearchAsync(LikelyBooks(folded), deadline.Token, cancellationToken);
+        // Slow or failing already: another question would only take longer.
+        if (likely is null || folded.Length == 1 ||
+            likely.Any(candidate => IsTitleSeen(folded, candidate)))
+        {
+            return likely;
+        }
+        if (AuthorSeen(folded, likely) is { } author)
+        {
+            return await AskSearchAsync(author, deadline.Token, cancellationToken) ?? likely;
+        }
+        // Perhaps a misread title without its author.
+        return await AskSearchAsync(string.Join(" OR ", folded), deadline.Token, cancellationToken);
+    }
+
+    // Asking for any of the words makes Open Library rank every book that holds
+    // one of them. With common English words it gives up before it is done. A
+    // book with one word in its title and one in its author's name is far rarer,
+    // and still found when the other words were misread.
+    private static string LikelyBooks(string[] words)
+    {
+        string all = string.Join(" AND ", words);
+        if (words.Length == 1)
+        {
+            return all;
+        }
+        string any = string.Join(" OR ", words);
+        string titleAndAuthor = $"alternative_title:({any}) AND author_name:({any})";
+        // Finds a title typed without its author. Long cover text always holds
+        // words that belong to no book, so there it would only cost time.
+        return words.Length <= MaximumWordsOfOneBook
+            ? $"({titleAndAuthor}) OR ({all})"
+            : titleAndAuthor;
+    }
+
+    // A book named after its author says only that the author was legible.
+    private static bool IsTitleSeen(string[] words, IntakeBookCandidate candidate)
+    {
+        IReadOnlyList<string> title = BookText.SearchWords(candidate.Title);
+        IReadOnlyList<string> author = BookText.ComparedWords(string.Join(' ', candidate.Authors));
+        return BookText.Coverage(words, string.Join(' ', title)) >= BookTextSearchService.MinimumTitleCoverage &&
+            title.Any(word => !author.Contains(BookText.Fold(word)));
+    }
+
+    // When every word belongs to one author's name, asks for that author's books
+    // with the name spelled as Open Library spells it.
+    private static string? AuthorSeen(string[] words, IReadOnlyList<IntakeBookCandidate> candidates) =>
+        candidates
+            .SelectMany(candidate => candidate.Authors)
+            .Select(name => BookText.SearchWords(name).Select(BookText.Fold).ToArray())
+            .Where(name => words.All(word => name.Any(part => BookText.Similar(word, part))))
+            .Select(name => $"author_name:({string.Join(" AND ", name)})")
+            .FirstOrDefault();
+
+    /// <summary>`null` when Open Library failed or did not answer before the deadline.</summary>
+    private async Task<IReadOnlyList<IntakeBookCandidate>?> AskSearchAsync(
+        string query,
+        CancellationToken deadline,
+        CancellationToken cancellationToken)
+    {
         try
         {
             using MetadataSourceRequestGate.RequestLease? lease =
-                await requestGate.TryAcquireAsync(deadline.Token);
+                await requestGate.TryAcquireAsync(deadline);
             if (lease is null)
             {
                 return null;
@@ -113,8 +178,6 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             const string fields =
                 "key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn," +
                 "editions.publisher,editions.publish_date,editions.language";
-            // Letters and digits only, so no word can act as query syntax.
-            string query = string.Join(" OR ", words.Select(BookText.Fold));
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
                 $"search.json?q={Uri.EscapeDataString(query)}&fields={fields}&lang=tr&limit=10");
@@ -122,7 +185,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             using HttpResponseMessage response = await httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
-                deadline.Token);
+                deadline);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
@@ -130,7 +193,7 @@ internal sealed class OpenLibraryIsbnMetadataProvider(
             byte[] payload = await BoundedHttpContentReader.ReadAsync(
                 response.Content,
                 MaximumSearchResponseBytes,
-                deadline.Token);
+                deadline);
             return [.. (JsonSerializer.Deserialize<OpenLibraryTextSearchResponse>(payload)?.Documents ?? [])
                 .Take(10)
                 .OfType<OpenLibraryTextSearchDocument>()
