@@ -35,7 +35,7 @@ export const resources = {
           },
           "lists-write": {
             name: "Change the To read list",
-            hint: "Add, correct, move and take off books, one at a time. You can put a book back.",
+            hint: "Add, correct, move and take off books, one at a time. A book taken off can be put back.",
           },
           "locations-read": {
             name: "Places",
@@ -1388,7 +1388,7 @@ export const resources = {
           },
           "lists-write": {
             name: "Okuyacaklarım listesini değiştirme",
-            hint: "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkanı geri koyabilirsin.",
+            hint: "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkan kitap geri konabilir.",
           },
           "locations-read": {
             name: "Yerler",
