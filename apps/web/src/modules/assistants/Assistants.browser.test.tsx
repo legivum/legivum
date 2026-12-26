@@ -15,8 +15,15 @@ import {
   unauthenticatedMe,
 } from "../../test/mocks/identityHandlers";
 import type { AccessKey, AccessKeyDraft } from "./api/accessKeyApi";
+import type {
+  AssistantConnection,
+  ConnectionAnswer,
+  ConnectionRequest,
+} from "./api/connectionApi";
 
 const keysPath = "/api/v1/account/access-keys";
+const connectionsPath = "/api/v1/account/assistant-connections";
+const requestsPath = "/api/v1/account/assistant-requests";
 const secret = `legivum_key_${"a".repeat(16)}_${"b".repeat(64)}`;
 const laptop: AccessKey = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -29,16 +36,27 @@ const laptop: AccessKey = {
   lastUsedAt: null,
 };
 
+const claude: AssistantConnection = {
+  id: "00000000-0000-0000-0000-000000000002",
+  clientName: "Claude",
+  clientHost: "claude.ai",
+  permissions: ["books:read"],
+  status: "Active",
+  createdAt: "2026-12-01T10:00:00Z",
+  expiresAt: "2027-03-01T10:00:00Z",
+  lastUsedAt: null,
+};
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
 
-async function open(language: "en" | "tr" = "en") {
+async function open(language: "en" | "tr" = "en", path = "/assistants") {
   const i18n = await createAppI18n({ storage: { getItem: () => language } });
   const router = createMemoryRouter(appRoutes, {
-    initialEntries: ["/assistants"],
+    initialEntries: [path],
   });
   render(
     <I18nextProvider i18n={i18n}>
@@ -54,11 +72,16 @@ function listing(
   return http.get(keysPath, () => HttpResponse.json({ endpoint, items }));
 }
 
+function connections(items: readonly AssistantConnection[] = []) {
+  return http.get(connectionsPath, () => HttpResponse.json({ items }));
+}
+
 describe("assistants page", () => {
   it("creates a key with places and notes off, and shows it once", async () => {
     const drafts: AccessKeyDraft[] = [];
     apiWorker.use(
       authenticatedMe(),
+      connections(),
       listing([]),
       http.post(keysPath, async ({ request }) => {
         expect(request.headers.get("X-CSRF-Token")).toBe(mockAccount.csrfToken);
@@ -102,6 +125,7 @@ describe("assistants page", () => {
   it("explains a wrong password and a choice that opens nothing", async () => {
     apiWorker.use(
       authenticatedMe(),
+      connections(),
       listing([]),
       http.post(keysPath, () =>
         HttpResponse.json(
@@ -136,6 +160,7 @@ describe("assistants page", () => {
     let answer = 500;
     apiWorker.use(
       authenticatedMe(),
+      connections(),
       listing([
         laptop,
         { ...laptop, id: "old", name: "Old", status: "Expired" },
@@ -150,7 +175,7 @@ describe("assistants page", () => {
     await open();
     expect(await screen.findByText("1 ended key")).toBeVisible();
     await userEvent.click(
-      screen.getByRole("button", { name: "Revoke Laptop" }),
+      screen.getByRole("button", { name: "Revoke: Laptop" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Revoke now" }));
     expect(await screen.findByText(/could not be revoked/)).toBeVisible();
@@ -160,7 +185,7 @@ describe("assistants page", () => {
       await screen.findByText("Laptop no longer has access."),
     ).toBeVisible();
     expect(await screen.findByText("2 ended keys")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Revoke Laptop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revoke: Laptop" })).toBeNull();
   });
 
   it("says where a local address works, in Turkish", async () => {
@@ -178,6 +203,7 @@ describe("assistants page", () => {
     let fail = true;
     apiWorker.use(
       authenticatedMe(),
+      connections(),
       http.get(keysPath, () =>
         fail
           ? HttpResponse.json({ code: "x" }, { status: 500 })
@@ -198,5 +224,163 @@ describe("assistants page", () => {
     apiWorker.use(unauthenticatedMe(), setupStatus(false));
     await open();
     expect(await screen.findByLabelText("Username")).toBeVisible();
+  });
+
+  it("lists signed-in assistants by their address and disconnects one", async () => {
+    let items = [claude];
+    apiWorker.use(
+      authenticatedMe(),
+      listing([]),
+      http.get(connectionsPath, () => HttpResponse.json({ items })),
+      http.delete(`${connectionsPath}/:id`, () => {
+        items = [{ ...claude, status: "Revoked" }];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await open();
+    expect(await screen.findByText(/claude\.ai/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Disconnect: Claude" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Disconnect now" }),
+    );
+    expect(await screen.findByText("1 ended connection")).toBeVisible();
+  });
+
+  it("explains what is missing when Legivum is not open over HTTPS", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      listing([], "http://192.168.1.20:8080/mcp"),
+    );
+    await open();
+    expect(
+      await screen.findByText(/only when Legivum is open at a domain/),
+    ).toBeVisible();
+  });
+});
+
+describe("assistant consent page", () => {
+  const asked: ConnectionRequest = {
+    clientName: "Claude",
+    clientHost: "claude.ai",
+    returnHost: "claude.ai",
+    returnsToThisDevice: false,
+    requestedPermissions: [
+      "books:read",
+      "reading:read",
+      "locations:read",
+      "notes:read",
+    ],
+  };
+  const page = "/assistants/connect#request=sealed";
+
+  function review(request: ConnectionRequest = asked) {
+    return http.post(`${requestsPath}/review`, async ({ request: sent }) => {
+      expect(await sent.json()).toEqual({ request: "sealed" });
+      return HttpResponse.json(request);
+    });
+  }
+
+  it("names the address that asks and sends only what was ticked", async () => {
+    const answers: ConnectionAnswer[] = [];
+    apiWorker.use(
+      authenticatedMe(),
+      review(),
+      http.post(`${requestsPath}/answer`, async ({ request }) => {
+        answers.push((await request.json()) as ConnectionAnswer);
+        return HttpResponse.json(
+          { code: "legivum.identity.password_confirmation_failed" },
+          { status: 400 },
+        );
+      }),
+    );
+    await open("en", page);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Let claude.ai read your library?",
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Places" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Notes" })).not.toBeChecked();
+    expect(screen.queryByText(/program on the device/)).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Notes" }));
+    await userEvent.type(screen.getByLabelText("Your password"), "wrong one");
+    await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The password is not correct.",
+    );
+    expect(answers).toEqual([
+      {
+        request: "sealed",
+        allow: true,
+        permissions: ["books:read", "reading:read", "notes:read"],
+        expiresInDays: 90,
+        password: "wrong one",
+      },
+    ]);
+  });
+
+  it("offers only what was asked for and warns about a program on this device", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      review({
+        ...asked,
+        returnHost: "localhost",
+        returnsToThisDevice: true,
+        requestedPermissions: ["books:read"],
+      }),
+    );
+    await open("tr", page);
+    expect(
+      await screen.findByText("Bu, kullandığın cihazdaki bir program."),
+    ).toBeVisible();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  });
+
+  it("refuses to leave this instance and reports an ended request", async () => {
+    apiWorker.use(
+      authenticatedMe(),
+      review(),
+      http.post(`${requestsPath}/answer`, async ({ request }) => {
+        expect(await request.json()).toEqual({
+          request: "sealed",
+          allow: false,
+        });
+        return HttpResponse.json({ continueAt: "https://evil.example/" });
+      }),
+    );
+    await open("en", page);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Don’t allow" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The answer could not be sent.",
+    );
+
+    cleanup();
+    apiWorker.use(
+      http.post(`${requestsPath}/review`, () =>
+        HttpResponse.json({ code: "x" }, { status: 410 }),
+      ),
+    );
+    await open("en", page);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This request has ended.",
+    );
+  });
+
+  it.each([
+    ["https", "Assistants cannot sign in here yet."],
+    ["client", "This assistant could not be checked."],
+    ["busy", "Too many attempts."],
+    ["<script>", "This request has ended."],
+  ])("explains the problem %s", async (problem, title) => {
+    apiWorker.use(authenticatedMe());
+    await open(
+      "en",
+      `/assistants/connect?problem=${encodeURIComponent(problem)}`,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(title);
   });
 });

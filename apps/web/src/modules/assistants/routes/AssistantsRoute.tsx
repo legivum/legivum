@@ -8,10 +8,11 @@ import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
 import {
   listAccessKeys,
-  permissionTextKey,
   revokeAccessKey,
   type AccessKey,
 } from "../api/accessKeyApi";
+import { AccessRow } from "../components/AccessRow";
+import { ConnectedAssistants } from "../components/ConnectedAssistants";
 import { CopyField } from "../components/CopyField";
 import { CreateKeyDialog } from "../components/CreateKeyDialog";
 
@@ -142,10 +143,13 @@ function Assistants({ client }: Readonly<{ client: LegivumApiClient }>) {
               <ul className="item-list">
                 {working.map((key) => (
                   <li key={key.id}>
-                    <KeyRow
-                      accessKey={key}
+                    <AccessRow
+                      access={key}
+                      detail={<span className="font-mono">{key.hint}</span>}
+                      endLabel={t("assistants.keys.revoke")}
+                      confirmLabel={t("assistants.keys.confirmRevoke")}
                       busy={revokingId !== null}
-                      onRevoke={() => void revoke(key)}
+                      onEnd={() => void revoke(key)}
                     />
                   </li>
                 ))}
@@ -159,13 +163,21 @@ function Assistants({ client }: Readonly<{ client: LegivumApiClient }>) {
                 <ul className="item-list">
                   {ended.map((key) => (
                     <li key={key.id}>
-                      <KeyRow accessKey={key} />
+                      <AccessRow
+                        access={key}
+                        detail={<span className="font-mono">{key.hint}</span>}
+                      />
                     </li>
                   ))}
                 </ul>
               </details>
             )}
           </section>
+
+          <ConnectedAssistants
+            client={client}
+            available={reachOf(listing.endpoint) === "https"}
+          />
 
           <section
             className="section"
@@ -202,98 +214,6 @@ function Assistants({ client }: Readonly<{ client: LegivumApiClient }>) {
         </>
       )}
     </section>
-  );
-}
-
-function KeyRow({
-  accessKey,
-  busy = false,
-  onRevoke,
-}: Readonly<{
-  accessKey: AccessKey;
-  busy?: boolean;
-  onRevoke?: () => void;
-}>) {
-  const { t, i18n } = useTranslation();
-  const [confirming, setConfirming] = useState(false);
-  const date = (value: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
-      new Date(value),
-    );
-  const dateTime = (value: string) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5">
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="m-0 font-semibold [overflow-wrap:anywhere]">
-          {accessKey.name}
-        </p>
-        <p className="item-row__meta">
-          {accessKey.permissions
-            .map((permission) =>
-              t(`${permissionTextKey(permission)}.name`, {
-                defaultValue: permission,
-              }),
-            )
-            .join(" · ")}
-        </p>
-        <p className="item-row__meta">
-          {accessKey.lastUsedAt === null
-            ? t("assistants.keys.neverUsed")
-            : t("assistants.keys.lastUsed", {
-                date: dateTime(accessKey.lastUsedAt),
-              })}{" "}
-          ·{" "}
-          {t(`assistants.keys.ends.${accessKey.status}`, {
-            date: date(accessKey.expiresAt),
-          })}{" "}
-          · <span className="font-mono">{accessKey.hint}</span>
-        </p>
-      </div>
-      {onRevoke === undefined ? null : confirming ? (
-        <div
-          className="row"
-          role="group"
-          aria-label={t("assistants.keys.confirm", { name: accessKey.name })}
-        >
-          <button
-            type="button"
-            className="btn btn--danger btn--sm"
-            disabled={busy}
-            autoFocus
-            onClick={onRevoke}
-          >
-            {t("assistants.keys.confirmRevoke")}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => {
-              setConfirming(false);
-            }}
-          >
-            {t("assistants.keys.keep")}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="btn btn--secondary btn--sm"
-          disabled={busy}
-          aria-label={t("assistants.keys.revokeNamed", {
-            name: accessKey.name,
-          })}
-          onClick={() => {
-            setConfirming(true);
-          }}
-        >
-          {t("assistants.keys.revoke")}
-        </button>
-      )}
-    </div>
   );
 }
 

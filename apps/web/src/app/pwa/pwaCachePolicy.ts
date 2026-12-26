@@ -8,4 +8,5 @@ export const PWA_NAVIGATION_FALLBACK_DENYLIST = [
   /^\/health(?:\/|$)/i,
   /^\/openapi(?:\/|$)/i,
   /^\/mcp(?:\/|$)/i,
+  /^\/\.well-known(?:\/|$)/i,
 ] as const;
