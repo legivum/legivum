@@ -68,6 +68,12 @@ internal sealed class BookTools(
                 "cursor works only with the arguments it came from.");
         }
 
+        IReadOnlyDictionary<Guid, decimal>? stars = mayReadReadings
+            ? await readings.ReadStarsAsync(
+                actor.AccountId,
+                [.. found.Items.Select(book => book.WorkId)],
+                cancellationToken)
+            : null;
         var data = new BookSearchData(
             [.. found.Items.Select(book => new BookData(
                 book.CopyId,
@@ -81,12 +87,13 @@ internal sealed class BookTools(
                 book.LibraryName,
                 mayReadReadings ? book.ReadingStatus ?? nameof(BookReadingStatus.NotStarted) : null,
                 mayReadReadings ? book.HasCompleted : null,
+                stars is not null && stars.TryGetValue(book.WorkId, out decimal rated) ? rated : null,
                 mayReadLocations ? book.LocationName : null,
                 book.CreatedAt))],
             found.TotalCount,
             found.NextCursor,
             NotShared(
-                (mayReadReadings, ["readingStatus", "hasBeenRead"]),
+                (mayReadReadings, ["readingStatus", "hasBeenRead", "stars"]),
                 (mayReadLocations, ["location"])));
         string total = found.TotalCount is int count
             ? string.Create(CultureInfo.InvariantCulture, $" of {count}")
@@ -150,6 +157,7 @@ internal sealed class BookTools(
                 copy.CreatedAt,
                 mayReadLocations ? copy.Location?.Name : null,
                 mayReadNotes ? ToolResults.Bounded(copy.Note) : null,
+                history?.Stars,
                 history is null ? null : [.. history.Readings.Select(ReadingTools.ToData)],
                 history is null
                     ? null
@@ -158,7 +166,7 @@ internal sealed class BookTools(
                         session.DurationSeconds,
                         mayReadNotes ? ToolResults.Bounded(session.Note) : null))],
                 NotShared(
-                    (mayReadReadings, ["readings", "recentSessions"]),
+                    (mayReadReadings, ["stars", "readings", "recentSessions"]),
                     (mayReadLocations, ["location"]),
                     (mayReadNotes, mayReadReadings ? ["note", "recentSessions.note"] : ["note"]))));
     }

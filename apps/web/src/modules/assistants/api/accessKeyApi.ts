@@ -8,10 +8,21 @@ export type KeyLifetime = AccessKeyDraft["expiresInDays"];
 export const assistantPermissions = [
   "books:read",
   "reading:read",
+  "lists:read",
   "locations:read",
   "notes:read",
+  "lists:write",
 ] as const;
 export type AssistantPermission = (typeof assistantPermissions)[number];
+
+/** A choice that opens something: a sensitive permission alone does not. */
+export function opensSomething(
+  permissions: ReadonlySet<AssistantPermission>,
+): boolean {
+  return (["books:read", "reading:read", "lists:read"] as const).some((item) =>
+    permissions.has(item),
+  );
+}
 
 /** Translation keys cannot contain the colon of a permission's name. */
 export function permissionTextKey(permission: string): string {

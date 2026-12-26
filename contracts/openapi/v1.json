@@ -8855,7 +8855,7 @@
             "type": "string"
           },
           "permissions": {
-            "maxItems": 4,
+            "maxItems": 6,
             "minItems": 1,
             "type": "array",
             "items": {

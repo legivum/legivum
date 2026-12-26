@@ -21,7 +21,8 @@ The first release.
 - Share a library by invitation, with different rights for each person.
 - Let an AI assistant read your books and reading history: Claude Code with a
   key, or Claude and ChatGPT on the web by signing in, if your Legivum is open
-  at a domain with HTTPS. You choose what it sees and can end it at any time.
+  at a domain with HTTPS. You choose what it sees and can end it at any time. If
+  you allow it, it can also keep your list of books to read.
 - Open the saved book lists in the browser without a connection.
 - An Android app for the same library.
 - English and Turkish, light and dark.

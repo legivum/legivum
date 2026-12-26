@@ -371,11 +371,49 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: SummarizePermissions(permissions));
     }
 
-    private static string SummarizePermissions(IReadOnlyList<string> permissions) =>
-        permissions.Contains(AssistantPermissions.LocationsRead) ||
-        permissions.Contains(AssistantPermissions.NotesRead)
-            ? "ReadSensitive"
-            : "Read";
+    internal static SecurityAuditEvent AssistantChangedReadingList(
+        Guid accountId,
+        AssistantCredentialKind credentialKind,
+        Guid credentialId,
+        IReadOnlyList<string> permissions,
+        AssistantListChange change,
+        DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        if (accountId == Guid.Empty ||
+            credentialId == Guid.Empty ||
+            !Enum.IsDefined(credentialKind) ||
+            !Enum.IsDefined(change))
+        {
+            throw new ArgumentException("Assistant audit metadata is invalid.");
+        }
+
+        return Create(
+            "AssistantReadingListChanged",
+            "Succeeded",
+            change.ToString(),
+            AuditRetentionClass.StandardAccountLibrary,
+            occurredAt,
+            accountId,
+            resourceType: credentialKind == AssistantCredentialKind.AccessKey
+                ? "AccessKey"
+                : "AssistantConnection",
+            resourceId: credentialId,
+            authorizationSummary: SummarizePermissions(permissions));
+    }
+
+    private static string SummarizePermissions(IReadOnlyList<string> permissions)
+    {
+        bool sensitive = permissions.Contains(AssistantPermissions.LocationsRead) ||
+            permissions.Contains(AssistantPermissions.NotesRead);
+        return (permissions.Contains(AssistantPermissions.ListsWrite), sensitive) switch
+        {
+            (true, true) => "WriteListReadSensitive",
+            (true, false) => "WriteList",
+            (false, true) => "ReadSensitive",
+            _ => "Read",
+        };
+    }
 
     private static SecurityAuditEvent ForNativeGrant(
         string eventName,

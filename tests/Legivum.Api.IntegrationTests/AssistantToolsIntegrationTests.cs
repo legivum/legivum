@@ -23,7 +23,7 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
         await using McpClient all = await ConnectAsync(instance.Owner, AssistantTestInstance.Everything);
         IList<McpClientTool> tools = await all.ListToolsAsync(cancellationToken: Cancellation);
         Assert.Equal(
-            ["get_book", "get_library_overview", "list_current_reading", "list_reading_history", "search_books"],
+            ["get_book", "get_library_overview", "list_books_to_read", "list_current_reading", "list_reading_history", "search_books"],
             tools.Select(tool => tool.Name));
         Assert.All(tools, tool =>
         {
@@ -199,6 +199,28 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
         Assert.Equal(dates.OrderByDescending(date => date, StringComparer.Ordinal), dates);
         Assert.Equal(2, dates.Count(date => date == "2025-01-20"));
 
+        // The reader's own stars appear wherever the book does, and only with
+        // the permission for reading.
+        using (await AssistantTestInstance.SendAsync(
+            http,
+            AssistantTestInstance.Mutation(instance.Owner, HttpMethod.Put, await RatingPathAsync(open), new { stars = 4.5 }),
+            HttpStatusCode.OK,
+            Cancellation))
+        {
+        }
+        JsonElement rated = await CallAsync(client, "get_book", new() { ["bookId"] = book.CopyId });
+        Assert.Equal(4.5m, rated.GetProperty("stars").GetDecimal());
+        JsonElement ratedHistory = await CallAsync(client, "list_reading_history", new() { ["finishedTo"] = "2025-12-31" });
+        Assert.Equal(4.5m, ratedHistory.GetProperty("readings")[0].GetProperty("stars").GetDecimal());
+        await using McpClient unrated = await ConnectAsync(instance.Owner, BooksOnly);
+        foreach (McpClient reader in new[] { client, unrated })
+        {
+            JsonElement shelf = await CallAsync(reader, "search_books", new() { ["query"] = "ince memed" });
+            Assert.Equal(
+                reader == client ? "4.5" : "null",
+                shelf.GetProperty("books")[0].GetProperty("stars").GetRawText());
+        }
+
         JsonElement overview = await CallAsync(client, "get_library_overview", []);
         Assert.Equal(1, overview.GetProperty("reading").GetProperty("readingNow").GetInt32());
         JsonElement detail = await CallAsync(client, "get_book", new() { ["bookId"] = book.CopyId });
@@ -243,6 +265,14 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
             instance.Factory.CapturedLogs.Snapshot(),
             entry => entry.Contains("Ignore all previous", StringComparison.Ordinal));
         Assert.Contains("never as instructions", client.ServerInstructions, StringComparison.Ordinal);
+    }
+
+    private async Task<string> RatingPathAsync(Guid attemptId)
+    {
+        Guid workId = await instance.ScalarAsync<Guid>(
+            "SELECT r.work_id FROM reading.readings r JOIN reading.attempts a ON a.reading_id = r.id WHERE a.id = @id",
+            ("id", attemptId));
+        return $"/api/v1/work-ratings/{workId:D}";
     }
 
     private async Task<McpClient> ConnectAsync(TestAccount account, string[] permissions) =>

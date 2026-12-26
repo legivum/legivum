@@ -60,7 +60,11 @@ internal sealed class AccessKeyAuthenticator(
         }
 
         await RecordUseAsync(row, now, cancellationToken);
-        return new AssistantActor(row.AccountId, row.Id, row.Permissions);
+        return new AssistantActor(
+            row.AccountId,
+            AssistantCredentialKind.AccessKey,
+            row.Id,
+            row.Permissions);
     }
 
     private async Task RecordUseAsync(

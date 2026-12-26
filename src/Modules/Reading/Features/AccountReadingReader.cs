@@ -104,7 +104,7 @@ internal sealed class AccountReadingReader(
             cancellationToken);
         if (target is null)
         {
-            return new AccountBookReadings([], []);
+            return new AccountBookReadings([], [], null);
         }
 
         List<Row> rows = await Rows(accountId)
@@ -129,7 +129,23 @@ internal sealed class AccountReadingReader(
                 cancellationToken);
         return new AccountBookReadings(
             await DescribeAsync(accountId, rows, cancellationToken),
-            listed?.List?.Items ?? []);
+            listed?.List?.Items ?? [],
+            (await ReadStarsAsync(accountId, [target.WorkId], cancellationToken))
+                .TryGetValue(target.WorkId, out decimal stars) ? stars : null);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, decimal>> ReadStarsAsync(
+        Guid accountId,
+        IReadOnlyCollection<Guid> workIds,
+        CancellationToken cancellationToken)
+    {
+        Guid[] ids = [.. workIds.Distinct()];
+        return ids.Length == 0
+            ? new Dictionary<Guid, decimal>()
+            : await database.Set<WorkRating>()
+                .AsNoTracking()
+                .Where(rating => rating.AccountId == accountId && ids.Contains(rating.WorkId))
+                .ToDictionaryAsync(rating => rating.WorkId, rating => rating.HalfStars / 2m, cancellationToken);
     }
 
     public async Task<AccountReadingSummary> SummarizeAsync(
@@ -204,6 +220,10 @@ internal sealed class AccountReadingReader(
                 .First())
             .ToDictionaryAsync(item => item.AttemptId, item => item.Response, cancellationToken);
 
+        IReadOnlyDictionary<Guid, decimal> ratings = await ReadStarsAsync(
+            accountId,
+            [.. rows.Select(row => row.Reading.WorkId)],
+            cancellationToken);
         return [.. rows.Select(row =>
         {
             ReadingBookLocation? book = books.GetValueOrDefault(row.Reading.WorkId);
@@ -215,7 +235,8 @@ internal sealed class AccountReadingReader(
                 row.Attempt.Status.ToString(),
                 row.Attempt.StartedOn,
                 row.Attempt.FinishedOn,
-                progress.GetValueOrDefault(row.Attempt.Id));
+                progress.GetValueOrDefault(row.Attempt.Id),
+                ratings.TryGetValue(row.Reading.WorkId, out decimal stars) ? stars : null);
         })];
     }
 

@@ -8,6 +8,7 @@
     <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
     <ProjectReference Include="../Libraries/Legivum.Modules.Libraries.csproj" />
+    <ProjectReference Include="../Planning/Legivum.Modules.Planning.csproj" />
     <ProjectReference Include="../Reading/Legivum.Modules.Reading.csproj" />
   </ItemGroup>
   <ItemGroup>
