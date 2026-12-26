@@ -37,6 +37,7 @@ public sealed class IdentityAccessSchemaTests
         [
             "access_keys",
             "accounts",
+            "assistant_connections",
             "instance_setup",
             "local_credentials",
             "oauth_applications",
