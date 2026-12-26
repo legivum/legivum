@@ -84,6 +84,7 @@ internal static class HostApplication
                 return next(context);
             });
         }
+        app.UseBrowserProtectionHeaders();
         app.UseExceptionHandler();
         app.UseLegivumHealthEndpoints();
         app.UseRateLimiter();
