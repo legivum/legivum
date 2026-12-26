@@ -10,8 +10,8 @@ import {
   JoinRoute,
   LibrariesRoute,
   LibraryBooksRoute,
-  LibraryInvitationsRoute,
-  LibraryPublishersRoute,
+  loadLibraryInvitationsRoute,
+  loadLibraryPublishersRoute,
   readAndClearJoinCredential,
 } from "../modules/libraries";
 import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
@@ -58,7 +58,11 @@ export const appRoutes = [
       },
       {
         path: "libraries/:libraryId/publishers",
-        Component: LibraryPublishersRoute,
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadLibraryPublishersRoute())
+            .LibraryPublishersRoute,
+        }),
       },
       {
         path: "libraries/:libraryId/copies/:copyId",
@@ -66,7 +70,11 @@ export const appRoutes = [
       },
       {
         path: "libraries/:libraryId/invitations",
-        Component: LibraryInvitationsRoute,
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadLibraryInvitationsRoute())
+            .LibraryInvitationsRoute,
+        }),
       },
       {
         path: "join",
