@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -79,6 +80,51 @@ public sealed class StaticDeliveryIntegrationTests
 
     [Theory]
     [Trait("Category", "Integration")]
+    [InlineData("br")]
+    [InlineData("gzip")]
+    public async Task HashedAsset_WhenTheBrowserCanUnpack_IsSentCompressed(string encoding)
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Get, AssetPath);
+        request.Headers.AcceptEncoding.ParseAdd(encoding);
+        using var response = await client.SendAsync(request, timeout.Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([encoding], response.Content.Headers.ContentEncoding);
+        Assert.Contains("Accept-Encoding", response.Headers.Vary);
+        Assert.True(response.Headers.CacheControl?.Public);
+        await using Stream packed = await response.Content.ReadAsStreamAsync(timeout.Token);
+        await using Stream unpacked = encoding == "br"
+            ? new BrotliStream(packed, CompressionMode.Decompress)
+            : new GZipStream(packed, CompressionMode.Decompress);
+        using var reader = new StreamReader(unpacked);
+        Assert.Equal(AssetBody, await reader.ReadToEndAsync(timeout.Token));
+    }
+
+    // Compressing an answer that holds a secret beside a caller's input would
+    // let its length give the secret away.
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("/api/v1/unknown")]
+    [InlineData("/health/live")]
+    [InlineData("/openapi/v1.json")]
+    public async Task Answers_ThatAreNotProgramFiles_AreNeverCompressed(string path)
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.AcceptEncoding.ParseAdd("br, gzip");
+        using var response = await client.SendAsync(request, timeout.Token);
+
+        Assert.Empty(response.Content.Headers.ContentEncoding);
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
     [InlineData("/api/unknown")]
     [InlineData("/health/unknown")]
     [InlineData("/openapi/unknown")]
@@ -96,6 +142,27 @@ public sealed class StaticDeliveryIntegrationTests
             "text/html",
             response.Content.Headers.ContentType?.MediaType);
         Assert.DoesNotContain(IndexMarker, body, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("/")]
+    [InlineData("/missing-page")]
+    [InlineData(AssetPath)]
+    [InlineData("/health/live")]
+    [InlineData("/api/unknown")]
+    [InlineData("/connect/authorize")]
+    public async Task EveryAnswer_WhenRequested_ProtectsTheBrowser(string requestPath)
+    {
+        using var timeout = CreateTimeout();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(requestPath, timeout.Token);
+
+        Assert.Equal(
+            "frame-ancestors 'none'",
+            Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
+        Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
     }
 
     [Fact]

@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Net.Http.Headers;
@@ -9,6 +11,7 @@ internal static class StaticDelivery
 {
     private const string ShellFileName = "index.html";
     private const string ImmutableAssetPrefix = "/assets/";
+    private const string TextRecognitionPrefix = "/ocr/";
     private const string ImmutableCacheControl =
         "public, max-age=31536000, immutable";
     private const string ShellCacheControl = "no-cache";
@@ -27,6 +30,26 @@ internal static class StaticDelivery
         "/health/ready",
     ];
 
+    internal static IServiceCollection AddLegivumStaticDelivery(
+        this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddResponseCompression(options =>
+        {
+            // Safe over HTTPS here: only public program files pass through it,
+            // never an answer that holds a secret beside a caller's input.
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes = ["text/javascript", "text/css", "image/svg+xml"];
+        });
+        services.Configure<BrotliCompressionProviderOptions>(options =>
+            options.Level = CompressionLevel.Fastest);
+        services.Configure<GzipCompressionProviderOptions>(options =>
+            options.Level = CompressionLevel.Fastest);
+        return services;
+    }
+
     internal static IApplicationBuilder UseLegivumStaticDelivery(
         this IApplicationBuilder app,
         IWebHostEnvironment environment)
@@ -36,6 +59,9 @@ internal static class StaticDelivery
 
         var webRoot = environment.WebRootFileProvider;
 
+        app.UseWhen(
+            static context => IsProgramFile(context.Request.Path),
+            static branch => branch.UseResponseCompression());
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = webRoot,
@@ -70,6 +96,11 @@ internal static class StaticDelivery
             await next(context);
         });
     }
+
+    private static bool IsProgramFile(PathString path) =>
+        path.HasValue &&
+        (path.Value!.StartsWith(ImmutableAssetPrefix, StringComparison.OrdinalIgnoreCase) ||
+         path.Value.StartsWith(TextRecognitionPrefix, StringComparison.OrdinalIgnoreCase));
 
     private static bool ShouldServeShell(HttpContext context)
     {

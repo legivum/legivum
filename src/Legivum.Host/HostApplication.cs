@@ -60,6 +60,7 @@ internal static class HostApplication
         builder.Services.AddLegivumObservability(
             builder.Configuration,
             configureTelemetryExportersForTests);
+        builder.Services.AddLegivumStaticDelivery();
         builder.Services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = ProblemDetailsPolicy.Customize;
@@ -87,6 +88,7 @@ internal static class HostApplication
                 return next(context);
             });
         }
+        app.UseBrowserProtectionHeaders();
         app.UseExceptionHandler();
         app.UseLegivumHealthEndpoints();
         app.UseRateLimiter();
