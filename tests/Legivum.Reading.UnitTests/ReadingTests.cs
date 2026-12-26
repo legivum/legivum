@@ -1,3 +1,4 @@
+using System.Globalization;
 using Legivum.Modules.Reading.Domain;
 using Xunit;
 
@@ -159,6 +160,7 @@ public sealed class ReadingTests
             ReadingAttemptStatus.Abandoned,
             new DateOnly(2026, 8, 1),
             new DateOnly(2026, 8, 16),
+            finishedYear: null,
             Now.AddMinutes(2));
 
         Assert.Equal(ReadingAttemptStatus.Abandoned, attempt.Status);
@@ -177,10 +179,54 @@ public sealed class ReadingTests
             ReadingAttemptStatus.Completed,
             null,
             new DateOnly(2026, 8, 17),
+            finishedYear: null,
             Now.AddMinutes(2));
 
         Assert.Equal(revision + 1, attempt.Revision);
         Assert.Equal(Now.AddMinutes(2), attempt.UpdatedAt);
+    }
+
+    [Fact]
+    public void RecordFinished_WithoutDates_InventsNone()
+    {
+        ReadingAttempt attempt = CreateReading().RecordFinished(null, null, null, null, null, Now);
+
+        Assert.Equal(ReadingAttemptStatus.Completed, attempt.Status);
+        Assert.Null(attempt.StartedOn);
+        Assert.Null(attempt.FinishedOn);
+        Assert.Null(attempt.FinishedYear);
+    }
+
+    [Fact]
+    public void FinishedYear_ReplacesTheDate_AndLeavesWithReopening()
+    {
+        ReadingAttempt attempt = CreateReading().StartAttempt(null, null, null, Now);
+        attempt.ChangeStatus(ReadingAttemptStatus.Completed, null, Now.AddMinutes(1));
+
+        attempt.CorrectHistory(ReadingAttemptStatus.Completed, null, null, 2023, Now.AddMinutes(2));
+        Assert.Null(attempt.FinishedOn);
+        Assert.Equal(2023, attempt.FinishedYear);
+
+        attempt.Reopen(Now.AddMinutes(3));
+        Assert.Null(attempt.FinishedYear);
+    }
+
+    [Theory]
+    [InlineData(null, "2026-08-01", 2026)]
+    [InlineData(null, null, 1899)]
+    [InlineData(null, null, 2027)]
+    [InlineData("2026-01-01", null, 2025)]
+    public void RecordFinished_WithImpossibleYear_IsRejected(string? startedOn, string? finishedOn, int year)
+    {
+        ReadingRecord reading = CreateReading();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => reading.RecordFinished(
+            null,
+            null,
+            startedOn is null ? null : DateOnly.Parse(startedOn, CultureInfo.InvariantCulture),
+            finishedOn is null ? null : DateOnly.Parse(finishedOn, CultureInfo.InvariantCulture),
+            year,
+            Now));
     }
 
     [Fact]

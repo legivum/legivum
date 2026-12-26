@@ -1791,6 +1791,8 @@ export interface components {
       startedOn: null | string;
       /** Format: date */
       finishedOn: null | string;
+      /** Format: int32 */
+      finishedYear?: null | number | string;
     };
     CorrectReadingSessionRequest: {
       /** Format: int64 */
@@ -2110,6 +2112,8 @@ export interface components {
       latestProgress: null | components["schemas"]["ReadingProgressResponse"];
       progress: components["schemas"]["ReadingProgressResponse"][];
       isProgressTruncated: boolean;
+      /** Format: int32 */
+      finishedYear?: null | number | string;
     };
     ReadingAttemptRevisionRequest: {
       /** Format: int64 */
@@ -2314,6 +2318,8 @@ export interface components {
       status?: "Reading" | "Completed" | null;
       /** Format: date */
       finishedOn?: null | string;
+      /** Format: int32 */
+      finishedYear?: null | number | string;
     };
     StartReadingSessionRequest: {
       /** Format: uuid */

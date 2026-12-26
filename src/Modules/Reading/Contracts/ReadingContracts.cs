@@ -6,7 +6,9 @@ public sealed record StartReadingRequest(
     Guid? CopyId = null,
     DateOnly? StartedOn = null,
     string? Status = null,
-    DateOnly? FinishedOn = null);
+    // For a finished book: the date, only the year, or neither when unknown.
+    DateOnly? FinishedOn = null,
+    int? FinishedYear = null);
 
 public sealed record ChangeReadingStatusRequest(
     long ExpectedRevision,
@@ -17,7 +19,9 @@ public sealed record CorrectReadingHistoryRequest(
     long ExpectedRevision,
     string Status,
     DateOnly? StartedOn,
-    DateOnly? FinishedOn);
+    // The date, only the year, or neither when unknown.
+    DateOnly? FinishedOn,
+    int? FinishedYear = null);
 
 public sealed record ReadingAttemptRevisionRequest(long ExpectedRevision);
 
@@ -48,7 +52,9 @@ public sealed record ReadingAttemptResponse(
     DateTimeOffset UpdatedAt,
     ReadingProgressResponse? LatestProgress,
     IReadOnlyList<ReadingProgressResponse> Progress,
-    bool IsProgressTruncated);
+    bool IsProgressTruncated,
+    // Set when the reader knows only the year; finishedOn is then null.
+    int? FinishedYear = null);
 
 // The copy this account can open for a reading; null when none of its
 // libraries holds the work any more.

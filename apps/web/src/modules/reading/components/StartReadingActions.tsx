@@ -37,8 +37,10 @@ export function StartReadingActions({
   const [message, setMessage] = useState<string | null>(null);
   const openId = openReadingId(readingState);
   // Recorded here, before the page has read the state again.
-  const [recorded, setRecorded] = useState(false);
-  const hasCompleted = recorded || readingState?.hasCompleted === true;
+  const [recordedId, setRecordedId] = useState<string | null>(null);
+  const hasCompleted =
+    recordedId !== null || readingState?.hasCompleted === true;
+  const historyId = recordedId ?? readingState?.readingId ?? null;
 
   const start = async (status: "Reading" | "Completed") => {
     setMessage(null);
@@ -51,7 +53,7 @@ export function StartReadingActions({
     if (outcome.kind === "created") {
       if (status === "Completed") void noticeFinished(outcome.attemptId);
       if (status === "Completed" && onCompleted !== undefined) {
-        setRecorded(true);
+        setRecordedId(outcome.readingId);
         onCompleted();
         return;
       }
@@ -84,6 +86,14 @@ export function StartReadingActions({
             <span className="marker marker--brand">
               {t("reading.start.readBadge")}
             </span>
+          ) : null}
+          {hasCompleted && historyId !== null ? (
+            <Link
+              to={`/reading/${historyId}?tab=history`}
+              className="btn btn--secondary"
+            >
+              {t("reading.start.dates")}
+            </Link>
           ) : null}
           <button
             type="button"

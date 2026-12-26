@@ -127,8 +127,12 @@ public sealed record ReadingData(
     IReadOnlyList<string> Authors,
     [property: Description("Reading, Paused, Completed or Abandoned.")]
     string Status,
+    [property: Description("Null when the user does not know it.")]
     DateOnly? StartedOn,
+    [property: Description("Null for an open reading, and for an ended one when the user does not know the day.")]
     DateOnly? FinishedOn,
+    [property: Description("Set when the user knows only the year the reading ended.")]
+    int? FinishedYear,
     ReadingProgressData? Progress,
     [property: Description("The user's own rating of the book, half a star to five. Null when not rated.")]
     decimal? Stars);

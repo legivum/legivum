@@ -8,6 +8,7 @@ namespace Legivum.Modules.Reading.Features;
 
 internal sealed class ReadingSessionService(
     LegivumDbContext database,
+    ReadingTitles titles,
     TimeProvider timeProvider)
 {
     private const string OneActiveConstraint = "ux_reading_sessions_one_active";
@@ -118,7 +119,10 @@ internal sealed class ReadingSessionService(
             rows.RemoveAt(limit);
             nextCursor = ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].StartedAt, rows[^1].Id));
         }
-        IReadOnlyList<ReadingSessionResponse> items = [.. rows.Select(ToResponse)];
+        IReadOnlyList<ReadingSessionResponse> items = await DescribeAsync(
+            accountId,
+            rows,
+            cancellationToken);
         return ReadingSessionResult.Listed(
             new ReadingSessionListResponse(active, items, nextCursor));
     }
@@ -331,7 +335,7 @@ internal sealed class ReadingSessionService(
         ReadingSessionRow? row = await Project(database.Set<ReadingSession>().AsNoTracking().Where(session =>
             session.AccountId == accountId && session.EndedAt == null))
             .SingleOrDefaultAsync(cancellationToken);
-        return row is null ? null : ToResponse(row);
+        return row is null ? null : (await DescribeAsync(accountId, [row], cancellationToken))[0];
     }
 
     private async Task<ReadingSessionResponse?> ReadByIdAsync(
@@ -342,7 +346,7 @@ internal sealed class ReadingSessionService(
         ReadingSessionRow? row = await Project(database.Set<ReadingSession>().AsNoTracking().Where(session =>
             session.AccountId == accountId && session.Id == sessionId))
             .SingleOrDefaultAsync(cancellationToken);
-        return row is null ? null : ToResponse(row);
+        return row is null ? null : (await DescribeAsync(accountId, [row], cancellationToken))[0];
     }
 
     private IQueryable<ReadingSessionRow> Project(IQueryable<ReadingSession> query) =>
@@ -363,6 +367,21 @@ internal sealed class ReadingSessionService(
             session.Source.ToString(),
             session.Revision,
             session.TimesKnown));
+
+    private async Task<IReadOnlyList<ReadingSessionResponse>> DescribeAsync(
+        Guid accountId,
+        List<ReadingSessionRow> rows,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<Guid, string> named = await titles.ReadForReadingsAsync(
+            accountId,
+            rows.Where(row => row.ReadingId is not null).Select(row => row.ReadingId!.Value),
+            cancellationToken);
+        return [.. rows.Select(row => ToResponse(
+            row.ReadingId is Guid readingId && named.TryGetValue(readingId, out string? title)
+                ? row with { ReadingTitle = title }
+                : row))];
+    }
 
     private static ReadingSessionResponse ToResponse(ReadingSessionRow session) =>
         new(

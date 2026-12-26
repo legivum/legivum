@@ -17,6 +17,7 @@ public static class ModuleRegistration
                 ILegivumModelConfiguration,
                 ReadingModelConfiguration>());
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ReadingTitles>();
         services.AddScoped<ReadingService>();
         services.AddScoped<IReadingProgressMutationPort>(provider =>
             provider.GetRequiredService<ReadingService>());

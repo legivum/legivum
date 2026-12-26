@@ -123,8 +123,30 @@ public sealed class ReadingSchemaTests
             "ck_reading_attempts_dates",
             """
             INSERT INTO reading.attempts
-                (id, reading_id, status, started_on, revision, created_at, updated_at)
-            VALUES (@id, @reading_id, 'Completed', CURRENT_DATE, 1, NOW(), NOW());
+                (id, reading_id, status, finished_on, finished_year, revision, created_at, updated_at)
+            VALUES (@id, @reading_id, 'Completed', CURRENT_DATE, 2023, 1, NOW(), NOW());
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("reading_id", readingId));
+        await AssertConstraintAsync(
+            connectionString,
+            "ck_reading_attempts_finished_year",
+            """
+            INSERT INTO reading.attempts
+                (id, reading_id, status, started_on, finished_year, revision, created_at, updated_at)
+            VALUES (@id, @reading_id, 'Completed', '2024-01-01', 2023, 1, NOW(), NOW());
+            """,
+            timeout.Token,
+            ("id", Guid.CreateVersion7()),
+            ("reading_id", readingId));
+        // A reader may not remember when.
+        await ExecuteAsync(
+            connectionString,
+            """
+            INSERT INTO reading.attempts
+                (id, reading_id, status, revision, created_at, updated_at)
+            VALUES (@id, @reading_id, 'Completed', 1, NOW(), NOW());
             """,
             timeout.Token,
             ("id", Guid.CreateVersion7()),

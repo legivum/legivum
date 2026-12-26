@@ -44,6 +44,13 @@ internal sealed class ReadingRecord
         Guid? editionId,
         Guid? copyId,
         DateOnly? startedOn,
+        DateTimeOffset now) =>
+        AddAttempt(editionId, copyId, startedOn ?? DateOnly.FromDateTime(now.UtcDateTime), now);
+
+    private ReadingAttempt AddAttempt(
+        Guid? editionId,
+        Guid? copyId,
+        DateOnly? startedOn,
         DateTimeOffset now)
     {
         EnsureUtcAfterCurrent(now);
@@ -62,10 +69,24 @@ internal sealed class ReadingRecord
             Id,
             editionId,
             copyId,
-            startedOn ?? DateOnly.FromDateTime(now.UtcDateTime),
+            startedOn,
             now);
         attempts.Add(attempt);
         UpdatedAt = now;
+        return attempt;
+    }
+
+    // A book read earlier, without the dates the reader did not give.
+    internal ReadingAttempt RecordFinished(
+        Guid? editionId,
+        Guid? copyId,
+        DateOnly? startedOn,
+        DateOnly? finishedOn,
+        int? finishedYear,
+        DateTimeOffset now)
+    {
+        ReadingAttempt attempt = AddAttempt(editionId, copyId, startedOn, now);
+        attempt.RecordFinished(finishedOn, finishedYear, now);
         return attempt;
     }
 
