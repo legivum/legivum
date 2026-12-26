@@ -105,4 +105,16 @@ test("keeps visited libraries and books readable when the connection drops", asy
     path: test.info().outputPath("offline-private-cover.png"),
     fullPage: true,
   });
+
+  // Pages whose code is read only when they are opened: neither was opened
+  // while there was a connection, so the code can only come from the cache.
+  for (const [path, title] of [
+    ["publishers", "Publisher names"],
+    ["invitations", "Members & invites"],
+  ] as const) {
+    await page.goto(`/libraries/${libraryId}/${path}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: title }),
+    ).toBeVisible();
+  }
 });
