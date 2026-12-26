@@ -1,7 +1,9 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Domain;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -19,6 +21,7 @@ namespace Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 internal sealed partial class TokenProtectionKeyStore(
     LegivumDbContext database,
     IDataProtectionProvider dataProtectionProvider,
+    IKeyManager keyManager,
     TimeProvider timeProvider,
     ILogger<TokenProtectionKeyStore> logger)
 {
@@ -38,7 +41,7 @@ internal sealed partial class TokenProtectionKeyStore(
         {
             return Unprotect(stored);
         }
-        catch (CryptographicException)
+        catch (CryptographicException) when (IsKeyGone(stored.ProtectedSigningKey))
         {
             // The database came here without its key ring: a backup restored on
             // another computer, or a lost volume. Nothing can open the envelope
@@ -46,6 +49,23 @@ internal sealed partial class TokenProtectionKeyStore(
             // Failing here would shut phones and assistants out for good.
             return await CreateAsync(stored, cancellationToken);
         }
+    }
+
+    // Data Protection keeps the ring in memory, so a key file that was put back
+    // a moment ago can be missing there. This reads the files again. A key that
+    // is there, files that cannot be read and an envelope without a readable
+    // key name all leave the stored set alone: the next start may open it.
+    private bool IsKeyGone(byte[] envelope)
+    {
+        const uint DataProtectionMagic = 0x09F0C9F0;
+        const int HeaderLength = sizeof(uint) + 16;
+        if (envelope.Length < HeaderLength ||
+            BinaryPrimitives.ReadUInt32BigEndian(envelope) != DataProtectionMagic)
+        {
+            return false;
+        }
+        var keyId = new Guid(envelope.AsSpan(sizeof(uint), 16));
+        return keyManager.GetAllKeys().All(key => key.KeyId != keyId);
     }
 
     private async Task<TokenProtectionKeyMaterial> CreateAsync(
@@ -93,9 +113,10 @@ internal sealed partial class TokenProtectionKeyStore(
         }
     }
 
-    // Access keys are hashed with this key set, and the tokens of connected
-    // assistants are sealed by the key ring that is gone. Both are dead already;
-    // ending them says so on the page where their owner looks.
+    // Access keys are hashed with this key set, and the tokens of phones and
+    // connected assistants are sealed by the key ring that is gone. All are dead
+    // already; ending them says so where their owner looks. Browser sessions do
+    // not depend on the ring and go on.
     private async Task RemoveAsync(
         TokenProtectionKeySet replaced,
         DateTimeOffset now,
@@ -118,6 +139,10 @@ internal sealed partial class TokenProtectionKeyStore(
         await database.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE identity.assistant_connections SET revoked_at = GREATEST({now}, created_at, activated_at, last_used_at) WHERE revoked_at IS NULL",
             cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE identity.web_sessions SET revoked_at = GREATEST({now}, created_at, last_seen_at) WHERE revoked_at IS NULL AND token_version = {WebSession.NativeTokenVersion}",
+            cancellationToken);
+        database.Add(SecurityAuditEvent.SignInKeysReplaced(now));
     }
 
     private Task<TokenProtectionKeySet?> FindAsync(CancellationToken cancellationToken) =>

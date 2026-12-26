@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
@@ -8,8 +9,10 @@ using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Sync;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -202,6 +205,59 @@ public sealed class NativeOAuthClientProvisioningTests
         await using AsyncServiceScope scope = services.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<TokenProtectionKeyStore>();
         return await store.EnsureAsync(cancellationToken);
+    }
+
+    // The ring is cached, so key files put back into a running server are not
+    // seen at once. The stored key set has to survive until the next start.
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TokenProtectionKeys_WhenTheKeyFileIsBackButNotLoaded_AreKept()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var database = new PostgreSqlBuilder(PostgreSqlImage)
+            .WithDatabase("legivum")
+            .WithUsername("legivum_test")
+            .WithPassword(Guid.NewGuid().ToString("N"))
+            .Build();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        string oldRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        string newRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        TokenProtectionKeyMaterial before;
+        await using (ServiceProvider provider = BuildProvider(connectionString, oldRing))
+        {
+            await MigrationRunner.RunAsync(provider, timeout.Token);
+            before = await EnsureKeysAsync(provider, timeout.Token);
+        }
+        await AddAssistantAccessAsync(connectionString, timeout.Token);
+
+        // A ring in memory that does not know the old key yet, over a folder
+        // that holds it again. It must not be replaced on that ring's word.
+        Directory.CreateDirectory(newRing);
+        foreach (string file in Directory.GetFiles(oldRing))
+        {
+            File.Copy(file, Path.Combine(newRing, Path.GetFileName(file)));
+        }
+        string staleRing = Path.Combine(Path.GetTempPath(), $"legivum-dp-keyring-{Guid.NewGuid():N}");
+        await using (ServiceProvider stale = BuildProvider(connectionString, staleRing))
+        await using (ServiceProvider provider = BuildProvider(connectionString, newRing))
+        await using (AsyncServiceScope scope = provider.CreateAsyncScope())
+        {
+            var store = new TokenProtectionKeyStore(
+                scope.ServiceProvider.GetRequiredService<LegivumDbContext>(),
+                stale.GetRequiredService<IDataProtectionProvider>(),
+                provider.GetRequiredService<IKeyManager>(),
+                TimeProvider.System,
+                NullLogger<TokenProtectionKeyStore>.Instance);
+            await Assert.ThrowsAnyAsync<CryptographicException>(() => store.EnsureAsync(timeout.Token));
+        }
+        Assert.Equal(2, await ActiveAssistantAccessAsync(connectionString, timeout.Token));
+
+        await using (ServiceProvider provider = BuildProvider(connectionString, newRing))
+        {
+            TokenProtectionKeyMaterial after = await EnsureKeysAsync(provider, timeout.Token);
+            Assert.Equal(before.EncryptionKey, after.EncryptionKey);
+        }
     }
 
     // One access key and one connected assistant that still work.
