@@ -27,7 +27,7 @@ internal sealed class BookTextSearchService(
     internal const int MaximumCandidates = 12;
     private const int MaximumExactWords = 6;
     private const int MaximumSharedQueries = 4;
-    private const double MinimumTitleCoverage = 0.6;
+    internal const double MinimumTitleCoverage = 0.6;
     private const double MinimumAuthorCoverage = 0.8;
 
     private readonly IBookTextSearchSource[] exact =
@@ -98,6 +98,7 @@ internal sealed class BookTextSearchService(
                 cancellationToken);
             found = Order(seen, [.. Found(lastAnswers), .. found]);
         }
+        found = BookSpelling.Share(found);
         IReadOnlyList<IntakeBookCandidate> local = await SearchSharedCatalogAsync(
             text,
             found,

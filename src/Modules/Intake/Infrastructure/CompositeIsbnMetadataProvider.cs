@@ -1,11 +1,15 @@
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Intake.Contracts;
+using Legivum.Modules.Intake.Features;
 
 namespace Legivum.Modules.Intake.Infrastructure;
 
 internal sealed class CompositeIsbnMetadataProvider(
     IEnumerable<IIsbnMetadataSource> sources) : IIsbnMetadataProvider
 {
+    // Someone is adding a book: a better spelling is worth a short wait only.
+    private static readonly TimeSpan SpellingPatience = TimeSpan.FromSeconds(1.5);
+
     private readonly IIsbnMetadataSource[] sources = [.. sources];
 
     public async Task<IsbnMetadataProviderResult> LookupAsync(
@@ -18,17 +22,24 @@ internal sealed class CompositeIsbnMetadataProvider(
         }
 
         var sawUnavailable = false;
-        foreach (IGrouping<int, IIsbnMetadataSource> tier in sources
+        IGrouping<int, IIsbnMetadataSource>[] tiers = [.. sources
             .OrderBy(source => source.Priority)
-            .GroupBy(source => source.Priority))
+            .GroupBy(source => source.Priority)];
+        for (int index = 0; index < tiers.Length; index++)
         {
             IsbnMetadataProviderResult result = await LookupTierAsync(
-                tier,
+                tiers[index],
                 canonicalIsbn,
                 cancellationToken);
-            if (result.Status == IsbnMetadataProviderStatus.Found)
+            if (result is { Status: IsbnMetadataProviderStatus.Found, Candidate: { } candidate })
             {
-                return result;
+                return BookSpelling.MayHaveLostLetters(candidate)
+                    ? IsbnMetadataProviderResult.Found(await FillSpellingAsync(
+                        candidate,
+                        tiers[(index + 1)..].SelectMany(tier => tier),
+                        canonicalIsbn,
+                        cancellationToken))
+                    : result;
             }
             sawUnavailable |= result.Status == IsbnMetadataProviderStatus.Unavailable;
         }
@@ -38,14 +49,38 @@ internal sealed class CompositeIsbnMetadataProvider(
             : IsbnMetadataProviderResult.NotFound();
     }
 
-    private static async Task<IsbnMetadataProviderResult> LookupTierAsync(
-        IEnumerable<IIsbnMetadataSource> tier,
+    // Asks the sources that would not have been asked, for their letters only.
+    private static async Task<IsbnMetadataProviderCandidate> FillSpellingAsync(
+        IsbnMetadataProviderCandidate candidate,
+        IEnumerable<IIsbnMetadataSource> others,
         string canonicalIsbn,
         CancellationToken cancellationToken)
     {
-        using var remaining = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(SpellingPatience);
+        IsbnMetadataProviderResult other = await LookupTierAsync(
+            others,
+            canonicalIsbn,
+            patience.Token,
+            cancellationToken);
+        return other.Candidate is null ? candidate : BookSpelling.Fill(candidate, other.Candidate);
+    }
+
+    private static Task<IsbnMetadataProviderResult> LookupTierAsync(
+        IEnumerable<IIsbnMetadataSource> tier,
+        string canonicalIsbn,
+        CancellationToken cancellationToken) =>
+        LookupTierAsync(tier, canonicalIsbn, cancellationToken, cancellationToken);
+
+    private static async Task<IsbnMetadataProviderResult> LookupTierAsync(
+        IEnumerable<IIsbnMetadataSource> tier,
+        string canonicalIsbn,
+        CancellationToken sourceCancellationToken,
+        CancellationToken requestCancellationToken)
+    {
+        using var remaining = CancellationTokenSource.CreateLinkedTokenSource(sourceCancellationToken);
         var pending = tier
-            .Select(source => LookupSafelyAsync(source, canonicalIsbn, remaining.Token, cancellationToken))
+            .Select(source => LookupSafelyAsync(source, canonicalIsbn, remaining.Token, requestCancellationToken))
             .ToList();
         var sawUnavailable = false;
 

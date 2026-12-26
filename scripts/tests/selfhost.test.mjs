@@ -179,6 +179,26 @@ test("restore takes only a backup from the backups folder, and asks first", asyn
   assert.equal((await asked()).length, before);
 });
 
+test("the bundle's compose file stands alone and keeps the start order", async (context) => {
+  const { folder } = await installation(context);
+  const files = await readdir(folder);
+  assert.deepEqual(
+    files.filter((name) => name.startsWith("compose.")).sort(),
+    ["compose.https.yaml", "compose.insecure-http.yaml", "compose.yaml"],
+  );
+  const compose = await readFile(path.join(folder, "compose.yaml"), "utf8");
+  // Old versions of Docker Compose drop every depends_on of such a file.
+  assert.doesNotMatch(compose, /extends/u);
+  const app = compose.slice(compose.indexOf("\n  app:"));
+  assert.match(
+    app.slice(0, app.indexOf("environment:")),
+    /migrate:\s+condition: service_completed_successfully/u,
+  );
+  // Nothing of this computer, and no secret, is written into it.
+  assert.ok(!compose.includes(root));
+  assert.match(compose, /image: \$\{LEGIVUM_IMAGE:/u);
+});
+
 test("a bundle is the same every time and says its version", async (context) => {
   const { work, folder } = await installation(context);
   const again = await run(path.join(root, "scripts/release/bundle.sh"), [

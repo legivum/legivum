@@ -353,20 +353,13 @@ check_sum() {
   [ -n "$wanted" ] && [ "$wanted" = "${actual%% *}" ]
 }
 
+# Copies every file of a version over this one, and never this folder's own.
 place_files() {
-  for one in legivum compose.yaml compose.runtime.yaml compose.recovery.yaml \
-    compose.insecure-http.yaml compose.https.yaml Caddyfile VERSION LICENSE README.md; do
-    [ -f "$1/$one" ] || return 1
-    cp "$1/$one" "$one.new" && mv "$one.new" "$one" || return 1
-  done
-  mkdir -p scripts/recovery
-  for one in artifact.sh backup.sh restore-check.sh verify-artifact.sh; do
-    cp "$1/scripts/recovery/$one" "scripts/recovery/$one.new" &&
-      mv "scripts/recovery/$one.new" "scripts/recovery/$one" || return 1
-  done
-  chmod 755 legivum scripts/recovery/*.sh
-  # The backup container reads them as this folder's owner.
-  chmod 644 ./*.yaml Caddyfile VERSION
+  (cd "$1" && find . -type f) > "$1.list" || return 1
+  if grep -qE '^\./(\.env|secrets/|backups/)' "$1.list"; then return 1; fi
+  while IFS= read -r one; do
+    mkdir -p "$(dirname "$one")" && cp -p "$1/$one" "$one.new" && mv "$one.new" "$one" || return 1
+  done < "$1.list"
 }
 
 command_update() {
