@@ -844,6 +844,62 @@ describe("reading", () => {
     expect(historyTab).toHaveFocus();
   });
 
+  it("shows an unknown finish date and accepts only the year", async () => {
+    let finishedYear: number | null = null;
+    let revision = 1;
+    const historyDetail = () => ({
+      ...detail,
+      attempts: [
+        {
+          ...attempt,
+          status: "Completed" as const,
+          startedOn: null,
+          finishedOn: null,
+          finishedYear,
+          revision,
+        },
+      ],
+    });
+    let correction: unknown;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json(historyDetail()),
+      ),
+      http.get("/api/v1/reading-sessions", () =>
+        HttpResponse.json({ active: null, items: [], nextCursor: null }),
+      ),
+      http.post(
+        "/api/v1/reading-attempts/:attemptId/history",
+        async ({ request }) => {
+          correction = await request.clone().json();
+          finishedYear = 2023;
+          revision = 2;
+          return HttpResponse.json(historyDetail().attempts[0]);
+        },
+      ),
+    );
+    await renderApplication(`/reading/${readingId}?tab=history`);
+
+    expect(await screen.findByText("Date unknown")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const known = screen.getByLabelText("When did it end?");
+    expect(known).toHaveValue("nothing");
+    expect(screen.queryByLabelText("Finished on")).not.toBeInTheDocument();
+    await userEvent.selectOptions(known, "year");
+    await userEvent.type(screen.getByLabelText("Year finished"), "2023");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("2023")).toBeVisible();
+    expect(correction).toEqual({
+      expectedRevision: 1,
+      status: "Completed",
+      startedOn: null,
+      finishedOn: null,
+      finishedYear: 2023,
+    });
+  });
+
   it("moves history to recoverable trash and restores it", async () => {
     let trashedAt: string | null = null;
     let revision = 1;

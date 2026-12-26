@@ -2,6 +2,8 @@ namespace Legivum.Modules.Reading.Domain;
 
 internal sealed class ReadingAttempt
 {
+    internal const int EarliestFinishedYear = 1900;
+
     private readonly List<ProgressObservation> progress = [];
 
     private ReadingAttempt()
@@ -14,7 +16,10 @@ internal sealed class ReadingAttempt
     internal Guid? CopyId { get; private set; }
     internal ReadingAttemptStatus Status { get; private set; }
     internal DateOnly? StartedOn { get; private set; }
+    // An ended reading has its finish date, only the year of it, or neither when
+    // the reader does not remember.
     internal DateOnly? FinishedOn { get; private set; }
+    internal int? FinishedYear { get; private set; }
     internal DateTimeOffset? TrashedAt { get; private set; }
     internal long Revision { get; private set; }
     internal long ProgressSequence { get; private set; }
@@ -90,13 +95,31 @@ internal sealed class ReadingAttempt
 
         Status = status;
         FinishedOn = canonicalFinishedOn;
+        FinishedYear = null;
+        AdvanceRevision(now);
+    }
+
+    // For a book read before it was recorded here: nothing the reader did not
+    // say is filled in.
+    internal void RecordFinished(DateOnly? finishedOn, int? finishedYear, DateTimeOffset now)
+    {
+        if (!IsOpen)
+        {
+            throw new InvalidOperationException("A terminal reading attempt cannot change status.");
+        }
+        EnsureUtcAfterCurrent(now);
+        EnsureFinish(StartedOn, finishedOn, finishedYear, now);
+        Status = ReadingAttemptStatus.Completed;
+        FinishedOn = finishedOn;
+        FinishedYear = finishedYear;
         AdvanceRevision(now);
     }
 
     internal void CorrectHistory(
         ReadingAttemptStatus status,
         DateOnly? startedOn,
-        DateOnly finishedOn,
+        DateOnly? finishedOn,
+        int? finishedYear,
         DateTimeOffset now)
     {
         if (IsTrashed || Status is not (ReadingAttemptStatus.Completed or ReadingAttemptStatus.Abandoned))
@@ -108,14 +131,11 @@ internal sealed class ReadingAttempt
             throw new ArgumentOutOfRangeException(nameof(status));
         }
         EnsureUtcAfterCurrent(now);
-        DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
-        if (startedOn > today || finishedOn > today || startedOn > finishedOn)
-        {
-            throw new ArgumentOutOfRangeException(nameof(finishedOn));
-        }
+        EnsureFinish(startedOn, finishedOn, finishedYear, now);
         Status = status;
         StartedOn = startedOn;
         FinishedOn = finishedOn;
+        FinishedYear = finishedYear;
         AdvanceRevision(now);
     }
 
@@ -128,6 +148,7 @@ internal sealed class ReadingAttempt
         EnsureUtcAfterCurrent(now);
         Status = ReadingAttemptStatus.Paused;
         FinishedOn = null;
+        FinishedYear = null;
         AdvanceRevision(now);
     }
 
@@ -179,6 +200,27 @@ internal sealed class ReadingAttempt
         ProgressSequence = nextOrdinal;
         AdvanceRevision(recordedAt);
         return observation;
+    }
+
+    private static void EnsureFinish(
+        DateOnly? startedOn,
+        DateOnly? finishedOn,
+        int? finishedYear,
+        DateTimeOffset now)
+    {
+        DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
+        if (startedOn > today || finishedOn > today || startedOn > finishedOn)
+        {
+            throw new ArgumentOutOfRangeException(nameof(finishedOn));
+        }
+        if (finishedYear is not null &&
+            (finishedOn is not null ||
+             finishedYear < EarliestFinishedYear ||
+             finishedYear > today.Year ||
+             startedOn?.Year > finishedYear))
+        {
+            throw new ArgumentOutOfRangeException(nameof(finishedYear));
+        }
     }
 
     private void EnsureUtcAfterCurrent(DateTimeOffset now)

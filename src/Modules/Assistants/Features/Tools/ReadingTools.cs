@@ -44,13 +44,14 @@ internal sealed class ReadingTools(
     [RequiresPermission(AssistantPermissions.ReadingRead)]
     [Description(
         "Lists the books the user finished or gave up, the latest finish date first. " +
+        "Readings with an unknown finish date come last. " +
         "Includes the user's own ratings and books that are no longer in a library. Returns one page; follow nextCursor.")]
     public async Task<CallToolResult> ListHistoryAsync(
         [Description("Only finished or only abandoned readings. Both when left out.")]
         FinishedReadingStatus? status = null,
-        [Description("Only readings finished on or after this date (YYYY-MM-DD).")]
+        [Description("Only readings finished on or after this date (YYYY-MM-DD). Leaves out unknown dates, and a finishedYear that is not wholly in the range.")]
         DateOnly? finishedFrom = null,
-        [Description("Only readings finished on or before this date (YYYY-MM-DD).")]
+        [Description("Only readings finished on or before this date (YYYY-MM-DD). Leaves out the same readings as finishedFrom.")]
         DateOnly? finishedTo = null,
         [Range(1, 50)]
         [Description("Readings per page, 1 to 50.")]
@@ -89,6 +90,7 @@ internal sealed class ReadingTools(
             reading.Status,
             reading.StartedOn,
             reading.FinishedOn,
+            reading.FinishedYear,
             reading.LatestProgress is { } progress
                 ? new ReadingProgressData(progress.Value, progress.Unit, progress.OccurredAt)
                 : null,

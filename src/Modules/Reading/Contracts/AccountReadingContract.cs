@@ -11,6 +11,8 @@ public sealed record AccountReading(
     string Status,
     DateOnly? StartedOn,
     DateOnly? FinishedOn,
+    // Set when the reader knows only the year; FinishedOn is then null.
+    int? FinishedYear,
     ReadingProgressResponse? LatestProgress,
     // The account's own rating of the book, half a star to five.
     decimal? Stars);
@@ -46,7 +48,9 @@ public interface IAccountReadingReader
         Guid accountId,
         CancellationToken cancellationToken);
 
-    // Ended readings, the latest finish date first.
+    // Ended readings, the latest finish date first: one with only a year comes
+    // after the dated ones of that year, one without either comes last. A date
+    // filter keeps a year when all of it is in the range, and no unknown dates.
     // Null when a filter, the limit or the cursor is not valid.
     Task<AccountReadingPage?> ListHistoryAsync(
         Guid accountId,

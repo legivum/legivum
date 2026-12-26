@@ -14,6 +14,7 @@ internal sealed class ReadingService(
     ILibraryReadingAccessReader libraryAccess,
     ILibraryReadingBookLocator bookLocator,
     ILibraryBookLookReader bookLooks,
+    ReadingTitles titles,
     IEnumerable<IReadingCompletionHandler> completionHandlers,
     WorkRatingService ratings,
     TimeProvider timeProvider) : IReadingProgressMutationPort
@@ -60,19 +61,24 @@ internal sealed class ReadingService(
 
         try
         {
-            ReadingAttempt attempt = reading.StartAttempt(
-                target.EditionId,
-                request.CopyId,
-                request.StartedOn,
-                now);
-            if (status == ReadingAttemptStatus.Completed)
-            {
-                attempt.ChangeStatus(status, request.FinishedOn, now);
-            }
-            else if (request.FinishedOn is not null)
+            if (status == ReadingAttemptStatus.Reading &&
+                (request.FinishedOn is not null || request.FinishedYear is not null))
             {
                 return ReadingResult.Invalid;
             }
+            ReadingAttempt attempt = status == ReadingAttemptStatus.Completed
+                ? reading.RecordFinished(
+                    target.EditionId,
+                    request.CopyId,
+                    request.StartedOn,
+                    request.FinishedOn,
+                    request.FinishedYear,
+                    now)
+                : reading.StartAttempt(
+                    target.EditionId,
+                    request.CopyId,
+                    request.StartedOn,
+                    now);
             await SaveAttemptAsync(reading, attempt, wasCompleted: false, now, cancellationToken);
         }
         catch (ArgumentException)
@@ -174,6 +180,9 @@ internal sealed class ReadingService(
                 attemptByReading.GetValueOrDefault(row.Id)?.CopyId))],
             cancellationToken);
 
+        IReadOnlyDictionary<Guid, CatalogBookProjection> named = await titles.ReadBooksAsync(
+            books.Values,
+            cancellationToken);
         IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await ReadLooksAsync(
             books.Values,
             cancellationToken);
@@ -190,7 +199,7 @@ internal sealed class ReadingService(
             return new ReadingListItemResponse(
                 row.Id,
                 row.WorkId,
-                row.Title,
+                CurrentTitle(books.GetValueOrDefault(row.WorkId), named) ?? row.Title,
                 row.ActivityAt,
                 attempt,
                 ToBookResponse(books.GetValueOrDefault(row.WorkId), looks),
@@ -320,8 +329,7 @@ internal sealed class ReadingService(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.FinishedOn is not DateOnly finishedOn ||
-            !TryParseStatus(request.Status, out ReadingAttemptStatus status))
+        if (!TryParseStatus(request.Status, out ReadingAttemptStatus status))
         {
             return Task.FromResult(ReadingResult.Invalid);
         }
@@ -329,7 +337,12 @@ internal sealed class ReadingService(
             accountId,
             attemptId,
             request.ExpectedRevision,
-            (attempt, now) => attempt.CorrectHistory(status, request.StartedOn, finishedOn, now),
+            (attempt, now) => attempt.CorrectHistory(
+                status,
+                request.StartedOn,
+                request.FinishedOn,
+                request.FinishedYear,
+                now),
             cancellationToken);
     }
 
@@ -724,7 +737,9 @@ internal sealed class ReadingService(
         return new ReadingDetailResponse(
             reading.Id,
             reading.WorkId,
-            reading.Title,
+            CurrentTitle(
+                books.GetValueOrDefault(reading.WorkId),
+                await titles.ReadBooksAsync(books.Values, cancellationToken)) ?? reading.Title,
             reading.CreatedAt,
             reading.UpdatedAt,
             responses,
@@ -741,6 +756,11 @@ internal sealed class ReadingService(
         bookLooks.ReadAsync(
             [.. locations.Select(location => new LibraryBookKey(location.LibraryId, location.CatalogEntryId)).Distinct()],
             cancellationToken);
+
+    private static string? CurrentTitle(
+        ReadingBookLocation? location,
+        IReadOnlyDictionary<Guid, CatalogBookProjection> named) =>
+        location is null ? null : named.GetValueOrDefault(location.CatalogEntryId)?.PrintedTitle;
 
     private static ReadingBookResponse? ToBookResponse(
         ReadingBookLocation? location,
@@ -885,7 +905,8 @@ internal sealed class ReadingService(
             attempt.UpdatedAt,
             latest,
             progress,
-            isProgressTruncated);
+            isProgressTruncated,
+            attempt.FinishedYear);
 
     private static ReadingProgressResponse ToProgressResponse(ProgressRow progress) =>
         new(
@@ -917,6 +938,7 @@ internal sealed class ReadingService(
         string Status,
         DateOnly? StartedOn,
         DateOnly? FinishedOn,
+        int? FinishedYear,
         DateTimeOffset? TrashedAt,
         long Revision,
         DateTimeOffset CreatedAt,
@@ -931,6 +953,7 @@ internal sealed class ReadingService(
                 attempt.Status.ToString(),
                 attempt.StartedOn,
                 attempt.FinishedOn,
+                attempt.FinishedYear,
                 attempt.TrashedAt,
                 attempt.Revision,
                 attempt.CreatedAt,

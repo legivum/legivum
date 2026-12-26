@@ -2362,6 +2362,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("finished_on");
 
+                    b.Property<int?>("FinishedYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("finished_year");
+
                     b.Property<long>("ProgressSequence")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
@@ -2413,7 +2417,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_reading_attempts_date_order", "started_on IS NULL OR finished_on IS NULL OR started_on <= finished_on");
 
-                            t.HasCheckConstraint("ck_reading_attempts_dates", "(status IN ('Reading', 'Paused') AND finished_on IS NULL) OR (status IN ('Completed', 'Abandoned') AND finished_on IS NOT NULL)");
+                            t.HasCheckConstraint("ck_reading_attempts_dates", "(status IN ('Reading', 'Paused') AND finished_on IS NULL AND finished_year IS NULL) OR (status IN ('Completed', 'Abandoned') AND (finished_on IS NULL OR finished_year IS NULL))");
+
+                            t.HasCheckConstraint("ck_reading_attempts_finished_year", "finished_year IS NULL OR (finished_year BETWEEN 1900 AND 9999 AND (started_on IS NULL OR date_part('year', started_on) <= finished_year))");
 
                             t.HasCheckConstraint("ck_reading_attempts_identity", "reading_id <> '00000000-0000-0000-0000-000000000000'::uuid AND (edition_id IS NULL OR edition_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (copy_id IS NULL OR copy_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
 

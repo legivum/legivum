@@ -8792,6 +8792,11 @@
           "finishedOn": {
             "type": ["null", "string"],
             "format": "date"
+          },
+          "finishedYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -9813,6 +9818,11 @@
           },
           "isProgressTruncated": {
             "type": "boolean"
+          },
+          "finishedYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -10464,6 +10474,11 @@
           "finishedOn": {
             "type": ["null", "string"],
             "format": "date"
+          },
+          "finishedYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },

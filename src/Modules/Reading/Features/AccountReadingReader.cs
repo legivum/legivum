@@ -10,13 +10,16 @@ namespace Legivum.Modules.Reading.Features;
 internal sealed class AccountReadingReader(
     LegivumDbContext database,
     ILibraryReadingBookLocator bookLocator,
-    ICatalogBookProjectionReader catalogReader,
+    ReadingTitles titles,
     ICatalogReadingTargetReader targetReader,
     ReadingSessionService sessions) : IAccountReadingReader
 {
     private const int MaximumPageSize = 50;
     private const int MaximumBookReadings = 20;
     private const int MaximumBookSessions = 20;
+
+    // Stands in a cursor for a reading without a finish date.
+    private static readonly DateTimeOffset UnknownDate = DateTimeOffset.MinValue;
 
     public async Task<IReadOnlyList<AccountReading>> ListCurrentAsync(
         Guid accountId,
@@ -59,38 +62,65 @@ internal sealed class AccountReadingReader(
             : row.Attempt.Status == status);
         if (query.FinishedFrom is DateOnly from)
         {
-            rows = rows.Where(row => row.Attempt.FinishedOn >= from);
+            int firstWholeYear = from.DayOfYear == 1 ? from.Year : from.Year + 1;
+            rows = rows.Where(row =>
+                row.Attempt.FinishedOn >= from ||
+                row.Attempt.FinishedYear >= firstWholeYear);
         }
         if (query.FinishedTo is DateOnly to)
         {
-            rows = rows.Where(row => row.Attempt.FinishedOn <= to);
-        }
-        if (query.Cursor is not null)
-        {
-            DateOnly date = DateOnly.FromDateTime(cursor.At.UtcDateTime);
+            int lastWholeYear = to is { Month: 12, Day: 31 } ? to.Year : to.Year - 1;
             rows = rows.Where(row =>
-                row.Attempt.FinishedOn < date ||
-                row.Attempt.FinishedOn == date &&
-                row.Attempt.Id.CompareTo(cursor.Id) < 0);
+                row.Attempt.FinishedOn <= to ||
+                row.Attempt.FinishedYear <= lastWholeYear);
         }
 
-        List<Row> page = await rows
-            .OrderByDescending(row => row.Attempt.FinishedOn)
-            .ThenByDescending(row => row.Attempt.Id)
+        // Where a reading stands in the order: its date, the first day of a year
+        // that is all the reader knows, or nothing.
+        var ordered = rows.Select(row => new
+        {
+            Row = row,
+            At = row.Attempt.FinishedOn ??
+                (row.Attempt.FinishedYear == null
+                    ? (DateOnly?)null
+                    : new DateOnly(row.Attempt.FinishedYear.Value, 1, 1)),
+        });
+        if (query.Cursor is not null)
+        {
+            if (cursor.At == UnknownDate)
+            {
+                ordered = ordered.Where(item =>
+                    item.At == null && item.Row.Attempt.Id.CompareTo(cursor.Id) < 0);
+            }
+            else
+            {
+                DateOnly date = DateOnly.FromDateTime(cursor.At.UtcDateTime);
+                ordered = ordered.Where(item =>
+                    item.At == null ||
+                    item.At < date ||
+                    item.At == date && item.Row.Attempt.Id.CompareTo(cursor.Id) < 0);
+            }
+        }
+
+        var page = await ordered
+            .OrderBy(item => item.At == null)
+            .ThenByDescending(item => item.At)
+            .ThenByDescending(item => item.Row.Attempt.Id)
             .Take(query.Limit + 1)
             .ToListAsync(cancellationToken);
         string? nextCursor = null;
         if (page.Count > query.Limit)
         {
             page.RemoveAt(query.Limit);
-            ReadingAttempt last = page[^1].Attempt;
-            // The database keeps a finish date on every ended reading.
+            var last = page[^1];
             nextCursor = ReadingCursorCodec.Encode(new ReadingCursor(
-                new DateTimeOffset(last.FinishedOn!.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
-                last.Id));
+                last.At is DateOnly at
+                    ? new DateTimeOffset(at.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+                    : UnknownDate,
+                last.Row.Attempt.Id));
         }
         return new AccountReadingPage(
-            await DescribeAsync(accountId, page, cancellationToken),
+            await DescribeAsync(accountId, [.. page.Select(item => item.Row)], cancellationToken),
             nextCursor);
     }
 
@@ -187,16 +217,9 @@ internal sealed class AccountReadingReader(
                 .GroupBy(row => row.Reading.WorkId)
                 .Select(group => new ReadingBookCandidate(group.Key, group.First().Attempt.CopyId))],
             cancellationToken);
-        CatalogLibraryEditionId[] entries =
-        [
-            .. books.Values.Select(book => new CatalogLibraryEditionId(book.CatalogEntryId)).Distinct(),
-        ];
-        Dictionary<Guid, IReadOnlyList<string>> authors = entries.Length == 0
-            ? []
-            : (await catalogReader.ReadAsync(new CatalogProjectionQuery(entries), cancellationToken))
-                .ToDictionary(
-                    book => book.CatalogEntryId.Value,
-                    book => (IReadOnlyList<string>)book.Authors);
+        IReadOnlyDictionary<Guid, CatalogBookProjection> named = await titles.ReadBooksAsync(
+            books.Values,
+            cancellationToken);
 
         Guid[] attemptIds = [.. rows.Select(row => row.Attempt.Id)];
         Dictionary<Guid, ReadingProgressResponse> progress = await database.Set<ProgressObservation>()
@@ -227,14 +250,18 @@ internal sealed class AccountReadingReader(
         return [.. rows.Select(row =>
         {
             ReadingBookLocation? book = books.GetValueOrDefault(row.Reading.WorkId);
+            CatalogBookProjection? current = book is null
+                ? null
+                : named.GetValueOrDefault(book.CatalogEntryId);
             return new AccountReading(
                 row.Reading.Id,
-                row.Reading.TitleSnapshot,
-                book is null ? [] : authors.GetValueOrDefault(book.CatalogEntryId) ?? [],
+                current?.PrintedTitle ?? row.Reading.TitleSnapshot,
+                current is null ? [] : [.. current.Authors],
                 book?.CopyId,
                 row.Attempt.Status.ToString(),
                 row.Attempt.StartedOn,
                 row.Attempt.FinishedOn,
+                row.Attempt.FinishedYear,
                 progress.GetValueOrDefault(row.Attempt.Id),
                 ratings.TryGetValue(row.Reading.WorkId, out decimal stars) ? stars : null);
         })];

@@ -27,7 +27,7 @@ internal sealed class BookTools(
     [Description(
         "Finds books the user owns, by title, author, translator or ISBN. Leave the query out to " +
         "list all books. Filter by readingStatus to find, for example, books the user owns but " +
-        "has not started. Returns one page; follow nextCursor for more.")]
+        "has not started. Returns one page; follow nextCursor for more. Only the first page has totalCount.")]
     public async Task<CallToolResult> SearchAsync(
         [MaxLength(100)]
         [Description("Words of a title, author or translator, at least two letters, or an ISBN.")]

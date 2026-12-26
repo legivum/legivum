@@ -209,19 +209,25 @@ export async function changeReadingStatus(
   }
 }
 
+/** The day a reading ended, only its year, or neither when nobody remembers. */
+export type ReadingFinish = Readonly<{
+  finishedOn: string | null;
+  finishedYear: number | null;
+}>;
+
 export async function correctReadingHistory(
   client: LegivumApiClient,
   attemptId: string,
   expectedRevision: number | string,
   status: "Completed" | "Abandoned",
   startedOn: string | null,
-  finishedOn: string,
+  finish: ReadingFinish,
 ): Promise<AttemptMutationOutcome> {
   try {
     const { data, response } = await client.POST(
       "/api/v1/reading-attempts/{attemptId}/history",
       {
-        body: { expectedRevision, status, startedOn, finishedOn },
+        body: { expectedRevision, status, startedOn, ...finish },
         params: {
           path: { attemptId },
           header: { "X-CSRF-Token": "managed-by-auth-provider" },

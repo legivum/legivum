@@ -24,8 +24,12 @@ internal sealed class ReadingAttemptConfiguration : IEntityTypeConfiguration<Rea
                 "progress_sequence >= 0");
             table.HasCheckConstraint(
                 "ck_reading_attempts_dates",
-                "(status IN ('Reading', 'Paused') AND finished_on IS NULL) OR " +
-                "(status IN ('Completed', 'Abandoned') AND finished_on IS NOT NULL)");
+                "(status IN ('Reading', 'Paused') AND finished_on IS NULL AND finished_year IS NULL) OR " +
+                "(status IN ('Completed', 'Abandoned') AND (finished_on IS NULL OR finished_year IS NULL))");
+            table.HasCheckConstraint(
+                "ck_reading_attempts_finished_year",
+                "finished_year IS NULL OR (finished_year BETWEEN 1900 AND 9999 AND " +
+                "(started_on IS NULL OR date_part('year', started_on) <= finished_year))");
             table.HasCheckConstraint(
                 "ck_reading_attempts_date_order",
                 "started_on IS NULL OR finished_on IS NULL OR started_on <= finished_on");
@@ -42,6 +46,7 @@ internal sealed class ReadingAttemptConfiguration : IEntityTypeConfiguration<Rea
         builder.Property(value => value.Status).HasColumnName("status").HasMaxLength(16).HasConversion<string>();
         builder.Property(value => value.StartedOn).HasColumnName("started_on");
         builder.Property(value => value.FinishedOn).HasColumnName("finished_on");
+        builder.Property(value => value.FinishedYear).HasColumnName("finished_year");
         builder.Property(value => value.TrashedAt).HasColumnName("trashed_at");
         builder.Property(value => value.Revision).HasColumnName("revision")
             .HasDefaultValue(1L).IsConcurrencyToken();

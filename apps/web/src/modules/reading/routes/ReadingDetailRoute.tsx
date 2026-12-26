@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
@@ -43,7 +43,10 @@ function AuthenticatedReadingDetail({
   const [state, setState] = useState<
     "loading" | "ready" | "unavailable" | "error"
   >("loading");
-  const [activeTab, setActiveTab] = useState<"reading" | "history">("reading");
+  const [search] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<"reading" | "history">(
+    search.get("tab") === "history" ? "history" : "reading",
+  );
   // Counts the timer's stops, so the reading days show the session it saved.
   const [stoppedSessions, setStoppedSessions] = useState(0);
   const ratingRef = useRef<HTMLDivElement>(null);

@@ -86,9 +86,9 @@ export function ReadingHistoryPanel({
                       </span>
                       <p className="mt-3 text-sm text-muted">
                         {formatRange(
-                          attempt.startedOn,
-                          attempt.finishedOn,
+                          attempt,
                           locale,
+                          t("reading.history.unknownDate"),
                         )}
                       </p>
                     </div>
@@ -226,18 +226,24 @@ function HistoryEditForm({
   );
   const [startedOn, setStartedOn] = useState(attempt.startedOn ?? "");
   const [finishedOn, setFinishedOn] = useState(attempt.finishedOn ?? "");
+  const [finishedYear, setFinishedYear] = useState(
+    String(attempt.finishedYear ?? ""),
+  );
+  const [known, setKnown] = useState<"day" | "year" | "nothing">(
+    attempt.finishedOn !== null
+      ? "day"
+      : (attempt.finishedYear ?? null) !== null
+        ? "year"
+        : "nothing",
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
   return (
     <form
-      className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-3"
+      className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (finishedOn === "") {
-          setError(true);
-          return;
-        }
         setPending(true);
         void correctReadingHistory(
           client,
@@ -245,7 +251,10 @@ function HistoryEditForm({
           attempt.revision,
           status,
           startedOn === "" ? null : startedOn,
-          finishedOn,
+          {
+            finishedOn: known === "day" ? finishedOn : null,
+            finishedYear: known === "year" ? Number(finishedYear) : null,
+          },
         ).then(async (outcome) => {
           setPending(false);
           if (outcome.kind === "ok") {
@@ -286,18 +295,51 @@ function HistoryEditForm({
         />
       </label>
       <label className="grid gap-1 text-sm font-semibold">
-        {t("reading.history.finishedOn")}
-        <input
-          required
-          type="date"
-          value={finishedOn}
+        {t("reading.history.known.label")}
+        <select
+          value={known}
           onChange={(event) => {
-            setFinishedOn(event.target.value);
+            setKnown(event.target.value as "day" | "year" | "nothing");
           }}
           className="input"
-        />
+        >
+          <option value="day">{t("reading.history.known.day")}</option>
+          <option value="year">{t("reading.history.known.year")}</option>
+          <option value="nothing">{t("reading.history.known.nothing")}</option>
+        </select>
       </label>
-      <div className="flex flex-wrap gap-2 sm:col-span-3">
+      {known === "day" ? (
+        <label className="grid gap-1 text-sm font-semibold">
+          {t("reading.history.finishedOn")}
+          <input
+            required
+            type="date"
+            value={finishedOn}
+            onChange={(event) => {
+              setFinishedOn(event.target.value);
+            }}
+            className="input"
+          />
+        </label>
+      ) : known === "year" ? (
+        <label className="grid gap-1 text-sm font-semibold">
+          {t("reading.history.finishedYear")}
+          <input
+            required
+            type="number"
+            inputMode="numeric"
+            min={1900}
+            max={new Date().getFullYear()}
+            step={1}
+            value={finishedYear}
+            onChange={(event) => {
+              setFinishedYear(event.target.value);
+            }}
+            className="input"
+          />
+        </label>
+      ) : null}
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? t("reading.saving") : t("reading.history.save")}
         </button>
@@ -306,7 +348,7 @@ function HistoryEditForm({
         </HistoryButton>
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-muted sm:col-span-3">
+        <p role="alert" className="text-sm text-muted sm:col-span-2">
           {t("reading.mutation.error")}
         </p>
       ) : null}
@@ -336,9 +378,9 @@ function HistoryButton({
 }
 
 function formatRange(
-  startedOn: string | null,
-  finishedOn: string | null,
+  { startedOn, finishedOn, finishedYear }: ReadingAttempt,
   locale: string,
+  unknown: string,
 ) {
   const formatter = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -346,8 +388,7 @@ function formatRange(
   });
   const format = (value: string) =>
     formatter.format(new Date(`${value}T00:00:00Z`));
-  if (startedOn !== null && finishedOn !== null)
-    return `${format(startedOn)} – ${format(finishedOn)}`;
-  if (finishedOn !== null) return format(finishedOn);
-  return "—";
+  const finish =
+    finishedOn !== null ? format(finishedOn) : String(finishedYear ?? unknown);
+  return startedOn === null ? finish : `${format(startedOn)} – ${finish}`;
 }
