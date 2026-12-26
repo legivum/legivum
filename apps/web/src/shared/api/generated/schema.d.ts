@@ -179,6 +179,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/account/assistant-connections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the assistants the account signed in
+     * @description Returns at most 50 connections, working ones first.
+     */
+    get: operations["listAssistantConnections"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/assistant-connections/{connectionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Disconnect an assistant
+     * @description Ends every token of the connection at once. Repeating it is not an error.
+     */
+    delete: operations["disconnectAssistant"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/assistant-requests/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Read who asks to connect and for what
+     * @description Opens the sealed request that the authorization endpoint gave to the consent page.
+     */
+    post: operations["reviewAssistantRequest"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/assistant-requests/answer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Allow or refuse an assistant
+     * @description Allowing requires the account password and at least one requested permission. Returns the path of this instance at which the browser finishes the sign-in.
+     */
+    post: operations["answerAssistantRequest"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/catalog/editions": {
     parameters: {
       query?: never;
@@ -1113,6 +1193,14 @@ export interface components {
       acquisitionSource?: null | string;
       note?: null | string;
     };
+    AnswerAssistantRequest: {
+      request: string;
+      allow: boolean;
+      permissions?: null | string[];
+      /** Format: int32 */
+      expiresInDays?: null | number | string;
+      password?: null | string;
+    };
     ApiProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -1153,6 +1241,34 @@ export interface components {
       outcome: string;
       /** Format: int64 */
       resultingRevision: number | string;
+    };
+    AssistantAnswerResponse: {
+      continueAt: string;
+    };
+    AssistantConnectionListResponse: {
+      items: components["schemas"]["AssistantConnectionResponse"][];
+    };
+    AssistantConnectionResponse: {
+      /** Format: uuid */
+      id: string;
+      clientName: string;
+      clientHost: string;
+      permissions: string[];
+      /** @enum {string} */
+      status: "Active" | "Expired" | "Revoked";
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: date-time */
+      lastUsedAt: null | string;
+    };
+    AssistantRequestResponse: {
+      clientName: string;
+      clientHost: string;
+      returnHost: string;
+      returnsToThisDevice: boolean;
+      requestedPermissions: string[];
     };
     AuthenticatedAccountResponse: {
       /** Format: uuid */
@@ -1857,6 +1973,9 @@ export interface components {
       acquisitionSource?: null | string;
       note?: null | string;
     };
+    ReviewAssistantRequest: {
+      request: string;
+    };
     RevokeLibraryInvitationRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
@@ -2352,6 +2471,202 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  listAssistantConnections: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantConnectionListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  disconnectAssistant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        connectionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  reviewAssistantRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewAssistantRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantRequestResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Gone */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  answerAssistantRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AnswerAssistantRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantAnswerResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Gone */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
         headers: {
           [name: string]: unknown;
         };

@@ -1,3 +1,4 @@
+using Legivum.Modules.IdentityAccess.Features.AssistantSignIn;
 using OpenIddict.Abstractions;
 using OpenIddict.Server;
 
@@ -9,6 +10,7 @@ namespace Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 // and create the corresponding security audit event.
 internal sealed class RevokeReplayedRefreshTokenSessionHandler(
     NativeGrantSessionStore sessions,
+    AssistantConnectionService connections,
     IOpenIddictTokenManager tokenManager)
     : IOpenIddictServerHandler<OpenIddictServerEvents.ValidateTokenContext>
 {
@@ -48,7 +50,14 @@ internal sealed class RevokeReplayedRefreshTokenSessionHandler(
             return;
         }
 
-        if (NativeAuthorizationService.ReadSessionId(principal) is { } sessionId)
+        if (AssistantConnectionService.ReadConnectionId(principal) is { } connectionId)
+        {
+            await connections.EndAsync(
+                connectionId,
+                "RefreshTokenReuseDetected",
+                context.CancellationToken);
+        }
+        else if (NativeAuthorizationService.ReadSessionId(principal) is { } sessionId)
         {
             await sessions.RevokeAsync(
                 sessionId,

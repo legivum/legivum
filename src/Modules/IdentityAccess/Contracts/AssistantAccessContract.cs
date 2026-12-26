@@ -50,6 +50,10 @@ public sealed record AssistantActor(
 
 public interface IAssistantAuthenticator
 {
+    // Where an assistant without a credential learns how to sign in; null when
+    // this instance cannot offer that.
+    string? ResourceMetadataAddress { get; }
+
     // Null for every credential that does not work now: malformed, unknown,
     // expired, revoked, or owned by an account that is no longer active.
     Task<AssistantActor?> AuthenticateAsync(

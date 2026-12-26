@@ -9,11 +9,11 @@ namespace Legivum.Modules.IdentityAccess.Features.AccessKeys;
 internal sealed class AccessKeyAuthenticator(
     LegivumDbContext database,
     AccessKeyHasher hasher,
-    TimeProvider timeProvider) : IAssistantAuthenticator
+    TimeProvider timeProvider)
 {
     private static readonly TimeSpan LastUsedPrecision = TimeSpan.FromMinutes(1);
 
-    public async Task<AssistantActor?> AuthenticateAsync(
+    internal async Task<AssistantActor?> AuthenticateAsync(
         string credential,
         CancellationToken cancellationToken)
     {

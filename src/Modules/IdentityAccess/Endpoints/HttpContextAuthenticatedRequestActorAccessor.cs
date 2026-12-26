@@ -88,6 +88,9 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
                 session.SecurityStamp);
     }
 
+    // Audience as well as scope: a token for another resource of this instance,
+    // such as the assistant endpoint, is not a token for this API.
     private static bool HasApiScope(ClaimsPrincipal principal) =>
+        principal.HasAudience(NativeClientRegistry.ApiResource) &&
         principal.HasScope(NativeClientRegistry.ApiScope);
 }

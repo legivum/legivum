@@ -53,6 +53,10 @@ internal static class OpenApiContractPolicy
                 "listAccessKeys" or
                 "createAccessKey" or
                 "revokeAccessKey" or
+                "listAssistantConnections" or
+                "disconnectAssistant" or
+                "reviewAssistantRequest" or
+                "answerAssistantRequest" or
                 "createLibrary" or
                 "listLibraries" or
                 "createLibraryInvitation" or
@@ -393,6 +397,7 @@ internal static class OpenApiContractPolicy
         switch (declaringType, propertyName)
         {
             case ("Legivum.Modules.IdentityAccess.Contracts.AccessKeyResponse", "Status"):
+            case ("Legivum.Modules.IdentityAccess.Contracts.AssistantConnectionResponse", "Status"):
                 SetStringEnum(schema, "Active", "Expired", "Revoked");
                 break;
             case ("Legivum.Modules.IdentityAccess.Contracts.CreateAccessKeyRequest", "ExpiresInDays"):

@@ -46,7 +46,9 @@ internal sealed class AssistantAccessMiddleware(RequestDelegate next)
             // The same answer for a missing, unknown, expired and revoked
             // credential: it says nothing about which one it was.
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers.WWWAuthenticate = "Bearer";
+            context.Response.Headers.WWWAuthenticate = authenticator.ResourceMetadataAddress is { } metadata
+                ? $"Bearer resource_metadata=\"{metadata}\""
+                : "Bearer";
             return;
         }
 

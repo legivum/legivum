@@ -73,7 +73,7 @@ internal static partial class AssistantToolPolicy
                 ToolRefused(logger, tool, actor.CredentialId);
                 return ToolResults.Error(
                     "This access does not include the permission for this tool. " +
-                    "The user can allow it in Legivum under Assistants.");
+                    "To allow it, the user has to connect again or create a key that includes it.");
             }
 
             long started = Stopwatch.GetTimestamp();

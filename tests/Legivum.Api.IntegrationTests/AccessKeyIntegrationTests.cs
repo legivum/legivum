@@ -201,7 +201,9 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
         inUrl.Headers.TryAddWithoutValidation("Cookie", $"{instance.Owner.Cookie}; token={key.Token}");
         using HttpResponseMessage response = await client.SendAsync(inUrl, Cancellation);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+        Assert.Equal(
+            "Bearer resource_metadata=\"https://library.example/.well-known/oauth-protected-resource/mcp\"",
+            response.Headers.WwwAuthenticate.ToString());
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Empty(await response.Content.ReadAsStringAsync(Cancellation));
     }

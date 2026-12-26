@@ -4,6 +4,7 @@ using Legivum.Modules.IdentityAccess.Domain;
 using Legivum.Modules.IdentityAccess.Endpoints;
 using Legivum.Modules.IdentityAccess.Features.AccessKeys;
 using Legivum.Modules.IdentityAccess.Features.AccountCapabilities;
+using Legivum.Modules.IdentityAccess.Features.AssistantSignIn;
 using Legivum.Modules.IdentityAccess.Features.Auditing;
 using Legivum.Modules.IdentityAccess.Features.AuditRetention;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
@@ -90,7 +91,15 @@ public static class ModuleRegistration
         services.AddScoped<PasswordConfirmation>();
         services.AddSingleton<AccessKeyHasher>();
         services.AddScoped<AccessKeyService>();
-        services.AddScoped<IAssistantAuthenticator, AccessKeyAuthenticator>();
+        services.AddScoped<AccessKeyAuthenticator>();
+        services.AddScoped<IAssistantAuthenticator, HttpContextAssistantAuthenticator>();
+        services.AddSingleton<AssistantSignInPolicy>();
+        services.AddSingleton<AssistantConsentProtector>();
+        services.AddSingleton<IClientMetadataSource, ClientMetadataHttpSource>();
+        services.AddSingleton<ClientMetadataCache>();
+        services.AddScoped<AssistantClientRegistrar>();
+        services.AddScoped<AssistantConnectionService>();
+        services.AddScoped<AssistantAuthorizationHandler>();
         services.AddNativeTokenRateLimit();
 
         // The OAuth entity stores live in the single LegivumDbContext. They are
@@ -115,6 +124,15 @@ public static class ModuleRegistration
         services.AddSingleton<
             IConfigureOptions<OpenIddictServerOptions>,
             NativeAuthorizationServerKeys>();
+        // Fills in what depends on the configured origin once it is known.
+        services.AddOptions<OpenIddictServerOptions>()
+            .Configure<AssistantSignInPolicy>(static (options, policy) =>
+            {
+                if (policy.IsEnabled)
+                {
+                    options.Resources.Add(new Uri(policy.Resource));
+                }
+            });
         services.AddOpenIddict()
             .AddServer(options =>
             {
@@ -132,7 +150,10 @@ public static class ModuleRegistration
                 options.AllowAuthorizationCodeFlow()
                     .AllowRefreshTokenFlow();
                 options.RequireProofKeyForCodeExchange();
-                options.RegisterScopes(NativeClientRegistry.ApiScope);
+                // Registering a scope only makes its name known. Which client may
+                // ask for it is decided by the client's own permissions.
+                options.RegisterScopes(
+                    [NativeClientRegistry.ApiScope, .. AssistantPermissions.All]);
 
                 options.SetAccessTokenLifetime(NativeClientRegistry.AccessTokenLifetime);
                 options.SetAuthorizationCodeLifetime(
@@ -157,6 +178,7 @@ public static class ModuleRegistration
                 options.AddEventHandler(
                     RevokeReplayedRefreshTokenSessionHandler.Descriptor);
                 options.AddEventHandler(RevokeNativeGrantSessionHandler.Descriptor);
+                options.AddEventHandler(AttachAssistantIssuerHandler.Descriptor);
 
                 var aspNetCore = options.UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()

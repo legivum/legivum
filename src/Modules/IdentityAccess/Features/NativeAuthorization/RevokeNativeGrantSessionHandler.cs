@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Legivum.Modules.IdentityAccess.Features.AssistantSignIn;
 using OpenIddict.Server;
 
 namespace Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
@@ -9,7 +10,9 @@ namespace Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 // this narrow handler also ends the Legivum device session, which every bearer
 // request re-checks. It adds one behaviour to the framework's revocation flow;
 // it does not reimplement any part of the protocol.
-internal sealed class RevokeNativeGrantSessionHandler(NativeGrantSessionStore sessions)
+internal sealed class RevokeNativeGrantSessionHandler(
+    NativeGrantSessionStore sessions,
+    AssistantConnectionService connections)
     : IOpenIddictServerHandler<OpenIddictServerEvents.HandleRevocationRequestContext>
 {
     internal static OpenIddictServerHandlerDescriptor Descriptor { get; } =
@@ -26,8 +29,16 @@ internal sealed class RevokeNativeGrantSessionHandler(NativeGrantSessionStore se
 
         // An unknown or already-revoked token still answers 200 per RFC 7009,
         // so there is simply no session to end in that case.
-        if (context.GenericTokenPrincipal is not ClaimsPrincipal principal ||
-            NativeAuthorizationService.ReadSessionId(principal) is not { } sessionId)
+        if (context.GenericTokenPrincipal is not ClaimsPrincipal principal)
+        {
+            return;
+        }
+        if (AssistantConnectionService.ReadConnectionId(principal) is { } connectionId)
+        {
+            await connections.EndAsync(connectionId, "ClientRequested", context.CancellationToken);
+            return;
+        }
+        if (NativeAuthorizationService.ReadSessionId(principal) is not { } sessionId)
         {
             return;
         }
