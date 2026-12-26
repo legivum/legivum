@@ -16,9 +16,14 @@ internal sealed partial class FileSystemCoverObjectStore(IOptions<CoverStorageOp
     private const int Create = 0x40;
     private const int Exclusive = 0x80;
     private const int NonBlocking = 0x800;
-    private const int DirectoryFlag = 0x10000;
-    private const int NoFollow = 0x20000;
     private const int CloseOnExec = 0x80000;
+
+    // Linux gives these two other numbers on ARM than on x86. There the x86
+    // numbers mean O_DIRECT and O_LARGEFILE, and opening the folder fails.
+    private static readonly bool IsArm =
+        RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm;
+    private static readonly int DirectoryFlag = IsArm ? 0x4000 : 0x10000;
+    private static readonly int NoFollow = IsArm ? 0x8000 : 0x20000;
 
     public async Task WriteAsync(Guid id, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
     {
