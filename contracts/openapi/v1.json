@@ -4492,6 +4492,179 @@
         ]
       }
     },
+    "/api/v1/work-ratings/{workId}": {
+      "put": {
+        "tags": ["Reading"],
+        "summary": "Rate a work",
+        "description": "Sets the account's own rating, from half a star to five stars in halves. A new rating replaces the old one.",
+        "operationId": "setWorkRating",
+        "parameters": [
+          {
+            "name": "workId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkRatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRatingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": ["Reading"],
+        "summary": "Remove the rating of a work",
+        "description": "Removes the account's own rating. Succeeds when there is none.",
+        "operationId": "removeWorkRating",
+        "parameters": [
+          {
+            "name": "workId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/reading-attempts/{attemptId}/status": {
       "put": {
         "tags": ["Reading"],
@@ -8044,6 +8217,16 @@
                 "$ref": "#/components/schemas/ReadingBookResponse"
               }
             ]
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkRatingResponse"
+              }
+            ]
           }
         }
       },
@@ -8083,6 +8266,16 @@
               },
               {
                 "$ref": "#/components/schemas/ReadingBookResponse"
+              }
+            ]
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkRatingResponse"
               }
             ]
           }
@@ -8296,7 +8489,7 @@
             "format": "uuid"
           },
           "readingId": {
-            "type": "string",
+            "type": ["null", "string"],
             "format": "uuid"
           },
           "currentStatus": {
@@ -8304,6 +8497,16 @@
           },
           "hasCompleted": {
             "type": "boolean"
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkRatingResponse"
+              }
+            ]
           }
         }
       },
@@ -8425,6 +8628,25 @@
         "properties": {
           "setupRequired": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetWorkRatingRequest": {
+        "required": ["stars"],
+        "type": "object",
+        "properties": {
+          "stars": {
+            "multipleOf": 0.5,
+            "maximum": 5,
+            "minimum": 0.5,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["number", "string"],
+            "format": "double"
+          },
+          "expectedRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int64"
           }
         }
       },
@@ -8718,6 +8940,29 @@
           "binding": {
             "type": ["null", "string"],
             "description": "Paperback, Hardcover, HardcoverWithJacket, Leather or Spiral; only for printed books."
+          }
+        }
+      },
+      "WorkRatingResponse": {
+        "required": ["stars", "revision", "updatedAt"],
+        "type": "object",
+        "properties": {
+          "stars": {
+            "multipleOf": 0.5,
+            "maximum": 5,
+            "minimum": 0.5,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["number", "string"],
+            "format": "double"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

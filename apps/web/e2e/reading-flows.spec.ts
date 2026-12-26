@@ -42,6 +42,8 @@ test("start a reading, record progress, and keep the attempt in personal history
     occurredAt: string;
     recordedAt: string;
   } = null;
+  let rating: null | { stars: number; revision: number; updatedAt: string } =
+    null;
   let startCsrf: string | undefined;
   let mutationCsrf: string | undefined;
   let sessionCsrf: string | undefined;
@@ -74,6 +76,20 @@ test("start a reading, record progress, and keep the attempt in personal history
     updatedAt: "2026-08-17T12:30:00Z",
     attempts: [attempt()],
     isHistoryTruncated: false,
+    rating,
+  });
+  await page.route("**/api/v1/work-ratings/*", async (route) => {
+    const body = route.request().postDataJSON() as { stars: number };
+    rating = {
+      stars: body.stars,
+      revision: 1,
+      updatedAt: "2026-08-17T12:30:00Z",
+    };
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(rating),
+    });
   });
 
   await page.route("**/api/v1/readings**", async (route) => {
@@ -270,6 +286,16 @@ test("start a reading, record progress, and keep the attempt in personal history
     page.getByRole("heading", { name: "Finish this reading?" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Confirm" }).click();
+  // The rating is offered where the reader is, and takes half stars.
+  await expect(page.getByText("How many stars for this book?")).toBeVisible();
+  const stars = page.getByRole("slider", { name: "Your rating" });
+  await expect(stars).toBeFocused();
+  await expect(stars).toBeInViewport();
+  const box = await stars.boundingBox();
+  if (box === null) throw new Error("The stars have no size.");
+  await stars.click({ position: { x: box.width * 0.85, y: box.height / 2 } });
+  await expect.poll(() => rating?.stars).toBe(4.5);
+  await expect(stars).toHaveAttribute("aria-valuetext", "4.5 of 5 stars");
   await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reopen" }).click();
