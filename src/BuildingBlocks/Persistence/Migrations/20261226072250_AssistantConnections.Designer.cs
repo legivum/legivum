@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Legivum.BuildingBlocks.Persistence.Migrations
 {
     [DbContext(typeof(LegivumDbContext))]
-    [Migration("20261225211326_AssistantAccessKeys")]
-    partial class AssistantAccessKeys
+    [Migration("20261226072250_AssistantConnections")]
+    partial class AssistantConnections
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -900,6 +900,77 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.AssistantConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.PrimitiveCollection<string[]>("Permissions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("permissions");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("uuid")
+                        .HasColumnName("security_stamp");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assistant_connections");
+
+                    b.HasIndex("AccountId", "CreatedAt")
+                        .HasDatabaseName("ix_assistant_connections_account_id_created_at");
+
+                    b.ToTable("assistant_connections", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_assistant_connections_client_id", "client_id LIKE 'https://%'");
+
+                            t.HasCheckConstraint("ck_assistant_connections_client_name", "btrim(client_name) <> ''");
+
+                            t.HasCheckConstraint("ck_assistant_connections_permissions", "cardinality(permissions) > 0");
+
+                            t.HasCheckConstraint("ck_assistant_connections_security_stamp", "security_stamp <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_assistant_connections_timestamps", "created_at < expires_at AND (activated_at IS NULL OR activated_at >= created_at) AND (last_used_at IS NULL OR last_used_at >= created_at) AND (revoked_at IS NULL OR revoked_at >= created_at)");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>
                 {
                     b.Property<short>("Id")
@@ -1155,7 +1226,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_security_audit_events_library_membership_target", "event <> 'LibraryMembershipChanged' OR (resource_type IS NOT NULL AND resource_type = 'Library' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND resource_id = library_id AND authorization_summary IS NOT NULL AND authorization_summary IN ('Owner', 'Admin', 'Editor', 'Viewer'))");
 
-                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND authorization_summary <> '' AND (library_id IS NOT NULL) = (resource_type <> 'AccessKey'))");
+                            t.HasCheckConstraint("ck_security_audit_events_resource_target", "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR (resource_type <> '' AND resource_id IS NOT NULL AND authorization_summary <> '' AND (library_id IS NOT NULL) = (resource_type NOT IN ('AccessKey', 'AssistantConnection')))");
 
                             t.HasCheckConstraint("ck_security_audit_events_retention", "retention_policy_version > 0 AND occurred_at < expires_at");
 
@@ -2047,6 +2118,175 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lists");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lists_account_to_read")
+                        .HasFilter("kind = 'ToRead'");
+
+                    b.ToTable("lists", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_lists_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_lists_kind", "kind IN ('ToRead')");
+
+                            t.HasCheckConstraint("ck_lists_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_lists_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookListEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Author")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("author");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("CreationFingerprint")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("creation_fingerprint");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creation_request_id");
+
+                    b.PrimitiveCollection<Guid[]>("DeclinedWorkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("declined_work_ids");
+
+                    b.Property<Guid?>("FinishedAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finished_attempt_id");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("TakenOffAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_off_at");
+
+                    b.Property<string>("TakenOffReason")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("taken_off_reason");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_list_entries");
+
+                    b.HasIndex("ListId", "CreationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_list_entries_list_creation_request");
+
+                    b.HasIndex("ListId", "TakenOffAt")
+                        .HasDatabaseName("ix_list_entries_list_taken_off")
+                        .HasFilter("taken_off_at IS NOT NULL");
+
+                    b.HasIndex("ListId", "WorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_list_entries_list_work")
+                        .HasFilter("work_id IS NOT NULL AND taken_off_at IS NULL");
+
+                    b.HasIndex("ListId", "Position", "Id")
+                        .HasDatabaseName("ix_list_entries_list_position")
+                        .HasFilter("taken_off_at IS NULL");
+
+                    b.ToTable("list_entries", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_list_entries_author", "author IS NULL OR (char_length(author) BETWEEN 1 AND 300 AND author = btrim(author) AND author !~ E'[\\r\\n]')");
+
+                            t.HasCheckConstraint("ck_list_entries_declined_works", "cardinality(declined_work_ids) <= 50");
+
+                            t.HasCheckConstraint("ck_list_entries_identity", "(work_id IS NULL OR work_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND creation_request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND octet_length(creation_fingerprint) = 32");
+
+                            t.HasCheckConstraint("ck_list_entries_note", "note IS NULL OR char_length(note) BETWEEN 1 AND 500");
+
+                            t.HasCheckConstraint("ck_list_entries_position", "position >= 1");
+
+                            t.HasCheckConstraint("ck_list_entries_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_list_entries_taken_off", "(taken_off_at IS NULL AND taken_off_reason IS NULL AND finished_attempt_id IS NULL) OR (taken_off_at IS NOT NULL AND taken_off_reason = 'Removed' AND finished_attempt_id IS NULL) OR (taken_off_at IS NOT NULL AND taken_off_reason = 'Finished' AND finished_attempt_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_list_entries_timestamps", "created_at <= updated_at");
+
+                            t.HasCheckConstraint("ck_list_entries_title", "char_length(title) BETWEEN 1 AND 500 AND title = btrim(title) AND title !~ E'[\\r\\n]'");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2345,6 +2585,58 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_reading_sessions_timezone", "char_length(time_zone_id) BETWEEN 1 AND 100 AND time_zone_id = btrim(time_zone_id) AND position(chr(10) in time_zone_id) = 0 AND position(chr(13) in time_zone_id) = 0 AND utc_offset_minutes BETWEEN -840 AND 840");
 
                             t.HasCheckConstraint("ck_reading_sessions_trash", "trashed_at IS NULL OR (ended_at IS NOT NULL AND created_at <= trashed_at AND trashed_at <= updated_at)");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.WorkRating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<short>("HalfStars")
+                        .HasColumnType("smallint")
+                        .HasColumnName("half_stars");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reading_ratings");
+
+                    b.HasIndex("AccountId", "WorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reading_ratings_account_work");
+
+                    b.ToTable("ratings", "reading", t =>
+                        {
+                            t.HasCheckConstraint("ck_reading_ratings_half_stars", "half_stars BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("ck_reading_ratings_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND work_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_reading_ratings_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_reading_ratings_timestamps", "created_at <= updated_at");
                         });
                 });
 
@@ -2846,6 +3138,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasConstraintName("fk_access_keys_accounts_account_id");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.AssistantConnection", b =>
+                {
+                    b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assistant_connections_accounts_account_id");
+                });
+
             modelBuilder.Entity("Legivum.Modules.IdentityAccess.Domain.InstanceSetup", b =>
                 {
                     b.HasOne("Legivum.Modules.IdentityAccess.Domain.Account", null)
@@ -3062,6 +3364,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasConstraintName("fk_cover_operations_book_covers_resource");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookListEntry", b =>
+                {
+                    b.HasOne("Legivum.Modules.Planning.Domain.BookList", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_list_entries_lists_list_id");
+                });
+
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
                 {
                     b.HasOne("Legivum.Modules.Reading.Domain.ReadingAttempt", null)
@@ -3126,6 +3438,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
                 {
                     b.Navigation("Titles");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookList", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ReadingAttempt", b =>

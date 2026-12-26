@@ -10,6 +10,7 @@
     <Project Path="src/Modules/Intake/Legivum.Modules.Intake.csproj" />
     <Project Path="src/Modules/Libraries/Legivum.Modules.Libraries.csproj" />
     <Project Path="src/Modules/Media/Legivum.Modules.Media.csproj" />
+    <Project Path="src/Modules/Planning/Legivum.Modules.Planning.csproj" />
     <Project Path="src/Modules/Reading/Legivum.Modules.Reading.csproj" />
     <Project Path="src/Modules/Sync/Legivum.Modules.Sync.csproj" />
   </Folder>

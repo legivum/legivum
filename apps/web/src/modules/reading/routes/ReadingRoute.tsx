@@ -7,6 +7,7 @@ import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { listReadings, type ReadingListItem } from "../api/readingApi";
 import { ReadingRows } from "../components/ReadingRows";
+import { ToReadSection } from "../components/ToReadSection";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -28,9 +29,9 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   const requestVersion = useRef(0);
 
   const load = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, quiet = false) => {
       const version = ++requestVersion.current;
-      if (cursor === undefined) setState("loading");
+      if (cursor === undefined && !quiet) setState("loading");
       if (cursor !== undefined) setLoadingMore(true);
       const outcome = await listReadings(client, cursor);
       if (version !== requestVersion.current) return;
@@ -68,20 +69,24 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
       ) : items.length === 0 ? (
         <EmptyReading />
       ) : (
-        <>
-          <ReadingSection
-            client={client}
-            title={t("reading.current.title")}
-            empty={t("reading.current.empty")}
-            items={current}
-          />
-          <ReadingSection
-            client={client}
-            title={t("reading.history.title")}
-            empty={t("reading.history.empty")}
-            items={history}
-          />
-        </>
+        <ReadingSection
+          client={client}
+          title={t("reading.current.title")}
+          empty={t("reading.current.empty")}
+          items={current}
+        />
+      )}
+      <ToReadSection
+        client={client}
+        onReadingStarted={() => void load(undefined, true)}
+      />
+      {state !== "ready" || items.length === 0 ? null : (
+        <ReadingSection
+          client={client}
+          title={t("reading.history.title")}
+          empty={t("reading.history.empty")}
+          items={history}
+        />
       )}
 
       {state === "ready" && nextCursor !== null ? (

@@ -429,6 +429,11 @@ public sealed class OpenLibraryIsbnMetadataProviderTests
         Assert.Null(await provider.SearchAsync(["x"], TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Search_WhenOpenLibraryIsTooSlow_IsNotAnEmptyAnswer() =>
+        Assert.Null(await CreateProvider(new DelayedHandler()).SearchAsync(
+            ["x"], TestContext.Current.CancellationToken));
+
     private static OpenLibraryIsbnMetadataProvider CreateProvider(
         HttpMessageHandler handler,
         OpenLibraryRequestGate? requestGate = null)

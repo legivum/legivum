@@ -16,6 +16,8 @@ The first release.
 - Record where each copy stands, how it is bound and what condition it is in.
 - Follow your reading: progress, timed sessions, and a history that includes
   rereading.
+- Keep a list of the books you want to read, in your own order, including books
+  you do not have yet.
 - Share a library by invitation, with different rights for each person.
 - Let an AI assistant read your books and reading history: Claude Code with a
   key, or Claude and ChatGPT on the web by signing in, if your Legivum is open

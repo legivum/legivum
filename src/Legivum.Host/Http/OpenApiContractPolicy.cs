@@ -87,6 +87,8 @@ internal static class OpenApiContractPolicy
                 "listReadings" or
                 "getReading" or
                 "getReadingStates" or
+                "setWorkRating" or
+                "removeWorkRating" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
                 "correctReadingHistory" or
@@ -100,6 +102,15 @@ internal static class OpenApiContractPolicy
                 "correctReadingSession" or
                 "trashReadingSession" or
                 "restoreReadingSession" or
+                "getToReadList" or
+                "getToReadWorks" or
+                "addToReadEntry" or
+                "changeToReadNote" or
+                "moveToReadEntry" or
+                "connectToReadEntry" or
+                "declineToReadMatch" or
+                "removeToReadEntry" or
+                "restoreToReadEntry" or
                 "applySyncReadingProgress" or
                 "pullSyncLibraries")
             {
@@ -154,6 +165,8 @@ internal static class OpenApiContractPolicy
                 "archiveLibraryCopy" or
                 "restoreLibraryCopy" or
                 "startReading" or
+                "setWorkRating" or
+                "removeWorkRating" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
                 "correctReadingHistory" or
@@ -166,6 +179,13 @@ internal static class OpenApiContractPolicy
                 "correctReadingSession" or
                 "trashReadingSession" or
                 "restoreReadingSession" or
+                "addToReadEntry" or
+                "changeToReadNote" or
+                "moveToReadEntry" or
+                "connectToReadEntry" or
+                "declineToReadMatch" or
+                "removeToReadEntry" or
+                "restoreToReadEntry" or
                 "applySyncReadingProgress")
             {
                 AddRequiredHeader(
@@ -178,6 +198,7 @@ internal static class OpenApiContractPolicy
                 "createLibrary" or
                 "createLibraryInvitation" or
                 "addLibraryBook" or
+                "addToReadEntry" or
                 "createLibraryLocation" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
@@ -364,6 +385,7 @@ internal static class OpenApiContractPolicy
             })
         {
             ConfigureReadingProperty(schema, readingType.FullName, readingProperty);
+            ConfigurePlanningProperty(schema, readingType.FullName, readingProperty);
         }
 
         if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
@@ -649,6 +671,15 @@ internal static class OpenApiContractPolicy
             SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
         }
         else if (declaringType is
+                     ("Legivum.Modules.Reading.Contracts.SetWorkRatingRequest" or
+                      "Legivum.Modules.Reading.Contracts.WorkRatingResponse") &&
+                 propertyName == "Stars")
+        {
+            schema.Minimum = "0.5";
+            schema.Maximum = "5";
+            schema.MultipleOf = 0.5m;
+        }
+        else if (declaringType is
                      "Legivum.Modules.Reading.Contracts.ReadingAttemptResponse" &&
                  propertyName == "Status")
         {
@@ -691,6 +722,36 @@ internal static class OpenApiContractPolicy
                  propertyName == "Source")
         {
             SetStringEnum(schema, "Web", "Manual");
+        }
+    }
+
+    private static void ConfigurePlanningProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        switch (declaringType, propertyName)
+        {
+            case ("Legivum.Modules.Planning.Contracts.AddToReadEntryRequest", "TargetKind"):
+                SetNullableStringEnum(schema, "LibraryCatalogEntry", "SharedEdition");
+                break;
+            case ("Legivum.Modules.Planning.Contracts.ConnectToReadEntryRequest", "TargetKind"):
+                SetStringEnum(schema, "LibraryCatalogEntry", "SharedEdition");
+                break;
+            case ("Legivum.Modules.Planning.Contracts.AddToReadEntryRequest", "Title"):
+            case ("Legivum.Modules.Planning.Contracts.AddToReadEntryRequest", "Note"):
+            case ("Legivum.Modules.Planning.Contracts.ChangeToReadNoteRequest", "Note"):
+                schema.MaxLength = 500;
+                break;
+            case ("Legivum.Modules.Planning.Contracts.AddToReadEntryRequest", "Author"):
+                schema.MaxLength = 300;
+                break;
+            case ("Legivum.Modules.Planning.Contracts.ToReadReadingResponse", "Status"):
+                SetStringEnum(schema, "Reading", "Paused");
+                break;
+            case ("Legivum.Modules.Planning.Contracts.ToReadListResponse", "Items"):
+                schema.MaxItems = 300;
+                break;
         }
     }
 

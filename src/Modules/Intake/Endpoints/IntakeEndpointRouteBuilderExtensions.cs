@@ -28,7 +28,7 @@ public static class IntakeEndpointRouteBuilderExtensions
             .WithName("searchIntakeBooks")
             .WithSummary("Find books by words from their cover")
             .WithDescription(
-                "Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written.")
+                "Returns possible matches, best first, from the shared catalog and the configured book sources. Misread letters are tolerated and nothing is written. The status is Found, NotFound when every source answered without a match, or Unavailable when nothing was found but a source did not answer.")
             .WithTags("Intake")
             .Produces<BookTextSearchResponse>()
             .Produces<IntakeProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")

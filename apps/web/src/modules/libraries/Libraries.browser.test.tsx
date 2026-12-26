@@ -1079,6 +1079,51 @@ describe("library books", () => {
     }
   });
 
+  it("says once that a listed book is read, with a rating and an undo", async () => {
+    serveManyBooks();
+    const attemptId = "0198ba45-4b40-7d87-b299-5099e34e0a02";
+    const entryId = "0198ba45-4b40-7d87-b299-5099e34e0a09";
+    let restored = false;
+    apiWorker.use(
+      http.post("/api/v1/readings", () =>
+        HttpResponse.json(
+          { id: "reading", title: "Book 0", attempts: [{ id: attemptId }] },
+          { status: 201 },
+        ),
+      ),
+      http.get("/api/v1/to-read/works", () =>
+        HttpResponse.json({
+          works: [],
+          recentlyFinished: [{ entryId, attemptId, title: "Book 0" }],
+        }),
+      ),
+      http.post(`/api/v1/to-read/entries/${entryId}/restore`, () => {
+        restored = true;
+        return HttpResponse.json({ listRevision: 2, entry: { id: entryId } });
+      }),
+    );
+    await renderApplication(undefined, `/libraries/${library.id}/books`);
+    await openBookActions(
+      await screen.findByRole("article", { name: "Book 0" }),
+    );
+    const read = screen.getByRole("menuitem", { name: "Mark as read" });
+    await waitFor(() => {
+      expect(read).toBeEnabled();
+    });
+    await userEvent.click(read);
+
+    const notice = await screen.findByText(
+      "Marked Book 0 as read and took it off your list.",
+    );
+    expect(notice.parentElement?.parentElement?.children).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Rate it" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(
+      await screen.findByText("Book 0 is back on your list."),
+    ).toBeVisible();
+    expect(restored).toBe(true);
+  });
+
   it("keeps the books when the next ones cannot be loaded", async () => {
     let broken = true;
     serveManyBooks();

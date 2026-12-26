@@ -4,6 +4,7 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Sync;
 using Microsoft.AspNetCore.DataProtection;
@@ -211,6 +212,7 @@ public sealed class NativeOAuthClientProvisioningTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddPlanningModule();
         services.AddSyncModule();
         services.AddMediaModule();
         return services.BuildServiceProvider();

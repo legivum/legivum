@@ -142,6 +142,11 @@ function createStoryFetch(state: StoryState): typeof globalThis.fetch {
     if (state === "error" || state === "forbidden") {
       return Promise.resolve(problem(state === "forbidden" ? 403 : 503));
     }
+    if (url.pathname === "/api/v1/to-read/works") {
+      return Promise.resolve(
+        Response.json({ works: [], recentlyFinished: [] }),
+      );
+    }
     if (request.method === "GET") {
       return Promise.resolve(
         Response.json({

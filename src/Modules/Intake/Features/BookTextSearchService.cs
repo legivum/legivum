@@ -75,11 +75,12 @@ internal sealed class BookTextSearchService(
         }
 
         found = Order(seen, [.. Found(exactAnswers), .. found]);
+        IReadOnlyList<IntakeBookCandidate>?[][] again = [];
         if (found.Length == 0 && ClearWords(words) is { Length: > 0 } clear)
         {
             // A decorated title is often lost and leaves scraps beside the
             // author's name: "COELHO 164 can". Ask once more without them.
-            IReadOnlyList<IntakeBookCandidate>?[][] again = await Task.WhenAll(
+            again = await Task.WhenAll(
                 AskAsync(Answering(ranked, rankedAnswers), clear, cancellationToken),
                 AskAsync(
                     Answering(exact, exactAnswers),
@@ -107,8 +108,10 @@ internal sealed class BookTextSearchService(
         {
             return new BookTextSearchResponse("Found", candidates);
         }
-        bool answered = rankedAnswers.Concat(exactAnswers).Concat(lastAnswers).Any(answer => answer is not null);
-        return new BookTextSearchResponse(answered ? "NotFound" : "Unavailable", []);
+        // One silent source is enough: it may be the one that knows the book.
+        bool complete = again.Append(rankedAnswers).Append(exactAnswers).Append(lastAnswers)
+            .All(answers => answers.All(answer => answer is not null));
+        return new BookTextSearchResponse(complete ? "NotFound" : "Unavailable", []);
     }
 
     // Long cover text always holds words that belong to no book. Someone who
