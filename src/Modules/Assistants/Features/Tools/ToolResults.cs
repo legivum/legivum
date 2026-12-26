@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 
@@ -12,6 +15,10 @@ internal static class ToolResults
 {
     private const int MaximumTextLength = 2_000;
 
+    // The text copy is read by people and models: letters stay letters. What
+    // could end a string or open a tag is still escaped.
+    private static readonly JsonSerializerOptions TextOptions = CreateTextOptions();
+
     internal static CallToolResult Ok<T>(string summary, T data)
     {
         JsonElement structured = JsonSerializer.SerializeToElement(data, McpJsonUtilities.DefaultOptions);
@@ -20,7 +27,7 @@ internal static class ToolResults
             Content =
             [
                 new TextContentBlock { Text = summary },
-                new TextContentBlock { Text = structured.GetRawText() },
+                new TextContentBlock { Text = JsonSerializer.Serialize(data, TextOptions) },
             ],
             StructuredContent = structured,
         };
@@ -31,6 +38,19 @@ internal static class ToolResults
         IsError = true,
         Content = [new TextContentBlock { Text = message }],
     };
+
+    internal static string Count(int number, string one, string many) =>
+        string.Create(CultureInfo.InvariantCulture, $"{number} {(number == 1 ? one : many)}");
+
+    private static JsonSerializerOptions CreateTextOptions()
+    {
+        var letters = new TextEncoderSettings(UnicodeRanges.All);
+        letters.AllowCharacters('\'', '&', '+');
+        return new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
+        {
+            Encoder = JavaScriptEncoder.Create(letters),
+        };
+    }
 
     internal static string? Bounded(string? text) =>
         text is null || text.Length <= MaximumTextLength

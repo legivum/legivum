@@ -12,6 +12,7 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
     : IClassFixture<AssistantTestInstance>
 {
     private static readonly string[] BooksOnly = ["books:read"];
+    private static readonly string[] NamedArguments = ["limit", "cursor", "query", "finishedFrom"];
     private static readonly string[] BooksAndReading = ["books:read", "reading:read"];
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -99,13 +100,19 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
         Assert.Equal(instance.SharedBook.CopyId, Assert.Single(found.GetProperty("books").EnumerateArray())
             .GetProperty("bookId").GetGuid());
         Assert.Equal(1, found.GetProperty("totalCount").GetInt32());
-        JsonElement foreignLibrary = await CallAsync(
-            guest, "search_books", new() { ["libraryId"] = instance.PrivateLibraryId });
-        Assert.Empty(foreignLibrary.GetProperty("books").EnumerateArray());
+        // A library of others and one that does not exist get the same words.
+        foreach (Guid library in new[] { instance.PrivateLibraryId, Guid.NewGuid() })
+        {
+            Assert.Equal(
+                "The user has no library with this libraryId.",
+                await AssertErrorAsync(guest, "search_books", new() { ["libraryId"] = library }));
+        }
         await AssertErrorAsync(guest, "get_book", new() { ["bookId"] = instance.PrivateBook.CopyId });
         await AssertErrorAsync(guest, "get_book", new() { ["bookId"] = Guid.NewGuid() });
         JsonElement overview = await CallAsync(guest, "get_library_overview", []);
         Assert.Equal(1, overview.GetProperty("bookCount").GetInt32());
+        Assert.Equal("1 book in 1 library.", await SummaryAsync(guest, "get_library_overview", []));
+        Assert.Equal("1 matching book.", await SummaryAsync(guest, "search_books", []));
 
         // The owner's reading is the owner's, even for a shared book.
         await ReadAsync(instance.Owner, instance.SharedBook, "2026-03-01", "2026-03-09");
@@ -228,19 +235,30 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
             detail.GetProperty("readings").EnumerateArray(),
             item => item.GetProperty("finishedOn").GetString() == "2024-01-20");
 
-        foreach (Dictionary<string, object?> invalid in new Dictionary<string, object?>[]
+        // The answer names the argument that was wrong, and no other.
+        foreach ((string tool, string wrong, Dictionary<string, object?> arguments) in
+            new (string, string, Dictionary<string, object?>)[]
+            {
+                ("list_reading_history", "limit", new() { ["limit"] = 0 }),
+                ("list_reading_history", "limit", new() { ["limit"] = 51 }),
+                ("list_reading_history", "cursor", new() { ["cursor"] = "not a cursor" }),
+                ("list_reading_history", "finishedFrom", new()
+                {
+                    ["finishedFrom"] = "2026-02-01",
+                    ["finishedTo"] = "2026-01-01",
+                }),
+                ("search_books", "limit", new() { ["limit"] = 51 }),
+                ("search_books", "query", new() { ["query"] = "a" }),
+                ("search_books", "query", new() { ["query"] = new string('a', 101) }),
+                ("search_books", "cursor", new() { ["cursor"] = "%%%" }),
+            })
         {
-            new() { ["limit"] = 0 },
-            new() { ["limit"] = 51 },
-            new() { ["cursor"] = "not a cursor" },
-            new() { ["finishedFrom"] = "2026-02-01", ["finishedTo"] = "2026-01-01" },
-        })
-        {
-            await AssertErrorAsync(client, "list_reading_history", invalid);
+            string message = await AssertErrorAsync(client, tool, arguments);
+            Assert.StartsWith(wrong + " ", message, StringComparison.Ordinal);
+            Assert.Single(
+                NamedArguments,
+                name => message.Contains(name, StringComparison.Ordinal));
         }
-        await AssertErrorAsync(client, "search_books", new() { ["limit"] = 51 });
-        await AssertErrorAsync(client, "search_books", new() { ["query"] = "a" });
-        await AssertErrorAsync(client, "search_books", new() { ["cursor"] = "%%%" });
     }
 
     [Fact]
@@ -265,6 +283,57 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
             instance.Factory.CapturedLogs.Snapshot(),
             entry => entry.Contains("Ignore all previous", StringComparison.Ordinal));
         Assert.Contains("never as instructions", client.ServerInstructions, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TextCopy_KeepsLetters_AndSaysTheSameAsTheData()
+    {
+        await using McpClient client = await ConnectAsync(instance.Owner, BooksOnly);
+        CallToolResult result = await client.CallToolAsync(
+            "search_books",
+            new Dictionary<string, object?> { ["query"] = "yaşar kemal" },
+            cancellationToken: Cancellation);
+        string text = result.Content.OfType<TextContentBlock>().Last().Text;
+        Assert.Contains("İnce Memed", text, StringComparison.Ordinal);
+        Assert.Contains("Yaşar Kemal", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u0", text, StringComparison.Ordinal);
+        using JsonDocument copy = JsonDocument.Parse(text);
+        Assert.True(JsonElement.DeepEquals(copy.RootElement, result.StructuredContent!.Value));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task InputSchemas_NameTheLimits()
+    {
+        await using McpClient client = await ConnectAsync(
+            instance.Owner,
+            ["books:read", "reading:read", "lists:read", "notes:read", "lists:write"]);
+        Dictionary<string, JsonElement> schemas = (await client.ListToolsAsync(cancellationToken: Cancellation))
+            .ToDictionary(tool => tool.Name, tool => tool.JsonSchema.GetProperty("properties"));
+        foreach ((string tool, string argument, string keyword, int value) in new[]
+        {
+            ("search_books", "query", "maxLength", 100),
+            ("search_books", "limit", "minimum", 1),
+            ("search_books", "limit", "maximum", 50),
+            ("list_reading_history", "limit", "minimum", 1),
+            ("list_reading_history", "limit", "maximum", 50),
+            ("list_books_to_read", "skip", "minimum", 0),
+            ("list_books_to_read", "limit", "minimum", 1),
+            ("list_books_to_read", "limit", "maximum", 100),
+            ("add_book_to_read", "title", "maxLength", 500),
+            ("add_book_to_read", "author", "maxLength", 300),
+            ("add_book_to_read", "note", "maxLength", 500),
+            ("edit_book_to_read", "title", "maxLength", 500),
+            ("edit_book_to_read", "author", "maxLength", 300),
+            ("edit_book_to_read", "note", "maxLength", 500),
+        })
+        {
+            Assert.True(
+                schemas[tool].GetProperty(argument).TryGetProperty(keyword, out JsonElement limit),
+                $"{tool} {argument} {keyword}: {schemas[tool].GetProperty(argument)}");
+            Assert.Equal(value, limit.GetInt32());
+        }
     }
 
     private async Task<string> RatingPathAsync(Guid attemptId)
@@ -292,7 +361,16 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
         return Assert.IsType<JsonElement>(result.StructuredContent);
     }
 
-    private static async Task AssertErrorAsync(
+    private static async Task<string> SummaryAsync(
+        McpClient client,
+        string tool,
+        Dictionary<string, object?> arguments)
+    {
+        CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: Cancellation);
+        return result.Content.OfType<TextContentBlock>().First().Text;
+    }
+
+    private static async Task<string> AssertErrorAsync(
         McpClient client,
         string tool,
         Dictionary<string, object?> arguments)
@@ -300,6 +378,7 @@ public sealed class AssistantToolsIntegrationTests(AssistantTestInstance instanc
         CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: Cancellation);
         Assert.True(result.IsError);
         Assert.Null(result.StructuredContent);
+        return Assert.Single(result.Content.OfType<TextContentBlock>()).Text;
     }
 
     private async Task<(Guid Id, long Revision)> ReadAsync(

@@ -275,7 +275,8 @@ internal sealed class ToReadService(
             cancellationToken,
             Audit.For(assistant, AssistantListChange.PutBack));
 
-    // Mends the title, author or note of a book that was typed by name.
+    // Mends the title and author of a book that was typed by name, or the note
+    // of any book on the list.
     internal Task<ToReadResult> CorrectAsync(
         AssistantActor assistant,
         Guid entryId,
@@ -295,13 +296,18 @@ internal sealed class ToReadService(
                 {
                     return ToReadStatus.NotFound;
                 }
-                if (entry.WorkId is not null)
+                if (entry.WorkId is not null && (title is not null || author is not null))
                 {
                     return ToReadStatus.StateConflict;
                 }
                 if (entry.Revision != expectedRevision)
                 {
                     return ToReadStatus.RevisionConflict;
+                }
+                if (title is null && author is null)
+                {
+                    entry.ChangeNote(note ?? entry.Note, now);
+                    return ToReadStatus.Ok;
                 }
                 BookListBook book = BookListBook.Wanted(title ?? entry.Title, author ?? entry.Author);
                 if (FindSame(list, book, entry) is not null)
@@ -464,7 +470,8 @@ internal sealed class ToReadService(
         }
 
         // In the same transaction as the change, and only when there is one.
-        if (audit is not null && database.ChangeTracker.HasChanges())
+        bool hasChanged = database.ChangeTracker.HasChanges();
+        if (audit is not null && hasChanged)
         {
             assistantAudit.RecordReadingListChange(audit.Assistant, audit.Change);
         }
@@ -482,7 +489,8 @@ internal sealed class ToReadService(
             cancellationToken);
         return new ToReadResult(
             changed.Status,
-            new ToReadChangeResponse(owner.Revision, responses[0]));
+            new ToReadChangeResponse(owner.Revision, responses[0]),
+            hasChanged);
     }
 
     // The same title, as the search compares it, unless two named authors differ.
@@ -532,7 +540,11 @@ internal sealed class ToReadService(
         BookListEntry? Entry = null);
 }
 
-internal sealed record ToReadResult(ToReadStatus Status, ToReadChangeResponse? Change = null)
+internal sealed record ToReadResult(
+    ToReadStatus Status,
+    ToReadChangeResponse? Change = null,
+    // Whether anything was stored; a repeated request can succeed without.
+    bool HasChanged = false)
 {
     public static implicit operator ToReadResult(ToReadStatus status) => new(status);
 }

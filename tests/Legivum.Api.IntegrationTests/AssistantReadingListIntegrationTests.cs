@@ -175,6 +175,108 @@ public sealed class AssistantReadingListIntegrationTests(AssistantTestInstance i
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task RepeatedChanges_SayThatNothingChanged_AndLeaveNoTrace()
+    {
+        await instance.ExecuteSqlAsync(
+            "DELETE FROM planning.lists WHERE account_id = @id", ("id", instance.Guest.Id));
+        (TestKey key, McpClient client) = await ConnectAsync(instance.Guest, ChangeListAndNotes);
+        JsonElement first = Entry(await CallAsync(client, "add_book_to_read", new() { ["title"] = "One" }));
+        JsonElement second = await CallAsync(client, "add_book_to_read", new() { ["title"] = "Two" });
+        long order = second.GetProperty("listRevision").GetInt64();
+        Dictionary<string, object?> back = new() { ["entryId"] = Id(first) };
+
+        await AssertUnchangedAsync("put_back_book_to_read", back);
+        await AssertUnchangedAsync(
+            "move_book_to_read", new() { ["entryId"] = Id(first), ["listRevision"] = order });
+        await AssertUnchangedAsync(
+            "edit_book_to_read",
+            new() { ["entryId"] = Id(first), ["revision"] = Revision(first), ["title"] = " One ", ["note"] = "" });
+
+        Dictionary<string, object?> off = new() { ["entryId"] = Id(first), ["revision"] = Revision(first) };
+        Assert.True((await CallAsync(client, "remove_book_to_read", off)).GetProperty("changed").GetBoolean());
+        await AssertUnchangedAsync("remove_book_to_read", off);
+        Assert.True((await CallAsync(client, "put_back_book_to_read", back)).GetProperty("changed").GetBoolean());
+
+        Assert.Equal(
+            "Added,Added,Removed,PutBack",
+            await instance.ScalarAsync<string>(
+                """
+                SELECT string_agg(reason, ',' ORDER BY occurred_at, id) FROM identity.security_audit_events
+                WHERE event = 'AssistantReadingListChanged' AND resource_id = @id
+                """,
+                ("id", key.Id)));
+
+        async Task AssertUnchangedAsync(string tool, Dictionary<string, object?> arguments)
+        {
+            string before = await ListAsync(instance.Guest);
+            CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: Cancellation);
+            Assert.True(result.IsError is not true, tool);
+            JsonElement answer = Assert.IsType<JsonElement>(result.StructuredContent);
+            Assert.False(answer.GetProperty("changed").GetBoolean(), tool);
+            Assert.Equal(JsonValueKind.Null, answer.GetProperty("previous").ValueKind);
+            Assert.Contains(
+                "Nothing was changed",
+                result.Content.OfType<TextContentBlock>().First().Text,
+                StringComparison.Ordinal);
+            Assert.Equal(before, await ListAsync(instance.Guest));
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NoteOfALibraryBook_CanBeCorrected_ItsTitleAndAuthorCannot()
+    {
+        await instance.ExecuteSqlAsync(
+            "DELETE FROM planning.lists WHERE account_id = @id", ("id", instance.Guest.Id));
+        (_, McpClient client) = await ConnectAsync(instance.Guest, ChangeListAndNotes);
+        JsonElement entry = Entry(await CallAsync(
+            client,
+            "add_book_to_read",
+            new() { ["bookId"] = instance.SharedBook.CopyId, ["note"] = "For summer" }));
+        JsonElement corrected = await CallAsync(client, "edit_book_to_read", new()
+        {
+            ["entryId"] = Id(entry),
+            ["revision"] = Revision(entry),
+            ["note"] = "For autumn",
+        });
+        Assert.True(corrected.GetProperty("changed").GetBoolean());
+        Assert.Equal("For autumn", Entry(corrected).GetProperty("note").GetString());
+        Assert.Equal("For summer", corrected.GetProperty("previous").GetProperty("note").GetString());
+        Assert.Equal(entry.GetProperty("title").GetString(), Entry(corrected).GetProperty("title").GetString());
+
+        string before = await ListAsync(instance.Guest);
+        foreach (string argument in new[] { "title", "author" })
+        {
+            await AssertErrorAsync(
+                client,
+                "edit_book_to_read",
+                new()
+                {
+                    ["entryId"] = Id(entry),
+                    ["revision"] = Revision(Entry(corrected)),
+                    [argument] = "Other",
+                    ["note"] = "Lost",
+                },
+                "Its title and author can be changed only in Legivum itself");
+        }
+        await AssertErrorAsync(
+            client,
+            "edit_book_to_read",
+            new() { ["entryId"] = Id(entry), ["revision"] = Revision(entry), ["note"] = "Late" },
+            "changed since it was read");
+        Assert.Equal(before, await ListAsync(instance.Guest));
+
+        JsonElement cleared = await CallAsync(client, "edit_book_to_read", new()
+        {
+            ["entryId"] = Id(entry),
+            ["revision"] = Revision(Entry(corrected)),
+            ["note"] = "",
+        });
+        Assert.Equal(JsonValueKind.Null, Entry(cleared).GetProperty("note").ValueKind);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SameBook_IsNamedInsteadOfAddedTwice()
     {
         (_, McpClient client) = await ConnectAsync(instance.Owner, ChangeList);
@@ -283,7 +385,10 @@ public sealed class AssistantReadingListIntegrationTests(AssistantTestInstance i
     [Trait("Category", "Integration")]
     public async Task InvalidRequests_ChangeNothing()
     {
-        (_, McpClient client) = await ConnectAsync(instance.Guest, ChangeList);
+        (_, McpClient client) = await ConnectAsync(instance.Guest, ChangeListAndNotes);
+        JsonElement entry = Entry(await CallAsync(
+            client, "add_book_to_read", new() { ["title"] = "Stays as it is" }));
+        long order = (await CallAsync(client, "list_books_to_read", [])).GetProperty("listRevision").GetInt64();
         string before = await ListAsync(instance.Guest);
         foreach (Dictionary<string, object?> invalid in new Dictionary<string, object?>[]
         {
@@ -300,8 +405,37 @@ public sealed class AssistantReadingListIntegrationTests(AssistantTestInstance i
         {
             await AssertErrorAsync(client, "add_book_to_read", invalid, string.Empty);
         }
-        await AssertErrorAsync(client, "list_books_to_read", new() { ["limit"] = 101 }, "not valid");
-        await AssertErrorAsync(client, "list_books_to_read", new() { ["skip"] = -1 }, "not valid");
+        await AssertErrorAsync(client, "list_books_to_read", new() { ["limit"] = 101 }, "limit is 1 to 100.");
+        await AssertErrorAsync(client, "list_books_to_read", new() { ["skip"] = -1 }, "skip is 0 or more.");
+
+        // One short message for each cause.
+        const string TitleFault = "title needs 1 to 500 characters on one line.";
+        const string AuthorFault = "author can have 300 characters on one line.";
+        const string NoteFault = "note can have 500 characters.";
+        foreach ((string argument, string value, string message) in new[]
+        {
+            ("title", new string('a', 501), TitleFault),
+            ("title", "Two\nlines", TitleFault),
+            ("author", new string('a', 301), AuthorFault),
+            ("note", new string('a', 501), NoteFault),
+        })
+        {
+            Dictionary<string, object?> added = new() { ["title"] = "Fine", [argument] = value };
+            await AssertErrorAsync(client, "add_book_to_read", added, message);
+            await AssertErrorAsync(
+                client,
+                "edit_book_to_read",
+                new() { ["entryId"] = Id(entry), ["revision"] = Revision(entry), [argument] = value },
+                message);
+        }
+        foreach (Guid neighbour in new[] { Guid.NewGuid(), Id(entry) })
+        {
+            await AssertErrorAsync(
+                client,
+                "move_book_to_read",
+                new() { ["entryId"] = Id(entry), ["listRevision"] = order, ["afterEntryId"] = neighbour },
+                "afterEntryId must be another entry of the list.");
+        }
         Assert.Equal(before, await ListAsync(instance.Guest));
     }
 
@@ -310,6 +444,12 @@ public sealed class AssistantReadingListIntegrationTests(AssistantTestInstance i
     public async Task Changes_AreLimitedPerCredential_AndEndWithIt()
     {
         (TestKey key, McpClient eager) = await ConnectAsync(instance.Owner, ChangeList);
+        // Refused for their form, so they cost nothing of the allowance.
+        for (int call = 0; call < 25; call++)
+        {
+            await AssertErrorAsync(
+                eager, "add_book_to_read", new() { ["title"] = new string('a', 501) }, "title needs");
+        }
         int added = 0;
         for (int call = 0; call < 25; call++)
         {
@@ -320,7 +460,14 @@ public sealed class AssistantReadingListIntegrationTests(AssistantTestInstance i
             added += result.IsError is true ? 0 : 1;
         }
         Assert.Equal(20, added);
-        await AssertErrorAsync(eager, "add_book_to_read", new() { ["title"] = "One more" }, "Too many changes");
+        CallToolResult refused = await eager.CallToolAsync(
+            "add_book_to_read",
+            new Dictionary<string, object?> { ["title"] = "One more" },
+            cancellationToken: Cancellation);
+        Assert.True(refused.IsError);
+        Assert.Matches(
+            "^Too many changes: 20 a minute are allowed\\. Nothing was done\\. Try again in [1-9][0-9]? seconds\\.$",
+            Assert.Single(refused.Content.OfType<TextContentBlock>()).Text);
         // Reading goes on, and so does another credential.
         await CallAsync(eager, "list_books_to_read", []);
         (TestKey other, McpClient calm) = await ConnectAsync(instance.Owner, ChangeList);
