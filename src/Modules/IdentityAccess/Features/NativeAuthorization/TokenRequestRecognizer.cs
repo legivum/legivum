@@ -59,7 +59,14 @@ internal sealed class TokenRequestRecognizer(
     {
         try
         {
-            _ = refreshTokens.Unprotect(WebEncoders.Base64UrlDecode(token));
+            byte[] envelope = WebEncoders.Base64UrlDecode(token);
+            // Decoding forgives spaces and padding. Only the one spelling this
+            // server sends counts, or each spelling would get room of its own.
+            if (!string.Equals(WebEncoders.Base64UrlEncode(envelope), token, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            _ = refreshTokens.Unprotect(envelope);
             return true;
         }
         catch (Exception exception) when (exception is CryptographicException or FormatException)

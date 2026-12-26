@@ -684,6 +684,15 @@ public sealed class NativeOAuthIntegrationTests(
                     : HttpStatusCode.TooManyRequests,
                 response.StatusCode);
         }
+
+        // Another spelling of it is no other token: the shared room is used up.
+        foreach (string spelling in new[] { " ", "=", "\t " })
+        {
+            using HttpRequestMessage respelled =
+                NativeOAuthFlow.RefreshTokenExchange(tokens.RefreshToken + spelling);
+            using HttpResponseMessage response = await client.SendAsync(respelled, timeout.Token);
+            Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        }
     }
 
     [Fact]
