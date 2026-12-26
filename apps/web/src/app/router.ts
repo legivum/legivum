@@ -11,6 +11,7 @@ import {
   LibrariesRoute,
   LibraryBooksRoute,
   LibraryInvitationsRoute,
+  LibraryPublishersRoute,
   readAndClearJoinCredential,
 } from "../modules/libraries";
 import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
@@ -54,6 +55,10 @@ export const appRoutes = [
       {
         path: "libraries/:libraryId/intake",
         Component: BookIntakeRoute,
+      },
+      {
+        path: "libraries/:libraryId/publishers",
+        Component: LibraryPublishersRoute,
       },
       {
         path: "libraries/:libraryId/copies/:copyId",
