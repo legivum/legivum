@@ -98,6 +98,7 @@ internal sealed class BookTextSearchService(
                 cancellationToken);
             found = Order(seen, [.. Found(lastAnswers), .. found]);
         }
+        found = BookSpelling.Share(found);
         IReadOnlyList<IntakeBookCandidate> local = await SearchSharedCatalogAsync(
             text,
             found,
