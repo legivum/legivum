@@ -157,5 +157,6 @@ private network address you allowed.
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude Code 2.1.358               | Connected with a key, and by signing in to a test server with HTTPS. In conversation it recommended a book, then added, corrected, moved, took off and put back books on the list |
 | MCP Inspector 2.20.0              | Listed and called all five tools with a key                                                                                                                                       |
-| Claude and ChatGPT on the web     | Legivum read their real descriptions and showed the permission page. The connection itself has not been tried, because that needs a server open to the internet                   |
+| Claude on the web                 | Connected by signing in to a real library at a domain with HTTPS, and used every tool                                                                                             |
+| ChatGPT on the web                | Legivum read its real description and showed the permission page. The connection itself has not been tried                                                                        |
 | Other programs that send a header | Should work, not tried                                                                                                                                                            |
