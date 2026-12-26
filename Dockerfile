@@ -62,7 +62,16 @@ RUN --mount=type=cache,id=legivum-nuget-packages,target=/root/.nuget/packages \
         --no-restore \
         --runtime "$target_rid" --self-contained false \
         --output /publish/management \
-    && rm /publish/migrator/libSkiaSharp.so
+    && rm /publish/migrator/libSkiaSharp.so \
+    && mv /publish/migrator /publish/management /publish/app/
+
+# The three programs are published separately but share almost every library.
+# Identical files become hard links to the Host's copy, so the image carries
+# them once; a file that differs keeps its own copy.
+RUN cd /publish/app \
+    && for shared in migrator/*.dll management/*.dll; do \
+        if cmp -s "$shared" "${shared#*/}"; then ln -f "${shared#*/}" "$shared"; fi; \
+    done
 
 # ---------------------------------------------------------------------------
 # Stage 3: the minimal runtime image. Default command starts the Host.
@@ -77,9 +86,8 @@ LABEL org.opencontainers.image.title="Legivum" \
       org.opencontainers.image.licenses="AGPL-3.0-only AND Apache-2.0"
 
 WORKDIR /app
+# One copy, because hard links survive only inside a single one.
 COPY --from=dotnet-build /publish/app ./
-COPY --from=dotnet-build /publish/migrator ./migrator
-COPY --from=dotnet-build /publish/management ./management
 COPY LICENSE NOTICE /licenses/legivum/
 COPY LICENSES /licenses/legivum/LICENSES
 
