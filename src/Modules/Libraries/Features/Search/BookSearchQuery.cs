@@ -19,7 +19,13 @@ internal sealed record BookSearchQuery(
     internal const int MaximumLimit = 50;
     internal const int MaximumQueryScalarCount = 100;
 
-    internal string Pattern => "%" + EscapeLike(SearchKey.Fold(Value)) + "%";
+    // The words of the query, folded, the longest first: it is the most telling
+    // one, so it leads the search. A word inside another one adds nothing.
+    private readonly string[] words = SplitWords(Value);
+
+    internal string Pattern => ToPattern(words.Length == 0 ? string.Empty : words[0]);
+
+    internal string[] OtherPatterns => [.. words.Skip(1).Select(ToPattern)];
 
     // An empty query browses every accessible copy through the filters alone.
     internal bool IsBrowse => Value.Length == 0;
@@ -147,6 +153,42 @@ internal sealed record BookSearchQuery(
             order);
         return true;
     }
+
+    // "Kemal, Yaşar" is how catalogues write a name, so punctuation around a
+    // word is dropped. A query of nothing else is searched as it is.
+    private static string[] SplitWords(string value)
+    {
+        string folded = SearchKey.Fold(value);
+        string[] parts = folded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        string[] trimmed = [.. parts.Select(TrimPunctuation).Where(word => word.Length != 0)];
+        var words = new List<string>();
+        foreach (string word in (trimmed.Length == 0 ? parts : trimmed)
+            .OrderByDescending(word => word.Length))
+        {
+            if (!words.Any(longer => longer.Contains(word, StringComparison.Ordinal)))
+            {
+                words.Add(word);
+            }
+        }
+        return [.. words];
+    }
+
+    private static string TrimPunctuation(string word)
+    {
+        int start = 0;
+        int end = word.Length;
+        while (start < end && char.IsPunctuation(word[start]))
+        {
+            start++;
+        }
+        while (end > start && char.IsPunctuation(word[end - 1]))
+        {
+            end--;
+        }
+        return word[start..end];
+    }
+
+    private static string ToPattern(string word) => "%" + EscapeLike(word) + "%";
 
     private static string? TryCanonicalizeIsbn(string value)
     {

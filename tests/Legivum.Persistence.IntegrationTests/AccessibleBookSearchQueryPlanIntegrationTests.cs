@@ -67,6 +67,30 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
             node.TryGetProperty("Relation Name", out JsonElement relation) &&
             relation.GetString() == "editions");
 
+        // The words may stand in different fields, and a leading word that every
+        // book has stays bounded: the rest is checked on its candidates by key.
+        foreach (string words in new[] { "09998 author inventory", "translator 09998 book" })
+        {
+            Assert.True(BookSearchQuery.TryCreate(
+                words, null, null, null, null, 10, null, out BookSearchQuery? across, out _));
+            var found = await search.SearchAsync(AccountId, across!, timeout.Token);
+            Assert.Equal("Inventory book 09998", Assert.Single(found.Items).Title);
+            Assert.Equal(1, found.TotalCount);
+            using JsonDocument acrossPlan = JsonDocument.Parse(
+                await ExplainAsync(connectionString, across!, timeout.Token));
+            JsonElement acrossRoot = acrossPlan.RootElement[0];
+            Assert.InRange(
+                acrossRoot.GetProperty("Plan").GetProperty("Shared Hit Blocks").GetInt32() +
+                acrossRoot.GetProperty("Plan").GetProperty("Shared Read Blocks").GetInt32(),
+                0,
+                200_000);
+            output.WriteLine(
+                "Words {0}: execution {1:F3} ms, shared hits {2}",
+                words,
+                acrossRoot.GetProperty("Execution Time").GetDouble(),
+                acrossRoot.GetProperty("Plan").GetProperty("Shared Hit Blocks").GetInt32());
+        }
+
         // Browsing without a query walks accessible copies newest first and
         // reaches editions by key, never by scanning the catalog.
         Assert.True(BookSearchQuery.TryCreate(
@@ -282,6 +306,11 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         Add(command, "cursor_id", null, NpgsqlDbType.Uuid);
         Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);
         Add(command, "pattern", query.Pattern, NpgsqlDbType.Text);
+        Add(
+            command,
+            "other_patterns",
+            query.OtherPatterns,
+            NpgsqlDbType.Array | NpgsqlDbType.Text);
         Add(command, "take", query.Limit + 1, NpgsqlDbType.Integer);
         return Assert.IsType<string>(await command.ExecuteScalarAsync(cancellationToken));
     }

@@ -111,6 +111,36 @@ public sealed class AccessibleBookSearchIntegrationTests(
         Assert.Equal("Completed", title.RootElement.GetProperty("items")[1].GetProperty("readingStatus").GetString());
         Assert.True(title.RootElement.GetProperty("items")[1].GetProperty("hasCompleted").GetBoolean());
 
+        // Every word has to match, each in whichever field it likes.
+        foreach ((string query, Guid[] expected) in new (string, Guid[])[]
+        {
+            ("plato republic", [republic]),
+            ("REPUBLIC   plato", [republic]),
+            ("robin plato", [republic]),
+            ("politeia waterfield", [republic]),
+            ("kemal memed", [inceMemed]),
+            ("Kemal, Yaşar", [inceMemed]),
+            ("YASAR ince", [inceMemed]),
+            ("saçlı pamuk", [kirmizi]),
+            ("the republic", [republic]),
+            ("republic pamuk", []),
+            ("plato memed", []),
+            ("republic hidden", []),
+            ("republic 100%", []),
+            // A lone mark is not a word, and a wildcard is only a letter.
+            ("republic _", [republicOffice, republic]),
+            ("plato repu%c", []),
+        })
+        {
+            using JsonDocument words = await SearchAsync(
+                client,
+                cookie,
+                "query=" + Uri.EscapeDataString(query),
+                timeout.Token);
+            Assert.True(expected.SequenceEqual(ReadIds(words)), query);
+            Assert.Equal(expected.Length, words.RootElement.GetProperty("totalCount").GetInt32());
+        }
+
         Assert.Equal([republic], ReadIds(await SearchAsync(client, cookie, "query=polite", timeout.Token)));
         Assert.Equal([republic], ReadIds(await SearchAsync(client, cookie, "query=plato", timeout.Token)));
         Assert.Equal([republic], ReadIds(await SearchAsync(client, cookie, "query=water", timeout.Token)));
