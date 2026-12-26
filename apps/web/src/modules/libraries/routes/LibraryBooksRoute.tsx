@@ -60,6 +60,7 @@ import {
 } from "../state/useLibraryDensity";
 import { forgetList, leaveList, leftList } from "../state/libraryListMemory";
 import {
+  mayEditBooks,
   mayManageMembers,
   readLibraryState,
   useLibrarySummary,
@@ -532,6 +533,15 @@ export function AuthenticatedLibraryBooks({
               >
                 {t("books.searchLibrary")}
               </MenuLink>
+              {!offline && mayEditBooks(summary.role) ? (
+                <MenuLink
+                  icon="edit"
+                  to={`/libraries/${libraryId}/publishers`}
+                  state={navigationState}
+                >
+                  {t("books.publishers.open")}
+                </MenuLink>
+              ) : null}
               {mayManageMembers(summary.role) ? (
                 <MenuLink
                   icon="users"
