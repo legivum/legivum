@@ -56,21 +56,25 @@ RUN --mount=type=cache,id=legivum-nuget-packages,target=/root/.nuget/packages \
         --configuration Release \
         --no-restore \
         --runtime "$target_rid" --self-contained false \
-        --output /publish/migrator \
+        --output /publish/app/migrator \
     && dotnet publish src/Legivum.Management/Legivum.Management.csproj \
         --configuration Release \
         --no-restore \
         --runtime "$target_rid" --self-contained false \
-        --output /publish/management \
-    && rm /publish/migrator/libSkiaSharp.so \
-    && mv /publish/migrator /publish/management /publish/app/
+        --output /publish/app/management \
+    && rm /publish/app/migrator/libSkiaSharp.so
 
-# The three programs are published separately but share almost every library.
-# Identical files become hard links to the Host's copy, so the image carries
-# them once; a file that differs keeps its own copy.
-RUN cd /publish/app \
-    && for shared in migrator/*.dll management/*.dll; do \
-        if cmp -s "$shared" "${shared#*/}"; then ln -f "${shared#*/}" "$shared"; fi; \
+# The Migrator and Management carry the same libraries as the Host. Each stays
+# complete in its own directory, but a file identical to the Host's becomes a
+# hard link to it, so the image holds its bytes once (about 25 MB less). The
+# runtime stage must copy the tree in one step: links do not span layers.
+RUN for part in migrator management; do \
+        for file in "/publish/app/$part"/*; do \
+            same="/publish/app/${file##*/}"; \
+            if [ -f "$file" ] && [ -f "$same" ] && cmp -s "$file" "$same"; then \
+                ln -f "$same" "$file"; \
+            fi; \
+        done; \
     done
 
 # ---------------------------------------------------------------------------
@@ -86,7 +90,6 @@ LABEL org.opencontainers.image.title="Legivum" \
       org.opencontainers.image.licenses="AGPL-3.0-only AND Apache-2.0"
 
 WORKDIR /app
-# One copy, because hard links survive only inside a single one.
 COPY --from=dotnet-build /publish/app ./
 COPY LICENSE NOTICE /licenses/legivum/
 COPY LICENSES /licenses/legivum/LICENSES
