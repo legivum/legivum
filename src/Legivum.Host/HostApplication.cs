@@ -4,6 +4,8 @@ using Legivum.Host.Health;
 using Legivum.Host.Http;
 using Legivum.Host.Observability;
 using Legivum.Host.Security;
+using Legivum.Modules.Assistants;
+using Legivum.Modules.Assistants.Endpoints;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.Catalog.Endpoints;
 using Legivum.Modules.IdentityAccess;
@@ -57,6 +59,7 @@ internal static class HostApplication
         builder.Services.AddReadingModule();
         builder.Services.AddPlanningModule();
         builder.Services.AddSyncModule();
+        builder.Services.AddAssistantsModule();
         builder.Services.AddLegivumObservability(
             builder.Configuration,
             configureTelemetryExportersForTests);
@@ -106,12 +109,16 @@ internal static class HostApplication
         // endpoints never reach it, so they stay independent of the database.
         // No endpoint carries an authorization policy, so the authorization
         // middleware would add nothing.
+        // The assistant endpoint verifies its own credentials, which are not
+        // OAuth tokens, before anything else sees the request.
+        app.UseAssistantAccess();
         app.UseWhen(
             static context =>
-                context.Request.Path.StartsWithSegments(
+                !AssistantEndpointExtensions.IsAssistantRequest(context) &&
+                (context.Request.Path.StartsWithSegments(
                     NativeAuthorizationEndpointRouteBuilderExtensions.EndpointPrefix) ||
                 BearerCredentialPolicy.CarriesBearerCredential(
-                    context.Request.Headers.Authorization),
+                    context.Request.Headers.Authorization)),
             branch => branch.UseAuthentication());
         // WebApplication inserts UseAuthentication at the very front of the
         // pipeline whenever an authentication scheme is registered and it has
@@ -126,6 +133,7 @@ internal static class HostApplication
         app.UseStatusCodePages();
         app.MapApiContract();
         app.MapIdentityAccessEndpoints();
+        app.MapAccessKeyEndpoints();
         app.MapNativeAuthorizationEndpoints();
         app.MapCatalogEndpoints();
         app.MapIntakeEndpoints();
@@ -134,6 +142,7 @@ internal static class HostApplication
         app.MapReadingEndpoints();
         app.MapPlanningEndpoints();
         app.MapSyncEndpoints();
+        app.MapAssistantEndpoint();
         return app;
     }
 }

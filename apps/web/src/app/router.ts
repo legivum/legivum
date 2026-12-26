@@ -90,6 +90,13 @@ export const appRoutes = [
         Component: ReadingDetailRoute,
       },
       {
+        path: "assistants",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await import("../modules/assistants")).AssistantsRoute,
+        }),
+      },
+      {
         path: "search",
         Component: SearchRoute,
       },

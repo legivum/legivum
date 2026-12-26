@@ -6,8 +6,9 @@ is applied inside each module; it is not represented by solution-wide
 `Domain`, `Application`, `Infrastructure`, and `Api` projects.
 
 Product modules now include identity, catalog, libraries, intake, reading,
-planning, and sync. Empty modules and speculative domain types are still not created; the
-architecture checks discover real modules as vertical slices are added.
+planning, sync, and assistants. Empty modules and speculative domain types are
+still not created; the architecture checks discover real modules as vertical
+slices are added.
 
 ## Backend layout
 

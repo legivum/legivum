@@ -135,6 +135,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/account/access-keys": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the account's assistant access keys
+     * @description Returns at most 50 keys, working ones first. A key's secret is never returned.
+     */
+    get: operations["listAccessKeys"];
+    put?: never;
+    /**
+     * Create an assistant access key
+     * @description Requires the account password. The secret is in this response only; the server keeps a keyed hash. The key works on the assistant endpoint, not on this API.
+     */
+    post: operations["createAccessKey"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/access-keys/{keyId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke an assistant access key
+     * @description Takes effect at the key's next call. Revoking twice is not an error.
+     */
+    delete: operations["revokeAccessKey"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/catalog/editions": {
     parameters: {
       query?: never;
@@ -1242,6 +1286,25 @@ export interface components {
       role: "Admin" | "Editor" | "Viewer";
       csrfToken: string;
     };
+    AccessKeyListResponse: {
+      endpoint: string;
+      items: components["schemas"]["AccessKeyResponse"][];
+    };
+    AccessKeyResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      hint: string;
+      permissions: string[];
+      /** @enum {string} */
+      status: "Active" | "Expired" | "Revoked";
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: date-time */
+      lastUsedAt: null | string;
+    };
     AddBookRequest: {
       title: string;
       /** @enum {string} */
@@ -1628,6 +1691,20 @@ export interface components {
       note?: null | string;
       /** @default true */
       timesKnown: boolean;
+    };
+    CreateAccessKeyRequest: {
+      name: string;
+      permissions: string[];
+      /**
+       * Format: int32
+       * @enum {integer}
+       */
+      expiresInDays: 7 | 30 | 90 | 365;
+      password: string;
+    };
+    CreatedAccessKeyResponse: {
+      key: components["schemas"]["AccessKeyResponse"];
+      secret: string;
     };
     CreateLibraryInvitationRequest: {
       /** @enum {string} */
@@ -2523,6 +2600,142 @@ export interface operations {
       };
       /** @description Bad Request */
       400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  listAccessKeys: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AccessKeyListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  createAccessKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAccessKeyRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedAccessKeyResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+    };
+  };
+  revokeAccessKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        keyId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IdentityAccessProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
         headers: {
           [name: string]: unknown;
         };

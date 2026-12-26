@@ -21,6 +21,7 @@ public static class ModuleRegistration
         services.AddScoped<IReadingProgressMutationPort>(provider =>
             provider.GetRequiredService<ReadingService>());
         services.AddScoped<ReadingSessionService>();
+        services.AddScoped<IAccountReadingReader, AccountReadingReader>();
         services.AddScoped<IOpenReadingReader, OpenReadingReader>();
         services.AddScoped<WorkRatingService>();
         return services;

@@ -89,6 +89,12 @@ you add one. They receive the ISBN or the words you search for, never your
 account or your photos. More in
 [where book details come from](docs/book-sources.md).
 
+## Ask an assistant about your books
+
+You can let Claude or another AI assistant read your library, so it can suggest
+the next book from your own shelf. You choose what it sees, and it can change
+nothing. See [connect an AI assistant](docs/assistants.md).
+
 ## Take part
 
 [Report a bug or suggest an idea](https://github.com/legivum/legivum/issues/new/choose).

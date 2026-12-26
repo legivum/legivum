@@ -25,6 +25,11 @@ internal static class LoggingConfiguration
     // same events without the credential values.
     private const string OpenIddictCategory = "OpenIddict";
 
+    // The protocol library writes whole messages at trace level and tool
+    // exceptions at error level; both can carry book data. The assistant module
+    // logs each tool call by name and outcome instead.
+    private const string ModelContextProtocolCategory = "ModelContextProtocol";
+
     internal static ILoggingBuilder AddLegivumLogging(
         this ILoggingBuilder logging)
     {
@@ -46,6 +51,7 @@ internal static class LoggingConfiguration
         logging.AddFilter(EndpointMiddlewareCategory, LogLevel.Warning);
         logging.AddFilter(EfConnectionCategory, LogLevel.None);
         logging.AddFilter(OpenIddictCategory, LogLevel.Warning);
+        logging.AddFilter(ModelContextProtocolCategory, LogLevel.None);
         logging.Services.Configure<LoggerFactoryOptions>(options =>
         {
             options.ActivityTrackingOptions =

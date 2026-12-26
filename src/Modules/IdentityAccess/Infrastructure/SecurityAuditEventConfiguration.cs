@@ -19,7 +19,8 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
             table.HasCheckConstraint(
                 "ck_security_audit_events_resource_target",
                 "(resource_type IS NULL AND resource_id IS NULL AND library_id IS NULL AND authorization_summary IS NULL) OR " +
-                "(resource_type <> '' AND resource_id IS NOT NULL AND library_id IS NOT NULL AND authorization_summary <> '')");
+                "(resource_type <> '' AND resource_id IS NOT NULL AND authorization_summary <> '' AND " +
+                "(library_id IS NOT NULL) = (resource_type <> 'AccessKey'))");
             table.HasCheckConstraint(
                 "ck_security_audit_events_library_membership_target",
                 "event <> 'LibraryMembershipChanged' OR " +

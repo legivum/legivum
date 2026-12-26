@@ -60,6 +60,7 @@ const requiredDenylistFragments = [
   "join",
   "health",
   "openapi",
+  "mcp",
 ];
 for (const fragment of requiredDenylistFragments) {
   if (!serviceWorker.includes(`^\\/${fragment}`)) {

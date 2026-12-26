@@ -19,6 +19,7 @@ describe("PWA navigation fallback policy", () => {
     "/health/ready",
     "/openapi",
     "/openapi/v1.json",
+    "/mcp",
   ])("denies the credential or reserved route %s", (path) => {
     expect(
       PWA_NAVIGATION_FALLBACK_DENYLIST.some((pattern) => pattern.test(path)),

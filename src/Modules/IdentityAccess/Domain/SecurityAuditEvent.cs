@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Legivum.Modules.IdentityAccess.Contracts;
 
 namespace Legivum.Modules.IdentityAccess.Domain;
 
@@ -204,6 +205,80 @@ internal sealed class SecurityAuditEvent
             accountId,
             sessionId,
             occurredAt);
+    }
+
+    internal static SecurityAuditEvent PasswordConfirmationFailed(
+        Guid accountId,
+        Guid sessionId,
+        DateTimeOffset occurredAt) =>
+        ForAuthenticatedSession(
+            "PasswordConfirmation",
+            "Failed",
+            "InvalidCredentials",
+            accountId,
+            sessionId,
+            occurredAt);
+
+    // A key is audited by its record id and how much it opens. Neither its
+    // name nor any part of its secret is written here.
+    internal static SecurityAuditEvent AccessKeyCreated(
+        Guid accountId,
+        Guid sessionId,
+        Guid accessKeyId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Access key audit metadata is invalid.");
+        return ForAccessKey("AccessKeyCreated", accountId, sessionId, accessKeyId, permissions, occurredAt);
+    }
+
+    internal static SecurityAuditEvent AccessKeyRevoked(
+        Guid accountId,
+        Guid sessionId,
+        Guid accessKeyId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt)
+    {
+        ValidateSession(accountId, sessionId, occurredAt, "Access key audit metadata is invalid.");
+        return ForAccessKey("AccessKeyRevoked", accountId, sessionId, accessKeyId, permissions, occurredAt);
+    }
+
+    internal static SecurityAuditEvent AccessKeyUsed(
+        Guid accountId,
+        Guid accessKeyId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt) =>
+        ForAccessKey("AccessKeyUsed", accountId, null, accessKeyId, permissions, occurredAt);
+
+    private static SecurityAuditEvent ForAccessKey(
+        string eventName,
+        Guid accountId,
+        Guid? sessionId,
+        Guid accessKeyId,
+        IReadOnlyList<string> permissions,
+        DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        if (accountId == Guid.Empty || accessKeyId == Guid.Empty)
+        {
+            throw new ArgumentException("Access key audit metadata is invalid.");
+        }
+
+        bool sensitive = permissions.Contains(AssistantPermissions.LocationsRead) ||
+            permissions.Contains(AssistantPermissions.NotesRead);
+        return Create(
+            eventName,
+            "Succeeded",
+            eventName == "AccessKeyUsed" ? "FirstUseOfDay" : "OwnerRequested",
+            eventName == "AccessKeyUsed"
+                ? AuditRetentionClass.StandardAccountLibrary
+                : AuditRetentionClass.CriticalSecurityAdmin,
+            occurredAt,
+            accountId,
+            sessionId,
+            resourceType: "AccessKey",
+            resourceId: accessKeyId,
+            authorizationSummary: sensitive ? "ReadSensitive" : "Read");
     }
 
     private static SecurityAuditEvent ForNativeGrant(

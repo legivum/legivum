@@ -24,7 +24,7 @@ in the [changelog](CHANGELOG.md).
 
 - Import and export of book lists.
 - Keep track of books you lend.
-- Personal access tokens and connections to other programs and devices.
+- Connections to other programs and devices.
 - Profiles that show only what you choose to show.
 
 To suggest something, [open an idea](https://github.com/legivum/legivum/issues/new/choose).
