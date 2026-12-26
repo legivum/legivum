@@ -19,15 +19,29 @@ builder.Services.AddReadingModule();
 builder.Services.AddSyncModule();
 
 using var host = builder.Build();
-await host.StartAsync();
-
 var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
-await MigrationRunner.RunAsync(
-    host.Services,
-    lifetime.ApplicationStopping);
+try
+{
+    await MigrationRunner.WaitForDatabaseAsync(
+        host.Services,
+        TimeSpan.FromMinutes(1),
+        lifetime.ApplicationStopping);
+    await host.StartAsync();
+    await MigrationRunner.RunAsync(
+        host.Services,
+        lifetime.ApplicationStopping);
 
-// A fresh self-hosted deployment must be able to sign in from the Android app
-// straight after this one-shot run, with no extra administrative command.
-await host.Services.EnsureNativeClientAsync(lifetime.ApplicationStopping);
+    // A fresh self-hosted deployment must be able to sign in from the Android app
+    // straight after this one-shot run, with no extra administrative command.
+    await host.Services.EnsureNativeClientAsync(lifetime.ApplicationStopping);
+}
+catch (Exception exception)
+{
+    // Left unhandled, this would abort the process. As the first process of a
+    // container it does not end then, and whoever waits for it waits forever.
+    await Console.Error.WriteLineAsync($"The database was not migrated: {exception}");
+    return 1;
+}
 
 await host.StopAsync(CancellationToken.None);
+return 0;
