@@ -55,6 +55,13 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   const activeFilters = readFilters(params);
   const shelf = readShelf(params);
   const [draftQuery, setDraftQuery] = useState(activeFilters.query);
+  // Only a new search in the address replaces what is being typed; opening the
+  // page or choosing a filter leaves it alone.
+  const [searchedQuery, setSearchedQuery] = useState(activeFilters.query);
+  if (searchedQuery !== activeFilters.query) {
+    setSearchedQuery(activeFilters.query);
+    setDraftQuery(activeFilters.query);
+  }
   const [items, setItems] = useState<readonly BookSearchItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [total, setTotal] = useState<number | null>(null);
@@ -133,14 +140,11 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   );
 
   useEffect(() => {
-    queueMicrotask(() => {
-      setDraftQuery(activeFilters.query);
-    });
     queueMicrotask(() => void load());
     return () => {
       requestVersion.current += 1;
     };
-  }, [activeFilters.query, load]);
+  }, [load]);
 
   function applyQuery(value: string) {
     const next = new URLSearchParams(params);
