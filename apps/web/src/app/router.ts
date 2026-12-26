@@ -1,6 +1,5 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 
-import { AssistantsRoute } from "../modules/assistants";
 import {
   LoginRoute,
   ResetPasswordRoute,
@@ -79,7 +78,10 @@ export const appRoutes = [
       },
       {
         path: "assistants",
-        Component: AssistantsRoute,
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await import("../modules/assistants")).AssistantsRoute,
+        }),
       },
       {
         path: "search",
