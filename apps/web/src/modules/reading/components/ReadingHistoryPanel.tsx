@@ -9,6 +9,7 @@ import {
   trashReadingAttempt,
   type ReadingAttempt,
 } from "../api/readingApi";
+import { useToReadActions } from "../state/useToReadActions";
 
 export function ReadingHistoryPanel({
   client,
@@ -219,6 +220,7 @@ function HistoryEditForm({
   onChanged: () => Promise<void>;
 }>) {
   const { t } = useTranslation();
+  const { noticeFinished } = useToReadActions(client);
   const [status, setStatus] = useState<"Completed" | "Abandoned">(
     attempt.status === "Abandoned" ? "Abandoned" : "Completed",
   );
@@ -248,6 +250,9 @@ function HistoryEditForm({
           setPending(false);
           if (outcome.kind === "ok") {
             onCancel();
+            if (status === "Completed" && attempt.status !== "Completed") {
+              void noticeFinished(attempt.id);
+            }
             await onChanged();
           } else {
             if (outcome.kind === "conflict") await onChanged();

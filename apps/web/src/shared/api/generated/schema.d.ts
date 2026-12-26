@@ -1012,6 +1012,171 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/to-read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the personal list of books to read
+     * @description Returns every listed book in the reader's own order, at most 300.
+     */
+    get: operations["getToReadList"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/works": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get which works are on the list
+     * @description Also names the entries that finishing a reading recently took off, so that can be undone.
+     */
+    get: operations["getToReadWorks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add a book to the list
+     * @description Adds it at the end. A work that is already listed is returned as it is.
+     */
+    post: operations["addToReadEntry"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries/{entryId}/note": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change the note of a listed book */
+    put: operations["changeToReadNote"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries/{entryId}/position": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Move a listed book */
+    put: operations["moveToReadEntry"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries/{entryId}/book": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Connect a wanted book to one Legivum knows */
+    put: operations["connectToReadEntry"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries/{entryId}/decline-match": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stop suggesting a work for a wanted book */
+    post: operations["declineToReadMatch"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries/{entryId}/remove": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Take a book off the list */
+    post: operations["removeToReadEntry"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/to-read/entries/{entryId}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Put a book back where it was on the list
+     * @description Undoes a removal or a finished reading for 30 days.
+     */
+    post: operations["restoreToReadEntry"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/sync/libraries": {
     parameters: {
       query?: never;
@@ -1112,6 +1277,15 @@ export interface components {
       /** Format: date */
       acquiredOn?: null | string;
       acquisitionSource?: null | string;
+      note?: null | string;
+    };
+    AddToReadEntryRequest: {
+      /** @enum {null|string} */
+      targetKind?: "LibraryCatalogEntry" | "SharedEdition" | null;
+      /** Format: uuid */
+      targetId?: null | string;
+      title?: null | string;
+      author?: null | string;
       note?: null | string;
     };
     ApiProblemDetails: {
@@ -1353,6 +1527,11 @@ export interface components {
       /** Format: date */
       finishedOn?: null | string;
     };
+    ChangeToReadNoteRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      note: null | string;
+    };
     CompletePasswordResetRequest: {
       credential: string;
       password: string;
@@ -1368,6 +1547,14 @@ export interface components {
       username: string;
       isInstanceAdmin: boolean;
       csrfToken: string;
+    };
+    ConnectToReadEntryRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+      /** @enum {string} */
+      targetKind: "LibraryCatalogEntry" | "SharedEdition";
+      /** Format: uuid */
+      targetId: string;
     };
     CopyDetailResponse: {
       /** Format: uuid */
@@ -1475,6 +1662,10 @@ export interface components {
        * @default 0
        */
       sortOrder: number | string;
+    };
+    DeclineToReadMatchRequest: {
+      /** Format: uuid */
+      workId: string;
     };
     IdentityAccessProblemDetails: {
       type?: null | string;
@@ -1678,6 +1869,22 @@ export interface components {
     MetadataSuggestionResponse: {
       items: string[];
     };
+    MoveToReadEntryRequest: {
+      /** Format: int64 */
+      expectedListRevision: number | string;
+      /** Format: uuid */
+      afterEntryId: null | string;
+    };
+    PlanningProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
+    };
     ProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -1839,6 +2046,10 @@ export interface components {
       /** @default true */
       timesKnown: boolean;
     };
+    RemoveToReadEntryRequest: {
+      /** Format: int64 */
+      expectedRevision: number | string;
+    };
     RenameLibraryPublishersRequest: {
       names: string[];
       newName: string;
@@ -1930,6 +2141,82 @@ export interface components {
       instance?: null | string;
       code: string;
       traceId: string;
+    };
+    ToReadBookResponse: {
+      /** Format: uuid */
+      libraryId: string;
+      /** Format: uuid */
+      copyId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      coverDesign: null | string;
+      hasCover: boolean;
+      /** Format: int64 */
+      coverRevision: number | string;
+    };
+    ToReadChangeResponse: {
+      /** Format: int64 */
+      listRevision: number | string;
+      entry: components["schemas"]["ToReadEntryResponse"];
+    };
+    ToReadEntryResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      workId: null | string;
+      title: string;
+      author: null | string;
+      note: null | string;
+      /** Format: date-time */
+      addedAt: string;
+      /** Format: int64 */
+      revision: number | string;
+      reading: null | components["schemas"]["ToReadReadingResponse"];
+      book: null | components["schemas"]["ToReadBookResponse"];
+      match: null | components["schemas"]["ToReadMatchResponse"];
+    };
+    ToReadFinishedResponse: {
+      /** Format: uuid */
+      entryId: string;
+      /** Format: uuid */
+      attemptId: string;
+      title: string;
+    };
+    ToReadListResponse: {
+      /** Format: int64 */
+      revision: number | string;
+      items: components["schemas"]["ToReadEntryResponse"][];
+    };
+    ToReadMatchResponse: {
+      /** Format: uuid */
+      workId: string;
+      /** Format: uuid */
+      libraryId: string;
+      libraryName: string;
+      /** Format: uuid */
+      copyId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      title: string;
+      authors: string[];
+    };
+    ToReadReadingResponse: {
+      /** Format: uuid */
+      readingId: string;
+      /** @enum {string} */
+      status: "Reading" | "Paused";
+    };
+    ToReadWorkResponse: {
+      /** Format: uuid */
+      workId: string;
+      /** Format: uuid */
+      entryId: string;
+      /** Format: int64 */
+      entryRevision: number | string;
+    };
+    ToReadWorksResponse: {
+      works: components["schemas"]["ToReadWorkResponse"][];
+      recentlyFinished: components["schemas"]["ToReadFinishedResponse"][];
     };
     UpdateBookMetadataRequest: {
       /** Format: int64 */
@@ -6233,6 +6520,524 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  getToReadList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  getToReadWorks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadWorksResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  addToReadEntry: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Actor-scoped UUID used to safely replay this create request. */
+        "Idempotency-Key": string;
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddToReadEntryRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  changeToReadNote: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        entryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeToReadNoteRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  moveToReadEntry: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        entryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoveToReadEntryRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  connectToReadEntry: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        entryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectToReadEntryRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  declineToReadMatch: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        entryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeclineToReadMatchRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  removeToReadEntry: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        entryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RemoveToReadEntryRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  restoreToReadEntry: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        entryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToReadChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
         };
       };
     };

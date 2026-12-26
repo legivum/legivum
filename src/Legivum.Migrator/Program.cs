@@ -4,6 +4,7 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Media;
+using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Legivum.Modules.Sync;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ builder.Services.AddCatalogModule();
 builder.Services.AddLibrariesModule();
 builder.Services.AddMediaModule();
 builder.Services.AddReadingModule();
+builder.Services.AddPlanningModule();
 builder.Services.AddSyncModule();
 
 using var host = builder.Build();

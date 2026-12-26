@@ -43,7 +43,12 @@ internal sealed class CatalogReadingTargetReader(LegivumDbContext database)
              promotion == null ? edition.WorkId : promotion.LocalWorkId,
              edition.Id,
              binding.LibraryId,
-             edition.PrintedTitle))
+             edition.PrintedTitle,
+             database.Set<WorkContribution>()
+                 .Where(author => author.WorkId == edition.WorkId)
+                 .OrderBy(author => author.Position)
+                 .Select(author => author.CreditedAs)
+                 .ToList()))
         .SingleOrDefaultAsync(cancellationToken);
 
     private Task<CatalogReadingTarget?> ReadSharedEditionAsync(
@@ -58,6 +63,11 @@ internal sealed class CatalogReadingTargetReader(LegivumDbContext database)
              promotion == null ? edition.WorkId : promotion.LocalWorkId,
              edition.Id,
              null,
-             edition.PrintedTitle))
+             edition.PrintedTitle,
+             database.Set<WorkContribution>()
+                 .Where(author => author.WorkId == edition.WorkId)
+                 .OrderBy(author => author.Position)
+                 .Select(author => author.CreditedAs)
+                 .ToList()))
         .SingleOrDefaultAsync(cancellationToken);
 }

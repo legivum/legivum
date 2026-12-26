@@ -14,6 +14,7 @@ internal sealed class ReadingService(
     ILibraryReadingAccessReader libraryAccess,
     ILibraryReadingBookLocator bookLocator,
     ILibraryBookLookReader bookLooks,
+    IEnumerable<IReadingCompletionHandler> completionHandlers,
     WorkRatingService ratings,
     TimeProvider timeProvider) : IReadingProgressMutationPort
 {
@@ -72,7 +73,7 @@ internal sealed class ReadingService(
             {
                 return ReadingResult.Invalid;
             }
-            await database.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(reading, attempt, wasCompleted: false, now, cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -281,7 +282,7 @@ internal sealed class ReadingService(
             DateTimeOffset now = timeProvider.GetUtcNow();
             attempt.ChangeStatus(status, request.FinishedOn, now);
             owned.Reading.RecordActivity(now);
-            await database.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(owned.Reading, attempt, wasCompleted: false, now, cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -401,9 +402,10 @@ internal sealed class ReadingService(
         try
         {
             DateTimeOffset now = timeProvider.GetUtcNow();
+            bool wasCompleted = owned.Attempt.Status == ReadingAttemptStatus.Completed;
             mutation(owned.Attempt, now);
             owned.Reading.RecordActivity(now);
-            await database.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(owned.Reading, owned.Attempt, wasCompleted, now, cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -578,6 +580,36 @@ internal sealed class ReadingService(
             ReadingProgressMutationStatus.StateConflict => ReadingResult.StateConflict,
             _ => throw new InvalidOperationException("The staged reading progress result is invalid."),
         };
+
+    // A reading that becomes finished may change what other modules own, for
+    // example the list of books to read; all of it is saved together.
+    private async Task SaveAttemptAsync(
+        ReadingRecord reading,
+        ReadingAttempt attempt,
+        bool wasCompleted,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (wasCompleted || attempt.Status != ReadingAttemptStatus.Completed)
+        {
+            await database.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await using var transaction = await database.Database.BeginTransactionAsync(
+            cancellationToken);
+        var completed = new ReadingCompleted(
+            reading.AccountId,
+            reading.WorkId,
+            attempt.Id,
+            now);
+        foreach (IReadingCompletionHandler handler in completionHandlers)
+        {
+            await handler.StageAsync(completed, cancellationToken);
+        }
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
 
     private async Task<bool> CanAccessTargetAsync(
         Guid accountId,

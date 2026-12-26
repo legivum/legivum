@@ -16,6 +16,7 @@ import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
 import {
   StartReadingActions,
+  ToReadButton,
   useReadingStates,
   WorkRating,
 } from "../../reading";
@@ -352,6 +353,14 @@ export function AuthenticatedCopyDetail({
                 readingState?.hasCompleted === true &&
                 readingState.currentStatus === null
               }
+            />
+          )}
+          {metadata === null ? null : (
+            <ToReadButton
+              client={client}
+              workId={metadata.workId}
+              catalogEntryId={copy.catalogEntryId}
+              title={copy.title}
             />
           )}
           <EditionFacts copy={copy} metadata={metadata} />

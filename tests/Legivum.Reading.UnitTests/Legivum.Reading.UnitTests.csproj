@@ -13,6 +13,7 @@
     <PackageReference Include="System.Security.Cryptography.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/Modules/Planning/Legivum.Modules.Planning.csproj" />
     <ProjectReference Include="../../src/Modules/Reading/Legivum.Modules.Reading.csproj" />
   </ItemGroup>
 </Project>

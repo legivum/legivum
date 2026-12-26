@@ -9,16 +9,26 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [toasts, setToasts] = useState<readonly Toast[]>([]);
   const nextId = useRef(0);
 
-  const notify = useCallback<Notify>((message, action, urgent) => {
-    const id = ++nextId.current;
-    setToasts((current) => [
-      ...current.slice(-2),
-      { id, message, action, urgent },
-    ]);
-    window.setTimeout(() => {
-      setToasts((current) => current.filter((toast) => toast.id !== id));
-    }, 6000);
+  const dismiss = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
+
+  const notify = useCallback<Notify>(
+    (message, action, urgent) => {
+      const id = ++nextId.current;
+      const actions = action === undefined ? [] : [action].flat();
+      setToasts((current) => [
+        ...current.slice(-2),
+        { id, message, actions, urgent },
+      ]);
+      // An action that cannot be reached any other way stays longer.
+      const seconds = actions.some((item) => "onSelect" in item) ? 12 : 6;
+      window.setTimeout(() => {
+        dismiss(id);
+      }, seconds * 1000);
+    },
+    [dismiss],
+  );
 
   const value = useMemo(() => notify, [notify]);
 
@@ -33,8 +43,27 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
             {...(toast.urgent === true ? { role: "alert" } : {})}
           >
             <span>{toast.message}</span>
-            {toast.action === undefined ? null : (
-              <Link to={toast.action.to}>{toast.action.label}</Link>
+            {toast.actions.length === 0 ? null : (
+              <span className="toast__actions">
+                {toast.actions.map((action) =>
+                  "to" in action ? (
+                    <Link key={action.label} to={action.to}>
+                      {action.label}
+                    </Link>
+                  ) : (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={() => {
+                        dismiss(toast.id);
+                        action.onSelect();
+                      }}
+                    >
+                      {action.label}
+                    </button>
+                  ),
+                )}
+              </span>
             )}
           </div>
         ))}

@@ -47,6 +47,7 @@ public static class ModuleRegistration
         services.AddScoped<LibraryPublisherService>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ILibraryReadingBookLocator, LibraryReadingBookLocator>();
+        services.AddScoped<ILibraryTitleMatchReader, LibraryTitleMatchReader>();
         // Media replaces this when it is registered.
         services.TryAddScoped<ILibraryBookLookReader, NoLibraryBookLooks>();
         services.AddScoped<ILibraryBookAccessReader, LibraryBookAccessReader>();

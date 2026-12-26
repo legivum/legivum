@@ -2,8 +2,11 @@ import { useTranslation } from "react-i18next";
 
 import {
   openReadingId,
+  ToReadMenuItem,
   useStartReading,
+  useToReadActions,
   type ReadingState,
+  type ToReadIndex,
 } from "../../reading";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
@@ -26,6 +29,7 @@ export function BookMenu({
   isInstanceAdmin,
   readingState,
   readingReady,
+  toRead,
   onEdit,
   onEditCover,
   onPromoted,
@@ -38,6 +42,7 @@ export function BookMenu({
   isInstanceAdmin: boolean;
   readingState: ReadingState | null;
   readingReady: boolean;
+  toRead: ToReadIndex;
   onEdit: () => void;
   onEditCover: () => void;
   onPromoted: () => Promise<boolean>;
@@ -46,6 +51,7 @@ export function BookMenu({
   const { t } = useTranslation();
   const notify = useToast();
   const startReading = useStartReading(client);
+  const { findFinished } = useToReadActions(client);
   const openId = openReadingId(readingState);
   const hasCompleted = readingState?.hasCompleted === true;
   // A copy bound to the shared catalog is never promoted from here, and a
@@ -68,20 +74,24 @@ export function BookMenu({
     );
     if (outcome.kind === "created") {
       onReadingChanged();
-      notify(
-        t(
-          status === "Reading"
-            ? "reading.start.started"
-            : "reading.start.markedRead",
-          { title: book.title },
-        ),
-        status === "Reading"
-          ? {
-              label: t("reading.start.open"),
-              to: `/reading/${outcome.readingId}`,
-            }
-          : { label: t("reading.rating.rate"), to: copyPath },
-      );
+      if (status === "Reading") {
+        notify(t("reading.start.started", { title: book.title }), {
+          label: t("reading.start.open"),
+          to: `/reading/${outcome.readingId}`,
+        });
+        return;
+      }
+      // One notice for all that follows from finishing a book.
+      const offList = await findFinished(outcome.attemptId);
+      const rate = { label: t("reading.rating.rate"), to: copyPath };
+      if (offList === null) {
+        notify(t("reading.start.markedRead", { title: book.title }), rate);
+      } else {
+        notify(t("toRead.markedRead", { title: book.title }), [
+          rate,
+          offList.undo,
+        ]);
+      }
     } else if (outcome.kind === "failed") {
       notify(outcome.message);
     }
@@ -140,6 +150,13 @@ export function BookMenu({
           )}
         </>
       )}
+      <ToReadMenuItem
+        client={client}
+        index={toRead}
+        workId={book.workId}
+        catalogEntryId={book.catalogEntryId}
+        title={book.title}
+      />
       <MenuSeparator />
       <MenuLink icon="book" to={copyPath} state={{ libraryName }}>
         {t("books.card.manageCopy")}

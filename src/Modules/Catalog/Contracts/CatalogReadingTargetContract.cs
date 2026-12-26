@@ -14,7 +14,8 @@ public sealed record CatalogReadingTarget(
     Guid WorkId,
     Guid EditionId,
     Guid? LibraryId,
-    string Title);
+    string Title,
+    IReadOnlyList<string> Authors);
 
 public interface ICatalogReadingTargetReader
 {

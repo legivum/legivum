@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import type { ReadingState } from "../api/readingApi";
 import { openReadingId, useStartReading } from "../state/startReading";
+import { useToReadActions } from "../state/useToReadActions";
 
 // Reading controls for a single book's page: start (and go to the reading),
 // record it as already read, or open the reading in progress.
@@ -31,6 +32,7 @@ export function StartReadingActions({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const startReadingFor = useStartReading(client);
+  const { noticeFinished } = useToReadActions(client);
   const [pending, setPending] = useState<"Reading" | "Completed" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const openId = openReadingId(readingState);
@@ -47,6 +49,7 @@ export function StartReadingActions({
     );
     setPending(null);
     if (outcome.kind === "created") {
+      if (status === "Completed") void noticeFinished(outcome.attemptId);
       if (status === "Completed" && onCompleted !== undefined) {
         setRecorded(true);
         onCompleted();
