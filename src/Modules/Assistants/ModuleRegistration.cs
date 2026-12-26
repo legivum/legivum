@@ -1,6 +1,7 @@
 using Legivum.Modules.Assistants.Features;
 using Legivum.Modules.Assistants.Features.Tools;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
 
@@ -26,6 +27,8 @@ public static class ModuleRegistration
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<AssistantOriginPolicy>();
         services.AddSingleton<AssistantRateLimits>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<ChangeAllowance>();
         services.AddScoped<AssistantRequest>();
         services.AddMcpServer(options =>
             {

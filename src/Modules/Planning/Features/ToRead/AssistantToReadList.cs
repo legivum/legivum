@@ -1,5 +1,6 @@
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Planning.Contracts;
+using Legivum.Modules.Planning.Domain;
 
 namespace Legivum.Modules.Planning.Features.ToRead;
 
@@ -9,6 +10,15 @@ internal sealed class AssistantToReadList(ToReadService service) : IAssistantToR
         Guid accountId,
         CancellationToken cancellationToken) =>
         service.ReadAsync(accountId, cancellationToken);
+
+    public AssistantToReadOutcome? FindFault(string? title, string? author, string? note) =>
+        title is not null && !IsValid(() => PlanningText.Title(title))
+            ? AssistantToReadOutcome.TitleInvalid
+            : !IsValid(() => PlanningText.Author(author))
+                ? AssistantToReadOutcome.AuthorInvalid
+                : !IsValid(() => PlanningText.Note(note))
+                    ? AssistantToReadOutcome.NoteInvalid
+                    : null;
 
     public async Task<AssistantToReadAnswer> AddAsync(
         AssistantActor actor,
@@ -52,7 +62,12 @@ internal sealed class AssistantToReadList(ToReadService service) : IAssistantToR
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return Answer(await service.MoveAsync(actor.AccountId, entryId, move, cancellationToken, actor));
+        AssistantToReadAnswer answer =
+            Answer(await service.MoveAsync(actor.AccountId, entryId, move, cancellationToken, actor));
+        // The neighbour is all a move can get wrong.
+        return answer.Outcome == AssistantToReadOutcome.Invalid
+            ? answer with { Outcome = AssistantToReadOutcome.NeighbourNotFound }
+            : answer;
     }
 
     public async Task<AssistantToReadAnswer> RemoveAsync(
@@ -79,6 +94,19 @@ internal sealed class AssistantToReadList(ToReadService service) : IAssistantToR
         return Answer(await service.PutBackAsync(actor.AccountId, entryId, cancellationToken, actor));
     }
 
+    private static bool IsValid(Func<string?> read)
+    {
+        try
+        {
+            read();
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     private static AssistantToReadAnswer Answer(ToReadResult result) => new(
         result.Status switch
         {
@@ -90,6 +118,7 @@ internal sealed class AssistantToReadList(ToReadService service) : IAssistantToR
             ToReadStatus.ListFull => AssistantToReadOutcome.ListFull,
             _ => AssistantToReadOutcome.Invalid,
         },
+        result.HasChanged,
         result.Change?.ListRevision ?? 0,
         result.Change?.Entry);
 }

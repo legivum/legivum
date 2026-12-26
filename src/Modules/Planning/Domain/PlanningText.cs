@@ -1,10 +1,12 @@
+using Legivum.Modules.Planning.Contracts;
+
 namespace Legivum.Modules.Planning.Domain;
 
 internal static class PlanningText
 {
-    internal const int MaximumTitleLength = 500;
-    internal const int MaximumAuthorLength = 300;
-    internal const int MaximumNoteLength = 500;
+    internal const int MaximumTitleLength = AssistantToReadLimits.Title;
+    internal const int MaximumAuthorLength = AssistantToReadLimits.Author;
+    internal const int MaximumNoteLength = AssistantToReadLimits.Note;
 
     internal static string Title(string? value) =>
         SingleLine(value, MaximumTitleLength, nameof(value)) ??

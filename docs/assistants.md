@@ -49,13 +49,15 @@ not in the rest of Legivum.
 
 With **Change the To read list**, an assistant can add a book from your library,
 or one you do not have by title and author. It can correct a book that was typed
-by name, move a book and take one off. The title of a book in your library can
-be changed only in Legivum.
+by name, move a book and take one off. With **Notes** allowed as well, it can
+write and correct the note of any book on the list. The title and author of a
+book in your library can be changed only in Legivum.
 
 Each request changes one book. Nothing can clear the list. If a book is already
 on it, the assistant is told so instead of adding it again. For
 30 days it can put a book that was taken off back in its place. One key or
-connection can make at most 20 changes a minute and 100 a day.
+connection can make at most 20 changes a minute and 100 a day; after that the
+assistant is told when it can go on.
 
 Programs such as Claude Code normally ask you before each change. Keep it that
 way: a sentence hidden in a book's description or a note could try to talk an

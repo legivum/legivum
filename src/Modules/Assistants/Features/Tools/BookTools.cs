@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
@@ -28,7 +29,8 @@ internal sealed class BookTools(
         "list all books. Filter by readingStatus to find, for example, books the user owns but " +
         "has not started. Returns one page; follow nextCursor for more.")]
     public async Task<CallToolResult> SearchAsync(
-        [Description("At least two letters of a title, author or translator, or an ISBN.")]
+        [MaxLength(100)]
+        [Description("Words of a title, author or translator, at least two letters, or an ISBN.")]
         string? query = null,
         [Description("Only books in this reading state.")]
         BookReadingStatus? readingStatus = null,
@@ -36,6 +38,7 @@ internal sealed class BookTools(
         Guid? libraryId = null,
         [Description("Newest first (default) or by title.")]
         BookOrder order = BookOrder.Newest,
+        [Range(1, 50)]
         [Description("Books per page, 1 to 50.")]
         int limit = 20,
         [Description("nextCursor of the previous page, with the same other arguments.")]
@@ -51,6 +54,16 @@ internal sealed class BookTools(
             return ToolResults.Error("This access does not include the user's reading, so readingStatus cannot be used.");
         }
 
+        if (libraryId is Guid library &&
+            !await books.HasLibraryAsync(actor.AccountId, library, cancellationToken))
+        {
+            return ToolResults.Error("The user has no library with this libraryId.");
+        }
+        if (limit is < 1 or > 50)
+        {
+            return ToolResults.Error("limit is 1 to 50.");
+        }
+
         BookSearchResponse? found = await books.SearchAsync(
             actor.AccountId,
             new AccountBookQuery(
@@ -64,8 +77,9 @@ internal sealed class BookTools(
         if (found is null)
         {
             return ToolResults.Error(
-                "The search was not valid. A query needs 2 to 100 characters, limit is 1 to 50, and a " +
-                "cursor works only with the arguments it came from.");
+                cursor is null || !IsSearchable(query)
+                    ? "query needs 2 to 100 characters on one line."
+                    : "cursor is not valid. It works only with the arguments it came from.");
         }
 
         IReadOnlyDictionary<Guid, decimal>? stars = mayReadReadings
@@ -95,11 +109,10 @@ internal sealed class BookTools(
             NotShared(
                 (mayReadReadings, ["readingStatus", "hasBeenRead", "stars"]),
                 (mayReadLocations, ["location"])));
-        string total = found.TotalCount is int count
-            ? string.Create(CultureInfo.InvariantCulture, $" of {count}")
-            : string.Empty;
         return ToolResults.Ok(
-            string.Create(CultureInfo.InvariantCulture, $"{data.Books.Count}{total} matching books.") +
+            (found.TotalCount is int total && total != data.Books.Count
+                ? string.Create(CultureInfo.InvariantCulture, $"{data.Books.Count} of {total} matching books.")
+                : ToolResults.Count(data.Books.Count, "matching book.", "matching books.")) +
                 (data.NextCursor is null ? string.Empty : " More are available."),
             data);
     }
@@ -214,11 +227,15 @@ internal sealed class BookTools(
             counts,
             NotShared((mayReadReadings, ["reading"])));
         return ToolResults.Ok(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"{data.BookCount} books in {data.Libraries.Count} libraries."),
+            $"{ToolResults.Count(data.BookCount, "book", "books")} in " +
+                $"{ToolResults.Count(data.Libraries.Count, "library", "libraries")}.",
             data);
     }
+
+    // Tells a wrong query from a wrong cursor; the search itself decides.
+    private static bool IsSearchable(string? query) =>
+        query?.Trim() is not { Length: > 0 } words ||
+        (words.EnumerateRunes().Count() is >= 2 and <= 100 && words.IndexOfAny(['\r', '\n', '\0']) < 0);
 
     private static string[] NotShared(params (bool Allowed, string[] Fields)[] groups) =>
         [.. groups.Where(group => !group.Allowed).SelectMany(group => group.Fields)];

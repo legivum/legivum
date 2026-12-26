@@ -44,7 +44,7 @@ public sealed record ToReadEntryData(
     string? Author,
     [property: Description("Use with get_book. Null when no library of the user has the book.")]
     Guid? BookId,
-    [property: Description("True for a book somebody typed by name; only such an entry can be edited.")]
+    [property: Description("True for a book somebody typed by name; only then can its title and author be edited.")]
     bool TypedByName,
     [property: Description("Whether the user is reading the book now or has paused it.")]
     bool? ReadingNow,
@@ -54,6 +54,7 @@ public sealed record ToReadEntryData(
     long Revision);
 
 public sealed record ToReadChangeData(
+    [property: Description("False when the list already was as asked for.")]
     bool Changed,
     long ListRevision,
     ToReadEntryData Entry,

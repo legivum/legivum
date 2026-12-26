@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.Globalization;
+using System.ComponentModel.DataAnnotations;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Reading.Contracts;
 using ModelContextProtocol.Protocol;
@@ -28,7 +28,7 @@ internal sealed class ReadingTools(
             request.Actor.AccountId,
             cancellationToken);
         return ToolResults.Ok(
-            string.Create(CultureInfo.InvariantCulture, $"{current.Count} open readings."),
+            ToolResults.Count(current.Count, "open reading.", "open readings."),
             new CurrentReadingData([.. current.Select(ToData)]));
     }
 
@@ -52,22 +52,31 @@ internal sealed class ReadingTools(
         DateOnly? finishedFrom = null,
         [Description("Only readings finished on or before this date (YYYY-MM-DD).")]
         DateOnly? finishedTo = null,
+        [Range(1, 50)]
         [Description("Readings per page, 1 to 50.")]
         int limit = 20,
         [Description("nextCursor of the previous page, with the same other arguments.")]
         string? cursor = null,
         CancellationToken cancellationToken = default)
     {
+        if (limit is < 1 or > 50)
+        {
+            return ToolResults.Error("limit is 1 to 50.");
+        }
+        if (finishedFrom > finishedTo)
+        {
+            return ToolResults.Error("finishedFrom must not be after finishedTo.");
+        }
+
         AccountReadingPage? page = await readings.ListHistoryAsync(
             request.Actor.AccountId,
             new AccountReadingHistoryQuery(status?.ToString(), finishedFrom, finishedTo, limit, cursor),
             cancellationToken);
         return page is null
             ? ToolResults.Error(
-                "The request was not valid. limit is 1 to 50, finishedFrom must not be after finishedTo, " +
-                "and a cursor works only with the arguments it came from.")
+                "cursor is not valid. It works only with the arguments it came from.")
             : ToolResults.Ok(
-                string.Create(CultureInfo.InvariantCulture, $"{page.Items.Count} readings.") +
+                ToolResults.Count(page.Items.Count, "reading.", "readings.") +
                     (page.NextCursor is null ? string.Empty : " More are available."),
                 new ReadingHistoryData([.. page.Items.Select(ToData)], page.NextCursor));
     }

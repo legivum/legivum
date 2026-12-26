@@ -24,6 +24,13 @@ public interface IAccountBookReader
         Guid copyId,
         CancellationToken cancellationToken);
 
+    // The same answer for a library that does not exist and one the account is
+    // no member of.
+    Task<bool> HasLibraryAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken);
+
     Task<LibraryListResponse> ListLibrariesAsync(
         Guid accountId,
         CancellationToken cancellationToken);

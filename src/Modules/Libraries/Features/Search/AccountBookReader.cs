@@ -61,6 +61,12 @@ internal sealed class AccountBookReader(
         return result.Copy;
     }
 
+    public async Task<bool> HasLibraryAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        await libraries.GetAsync(accountId, libraryId, cancellationToken) is not null;
+
     public Task<LibraryListResponse> ListLibrariesAsync(
         Guid accountId,
         CancellationToken cancellationToken) =>
