@@ -86,6 +86,27 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<MetadataSuggestionResponse>()
             .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/publishers", ListPublishersAsync)
+            .WithName("listLibraryPublishers")
+            .WithSummary("List the publisher names of a library")
+            .WithDescription(
+                "Returns each spelling once with its number of books, for members who may edit books. Only the library's own records count; those of the shared catalog cannot be changed here. At most 1000 names.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<LibraryPublisherListResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/publishers/rename", RenamePublishersAsync)
+            .WithName("renameLibraryPublishers")
+            .WithSummary("Give several publisher names one spelling")
+            .WithDescription(
+                "Gives every own record of the library with one of the names the new name. Repeating the request changes nothing more.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<RenameLibraryPublishersResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
         endpoints.MapPost(
                 "/api/v1/libraries/{libraryId:guid}/invitations",
                 CreateInvitationAsync)
@@ -1092,6 +1113,61 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "legivum.catalog.metadata_revision_conflict"),
             _ => throw new InvalidOperationException(
                 "The book metadata result is invalid."),
+        };
+
+    private static async Task<IResult> ListPublishersAsync(
+        Guid libraryId,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryPublisherService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        return actor is null
+            ? UnauthorizedProblem()
+            : MapPublisherResult(await service.ListAsync(actor.AccountId, libraryId, cancellationToken));
+    }
+
+    private static async Task<IResult> RenamePublishersAsync(
+        Guid libraryId,
+        RenameLibraryPublishersRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryPublisherService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!await ValidateCsrfAsync(context, antiforgery))
+        {
+            return InvalidCsrfProblem();
+        }
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        return actor is null
+            ? UnauthorizedProblem()
+            : MapPublisherResult(
+                await service.RenameAsync(actor.AccountId, libraryId, request, cancellationToken));
+    }
+
+    private static IResult MapPublisherResult(LibraryPublisherResult result) =>
+        result switch
+        {
+            { List: LibraryPublisherListResponse list } => TypedResults.Ok(list),
+            { Renamed: RenameLibraryPublishersResponse renamed } => TypedResults.Ok(renamed),
+            { Status: LibraryPublisherStatus.Invalid } => Problem(
+                StatusCodes.Status400BadRequest,
+                "The publisher names are invalid.",
+                "legivum.libraries.publisher_names_invalid"),
+            { Status: LibraryPublisherStatus.NotFound } => Problem(
+                StatusCodes.Status404NotFound,
+                "The library was not found.",
+                "legivum.libraries.not_found"),
+            { Status: LibraryPublisherStatus.Forbidden } => Problem(
+                StatusCodes.Status403Forbidden,
+                "The library role cannot edit book metadata.",
+                "legivum.libraries.book_edit_forbidden"),
+            _ => throw new InvalidOperationException("The publisher result is invalid."),
         };
 
     private static async Task<IResult> ListLibrariesAsync(
