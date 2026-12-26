@@ -328,22 +328,30 @@ public interface ICatalogLocalMetadataStore
         CancellationToken cancellationToken);
 }
 
-public sealed record CatalogPublisherName(string Name, int BookCount);
+public sealed record CatalogName(string Name, int BookCount);
+
+public enum CatalogNameKind
+{
+    Publisher,
+    Author,
+}
 
 /// <summary>
-/// The publisher names of one library's own records. Records of the shared
-/// catalog are left out, because a library cannot change them.
+/// The publisher and author names of one library's own records. Records of the
+/// shared catalog are left out, because a library cannot change them.
 /// </summary>
-public interface ICatalogPublisherNameStore
+public interface ICatalogNameStore
 {
-    Task<IReadOnlyList<CatalogPublisherName>> ListAsync(
+    Task<IReadOnlyList<CatalogName>> ListAsync(
         Guid libraryId,
+        CatalogNameKind kind,
         int limit,
         CancellationToken cancellationToken);
 
-    /// <summary>Gives every record with one of the names the new one, and returns how many changed.</summary>
+    /// <summary>Gives the new name to every record with one of the names, and returns how many books changed.</summary>
     Task<int> RenameAsync(
         Guid libraryId,
+        CatalogNameKind kind,
         IReadOnlyCollection<string> names,
         string newName,
         CancellationToken cancellationToken);

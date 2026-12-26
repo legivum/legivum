@@ -2,21 +2,23 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import { renameLibraryPublishers } from "../api/libraryApi";
-import type { PublisherName } from "../publisherGroups";
+import { renameLibraryNames, type LibraryNameKind } from "../api/libraryApi";
+import type { BookName } from "../nameGroups";
 
-// Some spellings of one publisher, and the name they will all get. A name that
+// Some spellings of one publisher or author, and the name they will all get. A name that
 // does not belong here can be unticked.
-export function PublisherNameForm({
+export function SharedNameForm({
   client,
   libraryId,
+  kind,
   names,
   suggestion,
   onChanged,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
-  names: readonly PublisherName[];
+  kind: LibraryNameKind;
+  names: readonly BookName[];
   suggestion: string;
   onChanged: (changedBooks: number) => void;
 }>) {
@@ -37,9 +39,10 @@ export function PublisherNameForm({
     if (pending || wanted === "" || bookCount === 0) return;
     setPending(true);
     setFailed(false);
-    const outcome = await renameLibraryPublishers(
+    const outcome = await renameLibraryNames(
       client,
       libraryId,
+      kind,
       changing.map((item) => item.name),
       wanted,
     );
@@ -57,7 +60,7 @@ export function PublisherNameForm({
       }}
     >
       <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className="sr-only">{t("books.publishers.together")}</legend>
+        <legend className="sr-only">{t("books.names.together")}</legend>
         <ul className="item-list">
           {names.map((item) => (
             <li key={item.name} className="item-row">
@@ -75,19 +78,19 @@ export function PublisherNameForm({
               <label htmlFor={`${id}-${item.name}`} className="min-w-0">
                 <span className="break-words">{item.name}</span>{" "}
                 <span className="t-caption t-muted whitespace-nowrap">
-                  {t("books.publishers.books", { count: item.bookCount })}
+                  {t("books.names.books", { count: item.bookCount })}
                 </span>
               </label>
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
                 disabled={item.name === wanted}
-                aria-label={t("books.publishers.useName", { name: item.name })}
+                aria-label={t("books.names.useName", { name: item.name })}
                 onClick={() => {
                   setNewName(item.name);
                 }}
               >
-                {t("books.publishers.use")}
+                {t("books.names.use")}
               </button>
             </li>
           ))}
@@ -95,7 +98,7 @@ export function PublisherNameForm({
       </fieldset>
       <div className="field">
         <label className="field__label" htmlFor={`${id}-name`}>
-          {t("books.publishers.newName")}
+          {t("books.names.newName")}
         </label>
         <input
           id={`${id}-name`}
@@ -110,7 +113,7 @@ export function PublisherNameForm({
       </div>
       {failed ? (
         <p role="alert" className="notice notice--error">
-          {t("books.publishers.changeFailed")}
+          {t("books.names.changeFailed")}
         </p>
       ) : null}
       <div>
@@ -120,8 +123,8 @@ export function PublisherNameForm({
           disabled={pending || wanted === "" || bookCount === 0}
         >
           {pending
-            ? t("books.publishers.applying")
-            : t("books.publishers.apply", { count: bookCount })}
+            ? t("books.names.applying")
+            : t("books.names.apply", { count: bookCount })}
         </button>
       </div>
     </form>

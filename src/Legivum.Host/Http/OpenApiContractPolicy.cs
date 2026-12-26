@@ -69,7 +69,9 @@ internal static class OpenApiContractPolicy
                 "addLibraryBook" or
                 "listLibraryBooks" or
                 "listLibraryPublishers" or
+                "listLibraryAuthors" or
                 "renameLibraryPublishers" or
+                "renameLibraryAuthors" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
@@ -158,6 +160,7 @@ internal static class OpenApiContractPolicy
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "renameLibraryPublishers" or
+                "renameLibraryAuthors" or
                 "updateLibraryBookMetadata" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
