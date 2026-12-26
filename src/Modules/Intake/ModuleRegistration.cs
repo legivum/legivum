@@ -101,8 +101,13 @@ public static class ModuleRegistration
         IConfiguration configuration)
     {
         services.AddScoped<BookTextSearchService>();
-        services.AddTransient<IBookTextSearchSource>(provider =>
-            provider.GetRequiredService<OpenLibraryIsbnMetadataProvider>());
+        // Off is not the same as silent, which would make every search incomplete.
+        if (configuration.GetSection(OpenLibraryOptions.SectionName)
+            .GetValue(nameof(OpenLibraryOptions.Enabled), new OpenLibraryOptions().Enabled))
+        {
+            services.AddTransient<IBookTextSearchSource>(provider =>
+                provider.GetRequiredService<OpenLibraryIsbnMetadataProvider>());
+        }
 
         IConfigurationSection section = configuration.GetSection(LibraryCatalogOptions.SectionName);
         services.AddOptions<LibraryCatalogOptions>()

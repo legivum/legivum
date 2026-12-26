@@ -10,6 +10,7 @@ using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Media.Features.Covers;
+using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -197,6 +198,7 @@ public sealed class LibraryQueryPlanIntegrationTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddPlanningModule();
         services.AddSyncModule();
         services.AddMediaModule();
         return services.BuildServiceProvider();

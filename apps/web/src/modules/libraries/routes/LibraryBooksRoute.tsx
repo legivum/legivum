@@ -38,6 +38,7 @@ import { useAuth } from "../../identity-access";
 import {
   openReadingId,
   useReadingStates,
+  useToReadWorks,
   type ReadingState,
 } from "../../reading";
 import {
@@ -848,6 +849,7 @@ function BookCollection({
     readOnly ? [] : items.map((book) => book.workId),
     readingVersion,
   );
+  const toRead = useToReadWorks(client, !readOnly);
   const unknownAuthor = t("books.unknownAuthor");
 
   if (view === "shelf") {
@@ -981,6 +983,7 @@ function BookCollection({
                     isInstanceAdmin={isInstanceAdmin}
                     readingState={state}
                     readingReady={readingStates.isKnown(book.workId)}
+                    toRead={toRead}
                     onEdit={() => {
                       onEdit(book.catalogEntryId);
                     }}

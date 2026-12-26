@@ -5,6 +5,7 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
+using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -246,6 +247,7 @@ public sealed class CatalogPromotionIntegrationTests
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddPlanningModule();
         services.AddSyncModule();
         services.AddMediaModule();
         return services.BuildServiceProvider();

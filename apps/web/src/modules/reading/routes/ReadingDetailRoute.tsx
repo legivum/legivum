@@ -19,6 +19,7 @@ import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
 import { ReadingLifecycleControls } from "../components/ReadingLifecycleControls";
 import { ReadingProgressForm } from "../components/ReadingProgressForm";
 import { ReadingSessionTimer } from "../components/ReadingSessionTimer";
+import { WorkRating } from "../components/WorkRating";
 
 export function ReadingDetailRoute() {
   const { status, apiClient } = useAuth();
@@ -45,6 +46,7 @@ function AuthenticatedReadingDetail({
   const [activeTab, setActiveTab] = useState<"reading" | "history">("reading");
   // Counts the timer's stops, so the reading days show the session it saved.
   const [stoppedSessions, setStoppedSessions] = useState(0);
+  const ratingRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tabs = ["reading", "history"] as const;
 
@@ -140,6 +142,21 @@ function AuthenticatedReadingDetail({
           </div>
         </div>
       </div>
+      <div className="mb-5">
+        <WorkRating
+          sliderRef={ratingRef}
+          client={client}
+          workId={reading.workId}
+          rating={reading.rating ?? null}
+          finished={
+            currentAttempt === null &&
+            reading.attempts.some(
+              (attempt) =>
+                attempt.trashedAt === null && attempt.status === "Completed",
+            )
+          }
+        />
+      </div>
       <div
         role="tablist"
         aria-label={t("reading.detail.sections")}
@@ -227,6 +244,8 @@ function AuthenticatedReadingDetail({
             client={client}
             attempt={currentAttempt}
             onChanged={load}
+            // These controls are gone now; the rating is what comes next.
+            onCompleted={() => ratingRef.current?.focus()}
           />
         )}
       </div>

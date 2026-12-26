@@ -14,6 +14,8 @@ internal sealed class ReadingService(
     ILibraryReadingAccessReader libraryAccess,
     ILibraryReadingBookLocator bookLocator,
     ILibraryBookLookReader bookLooks,
+    IEnumerable<IReadingCompletionHandler> completionHandlers,
+    WorkRatingService ratings,
     TimeProvider timeProvider) : IReadingProgressMutationPort
 {
     private const int MaximumPageSize = 50;
@@ -71,7 +73,7 @@ internal sealed class ReadingService(
             {
                 return ReadingResult.Invalid;
             }
-            await database.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(reading, attempt, wasCompleted: false, now, cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -175,6 +177,10 @@ internal sealed class ReadingService(
         IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await ReadLooksAsync(
             books.Values,
             cancellationToken);
+        IReadOnlyDictionary<Guid, WorkRatingResponse> ratingByWork = await ratings.ReadAsync(
+            accountId,
+            [.. rows.Select(row => row.WorkId)],
+            cancellationToken);
 
         IReadOnlyList<ReadingListItemResponse> items = [.. rows.Select(row =>
         {
@@ -187,7 +193,8 @@ internal sealed class ReadingService(
                 row.Title,
                 row.ActivityAt,
                 attempt,
-                ToBookResponse(books.GetValueOrDefault(row.WorkId), looks));
+                ToBookResponse(books.GetValueOrDefault(row.WorkId), looks),
+                ratingByWork.GetValueOrDefault(row.WorkId));
         })];
         string? nextCursor = hasMore && rows.Count != 0
             ? ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
@@ -222,8 +229,24 @@ internal sealed class ReadingService(
                     .SingleOrDefault(),
                 reading.Attempts.Any(attempt =>
                     attempt.TrashedAt == null &&
-                    attempt.Status == ReadingAttemptStatus.Completed)))
+                    attempt.Status == ReadingAttemptStatus.Completed),
+                null))
             .ToListAsync(cancellationToken);
+        IReadOnlyDictionary<Guid, WorkRatingResponse> ratingByWork = await ratings.ReadAsync(
+            accountId,
+            workIds,
+            cancellationToken);
+        HashSet<Guid> readWorkIds = [.. states.Select(state => state.WorkId)];
+        states =
+        [
+            .. states.Select(state => state with
+            {
+                Rating = ratingByWork.GetValueOrDefault(state.WorkId),
+            }),
+            .. ratingByWork
+                .Where(rated => !readWorkIds.Contains(rated.Key))
+                .Select(rated => new ReadingStateResponse(rated.Key, null, null, false, rated.Value)),
+        ];
         return ReadingResult.StatesListed(new ReadingStateListResponse(states));
     }
 
@@ -259,7 +282,7 @@ internal sealed class ReadingService(
             DateTimeOffset now = timeProvider.GetUtcNow();
             attempt.ChangeStatus(status, request.FinishedOn, now);
             owned.Reading.RecordActivity(now);
-            await database.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(owned.Reading, attempt, wasCompleted: false, now, cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -379,9 +402,10 @@ internal sealed class ReadingService(
         try
         {
             DateTimeOffset now = timeProvider.GetUtcNow();
+            bool wasCompleted = owned.Attempt.Status == ReadingAttemptStatus.Completed;
             mutation(owned.Attempt, now);
             owned.Reading.RecordActivity(now);
-            await database.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(owned.Reading, owned.Attempt, wasCompleted, now, cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -557,6 +581,36 @@ internal sealed class ReadingService(
             _ => throw new InvalidOperationException("The staged reading progress result is invalid."),
         };
 
+    // A reading that becomes finished may change what other modules own, for
+    // example the list of books to read; all of it is saved together.
+    private async Task SaveAttemptAsync(
+        ReadingRecord reading,
+        ReadingAttempt attempt,
+        bool wasCompleted,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (wasCompleted || attempt.Status != ReadingAttemptStatus.Completed)
+        {
+            await database.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await using var transaction = await database.Database.BeginTransactionAsync(
+            cancellationToken);
+        var completed = new ReadingCompleted(
+            reading.AccountId,
+            reading.WorkId,
+            attempt.Id,
+            now);
+        foreach (IReadingCompletionHandler handler in completionHandlers)
+        {
+            await handler.StageAsync(completed, cancellationToken);
+        }
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     private async Task<bool> CanAccessTargetAsync(
         Guid accountId,
         StartReadingRequest request,
@@ -663,6 +717,10 @@ internal sealed class ReadingService(
             accountId,
             [new ReadingBookCandidate(reading.WorkId, preferredCopyId)],
             cancellationToken);
+        IReadOnlyDictionary<Guid, WorkRatingResponse> ratingByWork = await ratings.ReadAsync(
+            accountId,
+            [reading.WorkId],
+            cancellationToken);
         return new ReadingDetailResponse(
             reading.Id,
             reading.WorkId,
@@ -673,7 +731,8 @@ internal sealed class ReadingService(
             truncated,
             ToBookResponse(
                 books.GetValueOrDefault(reading.WorkId),
-                await ReadLooksAsync(books.Values, cancellationToken)));
+                await ReadLooksAsync(books.Values, cancellationToken)),
+            ratingByWork.GetValueOrDefault(reading.WorkId));
     }
 
     private Task<IReadOnlyDictionary<LibraryBookKey, LibraryBookLook>> ReadLooksAsync(

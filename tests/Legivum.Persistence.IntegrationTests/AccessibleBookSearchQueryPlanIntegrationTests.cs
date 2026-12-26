@@ -5,6 +5,7 @@ using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Features.Search;
+using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -159,6 +160,7 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         services.AddCatalogModule();
         services.AddLibrariesModule();
         services.AddReadingModule();
+        services.AddPlanningModule();
         services.AddSyncModule();
         services.AddMediaModule();
         return services.BuildServiceProvider();

@@ -41,6 +41,18 @@ public sealed class IntakeModuleRegistrationTests
     }
 
     [Fact]
+    public void Registration_DoesNotSearchOpenLibraryWhenItIsOff()
+    {
+        using ServiceProvider provider = CreateProvider(new Dictionary<string, string?>
+        {
+            ["Intake:OpenLibrary:Enabled"] = "false",
+        });
+
+        Assert.IsType<TurkishUnionCatalogSource>(
+            Assert.Single(provider.GetServices<IBookTextSearchSource>()));
+    }
+
+    [Fact]
     public void Registration_DoesNotReEnableLegacyFeedFromConfiguration()
     {
         using ServiceProvider provider = CreateProvider(new Dictionary<string, string?>

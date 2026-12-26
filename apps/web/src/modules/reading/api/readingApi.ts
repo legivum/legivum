@@ -8,6 +8,7 @@ export type StartReadingRequest = components["schemas"]["StartReadingRequest"];
 export type ReadingStatus = ReadingAttempt["status"];
 export type ReadingState = components["schemas"]["ReadingStateResponse"];
 export type ReadingSession = components["schemas"]["ReadingSessionResponse"];
+export type Rating = components["schemas"]["WorkRatingResponse"];
 export type ProgressUnit =
   components["schemas"]["ReadingProgressResponse"]["unit"];
 
@@ -63,6 +64,54 @@ export async function getReadingStates(
     if (response.status === 400) return { kind: "invalid" };
     if (response.status === 401) return { kind: "unauthorized" };
     return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type RatingMutationOutcome =
+  { readonly kind: "ok"; readonly rating: Rating | null } | MutationFailure;
+
+export async function setWorkRating(
+  client: LegivumApiClient,
+  workId: string,
+  stars: number,
+  /** The rating this one replaces. */
+  current: Rating | null,
+): Promise<RatingMutationOutcome> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/work-ratings/{workId}",
+      {
+        body: { stars, expectedRevision: current?.revision ?? null },
+        params: {
+          path: { workId },
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+        },
+      },
+    );
+    if (data !== undefined) return { kind: "ok", rating: data };
+    return mutationFailure(response.status);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function removeWorkRating(
+  client: LegivumApiClient,
+  workId: string,
+  current: Rating,
+): Promise<RatingMutationOutcome> {
+  try {
+    const { response } = await client.DELETE("/api/v1/work-ratings/{workId}", {
+      params: {
+        path: { workId },
+        query: { expectedRevision: current.revision },
+        header: { "X-CSRF-Token": "managed-by-auth-provider" },
+      },
+    });
+    if (response.ok) return { kind: "ok", rating: null };
+    return mutationFailure(response.status);
   } catch {
     return { kind: "error" };
   }

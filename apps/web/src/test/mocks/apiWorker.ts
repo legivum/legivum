@@ -11,6 +11,12 @@ const handlers = [
     }),
   ),
   http.get("/api/v1/reading-states", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/to-read", () =>
+    HttpResponse.json({ revision: 0, items: [] }),
+  ),
+  http.get("/api/v1/to-read/works", () =>
+    HttpResponse.json({ works: [], recentlyFinished: [] }),
+  ),
   // The signed-in home lists readings in progress and library shortcuts.
   http.get("/api/v1/readings", () =>
     HttpResponse.json({ items: [], nextCursor: null }),
