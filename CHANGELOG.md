@@ -34,7 +34,5 @@ Good to know:
 - Book lists cannot be imported or exported yet. A backup is for restoring
   Legivum, not for moving to another program.
 - The Android app needs a connection to start.
-- Claude on the web has been connected to a real library. ChatGPT has not been
-  tried yet; please report how it goes.
 - It has been tried on Linux with Intel or AMD processors and on a Raspberry Pi 5. macOS has not been tried.
 - The programming interface may change between versions.
