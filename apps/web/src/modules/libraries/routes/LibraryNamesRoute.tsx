@@ -7,9 +7,11 @@ import { Dialog } from "../../../shared/ui/Dialog";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
-import { listLibraryPublishers } from "../api/libraryApi";
-import { PublisherNameForm } from "../components/PublisherNameForm";
-import { groupPublishers, type PublisherName } from "../publisherGroups";
+import { listLibraryNames, type LibraryNameKind } from "../api/libraryApi";
+import { groupAuthors } from "../authorGroups";
+import { SharedNameForm } from "../components/SharedNameForm";
+import type { BookName } from "../nameGroups";
+import { groupPublishers } from "../publisherGroups";
 import {
   readLibraryState,
   useLibrarySummary,
@@ -17,7 +19,17 @@ import {
 
 type ListState = "loading" | "ready" | "forbidden" | "not-found" | "error";
 
+const grouping = { publishers: groupPublishers, authors: groupAuthors };
+
 export function LibraryPublishersRoute() {
+  return <LibraryNamesRoute kind="publishers" />;
+}
+
+export function LibraryAuthorsRoute() {
+  return <LibraryNamesRoute kind="authors" />;
+}
+
+function LibraryNamesRoute({ kind }: Readonly<{ kind: LibraryNameKind }>) {
   const { status, apiClient } = useAuth();
   const { libraryId } = useParams();
   const { t } = useTranslation();
@@ -25,7 +37,7 @@ export function LibraryPublishersRoute() {
   if (status === "loading")
     return (
       <div role="status" className="pending-state">
-        {t("books.publishers.loading")}
+        {t(`books.${kind}.loading`)}
       </div>
     );
   if (status === "setup-required") return <Navigate to="/setup" replace />;
@@ -33,18 +45,24 @@ export function LibraryPublishersRoute() {
   if (status === "error" || libraryId === undefined)
     return <Navigate to="/libraries" replace />;
   return (
-    <AuthenticatedLibraryPublishers
-      key={libraryId}
+    <AuthenticatedLibraryNames
+      key={`${kind} ${libraryId}`}
       client={apiClient}
       libraryId={libraryId}
+      kind={kind}
     />
   );
 }
 
-function AuthenticatedLibraryPublishers({
+function AuthenticatedLibraryNames({
   client,
   libraryId,
-}: Readonly<{ client: LegivumApiClient; libraryId: string }>) {
+  kind,
+}: Readonly<{
+  client: LegivumApiClient;
+  libraryId: string;
+  kind: LibraryNameKind;
+}>) {
   const { t, i18n } = useTranslation();
   const notify = useToast();
   const known = readLibraryState(useLocation().state);
@@ -55,14 +73,14 @@ function AuthenticatedLibraryPublishers({
     known.libraryRole,
   );
   const [state, setState] = useState<ListState>("loading");
-  const [names, setNames] = useState<readonly PublisherName[]>([]);
+  const [names, setNames] = useState<readonly BookName[]>([]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState(false);
   const requestVersion = useRef(0);
 
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
-    const outcome = await listLibraryPublishers(client, libraryId);
+    const outcome = await listLibraryNames(client, libraryId, kind);
     if (version !== requestVersion.current) return;
     if (outcome.kind === "ok") {
       setNames(outcome.items);
@@ -74,7 +92,7 @@ function AuthenticatedLibraryPublishers({
           : "error",
       );
     }
-  }, [client, libraryId]);
+  }, [client, kind, libraryId]);
 
   useEffect(() => {
     queueMicrotask(() => void load());
@@ -83,7 +101,7 @@ function AuthenticatedLibraryPublishers({
     };
   }, [load]);
 
-  const groups = useMemo(() => groupPublishers(names), [names]);
+  const groups = useMemo(() => grouping[kind](names), [kind, names]);
   const sorted = useMemo(
     () =>
       [...names].sort((left, right) =>
@@ -96,7 +114,7 @@ function AuthenticatedLibraryPublishers({
   function changed(changedBooks: number) {
     setNaming(false);
     setChosen(new Set());
-    notify(t("books.publishers.changed", { count: changedBooks }));
+    notify(t(`books.${kind}.changed`, { count: changedBooks }));
     void load();
   }
 
@@ -114,21 +132,21 @@ function AuthenticatedLibraryPublishers({
             },
           },
         ]}
-        title={t("books.publishers.open")}
+        title={t(`books.${kind}.open`)}
       />
 
       {state === "loading" ? (
         <div role="status" className="pending-state">
-          {t("books.publishers.loading")}
+          {t(`books.${kind}.loading`)}
         </div>
       ) : state !== "ready" ? (
         <div role="alert" className="error-state">
           <h2>
             {state === "forbidden"
-              ? t("books.publishers.forbidden")
+              ? t("books.names.forbidden")
               : state === "not-found"
                 ? t("books.unavailableTitle")
-                : t("books.publishers.failed")}
+                : t(`books.${kind}.failed`)}
           </h2>
           {state === "error" ? (
             <button
@@ -144,19 +162,19 @@ function AuthenticatedLibraryPublishers({
           ) : null}
         </div>
       ) : names.length === 0 ? (
-        <p className="status-text">{t("books.publishers.empty")}</p>
+        <p className="status-text">{t(`books.${kind}.empty`)}</p>
       ) : (
         <>
-          <p className="field__hint">{t("books.publishers.hint")}</p>
+          <p className="field__hint">{t(`books.${kind}.hint`)}</p>
 
-          <section className="section" aria-labelledby="similar-publishers">
+          <section className="section" aria-labelledby="similar-names">
             <div className="section__head">
-              <h2 id="similar-publishers" className="t-h2">
-                {t("books.publishers.similar")}
+              <h2 id="similar-names" className="t-h2">
+                {t(`books.${kind}.similar`)}
               </h2>
             </div>
             {groups.length === 0 ? (
-              <p className="status-text">{t("books.publishers.noneSimilar")}</p>
+              <p className="status-text">{t("books.names.noneSimilar")}</p>
             ) : (
               <ul className="stack m-0 list-none p-0">
                 {groups.map((group) => (
@@ -164,9 +182,10 @@ function AuthenticatedLibraryPublishers({
                     key={group.names.map((item) => item.name).join("\n")}
                     className="panel"
                   >
-                    <PublisherNameForm
+                    <SharedNameForm
                       client={client}
                       libraryId={libraryId}
+                      kind={kind}
                       names={group.names}
                       suggestion={group.suggestion}
                       onChanged={changed}
@@ -177,13 +196,13 @@ function AuthenticatedLibraryPublishers({
             )}
           </section>
 
-          <section className="section" aria-labelledby="all-publishers">
+          <section className="section" aria-labelledby="all-names">
             <div className="section__head">
-              <h2 id="all-publishers" className="t-h2">
-                {t("books.publishers.all")}
+              <h2 id="all-names" className="t-h2">
+                {t("books.names.all")}
               </h2>
             </div>
-            <p className="field__hint mb-3">{t("books.publishers.choose")}</p>
+            <p className="field__hint mb-3">{t("books.names.choose")}</p>
             <ul className="item-list">
               {sorted.map((item) => (
                 <li key={item.name}>
@@ -200,7 +219,7 @@ function AuthenticatedLibraryPublishers({
                     />
                     <span className="min-w-0 break-words">{item.name}</span>{" "}
                     <span className="t-caption t-muted">
-                      {t("books.publishers.books", { count: item.bookCount })}
+                      {t("books.names.books", { count: item.bookCount })}
                     </span>
                   </label>
                 </li>
@@ -215,7 +234,7 @@ function AuthenticatedLibraryPublishers({
                     setNaming(true);
                   }}
                 >
-                  {t("books.publishers.giveName")}
+                  {t("books.names.giveName")}
                 </button>
               </div>
             )}
@@ -225,19 +244,18 @@ function AuthenticatedLibraryPublishers({
 
       {naming && selected.length > 0 ? (
         <Dialog
-          title={t("books.publishers.giveName")}
+          title={t("books.names.giveName")}
           onClose={() => {
             setNaming(false);
           }}
         >
-          <PublisherNameForm
+          <SharedNameForm
             client={client}
             libraryId={libraryId}
+            kind={kind}
             names={selected}
             suggestion={
-              groupPublishers(selected)[0]?.suggestion ??
-              selected[0]?.name ??
-              ""
+              grouping[kind](selected)[0]?.suggestion ?? selected[0]?.name ?? ""
             }
             onChanged={changed}
           />

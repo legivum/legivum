@@ -6,44 +6,47 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Legivum.Modules.Libraries.Features.Books;
 
-// Catalogues spell one publisher in many ways. Members who may edit books see
-// the spellings of their library and can give several of them one name.
-internal sealed class LibraryPublisherService(
+// Catalogues spell one publisher or author in many ways. Members who may edit
+// books see the spellings of their library and can give several of them one name.
+internal sealed class LibraryNameService(
     LegivumDbContext database,
-    ICatalogPublisherNameStore publishers)
+    ICatalogNameStore names)
 {
     internal const int MaximumListed = 1_000;
     internal const int MaximumRenamed = 50;
 
-    internal async Task<LibraryPublisherResult> ListAsync(
+    internal async Task<LibraryNameResult> ListAsync(
         Guid accountId,
         Guid libraryId,
+        CatalogNameKind kind,
         CancellationToken cancellationToken)
     {
-        LibraryPublisherStatus access = await CheckAccessAsync(accountId, libraryId, cancellationToken);
-        if (access != LibraryPublisherStatus.Ok)
+        LibraryNameStatus access = await CheckAccessAsync(accountId, libraryId, cancellationToken);
+        if (access != LibraryNameStatus.Ok)
         {
             return new(access);
         }
-        IReadOnlyList<CatalogPublisherName> names = await publishers.ListAsync(
+        IReadOnlyList<CatalogName> listed = await names.ListAsync(
             libraryId,
+            kind,
             MaximumListed,
             cancellationToken);
         return new(
-            LibraryPublisherStatus.Ok,
-            List: new LibraryPublisherListResponse(
-                [.. names.Select(name => new LibraryPublisherResponse(name.Name, name.BookCount))]));
+            LibraryNameStatus.Ok,
+            List: new LibraryNameListResponse(
+                [.. listed.Select(name => new LibraryNameResponse(name.Name, name.BookCount))]));
     }
 
-    internal async Task<LibraryPublisherResult> RenameAsync(
+    internal async Task<LibraryNameResult> RenameAsync(
         Guid accountId,
         Guid libraryId,
-        RenameLibraryPublishersRequest request,
+        CatalogNameKind kind,
+        RenameLibraryNamesRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        LibraryPublisherStatus access = await CheckAccessAsync(accountId, libraryId, cancellationToken);
-        if (access != LibraryPublisherStatus.Ok)
+        LibraryNameStatus access = await CheckAccessAsync(accountId, libraryId, cancellationToken);
+        if (access != LibraryNameStatus.Ok)
         {
             return new(access);
         }
@@ -51,24 +54,25 @@ internal sealed class LibraryPublisherService(
             request.Names.Any(string.IsNullOrWhiteSpace) ||
             string.IsNullOrWhiteSpace(request.NewName))
         {
-            return new(LibraryPublisherStatus.Invalid);
+            return new(LibraryNameStatus.Invalid);
         }
         try
         {
-            int changed = await publishers.RenameAsync(
+            int changed = await names.RenameAsync(
                 libraryId,
+                kind,
                 request.Names,
                 request.NewName,
                 cancellationToken);
-            return new(LibraryPublisherStatus.Ok, Renamed: new RenameLibraryPublishersResponse(changed));
+            return new(LibraryNameStatus.Ok, Renamed: new RenameLibraryNamesResponse(changed));
         }
         catch (ArgumentException)
         {
-            return new(LibraryPublisherStatus.Invalid);
+            return new(LibraryNameStatus.Invalid);
         }
     }
 
-    private async Task<LibraryPublisherStatus> CheckAccessAsync(
+    private async Task<LibraryNameStatus> CheckAccessAsync(
         Guid accountId,
         Guid libraryId,
         CancellationToken cancellationToken)
@@ -81,19 +85,19 @@ internal sealed class LibraryPublisherService(
             .Select(membership => (LibraryRole?)membership.Role)
             .SingleOrDefaultAsync(cancellationToken);
         return role is null
-            ? LibraryPublisherStatus.NotFound
+            ? LibraryNameStatus.NotFound
             : LibraryBookAccessPolicy.CanAdd(role.Value)
-                ? LibraryPublisherStatus.Ok
-                : LibraryPublisherStatus.Forbidden;
+                ? LibraryNameStatus.Ok
+                : LibraryNameStatus.Forbidden;
     }
 }
 
-internal sealed record LibraryPublisherResult(
-    LibraryPublisherStatus Status,
-    LibraryPublisherListResponse? List = null,
-    RenameLibraryPublishersResponse? Renamed = null);
+internal sealed record LibraryNameResult(
+    LibraryNameStatus Status,
+    LibraryNameListResponse? List = null,
+    RenameLibraryNamesResponse? Renamed = null);
 
-internal enum LibraryPublisherStatus
+internal enum LibraryNameStatus
 {
     Ok,
     Invalid,

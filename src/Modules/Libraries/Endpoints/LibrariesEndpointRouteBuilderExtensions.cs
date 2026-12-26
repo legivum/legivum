@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Legivum.BuildingBlocks.Security;
+using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
@@ -92,7 +93,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .WithDescription(
                 "Returns each spelling once with its number of books, for members who may edit books. Only the library's own records count; those of the shared catalog cannot be changed here. At most 1000 names.")
             .WithTags("Libraries", "Catalog")
-            .Produces<LibraryPublisherListResponse>()
+            .Produces<LibraryNameListResponse>()
             .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
@@ -102,7 +103,28 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .WithDescription(
                 "Gives every own record of the library with one of the names the new name. Repeating the request changes nothing more.")
             .WithTags("Libraries", "Catalog")
-            .Produces<RenameLibraryPublishersResponse>()
+            .Produces<RenameLibraryNamesResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/authors", ListAuthorsAsync)
+            .WithName("listLibraryAuthors")
+            .WithSummary("List the author names of a library")
+            .WithDescription(
+                "Returns each spelling once with its number of books, for members who may edit books. Only the library's own records count; those of the shared catalog cannot be changed here. At most 1000 names.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<LibraryNameListResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/authors/rename", RenameAuthorsAsync)
+            .WithName("renameLibraryAuthors")
+            .WithSummary("Give several author names one spelling")
+            .WithDescription(
+                "Gives the new name to every author with one of the names in the library's own records. A book that credited the same person twice keeps one. Repeating the request changes nothing more.")
+            .WithTags("Libraries", "Catalog")
+            .Produces<RenameLibraryNamesResponse>()
             .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
@@ -1115,27 +1137,83 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "The book metadata result is invalid."),
         };
 
-    private static async Task<IResult> ListPublishersAsync(
+    private static Task<IResult> ListPublishersAsync(
         Guid libraryId,
         HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
-        [FromServices] LibraryPublisherService service,
+        [FromServices] LibraryNameService service,
+        CancellationToken cancellationToken) =>
+        ListNamesAsync(libraryId, CatalogNameKind.Publisher, context, actorAccessor, service, cancellationToken);
+
+    private static Task<IResult> ListAuthorsAsync(
+        Guid libraryId,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryNameService service,
+        CancellationToken cancellationToken) =>
+        ListNamesAsync(libraryId, CatalogNameKind.Author, context, actorAccessor, service, cancellationToken);
+
+    private static async Task<IResult> ListNamesAsync(
+        Guid libraryId,
+        CatalogNameKind kind,
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        LibraryNameService service,
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
         return actor is null
             ? UnauthorizedProblem()
-            : MapPublisherResult(await service.ListAsync(actor.AccountId, libraryId, cancellationToken));
+            : MapNameResult(
+                kind,
+                await service.ListAsync(actor.AccountId, libraryId, kind, cancellationToken));
     }
 
-    private static async Task<IResult> RenamePublishersAsync(
+    private static Task<IResult> RenamePublishersAsync(
         Guid libraryId,
-        RenameLibraryPublishersRequest request,
+        RenameLibraryNamesRequest request,
         HttpContext context,
         [FromServices] IAntiforgery antiforgery,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
-        [FromServices] LibraryPublisherService service,
+        [FromServices] LibraryNameService service,
+        CancellationToken cancellationToken) =>
+        RenameNamesAsync(
+            libraryId,
+            CatalogNameKind.Publisher,
+            request,
+            context,
+            antiforgery,
+            actorAccessor,
+            service,
+            cancellationToken);
+
+    private static Task<IResult> RenameAuthorsAsync(
+        Guid libraryId,
+        RenameLibraryNamesRequest request,
+        HttpContext context,
+        [FromServices] IAntiforgery antiforgery,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] LibraryNameService service,
+        CancellationToken cancellationToken) =>
+        RenameNamesAsync(
+            libraryId,
+            CatalogNameKind.Author,
+            request,
+            context,
+            antiforgery,
+            actorAccessor,
+            service,
+            cancellationToken);
+
+    private static async Task<IResult> RenameNamesAsync(
+        Guid libraryId,
+        CatalogNameKind kind,
+        RenameLibraryNamesRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        LibraryNameService service,
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -1146,28 +1224,33 @@ public static class LibrariesEndpointRouteBuilderExtensions
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
         return actor is null
             ? UnauthorizedProblem()
-            : MapPublisherResult(
-                await service.RenameAsync(actor.AccountId, libraryId, request, cancellationToken));
+            : MapNameResult(
+                kind,
+                await service.RenameAsync(actor.AccountId, libraryId, kind, request, cancellationToken));
     }
 
-    private static IResult MapPublisherResult(LibraryPublisherResult result) =>
+    private static IResult MapNameResult(CatalogNameKind kind, LibraryNameResult result) =>
         result switch
         {
-            { List: LibraryPublisherListResponse list } => TypedResults.Ok(list),
-            { Renamed: RenameLibraryPublishersResponse renamed } => TypedResults.Ok(renamed),
-            { Status: LibraryPublisherStatus.Invalid } => Problem(
+            { List: LibraryNameListResponse list } => TypedResults.Ok(list),
+            { Renamed: RenameLibraryNamesResponse renamed } => TypedResults.Ok(renamed),
+            { Status: LibraryNameStatus.Invalid } => Problem(
                 StatusCodes.Status400BadRequest,
-                "The publisher names are invalid.",
-                "legivum.libraries.publisher_names_invalid"),
-            { Status: LibraryPublisherStatus.NotFound } => Problem(
+                kind == CatalogNameKind.Author
+                    ? "The author names are invalid."
+                    : "The publisher names are invalid.",
+                kind == CatalogNameKind.Author
+                    ? "legivum.libraries.author_names_invalid"
+                    : "legivum.libraries.publisher_names_invalid"),
+            { Status: LibraryNameStatus.NotFound } => Problem(
                 StatusCodes.Status404NotFound,
                 "The library was not found.",
                 "legivum.libraries.not_found"),
-            { Status: LibraryPublisherStatus.Forbidden } => Problem(
+            { Status: LibraryNameStatus.Forbidden } => Problem(
                 StatusCodes.Status403Forbidden,
                 "The library role cannot edit book metadata.",
                 "legivum.libraries.book_edit_forbidden"),
-            _ => throw new InvalidOperationException("The publisher result is invalid."),
+            _ => throw new InvalidOperationException("The name result is invalid."),
         };
 
     private static async Task<IResult> ListLibrariesAsync(

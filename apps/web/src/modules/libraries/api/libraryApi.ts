@@ -844,10 +844,13 @@ export async function promoteCatalogEntry(
   }
 }
 
-export type PublisherOutcomeKind =
+/** The names a library gives to its books, and the last part of their address. */
+export type LibraryNameKind = "publishers" | "authors";
+
+export type NameOutcomeKind =
   "invalid" | "unauthorized" | "forbidden" | "not-found" | "error";
 
-function publisherFailure(status: number): { kind: PublisherOutcomeKind } {
+function nameFailure(status: number): { kind: NameOutcomeKind } {
   if (status === 400) return { kind: "invalid" };
   if (status === 401) return { kind: "unauthorized" };
   if (status === 403) return { kind: "forbidden" };
@@ -855,22 +858,25 @@ function publisherFailure(status: number): { kind: PublisherOutcomeKind } {
   return { kind: "error" };
 }
 
-export async function listLibraryPublishers(
+export async function listLibraryNames(
   client: LegivumApiClient,
   libraryId: string,
+  kind: LibraryNameKind,
 ): Promise<
   | {
       readonly kind: "ok";
       readonly items: readonly { name: string; bookCount: number }[];
     }
-  | { readonly kind: PublisherOutcomeKind }
+  | { readonly kind: NameOutcomeKind }
 > {
   try {
     const { data, response } = await client.GET(
-      "/api/v1/libraries/{libraryId}/publishers",
+      kind === "authors"
+        ? "/api/v1/libraries/{libraryId}/authors"
+        : "/api/v1/libraries/{libraryId}/publishers",
       { params: { path: { libraryId } } },
     );
-    if (data === undefined) return publisherFailure(response.status);
+    if (data === undefined) return nameFailure(response.status);
     return {
       kind: "ok",
       items: data.items.map((item) => ({
@@ -883,18 +889,21 @@ export async function listLibraryPublishers(
   }
 }
 
-export async function renameLibraryPublishers(
+export async function renameLibraryNames(
   client: LegivumApiClient,
   libraryId: string,
+  kind: LibraryNameKind,
   names: readonly string[],
   newName: string,
 ): Promise<
   | { readonly kind: "ok"; readonly changedBooks: number }
-  | { readonly kind: PublisherOutcomeKind }
+  | { readonly kind: NameOutcomeKind }
 > {
   try {
     const { data, response } = await client.POST(
-      "/api/v1/libraries/{libraryId}/publishers/rename",
+      kind === "authors"
+        ? "/api/v1/libraries/{libraryId}/authors/rename"
+        : "/api/v1/libraries/{libraryId}/publishers/rename",
       {
         body: { names: [...names], newName },
         params: {
@@ -904,7 +913,7 @@ export async function renameLibraryPublishers(
       },
     );
     return data === undefined
-      ? publisherFailure(response.status)
+      ? nameFailure(response.status)
       : { kind: "ok", changedBooks: Number(data.changedBooks) };
   } catch {
     return { kind: "error" };

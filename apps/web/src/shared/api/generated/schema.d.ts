@@ -443,6 +443,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/authors": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the author names of a library
+     * @description Returns each spelling once with its number of books, for members who may edit books. Only the library's own records count; those of the shared catalog cannot be changed here. At most 1000 names.
+     */
+    get: operations["listLibraryAuthors"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/authors/rename": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Give several author names one spelling
+     * @description Gives the new name to every author with one of the names in the library's own records. A book that credited the same person twice keeps one. Repeating the request changes nothing more.
+     */
+    post: operations["renameLibraryAuthors"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/invitations": {
     parameters: {
       query?: never;
@@ -2003,10 +2043,10 @@ export interface components {
       items: components["schemas"]["LibraryMemberListItemResponse"][];
       nextCursor: null | string;
     };
-    LibraryPublisherListResponse: {
-      items: components["schemas"]["LibraryPublisherResponse"][];
+    LibraryNameListResponse: {
+      items: components["schemas"]["LibraryNameResponse"][];
     };
-    LibraryPublisherResponse: {
+    LibraryNameResponse: {
       name: string;
       /** Format: int32 */
       bookCount: number | string;
@@ -2247,11 +2287,11 @@ export interface components {
       /** Format: int64 */
       expectedRevision: number | string;
     };
-    RenameLibraryPublishersRequest: {
+    RenameLibraryNamesRequest: {
       names: string[];
       newName: string;
     };
-    RenameLibraryPublishersResponse: {
+    RenameLibraryNamesResponse: {
       /** Format: int32 */
       changedBooks: number | string;
     };
@@ -3441,7 +3481,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["LibraryPublisherListResponse"];
+          "application/json": components["schemas"]["LibraryNameListResponse"];
         };
       };
       /** @description Unauthorized */
@@ -3487,7 +3527,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["RenameLibraryPublishersRequest"];
+        "application/json": components["schemas"]["RenameLibraryNamesRequest"];
       };
     };
     responses: {
@@ -3497,7 +3537,121 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["RenameLibraryPublishersResponse"];
+          "application/json": components["schemas"]["RenameLibraryNamesResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraryAuthors: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryNameListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  renameLibraryAuthors: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RenameLibraryNamesRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RenameLibraryNamesResponse"];
         };
       };
       /** @description Bad Request */

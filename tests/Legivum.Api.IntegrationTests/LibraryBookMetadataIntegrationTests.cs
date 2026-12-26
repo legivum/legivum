@@ -408,6 +408,117 @@ public sealed class LibraryBookMetadataIntegrationTests(
         }
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AuthorNames_GetOneSpellingWithinOneLibraryOnly()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await using var ownFactory = new IdentityAccessWebApplicationFactory();
+        await ownFactory.InitializeAsync();
+        using HttpClient client = ownFactory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+        (Guid accountId, string cookie, string csrf) = await CompleteSetupAsync(client, ownFactory, timeout.Token);
+        Guid libraryId = await CreateLibraryAsync(client, cookie, csrf, "Mine", timeout.Token);
+        Guid otherLibraryId = await CreateLibraryAsync(client, cookie, csrf, "Other", timeout.Token);
+        Guid first = await AddWrittenAsync(libraryId, "Balzac");
+        // Two spellings of one person on one book, with somebody else between.
+        Guid both = await AddWrittenAsync(libraryId, "Honoré de Balzac", "Cicero", "Balzac");
+        _ = await AddWrittenAsync(libraryId, "Cicero");
+        _ = await AddWrittenAsync(otherLibraryId, "Balzac");
+
+        string[] names = ["Balzac"];
+        const string wanted = "Honoré de Balzac";
+        Assert.Equal(["Balzac: 2", "Cicero: 2", "Honoré de Balzac: 1"], await ListAsync(libraryId));
+
+        using (HttpResponseMessage noCsrf = await RenameAsync(libraryId, wanted, null))
+            await AssertProblemAsync(noCsrf, HttpStatusCode.BadRequest, "legivum.libraries.csrf_invalid", timeout.Token);
+        using (HttpResponseMessage lines = await RenameAsync(libraryId, "Two\nlines", csrf))
+            await AssertProblemAsync(lines, HttpStatusCode.BadRequest, "legivum.libraries.author_names_invalid", timeout.Token);
+        using (HttpResponseMessage unknown = await RenameAsync(Guid.CreateVersion7(), wanted, csrf))
+            await AssertProblemAsync(unknown, HttpStatusCode.NotFound, "legivum.libraries.not_found", timeout.Token);
+        await SetRoleAsync(ownFactory.ConnectionString, libraryId, accountId, "Viewer", timeout.Token);
+        using (HttpResponseMessage viewer = await RenameAsync(libraryId, wanted, csrf))
+            await AssertProblemAsync(viewer, HttpStatusCode.Forbidden, "legivum.libraries.book_edit_forbidden", timeout.Token);
+        await SetRoleAsync(ownFactory.ConnectionString, libraryId, accountId, "Editor", timeout.Token);
+
+        Assert.Equal(2, await RenamedAsync());
+        Assert.Equal(0, await RenamedAsync());
+        Assert.Equal(["Cicero: 2", "Honoré de Balzac: 2"], await ListAsync(libraryId));
+        Assert.Equal(["Balzac: 1"], await ListAsync(otherLibraryId));
+        Assert.Equal((wanted, 2), await ReadAuthorsAsync(first));
+        Assert.Equal(($"{wanted}, Cicero", 2), await ReadAuthorsAsync(both));
+
+        // A form opened before the change must not bring the old name back, and
+        // the changed book can still be edited.
+        using (HttpResponseMessage stale = await PutMetadataAsync(
+            client, libraryId, both, cookie, csrf, MetadataBody(1, "Stale"), timeout.Token))
+            await AssertProblemAsync(stale, HttpStatusCode.Conflict, "legivum.catalog.metadata_revision_conflict", timeout.Token);
+        using (HttpResponseMessage edited = await PutMetadataAsync(
+            client, libraryId, both, cookie, csrf, MetadataBody(2, "Edited"), timeout.Token))
+            Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+
+        async Task<Guid> AddWrittenAsync(Guid library, params string[] authors)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/libraries/{library:D}/books")
+            {
+                Content = JsonContent.Create(new
+                {
+                    title = "Written title",
+                    authors,
+                    format = "Print",
+                    copyMedium = "Physical",
+                }),
+            };
+            AddMutationHeaders(request, cookie, csrf, Guid.NewGuid());
+            using HttpResponseMessage response = await client.SendAsync(request, timeout.Token);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(response, timeout.Token);
+            return body.RootElement.GetProperty("catalogEntryId").GetGuid();
+        }
+
+        async Task<string[]> ListAsync(Guid library)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/libraries/{library:D}/authors");
+            request.Headers.TryAddWithoutValidation("Cookie", cookie);
+            using HttpResponseMessage response = await client.SendAsync(request, timeout.Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(response, timeout.Token);
+            return [.. body.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => $"{item.GetProperty("name").GetString()}: {item.GetProperty("bookCount").GetInt32()}")
+                .Order(StringComparer.Ordinal)];
+        }
+
+        async Task<(string Authors, long Revision)> ReadAuthorsAsync(Guid entry)
+        {
+            using HttpResponseMessage read = await GetMetadataAsync(client, libraryId, entry, cookie, timeout.Token);
+            using JsonDocument book = await ReadJsonAsync(read, timeout.Token);
+            return (
+                string.Join(", ", book.RootElement.GetProperty("authors").EnumerateArray().Select(name => name.GetString())),
+                book.RootElement.GetProperty("revision").GetInt64());
+        }
+
+        async Task<HttpResponseMessage> RenameAsync(Guid library, string newName, string? token)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/libraries/{library:D}/authors/rename")
+            {
+                Content = JsonContent.Create(new { names, newName }),
+            };
+            AddMutationHeaders(request, cookie, token, requestId: null);
+            return await client.SendAsync(request, timeout.Token);
+        }
+
+        async Task<int> RenamedAsync()
+        {
+            using HttpResponseMessage response = await RenameAsync(libraryId, $" {wanted} ", csrf);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using JsonDocument body = await ReadJsonAsync(response, timeout.Token);
+            return body.RootElement.GetProperty("changedBooks").GetInt32();
+        }
+    }
+
     private static object MetadataBody(long expectedRevision, string title) => new
     {
         expectedRevision,

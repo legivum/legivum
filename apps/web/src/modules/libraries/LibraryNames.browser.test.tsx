@@ -11,14 +11,18 @@ import { apiWorker } from "../../test/mocks/apiWorker";
 import { authenticatedMe } from "../../test/mocks/identityHandlers";
 
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
-const path = `/api/v1/libraries/${libraryId}/publishers`;
 
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
 });
 
-async function open(books: Map<string, number>, renamed: unknown[]) {
+async function open(
+  books: Map<string, number>,
+  renamed: unknown[],
+  kind: "publishers" | "authors" = "publishers",
+) {
+  const path = `/api/v1/libraries/${libraryId}/${kind}`;
   apiWorker.use(
     authenticatedMe(),
     http.get(path, () =>
@@ -49,7 +53,7 @@ async function open(books: Map<string, number>, renamed: unknown[]) {
         router={createMemoryRouter(appRoutes, {
           initialEntries: [
             {
-              pathname: `/libraries/${libraryId}/publishers`,
+              pathname: `/libraries/${libraryId}/${kind}`,
               state: { libraryName: "Home", libraryRole: "Owner" },
             },
           ],
@@ -138,5 +142,41 @@ describe("publisher names", () => {
     expect(
       await screen.findByRole("checkbox", { name: "Can Yayınları 3 books" }),
     ).not.toBeChecked();
+  });
+});
+
+describe("author names", () => {
+  it("offers one name for the spellings of one person", async () => {
+    const renamed: unknown[] = [];
+    await open(
+      new Map([
+        ["Friedrich Nietzsche", 5],
+        ["Friedrich Wilhelm Nietzsche", 3],
+        ["Cicero", 2],
+      ]),
+      renamed,
+      "authors",
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Author names" }),
+    ).toBeVisible();
+    const similar = await screen.findByRole("region", {
+      name: "Perhaps the same person",
+    });
+    expect(within(similar).queryByText("Cicero")).toBeNull();
+    await userEvent.click(
+      within(similar).getByRole("button", { name: "Change 3 books" }),
+    );
+
+    expect(
+      await screen.findByText("The author of 3 books was changed."),
+    ).toBeVisible();
+    expect(renamed).toEqual([
+      {
+        names: ["Friedrich Wilhelm Nietzsche"],
+        newName: "Friedrich Nietzsche",
+      },
+    ]);
   });
 });

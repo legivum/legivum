@@ -11,7 +11,7 @@ import {
   LibrariesRoute,
   LibraryBooksRoute,
   loadLibraryInvitationsRoute,
-  loadLibraryPublishersRoute,
+  loadLibraryNamesRoutes,
   readAndClearJoinCredential,
 } from "../modules/libraries";
 import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
@@ -60,8 +60,14 @@ export const appRoutes = [
         path: "libraries/:libraryId/publishers",
         HydrateFallback: RoutePending,
         lazy: async () => ({
-          Component: (await loadLibraryPublishersRoute())
-            .LibraryPublishersRoute,
+          Component: (await loadLibraryNamesRoutes()).LibraryPublishersRoute,
+        }),
+      },
+      {
+        path: "libraries/:libraryId/authors",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadLibraryNamesRoutes()).LibraryAuthorsRoute,
         }),
       },
       {

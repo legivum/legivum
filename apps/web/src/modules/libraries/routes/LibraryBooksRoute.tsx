@@ -534,15 +534,18 @@ export function AuthenticatedLibraryBooks({
               >
                 {t("books.searchLibrary")}
               </MenuLink>
-              {!offline && mayEditBooks(summary.role) ? (
-                <MenuLink
-                  icon="edit"
-                  to={`/libraries/${libraryId}/publishers`}
-                  state={navigationState}
-                >
-                  {t("books.publishers.open")}
-                </MenuLink>
-              ) : null}
+              {!offline && mayEditBooks(summary.role)
+                ? (["authors", "publishers"] as const).map((kind) => (
+                    <MenuLink
+                      key={kind}
+                      icon="edit"
+                      to={`/libraries/${libraryId}/${kind}`}
+                      state={navigationState}
+                    >
+                      {t(`books.${kind}.open`)}
+                    </MenuLink>
+                  ))
+                : null}
               {mayManageMembers(summary.role) ? (
                 <MenuLink
                   icon="users"
