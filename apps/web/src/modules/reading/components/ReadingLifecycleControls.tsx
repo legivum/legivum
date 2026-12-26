@@ -13,10 +13,12 @@ export function ReadingLifecycleControls({
   client,
   attempt,
   onChanged,
+  onCompleted,
 }: Readonly<{
   client: LegivumApiClient;
   attempt: ReadingAttempt;
   onChanged: () => Promise<void>;
+  onCompleted: () => void;
 }>) {
   const { t } = useTranslation();
   const { noticeFinished } = useToReadActions(client);
@@ -39,6 +41,7 @@ export function ReadingLifecycleControls({
       setConfirmation(null);
       if (status === "Completed") void noticeFinished(attempt.id);
       await onChanged();
+      if (status === "Completed") onCompleted();
     } else if (outcome.kind !== "unauthorized") {
       if (outcome.kind === "conflict") await onChanged();
       setMessage(

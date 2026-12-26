@@ -80,6 +80,8 @@ internal static class OpenApiContractPolicy
                 "listReadings" or
                 "getReading" or
                 "getReadingStates" or
+                "setWorkRating" or
+                "removeWorkRating" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
                 "correctReadingHistory" or
@@ -156,6 +158,8 @@ internal static class OpenApiContractPolicy
                 "archiveLibraryCopy" or
                 "restoreLibraryCopy" or
                 "startReading" or
+                "setWorkRating" or
+                "removeWorkRating" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
                 "correctReadingHistory" or
@@ -625,6 +629,15 @@ internal static class OpenApiContractPolicy
             schema.MinLength = 1;
             schema.MaxLength = 16;
             SetStringEnum(schema, "Page", "Percent", "Location", "Seconds");
+        }
+        else if (declaringType is
+                     ("Legivum.Modules.Reading.Contracts.SetWorkRatingRequest" or
+                      "Legivum.Modules.Reading.Contracts.WorkRatingResponse") &&
+                 propertyName == "Stars")
+        {
+            schema.Minimum = "0.5";
+            schema.Maximum = "5";
+            schema.MultipleOf = 0.5m;
         }
         else if (declaringType is
                      "Legivum.Modules.Reading.Contracts.ReadingAttemptResponse" &&

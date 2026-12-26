@@ -45,19 +45,17 @@ export function useToReadActions(client: LegivumApiClient) {
     [notify, t],
   );
 
-  const offerUndo = useCallback(
-    (message: string, entryId: string, title: string) => {
-      notify(message, {
-        label: t("toRead.undo"),
-        onSelect: () => {
-          void restoreToReadEntry(client, entryId).then((outcome) => {
-            announceToReadChange();
-            if (outcome.kind === "ok") notify(t("toRead.putBack", { title }));
-            else fail(outcome.kind);
-          });
-        },
-      });
-    },
+  const putBack = useCallback(
+    (entryId: string, title: string) => ({
+      label: t("toRead.undo"),
+      onSelect: () => {
+        void restoreToReadEntry(client, entryId).then((outcome) => {
+          announceToReadChange();
+          if (outcome.kind === "ok") notify(t("toRead.putBack", { title }));
+          else fail(outcome.kind);
+        });
+      },
+    }),
     [client, fail, notify, t],
   );
 
@@ -88,33 +86,38 @@ export function useToReadActions(client: LegivumApiClient) {
         fail(outcome.kind);
         return false;
       }
-      offerUndo(t("toRead.removed", { title }), entryId, title);
+      notify(t("toRead.removed", { title }), putBack(entryId, title));
       return true;
     },
-    [client, fail, offerUndo, t],
+    [client, fail, notify, putBack, t],
   );
 
-  // The server takes a finished book off the list; this tells the reader when
-  // that happened for the reading they just finished.
-  const noticeFinished = useCallback(
+  // The server takes a finished book off the list. This finds out whether that
+  // happened for the reading just finished, and how to undo it.
+  const findFinished = useCallback(
     async (attemptId: string | undefined) => {
       const works = await getToReadWorks(client);
       const entry = works?.recentlyFinished.find(
         (candidate) => candidate.attemptId === attemptId,
       );
-      if (entry === undefined) return;
+      if (entry === undefined) return null;
       announceToReadChange();
-      offerUndo(
-        t("toRead.finished", { title: entry.title }),
-        entry.entryId,
-        entry.title,
-      );
+      return { title: entry.title, undo: putBack(entry.entryId, entry.title) };
     },
-    [client, offerUndo, t],
+    [client, putBack],
+  );
+
+  const noticeFinished = useCallback(
+    async (attemptId: string | undefined) => {
+      const finished = await findFinished(attemptId);
+      if (finished === null) return;
+      notify(t("toRead.finished", { title: finished.title }), finished.undo);
+    },
+    [findFinished, notify, t],
   );
 
   return useMemo(
-    () => ({ addBook, remove, noticeFinished, fail }),
-    [addBook, fail, noticeFinished, remove],
+    () => ({ addBook, remove, findFinished, noticeFinished, fail }),
+    [addBook, fail, findFinished, noticeFinished, remove],
   );
 }

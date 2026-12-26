@@ -50,6 +50,25 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingStateListResponse>()
             .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapPut("/api/v1/work-ratings/{workId:guid}", SetWorkRatingAsync)
+            .WithName("setWorkRating")
+            .WithSummary("Rate a work")
+            .WithDescription("Sets the account's own rating, from half a star to five stars in halves. A new rating replaces the old one.")
+            .WithTags("Reading")
+            .Produces<WorkRatingResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapDelete("/api/v1/work-ratings/{workId:guid}", RemoveWorkRatingAsync)
+            .WithName("removeWorkRating")
+            .WithSummary("Remove the rating of a work")
+            .WithDescription("Removes the account's own rating. Succeeds when there is none.")
+            .WithTags("Reading")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         endpoints.MapPut("/api/v1/reading-attempts/{attemptId:guid}/status", ChangeStatusAsync)
             .WithName("changeReadingStatus")
             .WithSummary("Change a reading attempt status")
@@ -280,6 +299,63 @@ public static class ReadingEndpointRouteBuilderExtensions
             ? TypedResults.Ok(result.States)
             : InvalidProblem();
     }
+
+    private static async Task<IResult> SetWorkRatingAsync(
+        Guid workId,
+        SetWorkRatingRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        WorkRatingService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        return actor is null
+            ? AuthenticationOrCsrfProblem(context)
+            : MapRating(await service.SetAsync(
+                actor.AccountId,
+                workId,
+                request,
+                cancellationToken));
+    }
+
+    private static async Task<IResult> RemoveWorkRatingAsync(
+        Guid workId,
+        long expectedRevision,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        WorkRatingService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        return actor is null
+            ? AuthenticationOrCsrfProblem(context)
+            : MapRating(await service.RemoveAsync(
+                actor.AccountId,
+                workId,
+                expectedRevision,
+                cancellationToken));
+    }
+
+    private static IResult MapRating(WorkRatingResult result) =>
+        result.Status switch
+        {
+            WorkRatingResultStatus.Saved => TypedResults.Ok(result.Rating),
+            WorkRatingResultStatus.Removed => TypedResults.NoContent(),
+            WorkRatingResultStatus.Invalid => InvalidProblem(),
+            WorkRatingResultStatus.NotFound => NotFoundProblem(),
+            WorkRatingResultStatus.RevisionConflict => ConflictProblem("revision_conflict"),
+            _ => throw new InvalidOperationException("The rating result is invalid."),
+        };
 
     private static async Task<IResult> ChangeStatusAsync(
         Guid attemptId,

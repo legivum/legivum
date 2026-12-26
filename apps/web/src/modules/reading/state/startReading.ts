@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { startReading, type ReadingState } from "../api/readingApi";
-import { useToReadActions } from "./useToReadActions";
 
 type ReadingTarget = Readonly<{
   targetKind: "LibraryCatalogEntry" | "SharedEdition";
@@ -12,7 +11,11 @@ type ReadingTarget = Readonly<{
 }>;
 
 export type StartReadingOutcome =
-  | Readonly<{ kind: "created"; readingId: string }>
+  | Readonly<{
+      kind: "created";
+      readingId: string;
+      attemptId: string | undefined;
+    }>
   | Readonly<{ kind: "failed"; message: string }>
   | Readonly<{ kind: "unauthorized" }>;
 
@@ -20,7 +23,6 @@ export type StartReadingOutcome =
 // into a message the caller can show where the action happened.
 export function useStartReading(client: LegivumApiClient) {
   const { t } = useTranslation();
-  const { noticeFinished } = useToReadActions(client);
   return useCallback(
     async (
       target: ReadingTarget,
@@ -35,10 +37,12 @@ export function useStartReading(client: LegivumApiClient) {
         finishedOn: null,
       });
       if (outcome.kind === "created") {
-        if (status === "Completed") {
-          void noticeFinished(outcome.reading.attempts[0]?.id);
-        }
-        return { kind: "created", readingId: outcome.reading.id };
+        return {
+          kind: "created",
+          readingId: outcome.reading.id,
+          // Attempts come newest first, and none is open beside a new one.
+          attemptId: outcome.reading.attempts[0]?.id,
+        };
       }
       if (outcome.kind === "unauthorized") return { kind: "unauthorized" };
       return {
@@ -53,7 +57,7 @@ export function useStartReading(client: LegivumApiClient) {
                 : t("reading.start.error"),
       };
     },
-    [client, noticeFinished, t],
+    [client, t],
   );
 }
 

@@ -2432,6 +2432,58 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Reading.Domain.WorkRating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<short>("HalfStars")
+                        .HasColumnType("smallint")
+                        .HasColumnName("half_stars");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reading_ratings");
+
+                    b.HasIndex("AccountId", "WorkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reading_ratings_account_work");
+
+                    b.ToTable("ratings", "reading", t =>
+                        {
+                            t.HasCheckConstraint("ck_reading_ratings_half_stars", "half_stars BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("ck_reading_ratings_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND work_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_reading_ratings_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_reading_ratings_timestamps", "created_at <= updated_at");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Sync.Domain.SyncOperationReceipt", b =>
                 {
                     b.Property<Guid>("AccountId")

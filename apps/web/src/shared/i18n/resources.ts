@@ -804,6 +804,7 @@ export const resources = {
         alreadyOn: "{{title}} was already on your list.",
         removed: "{{title}} is off your list.",
         finished: "You finished {{title}}, so it is off your list.",
+        markedRead: "Marked {{title}} as read and took it off your list.",
         putBack: "{{title}} is back on your list.",
         move: {
           top: "Move to the top",
@@ -908,6 +909,17 @@ export const resources = {
           notFound: "This book is no longer available.",
           invalid: "The reading could not be started with these details.",
           error: "The reading could not be started. Try again.",
+        },
+        rating: {
+          label: "Your rating",
+          prompt: "How many stars for this book?",
+          rate: "Rate it",
+          value: "{{value}} of 5 stars",
+          none: "Not rated",
+          remove: "Remove rating",
+          conflict: "Your rating changed elsewhere. This is the current one.",
+          notFound: "This book is no longer available.",
+          error: "The rating could not be saved. Try again.",
         },
         session: {
           title: "Reading timer",
@@ -1979,6 +1991,7 @@ export const resources = {
         alreadyOn: "{{title}} zaten listende.",
         removed: "{{title}} listenden çıkarıldı.",
         finished: "{{title}} bitti, listenden çıkarıldı.",
+        markedRead: "{{title}} okundu, listenden çıkarıldı.",
         putBack: "{{title}} yeniden listende.",
         move: {
           top: "En üste taşı",
@@ -2083,6 +2096,17 @@ export const resources = {
           notFound: "Bu kitap artık mevcut değil.",
           invalid: "Okuma bu bilgilerle başlatılamadı.",
           error: "Okuma başlatılamadı. Tekrar dene.",
+        },
+        rating: {
+          label: "Puanın",
+          prompt: "Bu kitaba kaç yıldız verirsin?",
+          rate: "Puan ver",
+          value: "5 üzerinden {{value}} yıldız",
+          none: "Puan verilmedi",
+          remove: "Puanı kaldır",
+          conflict: "Puanın başka bir yerde değişmiş. Güncel hâli bu.",
+          notFound: "Bu kitap artık mevcut değil.",
+          error: "Puan kaydedilemedi. Tekrar dene.",
         },
         session: {
           title: "Okuma sayacı",

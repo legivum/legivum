@@ -15,6 +15,7 @@ internal sealed class ReadingService(
     ILibraryReadingBookLocator bookLocator,
     ILibraryBookLookReader bookLooks,
     IEnumerable<IReadingCompletionHandler> completionHandlers,
+    WorkRatingService ratings,
     TimeProvider timeProvider) : IReadingProgressMutationPort
 {
     private const int MaximumPageSize = 50;
@@ -176,6 +177,10 @@ internal sealed class ReadingService(
         IReadOnlyDictionary<LibraryBookKey, LibraryBookLook> looks = await ReadLooksAsync(
             books.Values,
             cancellationToken);
+        IReadOnlyDictionary<Guid, WorkRatingResponse> ratingByWork = await ratings.ReadAsync(
+            accountId,
+            [.. rows.Select(row => row.WorkId)],
+            cancellationToken);
 
         IReadOnlyList<ReadingListItemResponse> items = [.. rows.Select(row =>
         {
@@ -188,7 +193,8 @@ internal sealed class ReadingService(
                 row.Title,
                 row.ActivityAt,
                 attempt,
-                ToBookResponse(books.GetValueOrDefault(row.WorkId), looks));
+                ToBookResponse(books.GetValueOrDefault(row.WorkId), looks),
+                ratingByWork.GetValueOrDefault(row.WorkId));
         })];
         string? nextCursor = hasMore && rows.Count != 0
             ? ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
@@ -223,8 +229,24 @@ internal sealed class ReadingService(
                     .SingleOrDefault(),
                 reading.Attempts.Any(attempt =>
                     attempt.TrashedAt == null &&
-                    attempt.Status == ReadingAttemptStatus.Completed)))
+                    attempt.Status == ReadingAttemptStatus.Completed),
+                null))
             .ToListAsync(cancellationToken);
+        IReadOnlyDictionary<Guid, WorkRatingResponse> ratingByWork = await ratings.ReadAsync(
+            accountId,
+            workIds,
+            cancellationToken);
+        HashSet<Guid> readWorkIds = [.. states.Select(state => state.WorkId)];
+        states =
+        [
+            .. states.Select(state => state with
+            {
+                Rating = ratingByWork.GetValueOrDefault(state.WorkId),
+            }),
+            .. ratingByWork
+                .Where(rated => !readWorkIds.Contains(rated.Key))
+                .Select(rated => new ReadingStateResponse(rated.Key, null, null, false, rated.Value)),
+        ];
         return ReadingResult.StatesListed(new ReadingStateListResponse(states));
     }
 
@@ -695,6 +717,10 @@ internal sealed class ReadingService(
             accountId,
             [new ReadingBookCandidate(reading.WorkId, preferredCopyId)],
             cancellationToken);
+        IReadOnlyDictionary<Guid, WorkRatingResponse> ratingByWork = await ratings.ReadAsync(
+            accountId,
+            [reading.WorkId],
+            cancellationToken);
         return new ReadingDetailResponse(
             reading.Id,
             reading.WorkId,
@@ -705,7 +731,8 @@ internal sealed class ReadingService(
             truncated,
             ToBookResponse(
                 books.GetValueOrDefault(reading.WorkId),
-                await ReadLooksAsync(books.Values, cancellationToken)));
+                await ReadLooksAsync(books.Values, cancellationToken)),
+            ratingByWork.GetValueOrDefault(reading.WorkId));
     }
 
     private Task<IReadOnlyDictionary<LibraryBookKey, LibraryBookLook>> ReadLooksAsync(

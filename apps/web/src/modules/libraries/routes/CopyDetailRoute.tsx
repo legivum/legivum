@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
@@ -12,6 +18,7 @@ import {
   StartReadingActions,
   ToReadButton,
   useReadingStates,
+  WorkRating,
 } from "../../reading";
 import {
   changeLibraryCopyState,
@@ -176,10 +183,17 @@ export function AuthenticatedCopyDetail({
 
   // Edition facts come with the copy; without them the copy is still usable.
   const metadata: BookMetadata | null = copy?.edition ?? null;
+  const [readingVersion, setReadingVersion] = useState(0);
+  const ratingRef = useRef<HTMLDivElement>(null);
   const readingStates = useReadingStates(
     client,
     metadata === null ? [] : [metadata.workId],
+    readingVersion,
   );
+  const readingState =
+    metadata === null
+      ? null
+      : (readingStates.byWorkId.get(metadata.workId) ?? null);
 
   if (viewState === "loading") return <CopyPending />;
   if (viewState === "unavailable") {
@@ -319,9 +333,26 @@ export function AuthenticatedCopyDetail({
               targetKind="LibraryCatalogEntry"
               targetId={copy.catalogEntryId}
               copyId={copy.id}
-              readingState={readingStates.byWorkId.get(metadata.workId) ?? null}
+              readingState={readingState}
               stateLoaded={readingStates.loaded}
               stateAvailable={readingStates.available}
+              onCompleted={() => {
+                setReadingVersion((version) => version + 1);
+                ratingRef.current?.focus();
+              }}
+            />
+          )}
+          {metadata === null || !readingStates.available ? null : (
+            <WorkRating
+              key={metadata.workId}
+              sliderRef={ratingRef}
+              client={client}
+              workId={metadata.workId}
+              rating={readingState?.rating ?? null}
+              finished={
+                readingState?.hasCompleted === true &&
+                readingState.currentStatus === null
+              }
             />
           )}
           {metadata === null ? null : (

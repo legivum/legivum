@@ -33,7 +33,7 @@ public sealed class ReadingSchemaTests
         await MigrationRunner.RunAsync(services, timeout.Token);
 
         Assert.Equal(
-            ["attempts", "progress_observations", "readings", "sessions"],
+            ["attempts", "progress_observations", "ratings", "readings", "sessions"],
             await ReadTablesAsync(connectionString, timeout.Token));
         Assert.Equal(
             0,
@@ -74,6 +74,30 @@ public sealed class ReadingSchemaTests
             ("id", Guid.CreateVersion7()),
             ("account_id", accountId),
             ("work_id", workId));
+
+        (string Name, object? Value)[] Rating(int halfStars) =>
+        [
+            ("id", Guid.CreateVersion7()),
+            ("account_id", accountId),
+            ("work_id", workId),
+            ("half_stars", (short)halfStars),
+        ];
+        foreach (int outside in new[] { 0, 11 })
+        {
+            await AssertConstraintAsync(
+                connectionString,
+                "ck_reading_ratings_half_stars",
+                RatingInsertSql,
+                timeout.Token,
+                Rating(outside));
+        }
+        await ExecuteAsync(connectionString, RatingInsertSql, timeout.Token, Rating(5));
+        await AssertConstraintAsync(
+            connectionString,
+            "ux_reading_ratings_account_work",
+            RatingInsertSql,
+            timeout.Token,
+            Rating(6));
 
         Guid attemptId = Guid.CreateVersion7();
         await InsertAttemptAsync(
@@ -239,6 +263,13 @@ public sealed class ReadingSchemaTests
         INSERT INTO reading.progress_observations
             (id, attempt_id, ordinal, unit, value, occurred_at, recorded_at)
         VALUES (@id, @attempt_id, @ordinal, @unit, @value, NOW(), NOW());
+        """;
+
+    private const string RatingInsertSql =
+        """
+        INSERT INTO reading.ratings
+            (id, account_id, work_id, half_stars, revision, created_at, updated_at)
+        VALUES (@id, @account_id, @work_id, @half_stars, 1, NOW(), NOW());
         """;
 
     private static PostgreSqlContainer CreateDatabase() =>
