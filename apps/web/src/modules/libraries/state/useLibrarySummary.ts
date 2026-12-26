@@ -75,6 +75,12 @@ export function mayManageMembers(role: string | null): boolean {
   return role === null || canManageMembers(role);
 }
 
+// Only members who may edit books can change what a book says. Unknown roles
+// keep the entry, as above.
+export function mayEditBooks(role: string | null): boolean {
+  return role !== "Viewer";
+}
+
 export function readLibraryState(state: unknown): {
   libraryName?: string;
   libraryRole?: string;

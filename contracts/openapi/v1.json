@@ -840,6 +840,168 @@
         }
       }
     },
+    "/api/v1/libraries/{libraryId}/publishers": {
+      "get": {
+        "tags": ["Libraries", "Catalog"],
+        "summary": "List the publisher names of a library",
+        "description": "Returns each spelling once with its number of books, for members who may edit books. Only the library's own records count; those of the shared catalog cannot be changed here. At most 1000 names.",
+        "operationId": "listLibraryPublishers",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPublisherListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{libraryId}/publishers/rename": {
+      "post": {
+        "tags": ["Libraries", "Catalog"],
+        "summary": "Give several publisher names one spelling",
+        "description": "Gives every own record of the library with one of the names the new name. Repeating the request changes nothing more.",
+        "operationId": "renameLibraryPublishers",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameLibraryPublishersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenameLibraryPublishersResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/libraries/{libraryId}/invitations": {
       "post": {
         "tags": ["Libraries"],
@@ -7848,6 +8010,32 @@
           }
         }
       },
+      "LibraryPublisherListResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryPublisherResponse"
+            }
+          }
+        }
+      },
+      "LibraryPublisherResponse": {
+        "required": ["name", "bookCount"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bookCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          }
+        }
+      },
       "LibraryPullItemResponse": {
         "required": ["libraryId", "version", "state"],
         "type": "object",
@@ -8556,6 +8744,32 @@
           "timesKnown": {
             "type": "boolean",
             "default": true
+          }
+        }
+      },
+      "RenameLibraryPublishersRequest": {
+        "required": ["names", "newName"],
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "newName": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameLibraryPublishersResponse": {
+        "required": ["changedBooks"],
+        "type": "object",
+        "properties": {
+          "changedBooks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
           }
         }
       },

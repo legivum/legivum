@@ -1,5 +1,6 @@
 export { LibrariesRoute } from "./routes/LibrariesRoute";
 export { LibraryBooksRoute } from "./routes/LibraryBooksRoute";
+export { LibraryPublishersRoute } from "./routes/LibraryPublishersRoute";
 export { CopyDetailRoute } from "./routes/CopyDetailRoute";
 export { JoinRoute } from "./routes/JoinRoute";
 export { readAndClearJoinCredential } from "./routes/joinCredential";

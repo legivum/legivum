@@ -61,6 +61,8 @@ internal static class OpenApiContractPolicy
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
                 "listLibraryBooks" or
+                "listLibraryPublishers" or
+                "renameLibraryPublishers" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
@@ -139,6 +141,7 @@ internal static class OpenApiContractPolicy
                 "removeLibraryMember" or
                 "acceptLibraryInvitation" or
                 "addLibraryBook" or
+                "renameLibraryPublishers" or
                 "updateLibraryBookMetadata" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
