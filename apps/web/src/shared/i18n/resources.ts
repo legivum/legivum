@@ -8,7 +8,7 @@ export const resources = {
       assistants: {
         title: "Assistants",
         intro:
-          "Let Claude or another AI assistant look at your books. It can read what you allow and change nothing.",
+          "Let Claude or another AI assistant look at your books. It reads what you allow. The only thing it can change is your reading list, if you allow that too.",
         loading: "Loading your keys…",
         copy: "Copy",
         copyLabel: "Copy: {{label}}",
@@ -20,14 +20,22 @@ export const resources = {
           retry: "Try again",
         },
         permissions: {
-          label: "What it may read",
+          label: "What it may do",
           "books-read": {
             name: "Books",
             hint: "The books in your libraries and their details.",
           },
           "reading-read": {
             name: "Reading",
-            hint: "What you are reading, what you have read and when.",
+            hint: "What you are reading, what you have read and when, and your ratings.",
+          },
+          "lists-read": {
+            name: "To read",
+            hint: "Your list of books to read.",
+          },
+          "lists-write": {
+            name: "Change the To read list",
+            hint: "Add, correct, move and take off books, one at a time. You can put a book back.",
           },
           "locations-read": {
             name: "Places",
@@ -35,7 +43,7 @@ export const resources = {
           },
           "notes-read": {
             name: "Notes",
-            hint: "What you wrote about your books and reading sessions.",
+            hint: "What you wrote about your books, reading sessions and list.",
           },
         },
         connected: {
@@ -63,6 +71,8 @@ export const resources = {
             "Any program here could claim this name. Continue only if you have just started the connection yourself.",
           readOnly:
             "It can change nothing, and you can disconnect it at any time under Assistants.",
+          changesList:
+            "It can change your To read list and nothing else. You can disconnect it at any time under Assistants.",
           allow: "Allow",
           refuse: "Don’t allow",
           limit: "You have 20 connected assistants. Disconnect one first.",
@@ -137,7 +147,7 @@ export const resources = {
           submit: "Create key",
           submitting: "Creating…",
           failures: {
-            permissions: "Choose Books or Reading.",
+            permissions: "Choose Books, Reading or To read.",
             "wrong-password": "The password is not correct.",
             "rate-limited": "Too many attempts. Wait a minute, then try again.",
             limit: "You have 20 working keys. Revoke one first.",
@@ -1351,7 +1361,7 @@ export const resources = {
       assistants: {
         title: "Asistanlar",
         intro:
-          "Claude veya başka bir yapay zekâ asistanı kitaplarına bakabilsin. Yalnızca izin verdiklerini okur, hiçbir şeyi değiştiremez.",
+          "Claude veya başka bir yapay zekâ asistanı kitaplarına bakabilsin. Yalnızca izin verdiklerini okur. Değiştirebileceği tek şey, ona da izin verirsen, okuyacakların listesidir.",
         loading: "Anahtarların yükleniyor…",
         copy: "Kopyala",
         copyLabel: "Kopyala: {{label}}",
@@ -1363,14 +1373,22 @@ export const resources = {
           retry: "Yeniden dene",
         },
         permissions: {
-          label: "Neleri okuyabilsin",
+          label: "Neler yapabilsin",
           "books-read": {
             name: "Kitaplar",
             hint: "Kütüphanelerindeki kitaplar ve bilgileri.",
           },
           "reading-read": {
             name: "Okumalar",
-            hint: "Ne okuduğun, neleri ne zaman bitirdiğin.",
+            hint: "Ne okuduğun, neleri ne zaman bitirdiğin ve verdiğin puanlar.",
+          },
+          "lists-read": {
+            name: "Okuyacaklarım",
+            hint: "Okumak istediğin kitapların listesi.",
+          },
+          "lists-write": {
+            name: "Okuyacaklarım listesini değiştirme",
+            hint: "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkanı geri koyabilirsin.",
           },
           "locations-read": {
             name: "Yerler",
@@ -1378,7 +1396,7 @@ export const resources = {
           },
           "notes-read": {
             name: "Notlar",
-            hint: "Kitapların ve okuma seansların için yazdıkların.",
+            hint: "Kitapların, okuma seansların ve listen için yazdıkların.",
           },
         },
         connected: {
@@ -1406,6 +1424,8 @@ export const resources = {
             "Buradaki herhangi bir program bu adı kullanabilir. Yalnızca bağlantıyı az önce kendin başlattıysan devam et.",
           readOnly:
             "Hiçbir şeyi değiştiremez. Bağlantıyı istediğin an Asistanlar sayfasından kesebilirsin.",
+          changesList:
+            "Yalnızca Okuyacaklarım listeni değiştirebilir, başka hiçbir şeyi değiştiremez. Bağlantıyı istediğin an Asistanlar sayfasından kesebilirsin.",
           allow: "İzin ver",
           refuse: "İzin verme",
           limit: "Bağlı 20 asistanın var. Önce birinin bağlantısını kes.",
@@ -1481,7 +1501,7 @@ export const resources = {
           submit: "Anahtar oluştur",
           submitting: "Oluşturuluyor…",
           failures: {
-            permissions: "Kitaplar veya Okumalar iznini seç.",
+            permissions: "Kitaplar, Okumalar veya Okuyacaklarım iznini seç.",
             "wrong-password": "Parola doğru değil.",
             "rate-limited":
               "Çok fazla deneme. Bir dakika bekleyip yeniden dene.",

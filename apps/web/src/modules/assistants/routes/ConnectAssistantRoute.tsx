@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation } from "react-router";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
-import { assistantPermissions } from "../api/accessKeyApi";
+import { assistantPermissions, opensSomething } from "../api/accessKeyApi";
 import {
   answerConnectionRequest,
   reviewConnectionRequest,
@@ -119,11 +119,7 @@ export function ConnectAssistant({
   );
 
   const answer = async (allow: boolean) => {
-    if (
-      allow &&
-      !allowed.includes("books:read") &&
-      !allowed.includes("reading:read")
-    ) {
+    if (allow && !opensSomething(new Set(allowed))) {
       setFailure("permissions");
       return;
     }
@@ -181,7 +177,13 @@ export function ConnectAssistant({
           </p>
         )}
         <AccessTerms value={terms} offered={offered} onChange={setTerms} />
-        <p className="status-text">{t("assistants.connect.readOnly")}</p>
+        <p className="status-text">
+          {t(
+            allowed.includes("lists:write")
+              ? "assistants.connect.changesList"
+              : "assistants.connect.readOnly",
+          )}
+        </p>
         {failure === null ? null : (
           <p role="alert" className="field__error">
             {t(

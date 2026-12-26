@@ -100,6 +100,19 @@ describe("assistants page", () => {
     expect(dialog.getByRole("checkbox", { name: "Reading" })).toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "Places" })).not.toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "Notes" })).not.toBeChecked();
+    const change = dialog.getByRole("checkbox", {
+      name: "Change the To read list",
+    });
+    const list = dialog.getByRole("checkbox", { name: "To read" });
+    expect(list).toBeChecked();
+    expect(change).not.toBeChecked();
+    // Changing needs seeing: the two follow each other.
+    await userEvent.click(list);
+    await userEvent.click(change);
+    expect(list).toBeChecked();
+    await userEvent.click(list);
+    expect(change).not.toBeChecked();
+    await userEvent.click(list);
     expect(dialog.getByLabelText("Works for")).toHaveValue("90");
     await userEvent.type(dialog.getByLabelText("Your password"), "my password");
     await userEvent.click(dialog.getByRole("button", { name: "Create key" }));
@@ -112,7 +125,7 @@ describe("assistants page", () => {
     expect(drafts).toEqual([
       {
         name: "Claude Code",
-        permissions: ["books:read", "reading:read"],
+        permissions: ["books:read", "reading:read", "lists:read"],
         expiresInDays: 90,
         password: "my password",
       },
@@ -148,11 +161,12 @@ describe("assistants page", () => {
 
     await userEvent.click(dialog.getByRole("checkbox", { name: "Books" }));
     await userEvent.click(dialog.getByRole("checkbox", { name: "Reading" }));
+    await userEvent.click(dialog.getByRole("checkbox", { name: "To read" }));
     await userEvent.click(dialog.getByRole("checkbox", { name: "Notes" }));
     await userEvent.type(dialog.getByLabelText("Your password"), "right");
     await userEvent.click(dialog.getByRole("button", { name: "Create key" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "Choose Books or Reading.",
+      "Choose Books, Reading or To read.",
     );
   });
 
@@ -269,8 +283,10 @@ describe("assistant consent page", () => {
     requestedPermissions: [
       "books:read",
       "reading:read",
+      "lists:read",
       "locations:read",
       "notes:read",
+      "lists:write",
     ],
   };
   const page = "/assistants/connect#request=sealed";
@@ -304,6 +320,15 @@ describe("assistant consent page", () => {
     expect(screen.getByRole("checkbox", { name: "Places" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Notes" })).not.toBeChecked();
     expect(screen.queryByText(/program on the device/)).toBeNull();
+    const change = screen.getByRole("checkbox", {
+      name: "Change the To read list",
+    });
+    expect(change).not.toBeChecked();
+    expect(screen.getByText(/It can change nothing/)).toBeVisible();
+    await userEvent.click(change);
+    expect(
+      screen.getByText(/It can change your To read list and nothing else/),
+    ).toBeVisible();
     await userEvent.click(screen.getByRole("checkbox", { name: "Notes" }));
     await userEvent.type(screen.getByLabelText("Your password"), "wrong one");
     await userEvent.click(screen.getByRole("button", { name: "Allow" }));
@@ -314,7 +339,13 @@ describe("assistant consent page", () => {
       {
         request: "sealed",
         allow: true,
-        permissions: ["books:read", "reading:read", "notes:read"],
+        permissions: [
+          "books:read",
+          "reading:read",
+          "lists:read",
+          "notes:read",
+          "lists:write",
+        ],
         expiresInDays: 90,
         password: "wrong one",
       },

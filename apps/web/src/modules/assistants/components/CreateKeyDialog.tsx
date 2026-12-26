@@ -6,6 +6,7 @@ import { Dialog } from "../../../shared/ui/Dialog";
 import {
   assistantPermissions,
   createAccessKey,
+  opensSomething,
   type AccessKey,
   type CreateAccessKeyOutcome,
 } from "../api/accessKeyApi";
@@ -37,7 +38,7 @@ export function CreateKeyDialog({
 
   const submit = async () => {
     const { permissions } = terms;
-    if (!permissions.has("books:read") && !permissions.has("reading:read")) {
+    if (!opensSomething(permissions)) {
       setFailure("permissions");
       return;
     }
