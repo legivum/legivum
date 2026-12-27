@@ -994,7 +994,7 @@ export interface paths {
     };
     /**
      * List personal readings
-     * @description Returns a bounded activity-ordered page owned by the current account.
+     * @description Returns a bounded page owned by the current account: readings in progress first, then the others, each by latest activity.
      */
     get: operations["listReadings"];
     put?: never;

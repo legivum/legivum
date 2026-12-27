@@ -30,7 +30,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         endpoints.MapGet("/api/v1/readings", ListReadingsAsync)
             .WithName("listReadings")
             .WithSummary("List personal readings")
-            .WithDescription("Returns a bounded activity-ordered page owned by the current account.")
+            .WithDescription("Returns a bounded page owned by the current account: readings in progress first, then the others, each by latest activity.")
             .WithTags("Reading")
             .Produces<ReadingListResponse>()
             .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")

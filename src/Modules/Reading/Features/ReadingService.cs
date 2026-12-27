@@ -124,30 +124,44 @@ internal sealed class ReadingService(
         CancellationToken cancellationToken)
     {
         if (limit is < 1 or > MaximumPageSize ||
-            !ReadingCursorCodec.TryDecode(cursorValue, out ReadingCursor cursor))
+            !ReadingCursorCodec.TryDecodeOpenFirst(cursorValue, out bool amongOpen, out ReadingCursor cursor))
         {
             return ReadingResult.Invalid;
         }
 
-        IQueryable<ReadingRecord> query = database.Set<ReadingRecord>()
+        // Open readings come first, however many books were recorded since: the
+        // first page is where a reader looks for the book they are in.
+        var query = database.Set<ReadingRecord>()
             .AsNoTracking()
-            .Where(reading => reading.AccountId == accountId);
+            .Where(reading => reading.AccountId == accountId)
+            .Select(reading => new
+            {
+                Reading = reading,
+                IsOpen = reading.Attempts.Any(attempt =>
+                    attempt.TrashedAt == null &&
+                    (attempt.Status == ReadingAttemptStatus.Reading ||
+                     attempt.Status == ReadingAttemptStatus.Paused)),
+            });
         if (cursorValue is not null)
         {
-            query = query.Where(reading =>
-                reading.UpdatedAt < cursor.At ||
-                reading.UpdatedAt == cursor.At &&
-                reading.Id.CompareTo(cursor.Id) < 0);
+            query = query.Where(row =>
+                amongOpen && !row.IsOpen ||
+                row.IsOpen == amongOpen &&
+                (row.Reading.UpdatedAt < cursor.At ||
+                 row.Reading.UpdatedAt == cursor.At &&
+                 row.Reading.Id.CompareTo(cursor.Id) < 0));
         }
 
         List<ReadingListRow> rows = await query
-            .OrderByDescending(reading => reading.UpdatedAt)
-            .ThenByDescending(reading => reading.Id)
-            .Select(reading => new ReadingListRow(
-                reading.Id,
-                reading.WorkId,
-                reading.TitleSnapshot,
-                reading.UpdatedAt))
+            .OrderByDescending(row => row.IsOpen)
+            .ThenByDescending(row => row.Reading.UpdatedAt)
+            .ThenByDescending(row => row.Reading.Id)
+            .Select(row => new ReadingListRow(
+                row.Reading.Id,
+                row.Reading.WorkId,
+                row.Reading.TitleSnapshot,
+                row.Reading.UpdatedAt,
+                row.IsOpen))
             .Take(limit + 1)
             .ToListAsync(cancellationToken);
         bool hasMore = rows.Count > limit;
@@ -206,7 +220,9 @@ internal sealed class ReadingService(
                 ratingByWork.GetValueOrDefault(row.WorkId));
         })];
         string? nextCursor = hasMore && rows.Count != 0
-            ? ReadingCursorCodec.Encode(new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
+            ? ReadingCursorCodec.EncodeOpenFirst(
+                rows[^1].IsOpen,
+                new ReadingCursor(rows[^1].ActivityAt, rows[^1].Id))
             : null;
         return ReadingResult.Listed(new ReadingListResponse(items, nextCursor));
     }
@@ -921,7 +937,8 @@ internal sealed class ReadingService(
         Guid Id,
         Guid WorkId,
         string Title,
-        DateTimeOffset ActivityAt);
+        DateTimeOffset ActivityAt,
+        bool IsOpen);
 
     private sealed record ReadingDetailRow(
         Guid Id,
