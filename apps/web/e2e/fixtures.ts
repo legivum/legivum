@@ -381,6 +381,9 @@ export const test = base.extend<{
       await page.route("**/api/v1/reading-states**", (route) =>
         json(route, 200, { items: [] }),
       );
+      await page.route("**/api/v1/works/*/reading-notes", (route) =>
+        json(route, 200, { items: [] }),
+      );
       await page.route("**/api/v1/to-read", (route) =>
         json(route, 200, { revision: 0, items: [] }),
       );

@@ -15,7 +15,11 @@ import {
   loadLibraryNamesRoutes,
   readAndClearJoinCredential,
 } from "../modules/libraries";
-import { ReadingDetailRoute, ReadingRoute } from "../modules/reading";
+import {
+  loadReadingNotesRoute,
+  ReadingDetailRoute,
+  ReadingRoute,
+} from "../modules/reading";
 import { BookIntakeRoute } from "../modules/intake";
 import { SearchRoute } from "../modules/search";
 import { AppHome } from "./routes/home/HomeDesk";
@@ -99,6 +103,13 @@ export const appRoutes = [
       {
         path: "reading",
         Component: ReadingRoute,
+      },
+      {
+        path: "reading/notes",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadReadingNotesRoute()).ReadingNotesRoute,
+        }),
       },
       {
         path: "reading/:readingId",

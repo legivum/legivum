@@ -1,4 +1,7 @@
 export { ReadingDetailRoute } from "./routes/ReadingDetailRoute";
+export { BookNotes } from "./components/BookNotes";
+// Fetched when somebody opens the page of all notes.
+export const loadReadingNotesRoute = () => import("./routes/ReadingNotesRoute");
 export { ReadingRoute } from "./routes/ReadingRoute";
 export { StartReadingActions } from "./components/StartReadingActions";
 export { ToReadButton } from "./components/ToReadButton";

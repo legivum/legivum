@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { listReadings, type ReadingListItem } from "../api/readingApi";
@@ -61,7 +62,15 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   const history = items.filter((item) => item.currentAttempt === null);
   return (
     <section className="page page--medium">
-      <PageHeader title={t("reading.title")} />
+      <PageHeader
+        title={t("reading.title")}
+        actions={
+          <Link to="/reading/notes" className="btn btn--secondary btn--sm">
+            <Icon name="edit" size={16} />
+            {t("notes.title")}
+          </Link>
+        }
+      />
 
       {state === "loading" ? (
         <ReadingPending />
