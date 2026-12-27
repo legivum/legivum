@@ -76,7 +76,8 @@ second from the first, or remove and add its migration again after merging.
    session, one for those that need the `X-CSRF-Token` header. Limits of request
    fields belong there too.
 3. `corepack pnpm generate:api`, then build the API tests again: they compare with a
-   copy of the contract in their output folder.
+   copy of the contract in their output folder. Do this after merging `main` as well:
+   Git can write a new schema twice without reporting a conflict.
 4. A write the client may repeat after a lost answer must not happen twice. Let
    the client choose the ID, or ask for an idempotency key, and ask for the
    expected revision when something is replaced.

@@ -99,6 +99,8 @@ internal static class OpenApiContractPolicy
                 "getReadingStates" or
                 "setWorkRating" or
                 "removeWorkRating" or
+                "exportLibraryBooks" or
+                "exportReadings" or
                 "listBookNotes" or
                 "listReadingNotes" or
                 "setReadingNote" or
@@ -305,6 +307,14 @@ internal static class OpenApiContractPolicy
                 SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year", "Series");
                 GetParameter(operation, "category").Description =
                     "Only books in this category of the library.";
+            }
+
+            if (operation.OperationId is "exportLibraryBooks" or "exportReadings")
+            {
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Rows of one page between 1 and 50. Defaults to 50.";
+                GetMutableSchema(limit).Minimum = "1";
+                GetMutableSchema(limit).Maximum = "50";
             }
 
             if (operation.OperationId is "listReadingNotes")

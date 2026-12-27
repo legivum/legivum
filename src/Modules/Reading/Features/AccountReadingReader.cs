@@ -124,6 +124,39 @@ internal sealed class AccountReadingReader(
             nextCursor);
     }
 
+    public async Task<AccountReadingPage?> ListAllAsync(
+        Guid accountId,
+        int limit,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        if (limit is < 1 or > MaximumPageSize ||
+            !ReadingCursorCodec.TryDecode(cursor, out ReadingCursor position))
+        {
+            return null;
+        }
+        IQueryable<Row> rows = Rows(accountId);
+        if (cursor is not null)
+        {
+            rows = rows.Where(row =>
+                row.Attempt.CreatedAt < position.At ||
+                row.Attempt.CreatedAt == position.At && row.Attempt.Id.CompareTo(position.Id) < 0);
+        }
+        List<Row> page = await rows
+            .OrderByDescending(row => row.Attempt.CreatedAt)
+            .ThenByDescending(row => row.Attempt.Id)
+            .Take(limit + 1)
+            .ToListAsync(cancellationToken);
+        string? nextCursor = null;
+        if (page.Count > limit)
+        {
+            page.RemoveAt(limit);
+            nextCursor = ReadingCursorCodec.Encode(
+                new ReadingCursor(page[^1].Attempt.CreatedAt, page[^1].Attempt.Id));
+        }
+        return new AccountReadingPage(await DescribeAsync(accountId, page, cancellationToken), nextCursor);
+    }
+
     public async Task<AccountBookReadings> ReadBookAsync(
         Guid accountId,
         Guid catalogEntryId,
