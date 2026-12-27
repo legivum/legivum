@@ -432,7 +432,7 @@ function IsbnCameraPanel({
     <div
       className={`barcode-scanner-modal overflow-hidden border border-line text-paper ${
         previewMode === "native"
-          ? "fixed inset-0 z-50 flex flex-col justify-end bg-transparent p-5"
+          ? "screen-edges fixed inset-0 z-50 flex flex-col justify-end bg-transparent [--screen-edge:1.25rem]"
           : "mt-3 rounded-xl bg-ink p-3"
       }`}
     >
