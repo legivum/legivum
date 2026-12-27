@@ -17,6 +17,13 @@ const handlers = [
   http.get("/api/v1/to-read/works", () =>
     HttpResponse.json({ works: [], recentlyFinished: [] }),
   ),
+  http.get("/api/v1/libraries/:libraryId/categories", () =>
+    HttpResponse.json({ items: [] }),
+  ),
+  http.get(
+    "/api/v1/libraries/:libraryId/catalog-entries/:entryId/categories",
+    () => HttpResponse.json({ items: [] }),
+  ),
   http.get("/api/v1/reading-goals/:year", ({ params }) =>
     HttpResponse.json({
       year: Number(params.year),

@@ -436,6 +436,7 @@ export async function listLibraryBooks(
   state: CopyLifecycleState,
   cursor?: string,
   sort: BookListSort = "Newest",
+  categoryId: string | null = null,
 ): Promise<ListLibraryBooksOutcome> {
   try {
     const { data, response } = await client.GET(
@@ -448,6 +449,7 @@ export async function listLibraryBooks(
             state,
             sort,
             ...(cursor === undefined ? {} : { cursor }),
+            ...(categoryId === null ? {} : { category: categoryId }),
           },
         },
       },
