@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   copyBindings,
   copyConditions,
+  knownCondition,
   type CopyDetailFields,
 } from "../copyDetails";
 
@@ -22,6 +23,9 @@ export function CopyFields({
   onChange: (change: Partial<CopyDetailFields>) => void;
 }>) {
   const { t } = useTranslation();
+  const condition = knownCondition(fields.condition);
+  const conditionText = (choice: (typeof copyConditions)[number]) =>
+    t(`copy.conditions.${choice}`);
   return (
     <>
       <div className="fields fields--2">
@@ -52,27 +56,28 @@ export function CopyFields({
           <label className="field__label" htmlFor={`${idPrefix}-condition`}>
             {t("copy.condition")}
           </label>
-          <input
+          <select
             id={`${idPrefix}-condition`}
-            list={`${idPrefix}-conditions`}
-            value={fields.condition}
+            value={
+              condition === null ? fields.condition : conditionText(condition)
+            }
             disabled={disabled}
-            maxLength={120}
-            autoComplete="off"
             onChange={(event) => {
               onChange({ condition: event.target.value });
             }}
             className="input"
-          />
-          {/* Suggestions; any other words may be typed. */}
-          <datalist id={`${idPrefix}-conditions`}>
-            {copyConditions.map((condition) => (
-              <option
-                key={condition}
-                value={t(`copy.conditions.${condition}`)}
-              />
+          >
+            <option value="">{t("copy.bindingUnknown")}</option>
+            {copyConditions.map((choice) => (
+              <option key={choice} value={conditionText(choice)}>
+                {conditionText(choice)}
+              </option>
             ))}
-          </datalist>
+            {/* Words typed before this was a list stay until another is chosen. */}
+            {fields.condition === "" || condition !== null ? null : (
+              <option value={fields.condition}>{fields.condition}</option>
+            )}
+          </select>
         </div>
         <div className="field">
           <label className="field__label" htmlFor={`${idPrefix}-acquired-on`}>
