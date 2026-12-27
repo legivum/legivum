@@ -100,7 +100,14 @@ test("keeps visited libraries and books readable when the connection drops", asy
   await expect(page.getByRole("button", { name: /^Actions for / })).toHaveCount(
     0,
   );
-  await expect(page.locator("[data-book-cover] img")).toHaveCount(0);
+  // The photo is on the device, so it is there after a new start as well.
+  await expect(page.locator("[data-book-cover] img")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.locator("[data-book-cover] img")).toHaveAttribute(
+    "src",
+    /^blob:/u,
+  );
   await page.screenshot({
     path: test.info().outputPath("offline-private-cover.png"),
     fullPage: true,

@@ -13,6 +13,7 @@ import {
 } from "./libraryPullSession";
 import type { LocalDataScope, LocalDataStore } from "./localDataStore";
 import { localPartitionExists } from "./offlineAccessProbe";
+import { downloadPictures } from "./pictureDownload";
 import type {
   EraseLocalDataOutcome,
   ErasureStatus,
@@ -99,6 +100,7 @@ export function startPartitionSession({
   let openAttempt = 0;
   let retriedDeletion = false;
   let downloading = false;
+  let picturesChecked = false;
   const isStopped = () => stopped;
   // Read through a call: awaits and callbacks change it behind the compiler.
   const kind = () => state.kind;
@@ -125,6 +127,11 @@ export function startPartitionSession({
       downloading = true;
       // A saved list is a convenience: failing to renew it changes nothing.
       void downloadBookLists({ store, client, signal, now })
+        .then(async (renewed) => {
+          if (picturesChecked && !renewed) return;
+          await downloadPictures({ store, client, signal });
+          picturesChecked = true;
+        })
         .catch(() => undefined)
         .finally(() => {
           downloading = false;

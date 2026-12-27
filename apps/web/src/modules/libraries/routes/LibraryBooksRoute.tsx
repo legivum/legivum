@@ -1270,7 +1270,9 @@ function toBookListItems(
     pageCount: item.pageCount ?? null,
     durationSeconds: item.durationSeconds ?? null,
     coverDesign: item.coverDesign ?? null,
-    // Photos are not kept on the device.
-    hasCover: false,
+    // Older lists do not say; then the device looks whether it has one.
+    hasCover: item.hasCover ?? (undefined as unknown as boolean),
+    coverRevision: item.coverRevision ?? null,
+    spineAspect: item.spineAspect ?? null,
   }));
 }

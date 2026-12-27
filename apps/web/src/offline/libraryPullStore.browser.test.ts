@@ -129,6 +129,15 @@ async function seedLegacy(name: string, version: number) {
           intakeDrafts: "[libraryId+id],libraryId,[libraryId+status],updatedAt",
         }
       : {}),
+    // What 0.1.0 leaves on a device.
+    ...(version >= 4
+      ? {
+          books: "id,libraryId",
+          bookPages: "key,libraryId",
+          librarySync: "key",
+          librarySyncItems: "libraryId",
+        }
+      : {}),
   });
   await db.open();
   await db
@@ -147,7 +156,7 @@ async function seedLegacy(name: string, version: number) {
 }
 
 describe("durable library pull application", () => {
-  it.each([1, 2, 3])(
+  it.each([1, 2, 3, 4])(
     "upgrades schema %i without losing pending writes or draft identities",
     async (version) => {
       const name = `legivum-offline-sync-upgrade-${crypto.randomUUID()}`;
@@ -162,7 +171,7 @@ describe("durable library pull application", () => {
       expect(
         (await raw<{ schemaVersion: number }>(name, "metadata"))[0]
           ?.schemaVersion,
-      ).toBe(4);
+      ).toBe(5);
     },
   );
 
