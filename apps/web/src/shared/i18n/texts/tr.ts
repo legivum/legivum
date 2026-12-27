@@ -437,6 +437,7 @@ const tr: SameTexts<typeof en> = {
     savedTitle: "Çevrimdışı kayıtlı kopya",
     savedDescription:
       "{{date}} tarihinde kaydedilmiş salt okunur veri. Değişiklikler ve tüm ayrıntılar için bağlantı gerekir.",
+    savedAt: "Kaydedildiği tarih: {{date}}",
     librariesEmptyTitle: "Çevrimdışı kullanılabilecek kayıtlı kütüphane yok",
     librariesEmptyDescription:
       "Yeniden bağlanıp güncel listeyi bu cihazda saklamak için kütüphanelerini bir kez aç.",

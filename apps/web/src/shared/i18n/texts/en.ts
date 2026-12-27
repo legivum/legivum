@@ -429,6 +429,7 @@ const en = {
     savedTitle: "Offline saved copy",
     savedDescription:
       "Read-only data saved on {{date}}. Changes and full details need a connection.",
+    savedAt: "Saved on {{date}}",
     librariesEmptyTitle: "No saved libraries are available offline",
     librariesEmptyDescription:
       "Reconnect and open your libraries once to make their current list available here.",
