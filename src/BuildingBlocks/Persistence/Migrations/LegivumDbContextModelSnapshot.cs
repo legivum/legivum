@@ -2284,6 +2284,77 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Planning.Domain.ReadingGoal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("metric");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("period");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("revision");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("integer")
+                        .HasColumnName("target");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reading_goals");
+
+                    b.HasIndex("AccountId", "Metric", "Year")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reading_goals_account_metric_year")
+                        .HasFilter("period = 'Year'");
+
+                    b.ToTable("reading_goals", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_reading_goals_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_reading_goals_metric", "metric IN ('FinishedBooks')");
+
+                            t.HasCheckConstraint("ck_reading_goals_period", "period IN ('Year')");
+
+                            t.HasCheckConstraint("ck_reading_goals_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_reading_goals_target", "target BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_reading_goals_timestamps", "created_at <= updated_at");
+
+                            t.HasCheckConstraint("ck_reading_goals_year", "year BETWEEN 1900 AND 9999");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Reading.Domain.ProgressObservation", b =>
                 {
                     b.Property<Guid>("Id")

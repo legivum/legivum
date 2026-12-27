@@ -26,3 +26,13 @@ public interface IOpenReadingReader
         IReadOnlyCollection<Guid> workIds,
         CancellationToken cancellationToken);
 }
+
+public interface IFinishedReadingCounter
+{
+    // Readings the account finished in the year, by their date or by the year
+    // when that is all the reader knows.
+    Task<int> CountInYearAsync(
+        Guid accountId,
+        int year,
+        CancellationToken cancellationToken);
+}

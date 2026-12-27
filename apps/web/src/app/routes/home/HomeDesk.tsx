@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { HomeRoute, useAuth } from "../../../modules/identity-access";
 import { LibraryShortcuts } from "../../../modules/libraries";
-import { ContinueReading } from "../../../modules/reading";
+import { ContinueReading, ReadingGoals } from "../../../modules/reading";
 
 export function AppHome() {
   return <HomeRoute authenticated={<HomeDesk />} />;
@@ -33,6 +33,8 @@ function HomeDesk() {
         </div>
         <ContinueReading client={apiClient} />
       </section>
+
+      <ReadingGoals client={apiClient} />
 
       <section className="section" aria-labelledby="libraries-title">
         <div className="section__head">

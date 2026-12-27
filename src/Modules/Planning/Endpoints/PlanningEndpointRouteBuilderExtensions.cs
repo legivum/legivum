@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Planning.Contracts;
+using Legivum.Modules.Planning.Features.Goals;
 using Legivum.Modules.Planning.Features.ToRead;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -41,6 +42,32 @@ public static class PlanningEndpointRouteBuilderExtensions
         Describe(endpoints.MapPost("/api/v1/to-read/entries/{entryId:guid}/remove", RemoveAsync), "removeToReadEntry", "Take a book off the list");
         Describe(endpoints.MapPost("/api/v1/to-read/entries/{entryId:guid}/restore", RestoreAsync), "restoreToReadEntry", "Put a book back where it was on the list")
             .WithDescription("Undoes a removal or a finished reading for 30 days.");
+        endpoints.MapGet("/api/v1/reading-goals/{year:int}", ReadGoalAsync)
+            .WithName("getYearlyReadingGoal")
+            .WithSummary("Get the reading goal of a year")
+            .WithDescription("Returns the readings finished in that year, and the number of books the reader wants to finish when a goal is set.")
+            .WithTags("Planning")
+            .Produces<YearlyGoalResponse>()
+            .Produces<PlanningProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<PlanningProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapPut("/api/v1/reading-goals/{year:int}", SetGoalAsync)
+            .WithName("setYearlyReadingGoal")
+            .WithSummary("Set the reading goal of a year")
+            .WithDescription("Sets how many books the reader wants to finish, up to the coming year. A new goal replaces the old one.")
+            .WithTags("Planning")
+            .Produces<YearlyGoalResponse>()
+            .Produces<PlanningProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<PlanningProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<PlanningProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapDelete("/api/v1/reading-goals/{year:int}", RemoveGoalAsync)
+            .WithName("removeYearlyReadingGoal")
+            .WithSummary("Remove the reading goal of a year")
+            .WithDescription("Changes no reading. Succeeds when there is no goal.")
+            .WithTags("Planning")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<PlanningProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<PlanningProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<PlanningProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         return endpoints;
     }
 
@@ -172,11 +199,81 @@ public static class PlanningEndpointRouteBuilderExtensions
             accountId => service.PutBackAsync(accountId, entryId, cancellationToken),
             cancellationToken);
 
-    private static async Task<IResult> RunAsync(
+    private static async Task<IResult> ReadGoalAsync(
+        int year,
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        YearlyGoalService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        return actor is null
+            ? UnauthorizedProblem()
+            : MapGoal(await service.ReadAsync(actor.AccountId, year, cancellationToken));
+    }
+
+    private static Task<IResult> SetGoalAsync(
+        int year,
+        SetYearlyGoalRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        YearlyGoalService service,
+        CancellationToken cancellationToken) =>
+        AuthorizeChangeAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            async accountId => MapGoal(await service.SetAsync(accountId, year, request, cancellationToken)),
+            cancellationToken);
+
+    private static Task<IResult> RemoveGoalAsync(
+        int year,
+        long expectedRevision,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        YearlyGoalService service,
+        CancellationToken cancellationToken) =>
+        AuthorizeChangeAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            async accountId => MapGoal(await service.RemoveAsync(accountId, year, expectedRevision, cancellationToken)),
+            cancellationToken);
+
+    private static IResult MapGoal(YearlyGoalResult result) =>
+        result.Status switch
+        {
+            YearlyGoalStatus.Found => TypedResults.Ok(result.Goal),
+            YearlyGoalStatus.Removed => TypedResults.NoContent(),
+            YearlyGoalStatus.Invalid => Problem(
+                StatusCodes.Status400BadRequest,
+                "The goal request is invalid.",
+                "legivum.planning.invalid_request"),
+            YearlyGoalStatus.RevisionConflict => ConflictProblem("revision_conflict"),
+            _ => throw new InvalidOperationException("The goal result is invalid."),
+        };
+
+    private static Task<IResult> RunAsync(
         HttpContext context,
         IAntiforgery antiforgery,
         IAuthenticatedRequestActorAccessor actorAccessor,
         Func<Guid, Task<ToReadResult>> change,
+        CancellationToken cancellationToken) =>
+        AuthorizeChangeAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            async accountId => MapChange(await change(accountId)),
+            cancellationToken);
+
+    private static async Task<IResult> AuthorizeChangeAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        Func<Guid, Task<IResult>> change,
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -198,12 +295,11 @@ public static class PlanningEndpointRouteBuilderExtensions
         }
 
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
-        if (actor is null)
-        {
-            return UnauthorizedProblem();
-        }
-        ToReadResult result = await change(actor.AccountId);
-        return result.Status switch
+        return actor is null ? UnauthorizedProblem() : await change(actor.AccountId);
+    }
+
+    private static IResult MapChange(ToReadResult result) =>
+        result.Status switch
         {
             ToReadStatus.Ok => TypedResults.Ok(result.Change),
             ToReadStatus.Created => Results.Json(result.Change, statusCode: StatusCodes.Status201Created),
@@ -222,7 +318,6 @@ public static class PlanningEndpointRouteBuilderExtensions
             ToReadStatus.IdempotencyConflict => ConflictProblem("idempotency_conflict"),
             _ => throw new InvalidOperationException("The list change result is invalid."),
         };
-    }
 
     private static bool TryReadRequestId(
         HttpContext context,
