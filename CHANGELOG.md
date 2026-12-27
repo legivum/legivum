@@ -12,6 +12,8 @@ What changed for people who use or run Legivum, newest version first.
 - Open the Android app without a connection. All your books are saved on the
   phone, so you can look up in a shop whether you have one. Browsers now save the
   whole list as well.
+- Your photos of covers and spines stay on the device. Pages show them at once, also
+  without a connection, instead of loading them each time.
 - Record a book's series and its height. Library catalogues fill them in where they
   know them. Spines on the shelf stand as tall as the book, and a series can stand
   together in its order.
