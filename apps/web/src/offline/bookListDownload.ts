@@ -93,7 +93,7 @@ async function fetchEveryBook(
       if (data === undefined) return "stop";
       for (const book of data.items) books.set(book.id, book);
       // A server that repeats itself must not keep the phone busy.
-      if (data.nextCursor === cursor) return "stop";
+      if (cursor !== null && data.nextCursor === cursor) return "stop";
       cursor = data.nextCursor;
     } catch {
       return "stop";
