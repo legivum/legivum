@@ -77,11 +77,11 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
           items={current}
         />
       )}
-      <ReadingGoals client={client} />
       <ToReadSection
         client={client}
         onReadingStarted={() => void load(undefined, true)}
       />
+      <ReadingGoals client={client} />
       {state !== "ready" || items.length === 0 ? null : (
         <ReadingSection
           client={client}
