@@ -1868,6 +1868,9 @@ export interface components {
     BookNotesResponse: {
       items: components["schemas"]["ReadingNoteResponse"][];
     };
+    BookNotesResponse: {
+      items: components["schemas"]["ReadingNoteResponse"][];
+    };
     BookSearchItemResponse: {
       /** Format: uuid */
       copyId: string;
