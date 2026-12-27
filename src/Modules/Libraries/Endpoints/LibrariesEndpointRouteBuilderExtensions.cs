@@ -371,6 +371,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status409Conflict,
                 "application/problem+json");
+        BookCategoryEndpoints.Map(endpoints);
         endpoints.MapPost("/api/v1/libraries/{libraryId:guid}/locations", CreateLocationAsync)
             .WithName("createLibraryLocation")
             .WithSummary("Create a library location")
@@ -776,6 +777,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
         [FromQuery] string? cursor,
         [FromQuery] string? state,
         [FromQuery] string? sort,
+        [FromQuery] Guid? category,
         HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] ListLibraryBooksService service,
@@ -868,6 +870,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 boundedLimit,
                 position,
                 requestedState,
+                category,
                 cancellationToken)
             : await service.ListSortedAsync(
                 actor.AccountId,
@@ -875,6 +878,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 boundedLimit,
                 afterCopyId,
                 requestedState,
+                category,
                 requestedSort,
                 cancellationToken);
         return result.Status switch
@@ -1859,7 +1863,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             "The library member request could not be completed.",
             $"legivum.libraries.member_{suffix}");
 
-    private static async Task<bool> ValidateCsrfAsync(
+    internal static async Task<bool> ValidateCsrfAsync(
         HttpContext context,
         IAntiforgery antiforgery)
     {

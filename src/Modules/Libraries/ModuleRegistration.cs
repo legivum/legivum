@@ -1,6 +1,7 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Features.Books;
+using Legivum.Modules.Libraries.Features.Categories;
 using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
 using Legivum.Modules.Libraries.Features.Invitations;
@@ -45,6 +46,7 @@ public static class ModuleRegistration
         services.AddScoped<ListLibraryBooksService>();
         services.AddScoped<LibraryBookMetadataService>();
         services.AddScoped<LibraryNameService>();
+        services.AddScoped<BookCategoryService>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ILibraryReadingBookLocator, LibraryReadingBookLocator>();
         services.AddScoped<ILibraryTitleMatchReader, LibraryTitleMatchReader>();

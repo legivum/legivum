@@ -1,0 +1,336 @@
+using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Libraries.Contracts;
+using Legivum.Modules.Libraries.Domain;
+using Legivum.Modules.Libraries.Features.Books;
+using Legivum.Modules.Libraries.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace Legivum.Modules.Libraries.Features.Categories;
+
+internal sealed class BookCategoryService(
+    LegivumDbContext database,
+    TimeProvider timeProvider)
+{
+    internal const int MaximumBooksAtOnce = 100;
+
+    internal async Task<BookCategoryResult> ListAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken)
+    {
+        if (await ReadRoleAsync(accountId, libraryId, cancellationToken) is null)
+        {
+            return new(BookCategoryStatus.NotFound);
+        }
+        var categories = await database.Set<BookCategory>()
+            .AsNoTracking()
+            .Where(category => category.LibraryId == libraryId)
+            .OrderBy(category => EF.Property<string>(category, BookCategoryConfiguration.SearchName))
+            .Select(category => new LibraryCategoryResponse(
+                category.Id,
+                category.Name,
+                database.Set<BookCategoryAssignment>().Count(assignment =>
+                    assignment.CategoryId == category.Id &&
+                    database.Set<Copy>().Any(copy =>
+                        copy.LibraryId == libraryId &&
+                        copy.CatalogEntryId == assignment.CatalogEntryId &&
+                        copy.State == CopyState.Active))))
+            .ToListAsync(cancellationToken);
+        return new(BookCategoryStatus.Ok, Library: new LibraryCategoryListResponse(categories));
+    }
+
+    internal async Task<BookCategoryResult> ReadBookAsync(
+        Guid accountId,
+        Guid libraryId,
+        Guid catalogEntryId,
+        CancellationToken cancellationToken) =>
+        await ReadRoleAsync(accountId, libraryId, cancellationToken) is null ||
+        !await HasBooksAsync(libraryId, [catalogEntryId], cancellationToken)
+            ? new(BookCategoryStatus.NotFound)
+            : await DescribeBookAsync(libraryId, catalogEntryId, cancellationToken);
+
+    internal async Task<BookCategoryResult> SetForBookAsync(
+        Guid accountId,
+        Guid libraryId,
+        Guid catalogEntryId,
+        SetBookCategoriesRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        BookCategoryStatus changed = await ChangeAsync(
+            accountId,
+            libraryId,
+            [catalogEntryId],
+            request.Names,
+            assignment => assignment.CatalogEntryId == catalogEntryId,
+            cancellationToken);
+        return changed == BookCategoryStatus.Ok
+            ? await DescribeBookAsync(libraryId, catalogEntryId, cancellationToken)
+            : new(changed);
+    }
+
+    internal async Task<BookCategoryResult> ChangeForBooksAsync(
+        Guid accountId,
+        Guid libraryId,
+        ChangeBookCategoriesRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.CatalogEntryIds is null or { Count: 0 or > MaximumBooksAtOnce } ||
+            request.Remove is null or { Count: > BookCategory.MaximumPerLibrary } ||
+            request.Add is null or { Count: 0 } && request.Remove.Count == 0)
+        {
+            return new(BookCategoryStatus.Invalid);
+        }
+        Guid[] removed = [.. request.Remove.Distinct()];
+        return new(await ChangeAsync(
+            accountId,
+            libraryId,
+            [.. request.CatalogEntryIds.Distinct()],
+            request.Add,
+            assignment => removed.Contains(assignment.CategoryId),
+            cancellationToken));
+    }
+
+    internal async Task<BookCategoryResult> RenameAsync(
+        Guid accountId,
+        Guid libraryId,
+        Guid categoryId,
+        RenameLibraryCategoryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        BookCategoryStatus access = await CheckEditAsync(accountId, libraryId, cancellationToken);
+        if (access != BookCategoryStatus.Ok)
+        {
+            return new(access);
+        }
+        if (!TryCanonicalize(request.Name, out string name))
+        {
+            return new(BookCategoryStatus.Invalid);
+        }
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await LockAsync(libraryId, cancellationToken);
+        List<BookCategory> categories = await LoadAsync(libraryId, cancellationToken);
+        BookCategory? category = categories.Find(candidate => candidate.Id == categoryId);
+        if (category is null)
+        {
+            return new(BookCategoryStatus.NotFound);
+        }
+        string key = SearchKey.Fold(name);
+        if (categories.Exists(other => other != category && SearchKey.Fold(other.Name) == key))
+        {
+            return new(BookCategoryStatus.NameTaken);
+        }
+        category.Rename(name, timeProvider.GetUtcNow());
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(BookCategoryStatus.Ok);
+    }
+
+    // The books stay; they only lose the category.
+    internal async Task<BookCategoryResult> RemoveAsync(
+        Guid accountId,
+        Guid libraryId,
+        Guid categoryId,
+        CancellationToken cancellationToken)
+    {
+        BookCategoryStatus access = await CheckEditAsync(accountId, libraryId, cancellationToken);
+        if (access == BookCategoryStatus.Ok)
+        {
+            await database.Set<BookCategory>()
+                .Where(category => category.LibraryId == libraryId && category.Id == categoryId)
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+        return new(access);
+    }
+
+    // Gives the names to the books and takes away what the rule names, except a
+    // category that is among the given ones.
+    private async Task<BookCategoryStatus> ChangeAsync(
+        Guid accountId,
+        Guid libraryId,
+        Guid[] catalogEntryIds,
+        IReadOnlyList<string>? names,
+        Func<BookCategoryAssignment, bool> isTakenAway,
+        CancellationToken cancellationToken)
+    {
+        BookCategoryStatus access = await CheckEditAsync(accountId, libraryId, cancellationToken);
+        if (access != BookCategoryStatus.Ok)
+        {
+            return access;
+        }
+        if (names is null || !TryReadNames(names, out Dictionary<string, string> wanted))
+        {
+            return BookCategoryStatus.Invalid;
+        }
+        if (!await HasBooksAsync(libraryId, catalogEntryIds, cancellationToken))
+        {
+            return BookCategoryStatus.NotFound;
+        }
+
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await LockAsync(libraryId, cancellationToken);
+        List<BookCategory> categories = await LoadAsync(libraryId, cancellationToken);
+        Dictionary<string, BookCategory> known = categories.ToDictionary(category => SearchKey.Fold(category.Name));
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        var given = new List<BookCategory>(wanted.Count);
+        foreach ((string key, string name) in wanted)
+        {
+            if (!known.TryGetValue(key, out BookCategory? category))
+            {
+                category = BookCategory.Create(libraryId, name, now);
+                known.Add(key, category);
+                database.Add(category);
+            }
+            given.Add(category);
+        }
+        if (known.Count > BookCategory.MaximumPerLibrary)
+        {
+            return BookCategoryStatus.TooMany;
+        }
+
+        ILookup<Guid, BookCategoryAssignment> present = (await database.Set<BookCategoryAssignment>()
+            .Where(assignment =>
+                assignment.LibraryId == libraryId &&
+                catalogEntryIds.Contains(assignment.CatalogEntryId))
+            .ToListAsync(cancellationToken))
+            .ToLookup(assignment => assignment.CatalogEntryId);
+        HashSet<Guid> givenIds = [.. given.Select(category => category.Id)];
+        foreach (Guid catalogEntryId in catalogEntryIds)
+        {
+            BookCategoryAssignment[] removed =
+            [
+                .. present[catalogEntryId].Where(assignment =>
+                    isTakenAway(assignment) && !givenIds.Contains(assignment.CategoryId)),
+            ];
+            HashSet<Guid> kept = [.. present[catalogEntryId].Except(removed).Select(assignment => assignment.CategoryId)];
+            database.RemoveRange(removed);
+            foreach (BookCategory category in given.Where(category => kept.Add(category.Id)))
+            {
+                database.Add(BookCategoryAssignment.Create(category, catalogEntryId));
+            }
+            if (kept.Count > BookCategory.MaximumPerBook)
+            {
+                return BookCategoryStatus.TooMany;
+            }
+        }
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return BookCategoryStatus.Ok;
+    }
+
+    private async Task<BookCategoryResult> DescribeBookAsync(
+        Guid libraryId,
+        Guid catalogEntryId,
+        CancellationToken cancellationToken) =>
+        new(BookCategoryStatus.Ok, Book: new BookCategoryListResponse(await (
+            from assignment in database.Set<BookCategoryAssignment>().AsNoTracking()
+            join category in database.Set<BookCategory>().AsNoTracking()
+                on assignment.CategoryId equals category.Id
+            where assignment.LibraryId == libraryId && assignment.CatalogEntryId == catalogEntryId
+            orderby EF.Property<string>(category, BookCategoryConfiguration.SearchName)
+            select new BookCategoryResponse(category.Id, category.Name))
+            .ToListAsync(cancellationToken)));
+
+    private Task<List<BookCategory>> LoadAsync(Guid libraryId, CancellationToken cancellationToken) =>
+        database.Set<BookCategory>()
+            .Where(category => category.LibraryId == libraryId)
+            .ToListAsync(cancellationToken);
+
+    private async Task<bool> HasBooksAsync(
+        Guid libraryId,
+        Guid[] catalogEntryIds,
+        CancellationToken cancellationToken) =>
+        await database.Set<Copy>()
+            .AsNoTracking()
+            .Where(copy => copy.LibraryId == libraryId && catalogEntryIds.Contains(copy.CatalogEntryId))
+            .Select(copy => copy.CatalogEntryId)
+            .Distinct()
+            .CountAsync(cancellationToken) == catalogEntryIds.Length;
+
+    // Changes of one library's categories happen one after the other, so two
+    // members cannot create the same name at once.
+    private async Task LockAsync(Guid libraryId, CancellationToken cancellationToken)
+    {
+        string key = $"library-categories:{libraryId:D}";
+        _ = await database.Database.SqlQuery<int>(
+                $"SELECT 1 AS \"Value\" FROM pg_advisory_xact_lock(hashtextextended({key}, 0))")
+            .SingleAsync(cancellationToken);
+    }
+
+    private async Task<BookCategoryStatus> CheckEditAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        await ReadRoleAsync(accountId, libraryId, cancellationToken) is not LibraryRole role
+            ? BookCategoryStatus.NotFound
+            : LibraryBookAccessPolicy.CanAdd(role)
+                ? BookCategoryStatus.Ok
+                : BookCategoryStatus.Forbidden;
+
+    private Task<LibraryRole?> ReadRoleAsync(
+        Guid accountId,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        database.Set<LibraryMembership>()
+            .AsNoTracking()
+            .Where(membership =>
+                membership.AccountId == accountId &&
+                membership.LibraryId == libraryId)
+            .Select(membership => (LibraryRole?)membership.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private static bool TryReadNames(
+        IReadOnlyList<string> names,
+        out Dictionary<string, string> wanted)
+    {
+        wanted = [];
+        if (names.Count > BookCategory.MaximumPerBook)
+        {
+            return false;
+        }
+        foreach (string name in names)
+        {
+            if (!TryCanonicalize(name, out string canonical))
+            {
+                return false;
+            }
+            wanted.TryAdd(SearchKey.Fold(canonical), canonical);
+        }
+        return true;
+    }
+
+    private static bool TryCanonicalize(string? name, out string canonical)
+    {
+        canonical = string.Empty;
+        if (name is null)
+        {
+            return false;
+        }
+        try
+        {
+            canonical = BookCategory.Canonicalize(name);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+}
+
+internal sealed record BookCategoryResult(
+    BookCategoryStatus Status,
+    LibraryCategoryListResponse? Library = null,
+    BookCategoryListResponse? Book = null);
+
+internal enum BookCategoryStatus
+{
+    Ok,
+    Invalid,
+    NotFound,
+    Forbidden,
+    NameTaken,
+    TooMany,
+}
