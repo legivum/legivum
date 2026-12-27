@@ -8,12 +8,14 @@ import {
 import { DexieLibrarySync } from "./dexieLibrarySync";
 
 import {
+  LOCAL_BOOK_LIST_LIMIT,
   LOCAL_BOOK_PAGE_LIMIT,
   LOCAL_INTAKE_DRAFT_LIMIT,
   LOCAL_LIBRARY_PAGE_LIMIT,
   LOCAL_PAGE_LIMIT,
   LOCAL_READING_PROGRESS_DRAIN_LIMIT,
   LOCAL_READING_PROGRESS_OUTBOX_LIMIT,
+  type BookListWrite,
   type BookPageWrite,
   type ClaimReadingProgressOptions,
   type EnqueueReadingProgressOutcome,
@@ -412,6 +414,121 @@ class DexieLocalDataStore implements LocalDataStore {
         };
       },
     );
+  }
+
+  async replaceBookList(
+    list: BookListWrite,
+    now = this.now(),
+  ): Promise<boolean> {
+    this.ensureOpen();
+    validateKey(list.libraryId, "library ID");
+    if (
+      list.items.length > LOCAL_BOOK_LIST_LIMIT ||
+      !Number.isFinite(Date.parse(list.fetchedAt))
+    )
+      throw new Error("Invalid local book list.");
+    const items = list.items.map((item): StoredBook => ({
+      id: item.id,
+      libraryId: list.libraryId,
+      state: list.state,
+      item: sanitizeBook(item),
+    }));
+    return this.database.transaction(
+      "rw",
+      this.database.librarySync,
+      this.database.librarySyncItems,
+      this.database.books,
+      this.database.bookPages,
+      async () => {
+        // A membership that ended during the download has just been cleaned up.
+        if (!(await this.librarySync.canReadBooks(list.libraryId, now)))
+          return false;
+        // A page visited while the list was on its way knows more than it.
+        const former = (
+          await this.database.bookPages
+            .where("libraryId")
+            .equals(list.libraryId)
+            .toArray()
+        ).filter(
+          (page) =>
+            page.state === list.state &&
+            Date.parse(page.fetchedAt) <= Date.parse(list.fetchedAt),
+        );
+        await this.database.bookPages.bulkDelete(former.map(({ key }) => key));
+        await this.database.books.bulkPut(items);
+        await this.database.bookPages.put({
+          key: bookListKey(list.libraryId, list.state),
+          itemIds: items.map((item) => item.id),
+          nextCursor: null,
+          fetchedAt: list.fetchedAt,
+          libraryId: list.libraryId,
+          state: list.state,
+        });
+        await deleteUnreferencedItems(
+          this.database.books,
+          this.database.bookPages,
+          former,
+        );
+        return true;
+      },
+    );
+  }
+
+  async readBookListTime(
+    libraryId: string,
+    state: OfflineCopyState,
+  ): Promise<string | null> {
+    this.ensureOpen();
+    const list = await this.database.bookPages.get(
+      bookListKey(libraryId, state),
+    );
+    return list?.fetchedAt ?? null;
+  }
+
+  async readBookList(
+    libraryId: string,
+    state: OfflineCopyState,
+    now = this.now(),
+  ): Promise<OfflinePage<OfflineBookProjection> | null> {
+    this.ensureOpen();
+    validateKey(libraryId, "library ID");
+    const list = await this.database.transaction(
+      "rw",
+      this.database.librarySync,
+      this.database.librarySyncItems,
+      this.database.books,
+      this.database.bookPages,
+      async () => {
+        if (!(await this.librarySync.canReadBooks(libraryId, now))) return null;
+        const pages = await this.database.bookPages
+          .where("libraryId")
+          .equals(libraryId)
+          .toArray();
+        const whole = pages.find(
+          (page) => page.key === bookListKey(libraryId, state),
+        );
+        if (whole === undefined) return null;
+        const ids = new Set(
+          pages
+            .filter((page) => page.state === state)
+            .flatMap((page) => page.itemIds),
+        );
+        const stored = await this.database.books.bulkGet([...ids]);
+        return {
+          // A book archived since is saved under its new state.
+          items: stored
+            .filter(isDefined)
+            .filter(
+              (book) => book.libraryId === libraryId && book.state === state,
+            )
+            .map((book) => book.item)
+            .sort(newestFirst),
+          nextCursor: null,
+          fetchedAt: whole.fetchedAt,
+        };
+      },
+    );
+    return list ?? this.readBookPage(libraryId, state, null, now);
   }
 
   async listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]> {
@@ -1202,6 +1319,21 @@ function bookPageKey(
   cursor: string | null,
 ): string {
   return JSON.stringify([libraryId, state, pageKey(cursor)]);
+}
+
+// A visited page has three parts in its key, so no cursor can match this.
+function bookListKey(libraryId: string, state: OfflineCopyState): string {
+  return JSON.stringify([libraryId, state, "every book", true]);
+}
+
+function newestFirst(
+  left: OfflineBookProjection,
+  right: OfflineBookProjection,
+): number {
+  return (
+    Date.parse(right.createdAt) - Date.parse(left.createdAt) ||
+    right.id.localeCompare(left.id)
+  );
 }
 
 function sanitizeLibrary(

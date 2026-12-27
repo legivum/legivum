@@ -5,6 +5,7 @@ import {
   LocalPartitionMissingError,
   openDexieLocalDataStore,
 } from "./dexieLocalDataStore";
+import { downloadBookLists } from "./bookListDownload";
 import { createLibraryPullTransport } from "./libraryPull";
 import {
   startLibraryPullSession,
@@ -97,6 +98,7 @@ export function startPartitionSession({
   let lostWhileLeaving = false;
   let openAttempt = 0;
   let retriedDeletion = false;
+  let downloading = false;
   const isStopped = () => stopped;
   // Read through a call: awaits and callbacks change it behind the compiler.
   const kind = () => state.kind;
@@ -118,12 +120,23 @@ export function startPartitionSession({
   const startPull = () => {
     if (!verified || paused || pull !== null || opened === null) return;
     const { store, authorityGeneration } = opened;
+    const downloadBooks = (signal: AbortSignal) => {
+      if (downloading) return;
+      downloading = true;
+      // A saved list is a convenience: failing to renew it changes nothing.
+      void downloadBookLists({ store, client, signal, now })
+        .catch(() => undefined)
+        .finally(() => {
+          downloading = false;
+        });
+    };
     pull = startLibraryPullSession({
       store,
       authorityGeneration,
       channelName: `${name ?? ""}:library-sync`,
       transport: createLibraryPullTransport(client),
       now,
+      onCaughtUp: downloadBooks,
       onChange: (change) => {
         if (state.kind !== "ready") return;
         publish({

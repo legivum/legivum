@@ -20,21 +20,27 @@ static build assets. It does not cache API, authentication, setup, health, or Op
 responses. Private library data is therefore never stored in the HTTP cache.
 
 While an authenticated app session is open, the client synchronizes library
-membership and metadata into IndexedDB and saves visited book-list pages.
+membership and metadata into IndexedDB. Once those are in step it also saves
+the whole book list of each library, active and archived, and renews a list
+that is older than 15 minutes. A download that breaks off leaves the former
+list in place. Pages visited since then are added to it.
 Library metadata becomes readable offline after the baseline and mandatory
 catch-up finish. Offline access requires current membership and the server's
 unexpired access lease. Removal or observed expiry closes mounted offline
 views and removal deletes that library's book cache.
 
-An offline library list shows at most 100 summaries without pagination. The
-visited book cache keeps at most 500 pages of 100 summaries, evicting the oldest
-pages first. A missing or expired saved copy uses the existing offline empty
+An offline library list shows at most 100 summaries without pagination. A
+saved book list holds at most 10,000 books, newest first; the cache of visited
+pages keeps at most 500 pages, evicting the oldest first. Search looks through
+the saved lists by title, subtitle, contributor and ISBN, and can be narrowed to
+a library or to archived books. Reading states, locations, categories and cover
+pictures are not saved. A missing or expired saved copy uses the existing offline empty
 state. See [library sync](library-sync.md) for durable cursor resume, retries,
 clock checks and self-hosted lease settings. Reading-progress changes have a durable, account-partitioned
 outbox and can be queued for later delivery. Book-intake review drafts are also
 stored locally until submitted. These are not a general offline write API:
-creating or editing libraries, uncached copy details, search, and pagination
-beyond the visible saved page still require the server; adding a reviewed book
+creating or editing libraries and books, the page of a single book, the reading
+journal and the to-read list still require the server; adding a reviewed book
 requires a connection.
 
 Each local database is partitioned by normalized instance origin and account
@@ -42,9 +48,9 @@ ID. Credentials, CSRF values, passwords, invitation links, and setup tokens are
 not written to it. Signing into another account or opening another instance
 does not expose the previous partition.
 
-## Opening the web app without a connection
+## Opening Legivum without a connection
 
-A browser that has shown your libraries before can open them again without a
+A browser or an Android app that has shown your libraries before can open them again without a
 connection. The app starts from the saved copy only when all of these hold:
 
 - the server confirmed your session on this device earlier and you have not
@@ -61,10 +67,20 @@ copy. When the lease ends, the app closes the copy too.
 
 This needs a browser that can list its databases (`indexedDB.databases()`);
 others show the connection error as before. An offline reload of the `/login`
-address itself is not supported; open `/` instead. The Android app does not
-start offline yet.
+address itself is not supported; open `/` instead.
+
+The Android app follows the same rules. It waits at most eight seconds for the
+server, then opens the saved copy and keeps asking. It also opens the copy when
+something in front of the server, such as a tunnel, answers that the server is
+away. If the server has ended the session, or the phone cannot read its stored
+sign-in, the copy stays closed.
 
 ## Signing out
+
+In the Android app, signing out removes the sign-in from the phone at once,
+with or without a connection, and the saved copy can no longer be opened. The
+server is told when it can be reached at that moment; otherwise the session
+there ends on its own after 30 days. The rest of this section is about browsers.
 
 Signing out closes access to the active partition but does not erase its saved
 copy. The partition can be used again only after the same account signs in on
@@ -104,7 +120,7 @@ Clearing browser site data removes the saved partitions of every account.
 
 Offline data remains browser-managed cache, not a backup. The browser may evict
 it, private-browsing modes may discard it, and clearing site data removes it.
-Native SQLite feed application, book-catalog pull, and broader conflict-aware
+Native SQLite feed application, incremental book-catalog pull, and broader conflict-aware
 mutation sync belong to later milestones. A library cache resync preserves
 pending reading-progress writes and intake drafts, including their operation
 and idempotency IDs.

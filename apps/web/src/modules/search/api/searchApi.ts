@@ -25,7 +25,9 @@ export type BookSearchOutcome =
       // Present on the first page only.
       readonly totalCount: number | null;
     }
-  | { readonly kind: "invalid" | "unauthorized" | "error" };
+  | {
+      readonly kind: "invalid" | "unauthorized" | "unavailable" | "error";
+    };
 
 export async function searchBooks(
   client: LegivumApiClient,
@@ -68,7 +70,7 @@ export async function searchBooks(
     if (response.status === 400) return { kind: "invalid" };
     if (response.status === 401) return { kind: "unauthorized" };
     return { kind: "error" };
-  } catch {
-    return { kind: "error" };
+  } catch (error) {
+    return { kind: error instanceof TypeError ? "unavailable" : "error" };
   }
 }

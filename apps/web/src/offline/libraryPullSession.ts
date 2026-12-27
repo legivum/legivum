@@ -40,6 +40,7 @@ export function startLibraryPullSession({
   channelName,
   onChange,
   onUnauthorized,
+  onCaughtUp,
   online = () => navigator.onLine,
   now = Date.now,
   random = Math.random,
@@ -56,6 +57,8 @@ export function startLibraryPullSession({
   readonly channelName: string;
   readonly onChange: (change: LibraryPullChange) => void;
   readonly onUnauthorized: () => void;
+  /** The libraries are in step with the server; the signal ends with them. */
+  readonly onCaughtUp?: (signal: AbortSignal) => void;
   readonly online?: () => boolean;
   readonly now?: () => number;
   readonly random?: () => number;
@@ -69,6 +72,7 @@ export function startLibraryPullSession({
   let runTimer: number | undefined;
   let expiryTimer: number | undefined;
   let request: AbortController | null = null;
+  const session = new AbortController();
   let lastAuthorized: boolean | undefined;
   let lastChangeVersion: string | undefined;
   let observation = 0;
@@ -185,6 +189,7 @@ export function startLibraryPullSession({
       } else if (outcome.status === "caught-up") {
         failures = 0;
         delay = Math.round(60_000 + random() * 10_000);
+        onCaughtUp?.(session.signal);
       } else if (outcome.status === "retryable") {
         failures += 1;
         if (failures < AUTOMATIC_FAILURE_LIMIT)
@@ -243,6 +248,7 @@ export function startLibraryPullSession({
     if (stopped) return;
     stopped = true;
     observation += 1;
+    session.abort();
     request?.abort();
     clearRun();
     clearExpiry();
