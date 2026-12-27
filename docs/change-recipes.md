@@ -108,6 +108,19 @@ Every text is in `apps/web/src/shared/i18n/texts/en.ts` and `tr.ts`; add it to b
 Only the language in use is fetched. Tests that render a screen create their own
 instance with `createAppI18n`.
 
+## A new language
+
+1. Copy `texts/en.ts` in `apps/web/src/shared/i18n` to `texts/CODE.ts` and translate
+   it. Begin and end the file as `tr.ts` does: its type makes sure that no text is
+   missing.
+2. Add the code to `supportedLanguages` in `languagePreference.ts`.
+3. Run `corepack pnpm --filter @legivum/web run typecheck`. It names the other places:
+   the list of files in `i18n.ts`, the name of the language in `LanguageSwitcher.tsx`,
+   and the names of the subjects in `modules/libraries/commonSubjects.ts`.
+4. Look at the main screens at 390 px width; long words are what breaks them.
+
+You can send a part first as a draft and ask about texts whose use is not clear.
+
 ## A new screen
 
 - A page few people open is loaded lazily in `app/router.ts`, as the pages for names

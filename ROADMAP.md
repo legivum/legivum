@@ -9,6 +9,8 @@ in the [changelog](CHANGELOG.md).
 
 ## Now
 
+- Import of book lists, starting with the file Goodreads gives you. You see what
+  was recognised before anything is added.
 - Make Legivum easy to install, update and restore, and fix what its first
   users run into.
 - Make adding books quicker and more reliable: reading covers and copyright
@@ -16,13 +18,12 @@ in the [changelog](CHANGELOG.md).
 
 ## Next
 
-- Do more offline: a book's own page, the reading screens and cover pictures.
+- Do more offline: a book's own page and the reading screens.
 - More lists besides the one of books to read.
 - Tags for notes, and sharing a note if you want to.
 
 ## Later
 
-- Import of book lists.
 - Keep track of books you lend.
 - Connections to other programs and devices.
 - Profiles that show only what you choose to show.
