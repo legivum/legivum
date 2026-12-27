@@ -38,7 +38,10 @@ export const ChangesLanguage: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Language EN" }));
     await userEvent.click(canvas.getByRole("menuitem", { name: "Türkçe" }));
 
-    await userEvent.click(canvas.getByRole("button", { name: "Dil TR" }));
+    // The texts of the language come first.
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Dil TR" }),
+    );
     await expect(
       canvas.getByRole("menuitem", { name: "Türkçe" }),
     ).toBeVisible();
