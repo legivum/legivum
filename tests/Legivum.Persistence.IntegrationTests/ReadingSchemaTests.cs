@@ -33,7 +33,7 @@ public sealed class ReadingSchemaTests
         await MigrationRunner.RunAsync(services, timeout.Token);
 
         Assert.Equal(
-            ["attempts", "progress_observations", "ratings", "readings", "sessions"],
+            ["attempts", "notes", "progress_observations", "ratings", "readings", "sessions"],
             await ReadTablesAsync(connectionString, timeout.Token));
         Assert.Equal(
             0,
@@ -98,6 +98,21 @@ public sealed class ReadingSchemaTests
             RatingInsertSql,
             timeout.Token,
             Rating(6));
+
+        (string Name, object? Value)[] Note(string? quote, string? text, int? page) =>
+        [
+            ("id", Guid.CreateVersion7()),
+            ("account_id", accountId),
+            ("work_id", workId),
+            ("quote", quote),
+            ("text", text),
+            ("page", page),
+        ];
+        await AssertConstraintAsync(
+            connectionString, "ck_reading_notes_content", NoteInsertSql, timeout.Token, Note(null, null, 1));
+        await AssertConstraintAsync(
+            connectionString, "ck_reading_notes_page", NoteInsertSql, timeout.Token, Note(null, "x", 0));
+        await ExecuteAsync(connectionString, NoteInsertSql, timeout.Token, Note("x", null, null));
 
         Guid attemptId = Guid.CreateVersion7();
         await InsertAttemptAsync(
@@ -285,6 +300,13 @@ public sealed class ReadingSchemaTests
         INSERT INTO reading.progress_observations
             (id, attempt_id, ordinal, unit, value, occurred_at, recorded_at)
         VALUES (@id, @attempt_id, @ordinal, @unit, @value, NOW(), NOW());
+        """;
+
+    private const string NoteInsertSql =
+        """
+        INSERT INTO reading.notes
+            (id, account_id, work_id, title_snapshot, quote, text, page, search_text, revision, created_at, updated_at)
+        VALUES (@id, @account_id, @work_id, 'Book', @quote::text, @text::text, @page::int, 'x', 1, NOW(), NOW());
         """;
 
     private const string RatingInsertSql =
