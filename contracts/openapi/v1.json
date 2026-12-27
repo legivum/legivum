@@ -2876,6 +2876,101 @@
         }
       }
     },
+    "/api/v1/libraries/{libraryId}/book-export": {
+      "get": {
+        "tags": ["Libraries"],
+        "summary": "Read a library's books for a file",
+        "description": "Returns every copy, active and archived, with all its details in pages. For owners and admins.",
+        "operationId": "exportLibraryBooks",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows of one page between 1 and 50. Defaults to 50.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookExportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}": {
       "get": {
         "tags": ["Libraries", "Catalog"],
@@ -5628,6 +5723,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReadingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reading-export": {
+      "get": {
+        "tags": ["Reading"],
+        "summary": "Read all personal readings for a file",
+        "description": "Returns every reading of the current account with its dates, latest progress and rating in pages.",
+        "operationId": "exportReadings",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows of one page between 1 and 50. Defaults to 50.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountReadingPage"
                 }
               }
             }
@@ -8754,6 +8916,86 @@
           }
         }
       },
+      "AccountReading": {
+        "required": [
+          "readingId",
+          "title",
+          "authors",
+          "copyId",
+          "status",
+          "startedOn",
+          "finishedOn",
+          "finishedYear",
+          "latestProgress",
+          "stars"
+        ],
+        "type": "object",
+        "properties": {
+          "readingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "copyId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "finishedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "finishedYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "latestProgress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadingProgressResponse"
+              }
+            ]
+          },
+          "stars": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["null", "number", "string"],
+            "format": "double"
+          }
+        }
+      },
+      "AccountReadingPage": {
+        "required": ["items", "nextCursor"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountReading"
+            }
+          },
+          "nextCursor": {
+            "type": ["null", "string"]
+          }
+        }
+      },
       "AddBookRequest": {
         "required": ["title", "format", "copyMedium"],
         "type": "object",
@@ -9300,6 +9542,21 @@
           "spinePresent": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "BookExportResponse": {
+        "required": ["items", "nextCursor"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedBookResponse"
+            }
+          },
+          "nextCursor": {
+            "type": ["null", "string"]
           }
         }
       },
@@ -10317,6 +10574,159 @@
           "workId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ExportedBookResponse": {
+        "required": [
+          "copyId",
+          "workId",
+          "title",
+          "subtitle",
+          "originalTitle",
+          "authors",
+          "translators",
+          "publisher",
+          "publicationPlace",
+          "publicationYear",
+          "editionNumber",
+          "editionStatement",
+          "seriesTitle",
+          "seriesNumber",
+          "isbn",
+          "language",
+          "pageCount",
+          "durationSeconds",
+          "heightMillimetres",
+          "format",
+          "medium",
+          "binding",
+          "condition",
+          "location",
+          "categories",
+          "acquiredOn",
+          "acquisitionSource",
+          "note",
+          "state",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "originalTitle": {
+            "type": ["null", "string"]
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "publisher": {
+            "type": ["null", "string"]
+          },
+          "publicationPlace": {
+            "type": ["null", "string"]
+          },
+          "publicationYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "editionNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "editionStatement": {
+            "type": ["null", "string"]
+          },
+          "seriesTitle": {
+            "type": ["null", "string"]
+          },
+          "seriesNumber": {
+            "type": ["null", "string"]
+          },
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "language": {
+            "type": ["null", "string"]
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "heightMillimetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "format": {
+            "type": "string"
+          },
+          "medium": {
+            "type": "string"
+          },
+          "binding": {
+            "type": ["null", "string"]
+          },
+          "condition": {
+            "type": ["null", "string"]
+          },
+          "location": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "acquiredOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "acquisitionSource": {
+            "type": ["null", "string"]
+          },
+          "note": {
+            "type": ["null", "string"]
+          },
+          "state": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

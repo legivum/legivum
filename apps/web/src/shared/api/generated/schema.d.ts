@@ -692,6 +692,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/book-export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a library's books for a file
+     * @description Returns every copy, active and archived, with all its details in pages. For owners and admins.
+     */
+    get: operations["exportLibraryBooks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}": {
     parameters: {
       query?: never;
@@ -983,6 +1003,26 @@ export interface paths {
      * @description Starts a personal reading independently of copy ownership.
      */
     post: operations["startReading"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read all personal readings for a file
+     * @description Returns every reading of the current account with its dates, latest progress and rating in pages.
+     */
+    get: operations["exportReadings"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1602,6 +1642,28 @@ export interface components {
       /** Format: date-time */
       lastUsedAt: null | string;
     };
+    AccountReading: {
+      /** Format: uuid */
+      readingId: string;
+      title: string;
+      authors: string[];
+      /** Format: uuid */
+      copyId: null | string;
+      status: string;
+      /** Format: date */
+      startedOn: null | string;
+      /** Format: date */
+      finishedOn: null | string;
+      /** Format: int32 */
+      finishedYear: null | number | string;
+      latestProgress: null | components["schemas"]["ReadingProgressResponse"];
+      /** Format: double */
+      stars: null | number | string;
+    };
+    AccountReadingPage: {
+      items: components["schemas"]["AccountReading"][];
+      nextCursor: null | string;
+    };
     AddBookRequest: {
       title: string;
       /** @enum {string} */
@@ -1781,6 +1843,10 @@ export interface components {
       design?: null | string;
       /** @default false */
       spinePresent: boolean;
+    };
+    BookExportResponse: {
+      items: components["schemas"]["ExportedBookResponse"][];
+      nextCursor: null | string;
     };
     BookListItemResponse: {
       /** Format: uuid */
@@ -2108,6 +2174,47 @@ export interface components {
     DeclineToReadMatchRequest: {
       /** Format: uuid */
       workId: string;
+    };
+    ExportedBookResponse: {
+      /** Format: uuid */
+      copyId: string;
+      /** Format: uuid */
+      workId: string;
+      title: string;
+      subtitle: null | string;
+      originalTitle: null | string;
+      authors: string[];
+      translators: string[];
+      publisher: null | string;
+      publicationPlace: null | string;
+      /** Format: int32 */
+      publicationYear: null | number | string;
+      /** Format: int32 */
+      editionNumber: null | number | string;
+      editionStatement: null | string;
+      seriesTitle: null | string;
+      seriesNumber: null | string;
+      isbn: null | string;
+      language: null | string;
+      /** Format: int32 */
+      pageCount: null | number | string;
+      /** Format: int32 */
+      durationSeconds: null | number | string;
+      /** Format: int32 */
+      heightMillimetres: null | number | string;
+      format: string;
+      medium: string;
+      binding: null | string;
+      condition: null | string;
+      location: string[];
+      categories: string[];
+      /** Format: date */
+      acquiredOn: null | string;
+      acquisitionSource: null | string;
+      note: null | string;
+      state: string;
+      /** Format: date-time */
+      createdAt: string;
     };
     IdentityAccessProblemDetails: {
       type?: null | string;
@@ -4880,6 +4987,68 @@ export interface operations {
       };
     };
   };
+  exportLibraryBooks: {
+    parameters: {
+      query?: {
+        /** @description Rows of one page between 1 and 50. Defaults to 50. */
+        limit?: number | string;
+        cursor?: string;
+      };
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookExportResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
   getLibraryBookMetadata: {
     parameters: {
       query?: never;
@@ -6805,6 +6974,48 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  exportReadings: {
+    parameters: {
+      query?: {
+        /** @description Rows of one page between 1 and 50. Defaults to 50. */
+        limit?: number | string;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AccountReadingPage"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
         headers: {
           [name: string]: unknown;
         };

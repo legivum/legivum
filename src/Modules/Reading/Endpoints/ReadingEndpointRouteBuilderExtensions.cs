@@ -35,6 +35,14 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingListResponse>()
             .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapGet("/api/v1/reading-export", ExportReadingsAsync)
+            .WithName("exportReadings")
+            .WithSummary("Read all personal readings for a file")
+            .WithDescription("Returns every reading of the current account with its dates, latest progress and rating in pages.")
+            .WithTags("Reading")
+            .Produces<AccountReadingPage>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
         endpoints.MapGet("/api/v1/readings/{readingId:guid}", GetReadingAsync)
             .WithName("getReading")
             .WithSummary("Get personal reading history")
@@ -288,6 +296,25 @@ public static class ReadingEndpointRouteBuilderExtensions
         return result.Status == ReadingResultStatus.Listed
             ? TypedResults.Ok(result.List)
             : InvalidProblem();
+    }
+
+    private static async Task<IResult> ExportReadingsAsync(
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        IAccountReadingReader reader,
+        int limit = 50,
+        string? cursor = null,
+        CancellationToken cancellationToken = default)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return UnauthorizedProblem();
+        }
+        AccountReadingPage? page = await reader.ListAllAsync(
+            actor.AccountId, limit, cursor, cancellationToken);
+        return page is null ? InvalidProblem() : TypedResults.Ok(page);
     }
 
     private static async Task<IResult> GetReadingAsync(

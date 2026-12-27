@@ -310,6 +310,16 @@ public static class LibrariesEndpointRouteBuilderExtensions
             .Produces<LibrariesProblemDetails>(
                 StatusCodes.Status409Conflict,
                 "application/problem+json");
+        endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/book-export", ExportBooksAsync)
+            .WithName("exportLibraryBooks")
+            .WithSummary("Read a library's books for a file")
+            .WithDescription("Returns every copy, active and archived, with all its details in pages. For owners and admins.")
+            .WithTags("Libraries")
+            .Produces<BookExportResponse>()
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
         endpoints.MapGet("/api/v1/libraries/{libraryId:guid}/books", ListBooksAsync)
             .WithName("listLibraryBooks")
             .WithSummary("List books in a library")
@@ -768,6 +778,45 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 StatusCodes.Status400BadRequest,
                 "location_medium_conflict"),
             _ => throw new InvalidOperationException("The shared book result is invalid."),
+        };
+    }
+
+    private static async Task<IResult> ExportBooksAsync(
+        Guid libraryId,
+        [FromQuery] int? limit,
+        [FromQuery] string? cursor,
+        HttpContext context,
+        [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
+        [FromServices] BookExportService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null)
+        {
+            return Problem(
+                StatusCodes.Status401Unauthorized,
+                "Authentication is required.",
+                "legivum.identity.unauthorized");
+        }
+        BookExportResult result = await service.ReadAsync(
+            actor.AccountId, libraryId, limit ?? 50, cursor, cancellationToken);
+        return result.Status switch
+        {
+            BookExportStatus.Found => TypedResults.Ok(result.Page),
+            BookExportStatus.Invalid => Problem(
+                StatusCodes.Status400BadRequest,
+                "The export request is invalid.",
+                "legivum.libraries.export_invalid"),
+            BookExportStatus.NotFound => Problem(
+                StatusCodes.Status404NotFound,
+                "The library was not found.",
+                "legivum.libraries.not_found"),
+            BookExportStatus.Forbidden => Problem(
+                StatusCodes.Status403Forbidden,
+                "The library role cannot export books.",
+                "legivum.libraries.export_forbidden"),
+            _ => throw new InvalidOperationException("The export result is invalid."),
         };
     }
 

@@ -57,6 +57,14 @@ public interface IAccountReadingReader
         AccountReadingHistoryQuery query,
         CancellationToken cancellationToken);
 
+    // Every reading, open or ended, the latest recorded first. Null when the
+    // limit or the cursor is not valid.
+    Task<AccountReadingPage?> ListAllAsync(
+        Guid accountId,
+        int limit,
+        string? cursor,
+        CancellationToken cancellationToken);
+
     // The caller has already proved that the account may see the catalog entry.
     Task<AccountBookReadings> ReadBookAsync(
         Guid accountId,
