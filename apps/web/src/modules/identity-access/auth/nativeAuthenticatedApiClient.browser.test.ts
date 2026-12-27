@@ -21,6 +21,7 @@ describe("native authenticated API client", () => {
       const client = createNativeAuthenticatedApiClient({
         baseUrl: origin,
         getAccessToken: () => token,
+        getSessionGeneration: () => 1,
         onUnauthorized,
         fetch: transport,
       });
@@ -54,6 +55,7 @@ describe("native authenticated API client", () => {
           accessToken: "memory-only-token",
           expiresAtMillis: Date.now() + 60_000,
         }),
+      getSessionGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: (input, init) => {
         sent = new Request(input, init);
@@ -76,6 +78,7 @@ describe("native authenticated API client", () => {
     const guardedFetch = createNativeAuthenticatedApiFetch({
       baseUrl: origin,
       getAccessToken,
+      getSessionGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: transport,
     });
@@ -100,6 +103,7 @@ describe("native authenticated API client", () => {
           accessToken: "rejected",
           expiresAtMillis: Date.now() + 60_000,
         }),
+      getSessionGeneration: () => 1,
       onUnauthorized,
       fetch: () => Promise.resolve(new Response(null, { status: 401 })),
     });

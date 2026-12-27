@@ -7,13 +7,17 @@ import type { NativeAccessToken } from "../native/nativeAuthBridge";
 export type NativeAuthenticatedApiClientOptions = Readonly<{
   baseUrl: string;
   getAccessToken: () => Promise<NativeAccessToken>;
-  onUnauthorized: () => void;
+  /** The session the request belongs to. */
+  getSessionGeneration: () => number;
+  /** Told which session was refused; a later one is not affected. */
+  onUnauthorized: (generation: number) => void;
   fetch?: typeof globalThis.fetch;
 }>;
 
 export function createNativeAuthenticatedApiClient({
   baseUrl,
   getAccessToken,
+  getSessionGeneration,
   onUnauthorized,
   fetch = globalThis.fetch,
 }: NativeAuthenticatedApiClientOptions): LegivumApiClient {
@@ -22,6 +26,7 @@ export function createNativeAuthenticatedApiClient({
     fetch: createNativeAuthenticatedApiFetch({
       baseUrl,
       getAccessToken,
+      getSessionGeneration,
       onUnauthorized,
       fetch,
     }),
@@ -31,6 +36,7 @@ export function createNativeAuthenticatedApiClient({
 export function createNativeAuthenticatedApiFetch({
   baseUrl,
   getAccessToken,
+  getSessionGeneration,
   onUnauthorized,
   fetch = globalThis.fetch,
 }: NativeAuthenticatedApiClientOptions): typeof globalThis.fetch {
@@ -48,10 +54,11 @@ export function createNativeAuthenticatedApiFetch({
     }
 
     request.signal.throwIfAborted();
+    const generation = getSessionGeneration();
     const token = await getAccessToken();
     request.signal.throwIfAborted();
     if (!token.authenticated) {
-      onUnauthorized();
+      onUnauthorized(generation);
       throw new Error("Native authentication is required.");
     }
 
@@ -69,7 +76,7 @@ export function createNativeAuthenticatedApiFetch({
       throw new Error("Authenticated API redirects are not allowed.");
     }
     if (response.status === 401) {
-      onUnauthorized();
+      onUnauthorized(generation);
     }
     return response;
   };
