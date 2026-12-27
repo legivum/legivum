@@ -32,6 +32,10 @@ dotnet build tests/Legivum.Api.IntegrationTests
 dotnet test --no-build --project tests/Legivum.Api.IntegrationTests -- --filter-class '*WorkRating*'
 ```
 
+A change to the local store (`src/offline`) needs its journeys in all three browsers:
+`playwright test library-sync offline` without `--project`. WebKit gives up on some
+IndexedDB queries that Chromium answers.
+
 Run browser tests on their own. Beside database tests they can lose their browser
 and fail for no reason of yours.
 

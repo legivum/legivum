@@ -219,10 +219,11 @@ export class DexieLibrarySync {
   // Photos outlive a new start of the sync, or all would be fetched again. Once
   // the list of libraries is whole, those of a library that is gone go too.
   private async dropForeignPictures(): Promise<void> {
-    const holders = await this.database.pictures
-      .orderBy("libraryId")
-      .uniqueKeys();
-    for (const libraryId of holders as string[]) {
+    // Not a cursor over unique keys: WebKit gives up the transaction for it.
+    const holders = new Set(
+      (await this.database.pictures.toArray()).map((item) => item.libraryId),
+    );
+    for (const libraryId of holders) {
       if ((await this.database.librarySyncItems.get(libraryId)) !== undefined)
         continue;
       const foreign = await this.database.pictures
