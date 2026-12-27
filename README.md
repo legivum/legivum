@@ -23,16 +23,19 @@ run Docker, such as a home server or a NAS.
   layout and colour you can choose.
 - **Know which copy you have.** Each copy has a place, a binding, a condition
   and a private note. Printed books, e-books and audiobooks fit side by side.
+  Categories of your own and the series of a book keep them in order.
 - **Follow your reading.** Record your progress, time a session, and keep the
-  history of books you finished, set aside or read again. Your reading belongs
-  to your account, also in a shared library.
+  history of books you finished, set aside or read again. Set a goal for the
+  year, and keep quotes and thoughts. Your reading belongs to your account, also
+  in a shared library.
 - **Share a library.** Invite people with a link and choose whether they may
   look, edit or manage.
 - **Search all your libraries** by title, contributor or ISBN, and filter by
   room or by what you have not read yet.
-- **Look without a connection.** A browser that has shown your libraries before
-  can open the saved book lists again, over HTTPS or on the same computer. See
+- **Look without a connection.** The Android app, and a browser over HTTPS or on
+  the same computer, keep the list of your books and search it. See
   [what works offline](docs/offline.md).
+- **Take your data with you** as tables for a spreadsheet.
 
 The interface is in English and Turkish, light and dark.
 
@@ -53,9 +56,9 @@ The interface is in English and Turkish, light and dark.
 
 ## A young project
 
-Version 0.1.0 is the first release. One person maintains Legivum in their spare
-time, so expect rough edges and keep [backups](docs/install.md#back-up-and-restore).
-You cannot import or export a book list yet, and the programming interface may
+Legivum had its first release in December 2026. One person maintains it in their
+spare time, so expect rough edges and keep [backups](docs/install.md#back-up-and-restore).
+You cannot import a book list yet, and the programming interface may
 change between versions. The [roadmap](ROADMAP.md) says what may come next, and
 the [changelog](CHANGELOG.md) what each version brought.
 

@@ -2,6 +2,31 @@
 
 What changed for people who use or run Legivum, newest version first.
 
+## 0.2.0
+
+- Set how many books you want to finish in a year and see how far you are.
+- Sort the books of a library into categories with names of your own, several per
+  book if you like, and show one category at a time.
+- Keep notes on your books: quotes, your own thoughts, and the page. Only you can
+  see them. All of them are in one place, with a search.
+- Open the Android app without a connection. All your books are saved on the
+  phone, so you can look up in a shop whether you have one. Browsers now save the
+  whole list as well.
+- Your photos of covers and spines stay on the device. Pages show them at once, also
+  without a connection, instead of loading them each time.
+- Record a book's series and its height. Library catalogues fill them in where they
+  know them. Spines on the shelf stand as tall as the book, and a series can stand
+  together in its order.
+- Download your books, readings, reading days, notes and to-read list as tables for
+  Excel, LibreOffice or Google Sheets.
+- The condition of a copy is chosen from a list, like its binding.
+- Legivum's colour reaches the edges of the screen on phones, also when the phone is
+  turned sideways.
+- The app starts faster, because it fetches only the texts of your language.
+
+The database changes. `./legivum update` makes a backup first; going back to 0.1.0
+means restoring it.
+
 ## 0.1.0
 
 The first release.
