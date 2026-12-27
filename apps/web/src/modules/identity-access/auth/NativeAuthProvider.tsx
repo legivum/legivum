@@ -246,7 +246,7 @@ function NativeInstanceScreen({
   ) => Promise<"success" | "error">;
 }) {
   const { t } = useTranslation();
-  const [instanceUrl, setInstanceUrl] = useState("http://127.0.0.1:8080");
+  const [instanceUrl, setInstanceUrl] = useState("");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [allowInsecureHttp, setAllowInsecureHttp] = useState(false);
@@ -279,6 +279,7 @@ function NativeInstanceScreen({
           type="url"
           value={instanceUrl}
           autoComplete="url"
+          placeholder="https://books.example.org"
           disabled={pending}
           onChange={setInstanceUrl}
         />
