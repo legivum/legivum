@@ -32,6 +32,12 @@ implementation.
 - The host is a composition root and contains no business rules.
 - Unused future modules, projects, and compatibility shims are not created.
 
+## Common changes
+
+[docs/change-recipes.md](docs/change-recipes.md) lists the steps for a table, an
+endpoint, a book field, texts and a screen, with the places that are easy to
+forget. Add to it when a change taught you something the next person needs.
+
 ## Engineering expectations
 
 - Prefer the smallest correct vertical slice and domain language over

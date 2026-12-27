@@ -28,8 +28,9 @@ Then, from the repository root:
 `bootstrap` checks the versions and restores the dependencies; `verify` runs the
 quick checks. In PowerShell, use `./scripts/legivum.ps1`. All commands are in
 [docs/commands.md](docs/commands.md), the tests in
-[docs/testing.md](docs/testing.md) and the structure of the code in
-[docs/architecture.md](docs/architecture.md).
+[docs/testing.md](docs/testing.md), the structure of the code in
+[docs/architecture.md](docs/architecture.md) and the steps of common changes in
+[docs/change-recipes.md](docs/change-recipes.md).
 
 To see the application running with invented data, use the
 [review stack](.claude/skills/legivum-run/SKILL.md). It is separate from a
