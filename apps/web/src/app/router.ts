@@ -116,6 +116,13 @@ export const appRoutes = [
         Component: ReadingDetailRoute,
       },
       {
+        path: "export",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await import("../modules/export")).ExportRoute,
+        }),
+      },
+      {
         path: "assistants",
         HydrateFallback: RoutePending,
         lazy: async () => ({

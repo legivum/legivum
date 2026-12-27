@@ -327,6 +327,9 @@ export function AccountMenu() {
         <MenuLink to="/assistants" icon="key">
           {t("ui.assistants")}
         </MenuLink>
+        <MenuLink to="/export" icon="arrowDown">
+          {t("ui.export")}
+        </MenuLink>
         <MenuSeparator />
         <LanguageMenuItems />
         <MenuSeparator />
