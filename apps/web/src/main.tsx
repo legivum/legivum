@@ -9,6 +9,10 @@ import "./app/styles.css";
 import { createAppI18n } from "./shared/i18n/i18n";
 import { installNativeBackHandling } from "./shared/platform/nativeBackButton";
 import { turnOffPageZoom } from "./shared/platform/nativePageZoom";
+import {
+  followSystemTheme,
+  matchSystemBars,
+} from "./shared/platform/nativeSystemBars";
 import { isNativeAndroidApp } from "./shared/platform/runtimePlatform";
 import {
   applyThemePreference,
@@ -20,6 +24,8 @@ applyThemePreference(readThemePreference());
 if (isNativeAndroidApp()) {
   installNativeBackHandling();
   turnOffPageZoom();
+  matchSystemBars(readThemePreference());
+  followSystemTheme();
 }
 
 async function bootstrap(): Promise<void> {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same as --canvas in apps/web/src/shared/ui/theme.css. -->
+    <color name="canvas">#ECEEEA</color>
+</resources>

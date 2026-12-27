@@ -35,6 +35,8 @@ import {
   storeThemePreference,
   themePreferences,
 } from "../../shared/ui/themePreference";
+import { matchSystemBars } from "../../shared/platform/nativeSystemBars";
+import { isNativeAndroidApp } from "../../shared/platform/runtimePlatform";
 import { ToastProvider } from "../../shared/ui/toast";
 import { useToast } from "../../shared/ui/toastContext";
 
@@ -244,7 +246,7 @@ export function SessionBanner() {
 
   if (status === "erased" && erasure !== undefined)
     return (
-      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] px-[var(--gutter)]">
+      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] pr-[var(--edge-right)] pl-[var(--edge-left)]">
         <div className="notice notice--warn" role="status">
           <span>{t(`auth.session.erased.${erasure}`)}</span>
           <span className="flex flex-wrap gap-2">
@@ -281,7 +283,7 @@ export function SessionBanner() {
     );
   if (sessionVerification === "offline-unverified")
     return (
-      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] px-[var(--gutter)]">
+      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] pr-[var(--edge-right)] pl-[var(--edge-left)]">
         <p className="notice notice--warn" role="status">
           <span>{t("auth.session.offline")}</span>
         </p>
@@ -335,6 +337,7 @@ export function AccountMenu() {
             icon={preference === theme ? "check" : undefined}
             onSelect={() => {
               storeThemePreference(preference);
+              if (isNativeAndroidApp()) matchSystemBars(preference);
               setTheme(preference);
             }}
           >

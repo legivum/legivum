@@ -168,7 +168,7 @@ export function BookMetadataEditor({
         event.preventDefault();
         if (!pending) onClose();
       }}
-      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent p-4 backdrop:bg-ink/35 sm:p-8"
+      className="screen-edges fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent backdrop:bg-ink/35 sm:[--screen-edge:2rem]"
     >
       <section className="panel mx-auto">
         <div className="flex items-start justify-between gap-4 border-b border-line pb-5">

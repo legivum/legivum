@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Seen beside the page while it loads, and around it in older web views. -->
+        <item name="android:windowBackground">@color/canvas</item>
     </style>
 
 

@@ -68,7 +68,21 @@
   --gutter: clamp(1rem, 3vw, 2rem);
   --page-max: 76rem;
   --appbar-height: 3.5rem;
-  --tabbar-height: 0rem;
+  /* What the camera hole and the system's bars cover. The Android app sets the
+     first name, because older web views do not know the second. */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(
+    --safe-area-inset-bottom,
+    env(safe-area-inset-bottom, 0px)
+  );
+  --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --safe-sides: max(var(--safe-left), var(--safe-right));
+  /* The page's margins: colour reaches the edge, text stays clear of it. */
+  --edge-left: max(var(--gutter), calc(var(--safe-left) + 0.5rem));
+  --edge-right: max(var(--gutter), calc(var(--safe-right) + 0.5rem));
+  /* Without a tab bar, only what the system covers at the bottom. */
+  --tabbar-height: var(--safe-bottom);
 }
 
 /* Dark tokens apply with the system preference unless the reader chose
@@ -134,6 +148,6 @@
 
 @media (max-width: 47.99rem) {
   :root {
-    --tabbar-height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    --tabbar-height: calc(3.75rem + var(--safe-bottom));
   }
 }
