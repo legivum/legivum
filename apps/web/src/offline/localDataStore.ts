@@ -5,6 +5,8 @@ export const LOCAL_LIBRARY_PAGE_LIMIT = 100;
 export const LOCAL_BOOK_PAGE_LIMIT = 500;
 /** A longer list is saved up to here, newest books first. */
 export const LOCAL_BOOK_LIST_LIMIT = 10_000;
+/** Photos beyond this make room, those not looked at for longest first. */
+export const LOCAL_PICTURE_BYTES_LIMIT = 200 * 1024 * 1024;
 export const LOCAL_READING_PROGRESS_OUTBOX_LIMIT = 10_000;
 export const LOCAL_READING_PROGRESS_DRAIN_LIMIT = 20;
 export const LOCAL_INTAKE_DRAFT_LIMIT = 500;
@@ -65,6 +67,23 @@ export interface OfflineBookProjection {
   // The chosen generated cover ("style:colour"), when the library picked one.
   readonly coverDesign?: string | null;
   readonly heightMillimetres?: number | string | null;
+  // Which photos the book has. Absent from lists saved before photos were.
+  readonly hasCover?: boolean;
+  readonly coverRevision?: number | string | null;
+  readonly spineAspect?: number | string | null;
+}
+
+export type PictureSide = "front" | "spine";
+
+export interface PictureKey {
+  readonly libraryId: string;
+  readonly catalogEntryId: string;
+  readonly side: PictureSide;
+}
+
+export interface SavedPicture {
+  readonly revision: string;
+  readonly bytes: ArrayBuffer;
 }
 
 export interface OfflinePage<T> {
@@ -293,6 +312,16 @@ export interface LocalDataStore {
     libraryId: string,
     state: OfflineCopyState,
   ): Promise<string | null>;
+  /** A photo of a book in a library that may still be read, or `null`. */
+  readPicture(key: PictureKey, now?: number): Promise<SavedPicture | null>;
+  /** `false` when it was not kept; that never matters to the caller's page. */
+  savePicture(
+    picture: PictureKey & SavedPicture,
+    now?: number,
+  ): Promise<boolean>;
+  removePicture(key: PictureKey): Promise<void>;
+  /** Revisions by "entry/side". */
+  listPictures(libraryId: string): Promise<ReadonlyMap<string, string>>;
   listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]>;
   putIntakeDraft(draft: IntakeDraftV1): Promise<void>;
   removeIntakeDraft(libraryId: string, draftId: string): Promise<boolean>;

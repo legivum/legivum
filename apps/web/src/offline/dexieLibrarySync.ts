@@ -137,6 +137,7 @@ export class DexieLibrarySync {
           });
         }
       }
+      if (!page.hasMore) await this.dropForeignPictures();
       await this.database.librarySync.put({
         key: "libraries",
         revision: crypto.randomUUID(),
@@ -215,6 +216,24 @@ export class DexieLibrarySync {
     return { ...current, highWaterAt: now };
   }
 
+  // Photos outlive a new start of the sync, or all would be fetched again. Once
+  // the list of libraries is whole, those of a library that is gone go too.
+  private async dropForeignPictures(): Promise<void> {
+    const holders = await this.database.pictures
+      .orderBy("libraryId")
+      .uniqueKeys();
+    for (const libraryId of holders as string[]) {
+      if ((await this.database.librarySyncItems.get(libraryId)) !== undefined)
+        continue;
+      const foreign = await this.database.pictures
+        .where("libraryId")
+        .equals(libraryId)
+        .primaryKeys();
+      await this.database.pictures.bulkDelete(foreign);
+      await this.database.pictureBytes.bulkDelete(foreign);
+    }
+  }
+
   private mutationTables() {
     // Pending personal writes deliberately never belong to this transaction.
     return [
@@ -224,6 +243,8 @@ export class DexieLibrarySync {
       this.database.libraryPages,
       this.database.books,
       this.database.bookPages,
+      this.database.pictures,
+      this.database.pictureBytes,
     ];
   }
 

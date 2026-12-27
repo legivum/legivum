@@ -9,6 +9,7 @@ import { DexieLibrarySync } from "./dexieLibrarySync";
 
 import {
   LOCAL_BOOK_LIST_LIMIT,
+  LOCAL_PICTURE_BYTES_LIMIT,
   LOCAL_BOOK_PAGE_LIMIT,
   LOCAL_INTAKE_DRAFT_LIMIT,
   LOCAL_LIBRARY_PAGE_LIMIT,
@@ -16,6 +17,8 @@ import {
   LOCAL_READING_PROGRESS_DRAIN_LIMIT,
   LOCAL_READING_PROGRESS_OUTBOX_LIMIT,
   type BookListWrite,
+  type PictureKey,
+  type SavedPicture,
   type BookPageWrite,
   type ClaimReadingProgressOptions,
   type EnqueueReadingProgressOutcome,
@@ -531,6 +534,109 @@ class DexieLocalDataStore implements LocalDataStore {
     return list ?? this.readBookPage(libraryId, state, null, now);
   }
 
+  async readPicture(
+    key: PictureKey,
+    now = this.now(),
+  ): Promise<SavedPicture | null> {
+    this.ensureOpen();
+    const id = pictureKey(key);
+    return this.database.transaction(
+      "rw",
+      this.database.librarySync,
+      this.database.librarySyncItems,
+      this.database.pictures,
+      this.database.pictureBytes,
+      async () => {
+        if (!(await this.librarySync.canReadBooks(key.libraryId, now)))
+          return null;
+        const [known, stored] = await Promise.all([
+          this.database.pictures.get(id),
+          this.database.pictureBytes.get(id),
+        ]);
+        if (known === undefined || stored === undefined) return null;
+        // Once a day is enough to know what is still looked at.
+        if (Math.abs(now - known.usedAt) > 86_400_000)
+          await this.database.pictures.update(id, { usedAt: now });
+        return { revision: known.revision, bytes: stored.bytes };
+      },
+    );
+  }
+
+  async savePicture(
+    picture: PictureKey & SavedPicture,
+    now = this.now(),
+  ): Promise<boolean> {
+    this.ensureOpen();
+    const key = pictureKey(picture);
+    validateKey(picture.revision, "picture revision");
+    const size = picture.bytes.byteLength;
+    if (this.#paused || size === 0) return false;
+    try {
+      return await this.database.transaction(
+        "rw",
+        this.database.librarySync,
+        this.database.librarySyncItems,
+        this.database.pictures,
+        this.database.pictureBytes,
+        async () => {
+          if (!(await this.librarySync.canReadBooks(picture.libraryId, now)))
+            return false;
+          await this.database.pictures.put({
+            key,
+            libraryId: picture.libraryId,
+            revision: picture.revision,
+            size,
+            usedAt: now,
+          });
+          await this.database.pictureBytes.put({ key, bytes: picture.bytes });
+          const all = await this.database.pictures.orderBy("usedAt").toArray();
+          let total = all.reduce((sum, item) => sum + item.size, 0);
+          const dropped: string[] = [];
+          for (const item of all) {
+            if (total <= LOCAL_PICTURE_BYTES_LIMIT) break;
+            if (item.key === key) continue;
+            dropped.push(item.key);
+            total -= item.size;
+          }
+          await this.database.pictures.bulkDelete(dropped);
+          await this.database.pictureBytes.bulkDelete(dropped);
+          return true;
+        },
+      );
+    } catch {
+      // Usually a full disk. The page has its picture anyway.
+      return false;
+    }
+  }
+
+  async removePicture(picture: PictureKey): Promise<void> {
+    this.ensureOpen();
+    const key = pictureKey(picture);
+    await this.database.transaction(
+      "rw",
+      this.database.pictures,
+      this.database.pictureBytes,
+      async () => {
+        await this.database.pictures.delete(key);
+        await this.database.pictureBytes.delete(key);
+      },
+    );
+  }
+
+  async listPictures(libraryId: string): Promise<ReadonlyMap<string, string>> {
+    this.ensureOpen();
+    const pictures = await this.database.pictures
+      .where("libraryId")
+      .equals(libraryId)
+      .toArray();
+    return new Map(
+      pictures.map(({ key, revision }) => [
+        key.slice(libraryId.length + 1),
+        revision,
+      ]),
+    );
+  }
+
   async listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]> {
     this.ensureOpen();
     validateUuid(libraryId, "library ID");
@@ -841,6 +947,8 @@ class DexieLocalDataStore implements LocalDataStore {
         this.database.libraryPages,
         this.database.books,
         this.database.bookPages,
+        this.database.pictures,
+        this.database.pictureBytes,
         this.database.intakeDrafts,
       ],
       async () => {
@@ -851,6 +959,8 @@ class DexieLocalDataStore implements LocalDataStore {
           this.database.libraryPages.clear(),
           this.database.books.clear(),
           this.database.bookPages.clear(),
+          this.database.pictures.clear(),
+          this.database.pictureBytes.clear(),
           this.database.intakeDrafts.clear(),
         ]);
       },
@@ -1328,6 +1438,12 @@ function bookPageKey(
   return JSON.stringify([libraryId, state, pageKey(cursor)]);
 }
 
+function pictureKey({ libraryId, catalogEntryId, side }: PictureKey): string {
+  validateKey(libraryId, "library ID");
+  validateKey(catalogEntryId, "catalog entry ID");
+  return `${libraryId}/${catalogEntryId}/${side}`;
+}
+
 // A visited page has three parts in its key, so no cursor can match this.
 function bookListKey(libraryId: string, state: OfflineCopyState): string {
   return JSON.stringify([libraryId, state, "every book", true]);
@@ -1389,6 +1505,13 @@ function sanitizeBook(item: OfflineBookProjection): OfflineBookProjection {
     ...(item.heightMillimetres === undefined
       ? {}
       : { heightMillimetres: item.heightMillimetres }),
+    ...(item.hasCover === undefined
+      ? {}
+      : {
+          hasCover: item.hasCover,
+          coverRevision: item.coverRevision ?? null,
+          spineAspect: item.spineAspect ?? null,
+        }),
   };
 }
 

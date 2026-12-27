@@ -8,10 +8,11 @@ server creates a bounded JPEG. Covers are never exposed through static files,
 shared catalog search, or a public image URL.
 
 The web and Android clients use the current authenticated API client to fetch
-the JPEG as a Blob. They revoke its object URL on refresh, logout, account or
-instance change, and component removal. The offline book list shows its normal
-placeholder; private image bytes are not stored in the PWA cache or offline
-database.
+the JPEG. What was shown stays in memory while the app is open, and its object
+URLs are revoked on logout and on account or instance change. A copy stays in
+the offline database of the account, under the same rules as the saved book
+lists: see [offline.md](offline.md#cover-pictures). Private images are never in
+the PWA's HTTP cache.
 
 ## API
 

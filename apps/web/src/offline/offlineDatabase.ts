@@ -8,7 +8,7 @@ import type {
   ReadingProgressOutboxOperation,
 } from "./localDataStore";
 
-export const LOCAL_SCHEMA_VERSION = 4;
+export const LOCAL_SCHEMA_VERSION = 5;
 
 export interface StoredSyncedLibrary {
   readonly libraryId: string;
@@ -42,6 +42,21 @@ export interface StoredBookPage extends StoredLibraryPage {
   readonly state: OfflineCopyState;
 }
 
+/** What is known of a photo; its bytes lie apart, so that lists stay light. */
+export interface StoredPicture {
+  /** "library/entry/side" */
+  readonly key: string;
+  readonly libraryId: string;
+  readonly revision: string;
+  readonly size: number;
+  readonly usedAt: number;
+}
+
+export interface StoredPictureBytes {
+  readonly key: string;
+  readonly bytes: ArrayBuffer;
+}
+
 export class OfflineDatabase extends Dexie {
   readonly metadata!: Table<ScopeMetadata, string>;
   readonly libraries!: Table<OfflineLibraryProjection, string>;
@@ -56,6 +71,8 @@ export class OfflineDatabase extends Dexie {
 
   readonly librarySync!: Table<LibrarySyncCheckpoint, string>;
   readonly librarySyncItems!: Table<StoredSyncedLibrary, string>;
+  readonly pictures!: Table<StoredPicture, string>;
+  readonly pictureBytes!: Table<StoredPictureBytes, string>;
 
   /** Set once this app closed the database on purpose; it stays closed. */
   retired = false;
@@ -93,13 +110,20 @@ export class OfflineDatabase extends Dexie {
           .table<ScopeMetadata, string>("metadata")
           .update("scope", { schemaVersion: 3 });
       });
-    this.version(LOCAL_SCHEMA_VERSION)
+    this.version(4)
       .stores({
         books: "id,libraryId",
         bookPages: "key,libraryId",
         librarySync: "key",
         librarySyncItems: "libraryId",
       })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table<ScopeMetadata, string>("metadata")
+          .update("scope", { schemaVersion: 4 });
+      });
+    this.version(LOCAL_SCHEMA_VERSION)
+      .stores({ pictures: "key,libraryId,usedAt", pictureBytes: "key" })
       .upgrade(async (transaction) => {
         await transaction
           .table<ScopeMetadata, string>("metadata")

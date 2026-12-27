@@ -33,8 +33,7 @@ An offline library list shows at most 100 summaries without pagination. A
 saved book list holds at most 10,000 books, newest first; the cache of visited
 pages keeps at most 500 pages, evicting the oldest first. Search looks through
 the saved lists by title, subtitle, contributor and ISBN, and can be narrowed to
-a library or to archived books. Reading states, locations, categories and cover
-pictures are not saved. A missing or expired saved copy uses the existing offline empty
+a library or to archived books. Reading states, locations and categories are not saved. A missing or expired saved copy uses the existing offline empty
 state. See [library sync](library-sync.md) for durable cursor resume, retries,
 clock checks and self-hosted lease settings. Reading-progress changes have a durable, account-partitioned
 outbox and can be queued for later delivery. Book-intake review drafts are also
@@ -47,6 +46,20 @@ Each local database is partitioned by normalized instance origin and account
 ID. Credentials, CSRF values, passwords, invitation links, and setup tokens are
 not written to it. Signing into another account or opening another instance
 does not expose the previous partition.
+
+## Cover pictures
+
+Photos of covers and spines are kept on the device as well. A page shows the copy
+it has at once and asks the server only whether there is a newer one. After the
+book lists are saved, the photos that are missing are fetched one after another,
+except over mobile data or when the browser asks to save data. Pages somebody
+opens fetch theirs in any case.
+
+The copies follow the rules of the book lists: they open only for the account
+they were saved for, while its access lease is valid, and they go when the account
+leaves the library or deletes its data on the device. At most 200 MB are kept; the
+photos not looked at for longest make room. Like everything here they are not
+encrypted.
 
 ## Opening Legivum without a connection
 

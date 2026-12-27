@@ -21,7 +21,8 @@ export type BookListStore = Pick<
 /**
  * Keeps every book of every library on the device, not only the pages
  * somebody has opened. Runs after the libraries are in step and says nothing:
- * whatever fails is tried again after the next sync.
+ * whatever fails is tried again after the next sync. Returns whether a list
+ * is new.
  */
 export async function downloadBookLists({
   store,
@@ -33,7 +34,8 @@ export async function downloadBookLists({
   client: LegivumApiClient;
   signal: AbortSignal;
   now?: () => number;
-}>): Promise<void> {
+}>): Promise<boolean> {
+  let renewed = false;
   const libraries = await store.readLibraryPage(null, now());
   for (const library of libraries?.items ?? []) {
     for (const state of states) {
@@ -42,9 +44,10 @@ export async function downloadBookLists({
       if (age !== null && age >= 0 && age < BOOK_LIST_MAX_AGE_MS) continue;
       const startedAt = now();
       const outcome = await fetchEveryBook(client, library.id, state, signal);
-      if (signal.aborted || outcome === "stop") return;
+      if (signal.aborted || outcome === "stop") return renewed;
       // Another library may still be readable.
       if (outcome === "skip") break;
+      renewed = true;
       await store.replaceBookList(
         {
           libraryId: library.id,
@@ -56,6 +59,7 @@ export async function downloadBookLists({
       );
     }
   }
+  return renewed;
 }
 
 type BookQuery = Readonly<{
