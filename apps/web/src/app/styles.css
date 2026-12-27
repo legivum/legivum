@@ -241,6 +241,10 @@
     flex: 1 1 16rem;
   }
 
+  .page-head__row--one > .page-head__title {
+    flex-basis: 6rem;
+  }
+
   .page-head__actions {
     display: flex;
     flex-wrap: wrap;

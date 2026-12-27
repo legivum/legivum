@@ -14,6 +14,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { Breadcrumbs, PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { getReading, type ReadingDetail } from "../api/readingApi";
+import { BookNotes } from "../components/BookNotes";
 import { ReadingDaysPanel } from "../components/ReadingDaysPanel";
 import { ReadingHistoryPanel } from "../components/ReadingHistoryPanel";
 import { ReadingLifecycleControls } from "../components/ReadingLifecycleControls";
@@ -273,6 +274,16 @@ function AuthenticatedReadingDetail({
           onChanged={load}
         />
       </div>
+      <BookNotes
+        key={reading.workId}
+        client={client}
+        workId={reading.workId}
+        currentPage={
+          currentAttempt?.latestProgress?.unit === "Page"
+            ? Number(currentAttempt.latestProgress.value)
+            : null
+        }
+      />
       {reading.isHistoryTruncated ? (
         <p className="status-text mt-5">{t("reading.detail.truncated")}</p>
       ) : null}

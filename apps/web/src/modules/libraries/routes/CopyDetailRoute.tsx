@@ -15,6 +15,7 @@ import { Breadcrumbs } from "../../../shared/ui/PageHeader";
 import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
 import {
+  BookNotes,
   StartReadingActions,
   ToReadButton,
   useReadingStates,
@@ -375,6 +376,14 @@ export function AuthenticatedCopyDetail({
           <EditionFacts copy={copy} metadata={metadata} />
         </div>
       </div>
+
+      {metadata === null ? null : (
+        <BookNotes
+          key={metadata.workId}
+          client={client}
+          workId={metadata.workId}
+        />
+      )}
 
       <section className="section" aria-labelledby="copy-title">
         <div className="section__head">

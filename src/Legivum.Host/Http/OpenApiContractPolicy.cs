@@ -99,6 +99,10 @@ internal static class OpenApiContractPolicy
                 "getReadingStates" or
                 "setWorkRating" or
                 "removeWorkRating" or
+                "listBookNotes" or
+                "listReadingNotes" or
+                "setReadingNote" or
+                "removeReadingNote" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
                 "correctReadingHistory" or
@@ -186,6 +190,8 @@ internal static class OpenApiContractPolicy
                 "startReading" or
                 "setWorkRating" or
                 "removeWorkRating" or
+                "setReadingNote" or
+                "removeReadingNote" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
                 "correctReadingHistory" or
@@ -299,6 +305,17 @@ internal static class OpenApiContractPolicy
                 SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year");
                 GetParameter(operation, "category").Description =
                     "Only books in this category of the library.";
+            }
+
+            if (operation.OperationId is "listReadingNotes")
+            {
+                OpenApiParameter limit = GetParameter(operation, "limit");
+                limit.Description = "Maximum notes between 1 and 50. Defaults to 20.";
+                GetMutableSchema(limit).Minimum = "1";
+                GetMutableSchema(limit).Maximum = "50";
+                OpenApiParameter query = GetParameter(operation, "query");
+                query.Description = "Words to look for. Case and accents do not matter.";
+                GetMutableSchema(query).MaxLength = 100;
             }
 
             if (operation.OperationId is "listReadingSessions")
@@ -701,6 +718,23 @@ internal static class OpenApiContractPolicy
             schema.Minimum = "0.5";
             schema.Maximum = "5";
             schema.MultipleOf = 0.5m;
+        }
+        else if (declaringType is
+                     "Legivum.Modules.Reading.Contracts.SetReadingNoteRequest")
+        {
+            if (propertyName == "Quote")
+            {
+                schema.MaxLength = 5_000;
+            }
+            else if (propertyName == "Text")
+            {
+                schema.MaxLength = 10_000;
+            }
+            else if (propertyName == "Page")
+            {
+                schema.Minimum = "1";
+                schema.Maximum = "100000";
+            }
         }
         else if (declaringType is
                      "Legivum.Modules.Reading.Contracts.ReadingAttemptResponse" &&

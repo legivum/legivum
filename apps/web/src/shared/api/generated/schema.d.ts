@@ -1050,6 +1050,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/works/{workId}/reading-notes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List personal notes on a work
+     * @description Returns the account's own notes on one work by page; notes without a page come last.
+     */
+    get: operations["listBookNotes"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-notes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List personal reading notes
+     * @description Returns a bounded newest-first page of the account's own notes. Every word of the query has to be in the quote or the text.
+     */
+    get: operations["listReadingNotes"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reading-notes/{noteId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Write or change a reading note
+     * @description Creates the note under the client's ID, or replaces what it says when the expected revision matches.
+     */
+    put: operations["setReadingNote"];
+    post?: never;
+    /**
+     * Remove a reading note
+     * @description Removes the account's own note for good. Succeeds when there is none.
+     */
+    delete: operations["removeReadingNote"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/reading-attempts/{attemptId}/status": {
     parameters: {
       query?: never;
@@ -1791,6 +1855,9 @@ export interface components {
       /** @enum {string} */
       format: "Print" | "EBook" | "Audiobook";
     };
+    BookNotesResponse: {
+      items: components["schemas"]["ReadingNoteResponse"][];
+    };
     BookSearchItemResponse: {
       /** Format: uuid */
       copyId: string;
@@ -2340,6 +2407,31 @@ export interface components {
       items: components["schemas"]["ReadingListItemResponse"][];
       nextCursor: null | string;
     };
+    ReadingNoteListItemResponse: {
+      note: components["schemas"]["ReadingNoteResponse"];
+      title: string;
+      book: null | components["schemas"]["ReadingBookResponse"];
+    };
+    ReadingNoteListResponse: {
+      items: components["schemas"]["ReadingNoteListItemResponse"][];
+      nextCursor: null | string;
+    };
+    ReadingNoteResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      workId: string;
+      quote: null | string;
+      text: null | string;
+      /** Format: int32 */
+      page: null | number | string;
+      /** Format: int64 */
+      revision: number | string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
     ReadingProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -2464,6 +2556,16 @@ export interface components {
     };
     SetBookCoverDesignRequest: {
       design: null | string;
+    };
+    SetReadingNoteRequest: {
+      /** Format: uuid */
+      workId: string;
+      quote?: null | string;
+      text?: null | string;
+      /** Format: int32 */
+      page?: null | number | string;
+      /** Format: int64 */
+      expectedRevision?: null | number | string;
     };
     SetupStatusResponse: {
       setupRequired: boolean;
@@ -6846,6 +6948,198 @@ export interface operations {
       };
       path: {
         workId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  listBookNotes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookNotesResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  listReadingNotes: {
+    parameters: {
+      query?: {
+        /** @description Maximum notes between 1 and 50. Defaults to 20. */
+        limit?: number | string;
+        cursor?: string;
+        /** @description Words to look for. Case and accents do not matter. */
+        query?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingNoteListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  setReadingNote: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        noteId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetReadingNoteRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingNoteResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  removeReadingNote: {
+    parameters: {
+      query: {
+        expectedRevision: number | string;
+      };
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        noteId: string;
       };
       cookie?: never;
     };

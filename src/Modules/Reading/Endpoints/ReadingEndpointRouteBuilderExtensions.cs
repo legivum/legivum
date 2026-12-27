@@ -69,6 +69,40 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapGet("/api/v1/works/{workId:guid}/reading-notes", ListBookNotesAsync)
+            .WithName("listBookNotes")
+            .WithSummary("List personal notes on a work")
+            .WithDescription("Returns the account's own notes on one work by page; notes without a page come last.")
+            .WithTags("Reading")
+            .Produces<BookNotesResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapGet("/api/v1/reading-notes", ListReadingNotesAsync)
+            .WithName("listReadingNotes")
+            .WithSummary("List personal reading notes")
+            .WithDescription("Returns a bounded newest-first page of the account's own notes. Every word of the query has to be in the quote or the text.")
+            .WithTags("Reading")
+            .Produces<ReadingNoteListResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        endpoints.MapPut("/api/v1/reading-notes/{noteId:guid}", SetReadingNoteAsync)
+            .WithName("setReadingNote")
+            .WithSummary("Write or change a reading note")
+            .WithDescription("Creates the note under the client's ID, or replaces what it says when the expected revision matches.")
+            .WithTags("Reading")
+            .Produces<ReadingNoteResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+        endpoints.MapDelete("/api/v1/reading-notes/{noteId:guid}", RemoveReadingNoteAsync)
+            .WithName("removeReadingNote")
+            .WithSummary("Remove a reading note")
+            .WithDescription("Removes the account's own note for good. Succeeds when there is none.")
+            .WithTags("Reading")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         endpoints.MapPut("/api/v1/reading-attempts/{attemptId:guid}/status", ChangeStatusAsync)
             .WithName("changeReadingStatus")
             .WithSummary("Change a reading attempt status")
@@ -355,6 +389,87 @@ public static class ReadingEndpointRouteBuilderExtensions
             WorkRatingResultStatus.NotFound => NotFoundProblem(),
             WorkRatingResultStatus.RevisionConflict => ConflictProblem("revision_conflict"),
             _ => throw new InvalidOperationException("The rating result is invalid."),
+        };
+
+    private static async Task<IResult> ListBookNotesAsync(
+        Guid workId,
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingNoteService service,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        return actor is null
+            ? UnauthorizedProblem()
+            : TypedResults.Ok(await service.ListForWorkAsync(actor.AccountId, workId, cancellationToken));
+    }
+
+    private static async Task<IResult> ListReadingNotesAsync(
+        HttpContext context,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingNoteService service,
+        int limit = 20,
+        string? cursor = null,
+        string? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
+        return actor is null
+            ? UnauthorizedProblem()
+            : MapNote(await service.ListAsync(actor.AccountId, limit, cursor, query, cancellationToken));
+    }
+
+    private static async Task<IResult> SetReadingNoteAsync(
+        Guid noteId,
+        SetReadingNoteRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingNoteService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        return actor is null
+            ? AuthenticationOrCsrfProblem(context)
+            : MapNote(await service.SetAsync(actor.AccountId, noteId, request, cancellationToken));
+    }
+
+    private static async Task<IResult> RemoveReadingNoteAsync(
+        Guid noteId,
+        long expectedRevision,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingNoteService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        return actor is null
+            ? AuthenticationOrCsrfProblem(context)
+            : MapNote(await service.RemoveAsync(actor.AccountId, noteId, expectedRevision, cancellationToken));
+    }
+
+    private static IResult MapNote(ReadingNoteResult result) =>
+        result.Status switch
+        {
+            ReadingNoteResultStatus.Saved => TypedResults.Ok(result.Note),
+            ReadingNoteResultStatus.Listed => TypedResults.Ok(result.List),
+            ReadingNoteResultStatus.Removed => TypedResults.NoContent(),
+            ReadingNoteResultStatus.Invalid => InvalidProblem(),
+            ReadingNoteResultStatus.NotFound => NotFoundProblem(),
+            ReadingNoteResultStatus.RevisionConflict => ConflictProblem("revision_conflict"),
+            ReadingNoteResultStatus.LimitReached => ConflictProblem("note_limit_reached"),
+            _ => throw new InvalidOperationException("The note result is invalid."),
         };
 
     private static async Task<IResult> ChangeStatusAsync(

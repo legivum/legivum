@@ -18,19 +18,28 @@ export function PageHeader({
   book,
   meta,
   actions,
+  oneLine,
 }: Readonly<{
   crumbs?: readonly Crumb[] | undefined;
   title: ReactNode;
   book?: boolean | undefined;
   meta?: ReactNode | undefined;
   actions?: ReactNode | undefined;
+  /** Title and actions are short enough to share a line on a phone. */
+  oneLine?: boolean | undefined;
 }>) {
   return (
     <header className="page-head">
       {crumbs === undefined || crumbs.length === 0 ? null : (
         <Breadcrumbs crumbs={crumbs} />
       )}
-      <div className="page-head__row">
+      <div
+        className={
+          oneLine === true
+            ? "page-head__row page-head__row--one"
+            : "page-head__row"
+        }
+      >
         <div className="page-head__title">
           <h1 className={book === true ? "t-title serif" : "t-title"}>
             {title}
