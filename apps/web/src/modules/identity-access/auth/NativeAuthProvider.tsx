@@ -26,7 +26,10 @@ import {
   type LoginResultKind,
   type SessionVerification,
 } from "./authContext";
-import { createNativeAuthenticatedApiClient } from "./nativeAuthenticatedApiClient";
+import {
+  createNativeAuthenticatedApiClient,
+  createUnreachableApiClient,
+} from "./nativeAuthenticatedApiClient";
 import { checkNativeSession } from "./nativeSessionCheck";
 import { useOfflineRecheck } from "./useOfflineRecheck";
 
@@ -108,19 +111,25 @@ export function NativeAuthProvider({
   );
 
   const instanceOrigin = state.instanceOrigin;
+  // Until the server answers, screens go straight to the saved copy instead of
+  // waiting for an address that may be out of reach. A new client then makes
+  // them load again.
+  const offlineOnly = state.verification === "offline-unverified";
   const apiClient = useMemo(
     () =>
       instanceOrigin === null
         ? unavailableClient
-        : createNativeAuthenticatedApiClient({
-            baseUrl: instanceOrigin,
-            getAccessToken: () => NativeAuth.getAccessToken(),
-            getSessionGeneration: generation.read,
-            onUnauthorized: (asked) => {
-              generation.reject(asked, instanceOrigin);
-            },
-          }),
-    [generation, instanceOrigin],
+        : offlineOnly
+          ? createUnreachableApiClient(instanceOrigin)
+          : createNativeAuthenticatedApiClient({
+              baseUrl: instanceOrigin,
+              getAccessToken: () => NativeAuth.getAccessToken(),
+              getSessionGeneration: generation.read,
+              onUnauthorized: (asked) => {
+                generation.reject(asked, instanceOrigin);
+              },
+            }),
+    [generation, instanceOrigin, offlineOnly],
   );
   useEffect(() => {
     generation.listenForRejection(closeRejected);

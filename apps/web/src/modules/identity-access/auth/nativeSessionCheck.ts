@@ -21,7 +21,7 @@ export interface NativeCredentials {
 export const NATIVE_CHECK_LIMIT_MS = 8_000;
 
 // The plugin gives this one the same code as a failed connection.
-const UNREADABLE_CREDENTIALS = "Stored credentials could not be read.";
+export const UNREADABLE_CREDENTIALS = "Stored credentials could not be read.";
 
 /**
  * Asks the server once. The limit covers the whole attempt, because neither
@@ -81,11 +81,7 @@ async function attempt(
       signal,
     });
     if (response.status === 401) return { kind: "unauthenticated" };
-    // 52x and 530 come from a tunnel whose own computer is off.
-    if ([502, 503, 504, 530].includes(response.status))
-      return { kind: "unreachable" };
-    if (response.status >= 520 && response.status <= 527)
-      return { kind: "unreachable" };
+    if (gatewayStatus(response.status)) return { kind: "unreachable" };
     if (!response.ok) return { kind: "error" };
     body = await response.json();
   } catch {
@@ -113,6 +109,15 @@ async function readRenewalFailure(
   } catch {
     return { kind: "error" };
   }
+}
+
+/** 52x and 530 come from a tunnel whose own computer is off. */
+export function gatewayStatus(status: number): boolean {
+  return (
+    (status >= 502 && status <= 504) ||
+    (status >= 520 && status <= 527) ||
+    status === 530
+  );
 }
 
 // With a bearer token the server sends an empty CSRF token, so it is neither

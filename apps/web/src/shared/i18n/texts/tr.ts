@@ -482,6 +482,8 @@ const tr: SameTexts<typeof en> = {
     emptyDescription: "Başka bir terim dene veya filtreleri genişlet.",
     errorTitle: "Arama kullanılamıyor",
     errorDescription: "Bağlantını kontrol edip tekrar dene.",
+    offlineEmpty:
+      "Bu cihazda henüz kayıtlı bir kitap listesi yok. Legivum'u bir kez bağlantı varken aç.",
     loadingMore: "Yükleniyor…",
     loadMore: "Daha fazla yükle",
     unknownAuthor: "Yazar bilinmiyor",

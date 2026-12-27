@@ -239,7 +239,7 @@ export function AuthenticatedLibraryBooks({
           setOffline(true);
           let cached;
           try {
-            cached = await store?.readBookPage(libraryId, copyState, null);
+            cached = await store?.readBookList(libraryId, copyState);
           } catch {
             cached = undefined;
           }

@@ -12,6 +12,11 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
+import {
+  OfflineEmptyState,
+  OfflineSavedNotice,
+  useLocalDataStore,
+} from "../../../offline";
 import { useAuth } from "../../identity-access";
 import {
   listLibraries,
@@ -26,8 +31,9 @@ import {
   type BookSearchFilters,
   type BookSearchItem,
 } from "../api/searchApi";
+import { searchSavedBooks, type SavedSearchResult } from "../savedBookSearch";
 
-type SearchState = "loading" | "ready" | "error";
+type SearchState = "loading" | "ready" | "error" | "offline-empty";
 
 export function SearchRoute() {
   const { status, apiClient } = useAuth();
@@ -69,13 +75,27 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [libraries, setLibraries] = useState<readonly LibraryListItem[]>([]);
   const [locations, setLocations] = useState<readonly LibraryLocation[]>([]);
+  // What this device knows, while the server does not answer.
+  const [saved, setSaved] = useState<SavedSearchResult | null>(null);
+  const { status: storeStatus, store, leaseRevision } = useLocalDataStore();
+  const offline = saved !== null || state === "offline-empty";
   const requestVersion = useRef(0);
 
   useEffect(() => {
-    void listLibraries(client).then((outcome) => {
-      if (outcome.kind === "ok") setLibraries(outcome.items);
+    let current = true;
+    void listLibraries(client).then(async (outcome) => {
+      const found =
+        outcome.kind === "ok"
+          ? outcome.items
+          : outcome.kind === "unavailable"
+            ? (await store?.readLibraryPage(null).catch(() => null))?.items
+            : undefined;
+      if (current && found !== undefined) setLibraries(found);
     });
-  }, [client]);
+    return () => {
+      current = false;
+    };
+  }, [client, store]);
 
   useEffect(() => {
     if (activeFilters.libraryId === undefined) {
@@ -117,10 +137,33 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
       });
       if (version !== requestVersion.current) return;
       setLoadingMore(false);
+      if (outcome.kind === "unavailable" && cursor === undefined) {
+        const result =
+          store === null
+            ? null
+            : await searchSavedBooks(store, {
+                query: activeFilters.query,
+                sort: activeFilters.sort ?? "newest",
+                ...(activeFilters.libraryId === undefined
+                  ? {}
+                  : { libraryId: activeFilters.libraryId }),
+                ...(activeFilters.state === undefined
+                  ? {}
+                  : { state: activeFilters.state }),
+              }).catch(() => null);
+        if (version !== requestVersion.current) return;
+        setItems([]);
+        setNextCursor(null);
+        setSaved(result);
+        setState(result === null ? "offline-empty" : "ready");
+        return;
+      }
       if (outcome.kind !== "ok") {
+        setSaved(null);
         setState("error");
         return;
       }
+      setSaved(null);
       setItems((current) =>
         cursor === undefined ? outcome.items : [...current, ...outcome.items],
       );
@@ -136,13 +179,26 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
       activeFilters.state,
       shelf,
       client,
+      store,
     ],
   );
 
   useEffect(() => {
+    if (storeStatus === "opening") return;
     queueMicrotask(() => void load());
     return () => {
       requestVersion.current += 1;
+    };
+    // An ended lease closes what was found on this device.
+  }, [load, leaseRevision, storeStatus]);
+
+  useEffect(() => {
+    const searchOnline = () => {
+      void load();
+    };
+    window.addEventListener("online", searchOnline);
+    return () => {
+      window.removeEventListener("online", searchOnline);
     };
   }, [load]);
 
@@ -210,6 +266,8 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
               key={name ?? "all"}
               type="button"
               aria-pressed={shelf === name}
+              // Reading states and places are not saved on the device.
+              disabled={offline && name !== null}
               onClick={() => {
                 updateFilter("show", name ?? "");
               }}
@@ -238,7 +296,7 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
           <SelectFilter
             label={t("search.location")}
             value={activeFilters.locationId ?? ""}
-            disabled={activeFilters.libraryId === undefined}
+            disabled={offline || activeFilters.libraryId === undefined}
             onChange={(value) => {
               updateFilter("locationId", value);
             }}
@@ -282,7 +340,25 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
             description={t("search.errorDescription")}
           />
         ) : null}
-        {state === "ready" && items.length === 0 ? (
+        {state === "offline-empty" ? (
+          <OfflineEmptyState
+            title={t("offline.booksEmptyTitle")}
+            description={t("search.offlineEmpty")}
+            onRetry={() => void load()}
+          />
+        ) : null}
+        {state === "ready" && saved !== null ? (
+          <OfflineSavedNotice fetchedAt={saved.fetchedAt} />
+        ) : null}
+        {state === "ready" && saved !== null && saved.items.length > 0 ? (
+          <>
+            <p className="t-caption t-muted mb-3">
+              {t("search.resultCount", { count: saved.items.length })}
+            </p>
+            <SavedResults result={saved} client={client} />
+          </>
+        ) : null}
+        {state === "ready" && (saved?.items ?? items).length === 0 ? (
           <SearchMessage
             title={t("search.emptyTitle")}
             description={t("search.emptyDescription")}
@@ -402,6 +478,53 @@ function SearchResults({
                   <span className="sr-only">{status}</span>
                 </div>
               </Link>
+            </article>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// A book's own page needs the server, so these lead nowhere.
+function SavedResults({
+  result,
+  client,
+}: {
+  result: SavedSearchResult;
+  client: LegivumApiClient;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ul className="book-grid">
+      {result.items.map(({ book, libraryId, libraryName }) => {
+        const authors =
+          book.authors.length === 0
+            ? t("search.unknownAuthor")
+            : book.authors.join(", ");
+        return (
+          <li key={book.id} className="min-w-0">
+            <article className="book-card">
+              <BookCover
+                seed={book.title}
+                design={book.coverDesign}
+                title={book.title}
+                author={authors}
+                format={book.format}
+              >
+                <PrivateBookCover
+                  client={client}
+                  libraryId={libraryId}
+                  catalogEntryId={book.catalogEntryId}
+                  refreshVersion={0}
+                  offline
+                />
+              </BookCover>
+              <div className="book-card__text pr-0">
+                <h2 className="book-card__title">{book.title}</h2>
+                <span className="book-card__author">{authors}</span>
+                <span className="book-card__author">{libraryName}</span>
+              </div>
             </article>
           </li>
         );

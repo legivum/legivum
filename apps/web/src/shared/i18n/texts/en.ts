@@ -474,6 +474,8 @@ const en = {
     emptyDescription: "Try another term or broaden the filters.",
     errorTitle: "Search is unavailable",
     errorDescription: "Check your connection and try again.",
+    offlineEmpty:
+      "No list of books was saved on this device yet. Open Legivum once with a connection.",
     loadingMore: "Loading…",
     loadMore: "Load more",
     unknownAuthor: "Unknown author",

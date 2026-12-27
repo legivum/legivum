@@ -126,10 +126,17 @@ async function deleteLocalPartitions(): Promise<void> {
   await Promise.all(databaseNames.map((name) => Dexie.delete(name)));
 }
 
+// The whole list is fetched quietly once the libraries are in step.
+const noBooks = () =>
+  http.get("/api/v1/libraries/:libraryId/books", () =>
+    HttpResponse.json({ items: [], nextCursor: null }),
+  );
+
 describe("libraries", () => {
   it("falls back to the same account's saved libraries as read-only offline data", async () => {
     apiWorker.use(
       authenticatedMe(),
+      noBooks(),
       libraryFeed(() => [library]),
       http.get("/api/v1/libraries", () =>
         HttpResponse.json({ items: [library], nextCursor: "next-page" }),
@@ -144,6 +151,7 @@ describe("libraries", () => {
     cleanup();
     apiWorker.use(
       authenticatedMe(),
+      noBooks(),
       http.get("/api/v1/libraries", () => HttpResponse.error()),
     );
     await renderApplication();
@@ -217,6 +225,7 @@ describe("libraries", () => {
     };
     apiWorker.use(
       authenticatedMe(),
+      noBooks(),
       libraryFeed(() => [library]),
       http.get("/api/v1/libraries", ({ request }) =>
         new URL(request.url).searchParams.has("cursor")
@@ -237,6 +246,7 @@ describe("libraries", () => {
     const freshFirstPage = { ...library, name: "Current first page" };
     apiWorker.use(
       authenticatedMe(),
+      noBooks(),
       libraryFeed(() => [freshFirstPage]),
       http.get("/api/v1/libraries", ({ request }) =>
         new URL(request.url).searchParams.has("cursor")
