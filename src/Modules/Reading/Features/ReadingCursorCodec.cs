@@ -16,6 +16,19 @@ internal static class ReadingCursorCodec
         return Convert.ToBase64String(bytes);
     }
 
+    // A list that puts open readings first also has to know which part it is in.
+    // A cursor without the mark, as older versions gave, is among the ended ones.
+    private const string OpenMark = "open.";
+
+    internal static string EncodeOpenFirst(bool isOpen, ReadingCursor cursor) =>
+        (isOpen ? OpenMark : string.Empty) + Encode(cursor);
+
+    internal static bool TryDecodeOpenFirst(string? encoded, out bool isOpen, out ReadingCursor cursor)
+    {
+        isOpen = encoded?.StartsWith(OpenMark, StringComparison.Ordinal) == true;
+        return TryDecode(isOpen ? encoded![OpenMark.Length..] : encoded, out cursor);
+    }
+
     internal static bool TryDecode(string? encoded, out ReadingCursor cursor)
     {
         cursor = default;
