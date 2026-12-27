@@ -4,10 +4,15 @@ Legivum keeps track of the books you own and what you read. It runs on a
 computer of your own, so your library stays with you, and the people you live
 with can share it. You open it in a browser or in the Android app.
 
+[Install](#install) · [Android app](#the-android-app) ·
+[What it does](#what-it-does) · [Roadmap](ROADMAP.md) · [Take part](#take-part)
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/shelf-dark.webp">
-  <img src="docs/images/shelf-light.webp" alt="A library shown as two shelves of book spines, sorted by title" width="800">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/add-by-photo-dark.webp">
+  <img src="docs/images/add-by-photo-light.webp" alt="Adding a book on a phone: its cover is photographed, Legivum reads the title and finds the book, and the book appears in the library with the photo as its cover, then on the shelf" width="280">
 </picture>
+
+Photograph a cover, and the book is on your shelf.
 
 It is meant for people with shelves at home who want to know what is on them:
 which edition, in which room, read or not. You need a Linux computer that can
@@ -33,11 +38,20 @@ run Docker, such as a home server or a NAS.
 - **Search all your libraries** by title, contributor or ISBN, and filter by
   room or by what you have not read yet.
 - **Look without a connection.** The Android app, and a browser over HTTPS or on
-  the same computer, keep the list of your books and search it. See
+  the same computer, keep the list of your books and your photos of them, so you
+  can check in a shop whether you have a book. See
   [what works offline](docs/offline.md).
 - **Take your data with you** as tables for a spreadsheet.
+- **Ask an assistant.** Claude or another AI assistant can suggest the next book
+  from your own shelf, if you [connect it](docs/assistants.md). You choose what it
+  sees.
 
 The interface is in English and Turkish, light and dark.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/shelf-dark.webp">
+  <img src="docs/images/shelf-light.webp" alt="A library shown as two shelves of book spines, sorted by title" width="800">
+</picture>
 
 <p>
   <picture>
@@ -54,13 +68,24 @@ The interface is in English and Turkish, light and dark.
   </picture>
 </p>
 
+## Why I made it
+
+I made Legivum for my own books, and I share it with anyone who needs the same.
+It is not my first try: long ago I wrote a library app with Windows Forms and
+Firebase.
+
+I build it with the help of AI coding tools. The decisions are mine, and every
+change has to pass the automated tests before it is merged.
+
 ## A young project
 
 Legivum had its first release in December 2026. One person maintains it in their
 spare time, so expect rough edges and keep [backups](docs/install.md#back-up-and-restore).
-You cannot import a book list yet, and the programming interface may
-change between versions. The [roadmap](ROADMAP.md) says what may come next, and
-the [changelog](CHANGELOG.md) what each version brought.
+The programming interface may change between versions.
+
+You cannot import a book list yet, for example from Goodreads. That is the next
+large feature. The [roadmap](ROADMAP.md) says what else may come, and the
+[changelog](CHANGELOG.md) what each version brought.
 
 ## Install
 
@@ -80,7 +105,8 @@ see the [self-hosting guide](docs/self-hosting.md).
 Download the `.apk` file from the
 [releases page](https://github.com/legivum/legivum/releases) and open it on a
 phone with Android 7 or newer. On first start, enter the address of your
-Legivum. The app needs a connection to start; it is not in an app store.
+Legivum. After that it also opens without a connection. It is not in an app
+store; [Obtainium](https://obtainium.imranr.dev) can tell you about new versions.
 
 On other phones, use the browser.
 
@@ -92,19 +118,17 @@ you add one. They receive the ISBN or the words you search for, never your
 account or your photos. More in
 [where book details come from](docs/book-sources.md).
 
-## Ask an assistant about your books
-
-You can let Claude or another AI assistant read your library, so it can suggest
-the next book from your own shelf. You choose what it sees. If you allow it, it
-can also keep your list of books to read; it can change nothing else. See
-[connect an AI assistant](docs/assistants.md).
-
 ## Take part
 
-[Report a bug or suggest an idea](https://github.com/legivum/legivum/issues/new/choose).
-To change the code or the documentation, start with
-[CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as
-described in [SECURITY.md](SECURITY.md).
+Trying Legivum and telling what went wrong already helps.
+
+- [Report a bug or suggest an idea](https://github.com/legivum/legivum/issues/new/choose).
+- [Ask a question or show your shelf](https://github.com/legivum/legivum/discussions).
+- Pick a [good first issue](https://github.com/legivum/legivum/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22),
+  or [translate the interface](docs/change-recipes.md#a-new-language). Start with
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licences
 

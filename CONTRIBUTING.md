@@ -32,9 +32,37 @@ quick checks. In PowerShell, use `./scripts/legivum.ps1`. All commands are in
 [docs/architecture.md](docs/architecture.md) and the steps of common changes in
 [docs/change-recipes.md](docs/change-recipes.md).
 
-To see the application running with invented data, use the
-[review stack](.claude/skills/legivum-run/SKILL.md). It is separate from a
-Legivum you may be using on the same computer.
+## See your change in the real application
+
+This starts a Legivum of its own at `http://127.0.0.1:8091`, with its own database.
+It never touches a Legivum you use on the same computer.
+
+```bash
+stack=.claude/skills/legivum-run/scripts/review-stack.sh
+$stack build        # builds your source, a few minutes the first time
+$stack up
+$stack setup-link   # open the link and create an account
+```
+
+After a change, run `build` and `up` again. `down` stops it and keeps its data;
+`reset` deletes its data. With
+`node .claude/skills/legivum-run/scripts/walk.mjs --out DIR --setup-url LINK`
+instead of opening the link, a script creates the account, adds a few invented
+books and saves pictures of every main screen. For a single component,
+`corepack pnpm --filter @legivum/web run storybook` is quicker.
+
+## Where to start
+
+- [Good first issues](https://github.com/legivum/legivum/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+  are small and say which files they touch. Leave a comment so that nobody else
+  starts the same one.
+- [Another language](docs/change-recipes.md#a-new-language) for the interface needs
+  little knowledge of the code.
+- Questions belong in the
+  [discussions](https://github.com/legivum/legivum/discussions).
+
+AI tools are welcome; Legivum is built with them too. You answer for what you send:
+read it, understand it and run the tests.
 
 ## Ground rules
 
