@@ -25,6 +25,8 @@ public sealed class TurkishUnionCatalogSourceTests
         260  1 $a İstanbul $b Say Yayınları $c 2026
         264  1 $a İstanbul : $b Say Yayınları, $c 2026.
         300    $a 227 s. ; $c 21 cm.
+        490 1  $a Say Yayınları ; $v 1200
+        490 1  $a Felsefe. Anahtar kavramlar
         </pre>
         """;
 
@@ -53,6 +55,9 @@ public sealed class TurkishUnionCatalogSourceTests
         Assert.Equal(227, book.PageCount);
         Assert.Equal("tur", book.Language);
         Assert.Equal("Ulusal Toplu Katalog", book.Provider);
+        Assert.Equal("Felsefe. Anahtar kavramlar", book.SeriesTitle);
+        Assert.Null(book.SeriesNumber);
+        Assert.Equal(210, book.HeightMillimetres);
         Uri request = Assert.Single(site.Requests);
         Assert.Equal("toplukatalog.tr", request.Host);
         Assert.Contains($"keyword={Isbn}&tokat_search_field=4", request.Query, StringComparison.Ordinal);

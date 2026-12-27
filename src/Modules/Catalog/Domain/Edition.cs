@@ -25,6 +25,11 @@ internal sealed class Edition
     internal string Format { get; private set; } = string.Empty;
     internal int? PageCount { get; private set; }
     internal int? DurationSeconds { get; private set; }
+    internal string? SeriesTitle { get; private set; }
+    internal string? SeriesNumber { get; private set; }
+    internal int? HeightMillimetres { get; private set; }
+    internal CatalogSeriesAndSize SeriesAndSize =>
+        CatalogSeriesAndSize.Create(SeriesTitle, SeriesNumber, HeightMillimetres);
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
 
@@ -42,7 +47,8 @@ internal sealed class Edition
         string? publicationPlace = null,
         int? publicationYear = null,
         int? editionNumber = null,
-        string? editionStatement = null)
+        string? editionStatement = null,
+        CatalogSeriesAndSize? seriesAndSize = null)
     {
         ArgumentNullException.ThrowIfNull(ownership);
         CatalogEditionRules.Validate(
@@ -76,6 +82,9 @@ internal sealed class Edition
             Format = format.ToString(),
             PageCount = pageCount,
             DurationSeconds = durationSeconds,
+            SeriesTitle = seriesAndSize?.SeriesTitle,
+            SeriesNumber = seriesAndSize?.SeriesNumber,
+            HeightMillimetres = seriesAndSize?.HeightMillimetres,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -92,8 +101,10 @@ internal sealed class Edition
         string? editionStatement,
         int? pageCount,
         int? durationSeconds,
+        CatalogSeriesAndSize seriesAndSize,
         DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(seriesAndSize);
         CatalogEditionRules.Validate(
             ToContractFormat(Enum.Parse<EditionFormat>(Format)),
             pageCount,
@@ -118,6 +129,9 @@ internal sealed class Edition
             nameof(editionStatement));
         PageCount = pageCount;
         DurationSeconds = durationSeconds;
+        SeriesTitle = seriesAndSize.SeriesTitle;
+        SeriesNumber = seriesAndSize.SeriesNumber;
+        HeightMillimetres = seriesAndSize.HeightMillimetres;
         UpdatedAt = now;
     }
 

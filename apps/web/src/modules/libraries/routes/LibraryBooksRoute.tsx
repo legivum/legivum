@@ -1085,7 +1085,12 @@ function BookCollection({
               {readOnly ? (
                 <span
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
-                  style={spineStyle(book.id, bookExtent(book), aspect)}
+                  style={spineStyle(
+                    book.id,
+                    bookExtent(book),
+                    aspect,
+                    toCount(book.heightMillimetres),
+                  )}
                   role="img"
                   aria-label={label}
                 >
@@ -1096,7 +1101,12 @@ function BookCollection({
                   to={`/libraries/${libraryId}/copies/${book.id}`}
                   state={{ libraryName, fromList: true }}
                   className={`spine ${clothClass(book.title, book.coverDesign)}`}
-                  style={spineStyle(book.id, bookExtent(book), aspect)}
+                  style={spineStyle(
+                    book.id,
+                    bookExtent(book),
+                    aspect,
+                    toCount(book.heightMillimetres),
+                  )}
                   aria-label={label}
                   title={label}
                 >

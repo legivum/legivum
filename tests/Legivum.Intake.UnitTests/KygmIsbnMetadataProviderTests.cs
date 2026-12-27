@@ -31,6 +31,9 @@ public sealed class KygmIsbnMetadataProviderTests
         Assert.Equal("Türkiye İş Bankası Kültür", result.Candidate?.Publisher);
         Assert.Equal(2025, result.Candidate?.PublicationYear);
         Assert.Equal(144, result.Candidate?.PageCount);
+        Assert.Equal("Hasan Âli Yücel klasikler dizisi", result.Candidate?.SeriesTitle);
+        Assert.Equal("55", result.Candidate?.SeriesNumber);
+        Assert.Equal(210, result.Candidate?.HeightMillimetres);
         Assert.Equal("tur", result.Candidate?.Language);
         Assert.Equal("KYGM", result.Candidate?.Provider);
         Assert.Equal(2, handler.Requests.Count);
@@ -124,7 +127,8 @@ public sealed class KygmIsbnMetadataProviderTests
             <subfield code="b">Türkiye İş Bankası Kültür</subfield>
             <subfield code="c">2025</subfield>
           </datafield>
-          <datafield tag="300"><subfield code="a">144 s</subfield></datafield>
+          <datafield tag="300"><subfield code="a">144 s</subfield><subfield code="c">21 cm</subfield></datafield>
+          <datafield tag="490"><subfield code="a">Hasan Âli Yücel klasikler dizisi</subfield><subfield code="v">55</subfield></datafield>
         </record>
         """;
 

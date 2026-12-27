@@ -780,6 +780,9 @@ describe("library books", () => {
       authors: [...editableAuthors],
       translators: [] as string[],
       format: "Print",
+      seriesTitle: "Oxford Companions",
+      seriesNumber: "9",
+      heightMillimetres: 195,
     };
     let conflict = false;
     let sentCsrf: string | null = null;
@@ -863,6 +866,10 @@ describe("library books", () => {
       expectedRevision: 1,
       title: "A New History of Philosophy",
       authors: ["Frederick Copleston", "New Author"],
+      // What the reader did not touch stays.
+      seriesTitle: "Oxford Companions",
+      seriesNumber: "9",
+      heightMillimetres: 195,
     });
     expect(sentBody).not.toHaveProperty("format");
 

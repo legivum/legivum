@@ -64,6 +64,7 @@ export interface OfflineBookProjection {
   readonly durationSeconds?: number | string | null;
   // The chosen generated cover ("style:colour"), when the library picked one.
   readonly coverDesign?: string | null;
+  readonly heightMillimetres?: number | string | null;
 }
 
 export interface OfflinePage<T> {
@@ -116,6 +117,9 @@ export interface IntakeManualBookV1 extends IntakeCopyDetailsV1 {
   readonly editionNumber?: number | null;
   readonly editionStatement?: string | null;
   readonly pageCount?: number | null;
+  readonly seriesTitle?: string | null;
+  readonly seriesNumber?: string | null;
+  readonly heightMillimetres?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
   readonly locationId: string | null;
@@ -137,6 +141,9 @@ export interface IntakeSharedBookV1 extends IntakeCopyDetailsV1 {
   readonly editionNumber?: number | null;
   readonly editionStatement?: string | null;
   readonly pageCount?: number | null;
+  readonly seriesTitle?: string | null;
+  readonly seriesNumber?: string | null;
+  readonly heightMillimetres?: number | null;
   readonly copyMedium: "Physical" | "Digital";
   readonly hideFromPublic: boolean;
   readonly locationId: string | null;

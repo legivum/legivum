@@ -211,7 +211,8 @@ internal sealed class ListLibraryBooksService(
                     catalog.PublicationYear,
                     look?.SpineAspect,
                     look?.HasCover ?? false,
-                    look?.Revision);
+                    look?.Revision,
+                    catalog.HeightMillimetres);
             }),
         ];
         return new BookListResponse(items, nextCursor);
@@ -273,6 +274,7 @@ internal enum BookListSort
     Author,
     Publisher,
     Year,
+    Series,
 }
 
 /// <summary>
@@ -323,6 +325,13 @@ internal static class LibraryBookOrder
     private static readonly string PublisherKey =
         $"COALESCE('0' || {SearchKey.Sql("edition.publisher")}, '1')";
 
+    // A series stands together in the order of its numbers: 2 before 10, and
+    // books without a number after them.
+    private static readonly string SeriesKey =
+        $"COALESCE('0' || {SearchKey.Sql("edition.series_title")} || ' ' || " +
+        "lpad(COALESCE(left(substring(edition.series_number FROM '[0-9]+'), 9), '999999999'), 9, '0') || " +
+        "' ' || COALESCE(edition.series_number, ''), '1')";
+
     // Authors sort by surname, taken to be the last word of the name.
     internal static string Sql(BookListSort sort) => Template.Replace(
         "__KEY__",
@@ -332,6 +341,7 @@ internal static class LibraryBookOrder
             BookListSort.Author => AuthorKey,
             BookListSort.Publisher => PublisherKey,
             BookListSort.Year => YearKey,
+            BookListSort.Series => SeriesKey,
             _ => throw new ArgumentOutOfRangeException(nameof(sort)),
         },
         StringComparison.Ordinal);

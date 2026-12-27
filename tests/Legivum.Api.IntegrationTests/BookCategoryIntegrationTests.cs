@@ -95,7 +95,7 @@ public sealed class BookCategoryIntegrationTests(AssistantTestInstance instance)
         Assert.Equal(["Tarih: 2"], await CountsAsync(categories, instance.Guest));
         Guid history = await IdAsync(categories, "Tarih");
 
-        foreach (string sort in Of("Newest", "Title", "Author", "Publisher", "Year"))
+        foreach (string sort in Of("Newest", "Title", "Author", "Publisher", "Year", "Series"))
         {
             var found = new List<Guid>();
             string? cursor = null;

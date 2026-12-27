@@ -50,7 +50,10 @@ internal sealed partial class LibraryCatalogSource(
                 null,
                 match.Provider,
                 match.Translators,
-                match.PublicationPlace));
+                match.PublicationPlace,
+                match.SeriesTitle,
+                match.SeriesNumber,
+                match.HeightMillimetres));
     }
 
     // The catalogue neither ranks nor forgives misread words: all must occur.
@@ -125,12 +128,19 @@ internal sealed partial class LibraryCatalogSource(
             .Distinct(StringComparer.Ordinal)
             .Take(16)];
 
+        string? publisher = Clean(record.First("264", 'b') ?? record.First("260", 'b'), 300);
+        (string? series, string? number) = MarcSeries.Read(
+            MarcSeries.Tags.SelectMany(record.Data).Select(field => (
+                field.FirstOrDefault(subfield => subfield.Code == 'a')?.Value,
+                field.FirstOrDefault(subfield => subfield.Code == 'v')?.Value)),
+            publisher);
+
         return new IntakeBookCandidate(
             Isbns(record).OrderByDescending(isbn => isbn.Length).FirstOrDefault(),
             title,
             Clean(record.First("245", 'b'), 500),
             language,
-            Clean(record.First("264", 'b') ?? record.First("260", 'b'), 300),
+            publisher,
             Place(record.First("264", 'a') ?? record.First("260", 'a')),
             Number(YearRegex(), record.First("264", 'c') ?? record.First("260", 'c')) ??
                 Number(YearRegex(), fixedFields is { Length: >= 11 } ? fixedFields[7..11] : null),
@@ -144,7 +154,10 @@ internal sealed partial class LibraryCatalogSource(
             format,
             null,
             provider,
-            null);
+            null,
+            series,
+            number,
+            MarcSeries.HeightMillimetres(record.First("300", 'c')));
     }
 
     // A citation names less than a record, but enough to recognize the book.

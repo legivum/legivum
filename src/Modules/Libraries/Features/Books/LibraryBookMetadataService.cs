@@ -99,7 +99,11 @@ internal sealed class LibraryBookMetadataService(
                 request.DurationSeconds,
                 request.Authors,
                 request.Translators,
-                current.Format);
+                current.Format,
+                CatalogSeriesAndSize.Create(
+                    request.SeriesTitle,
+                    request.SeriesNumber,
+                    request.HeightMillimetres));
         }
         catch (ArgumentException)
         {
@@ -165,7 +169,10 @@ internal sealed class LibraryBookMetadataService(
             metadata.DurationSeconds,
             metadata.Authors,
             metadata.Translators,
-            metadata.Format.ToString());
+            metadata.Format.ToString(),
+            metadata.SeriesAndSize.SeriesTitle,
+            metadata.SeriesAndSize.SeriesNumber,
+            metadata.SeriesAndSize.HeightMillimetres);
 }
 
 internal sealed record LibraryBookMetadataResult(

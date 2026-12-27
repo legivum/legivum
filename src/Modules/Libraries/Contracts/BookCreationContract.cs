@@ -25,7 +25,10 @@ public sealed record AddBookRequest(
     string? Condition = null,
     DateOnly? AcquiredOn = null,
     string? AcquisitionSource = null,
-    string? Note = null);
+    string? Note = null,
+    string? SeriesTitle = null,
+    string? SeriesNumber = null,
+    int? HeightMillimetres = null);
 
 public sealed record BookCopyResponse(
     Guid Id,
@@ -80,7 +83,8 @@ public sealed record BookListItemResponse(
     // Whether the front was photographed, and the revision of the book's
     // photos, so a client asks only for pictures that exist and it lacks.
     bool HasCover = false,
-    long? CoverRevision = null);
+    long? CoverRevision = null,
+    int? HeightMillimetres = null);
 
 public sealed record BookListResponse(
     IReadOnlyList<BookListItemResponse> Items,

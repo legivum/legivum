@@ -22,4 +22,7 @@ public sealed record IntakeBookCandidate(
     string Format,
     Guid? SharedEditionId,
     string Provider,
-    string? SourceUrl);
+    string? SourceUrl,
+    string? SeriesTitle = null,
+    string? SeriesNumber = null,
+    int? HeightMillimetres = null);

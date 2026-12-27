@@ -69,7 +69,11 @@ internal sealed class CatalogLocalMetadataStore(
             header.DurationSeconds,
             authors,
             translators,
-            MapFormat(header.Format));
+            MapFormat(header.Format),
+            CatalogSeriesAndSize.Create(
+                header.SeriesTitle,
+                header.SeriesNumber,
+                header.HeightMillimetres));
     }
 
     public async Task<CatalogLocalMetadataUpdateResult> UpdateAsync(
@@ -144,6 +148,7 @@ internal sealed class CatalogLocalMetadataStore(
             update.Draft.EditionStatement,
             update.Draft.PageCount,
             update.Draft.DurationSeconds,
+            update.Draft.SeriesAndSize,
             now);
         await ReplaceIsbnAsync(edition, update.Draft.Isbn, cancellationToken);
         await ReplaceContributorsAsync(work, edition, update.Draft, now, cancellationToken);
@@ -180,7 +185,10 @@ internal sealed class CatalogLocalMetadataStore(
             edition.EditionStatement,
             edition.PageCount,
             edition.DurationSeconds,
-            edition.Format);
+            edition.Format,
+            edition.SeriesTitle,
+            edition.SeriesNumber,
+            edition.HeightMillimetres);
 
     private async Task<ImmutableArray<string>> ReadAuthorsAsync(
         Guid workId,
@@ -296,5 +304,8 @@ internal sealed class CatalogLocalMetadataStore(
         string? EditionStatement,
         int? PageCount,
         int? DurationSeconds,
-        string Format);
+        string Format,
+        string? SeriesTitle,
+        string? SeriesNumber,
+        int? HeightMillimetres);
 }

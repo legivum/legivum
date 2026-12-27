@@ -84,6 +84,9 @@ internal sealed class IsbnIntakeLookupService(
         AddWhenPresent(sources, "publicationPlace", item.PublicationPlace, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "publicationYear", item.PublicationYear, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "pageCount", item.PageCount, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "seriesTitle", item.SeriesTitle, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "seriesNumber", item.SeriesNumber, item.Provider, item.SourceUrl);
+        AddWhenPresent(sources, "heightMillimetres", item.HeightMillimetres, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "authors", item.Authors.Count, item.Provider, item.SourceUrl);
         AddWhenPresent(sources, "translators", item.Translators.Count, item.Provider, item.SourceUrl);
         AddSource(sources, "format", item.Provider, item.SourceUrl);
@@ -103,7 +106,10 @@ internal sealed class IsbnIntakeLookupService(
             "Print",
             null,
             item.Provider,
-            sources);
+            sources,
+            item.SeriesTitle,
+            item.SeriesNumber,
+            item.HeightMillimetres);
     }
 
     private static void AddWhenPresent(

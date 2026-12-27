@@ -302,7 +302,7 @@ internal static class OpenApiContractPolicy
                 OpenApiParameter sort = GetParameter(operation, "sort");
                 sort.Description =
                     "Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last.";
-                SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year");
+                SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year", "Series");
                 GetParameter(operation, "category").Description =
                     "Only books in this category of the library.";
             }
@@ -581,6 +581,16 @@ internal static class OpenApiContractPolicy
                 break;
             case "EditionStatement":
                 schema.MaxLength = 120;
+                break;
+            case "SeriesTitle":
+                schema.MaxLength = 300;
+                break;
+            case "SeriesNumber":
+                schema.MaxLength = 40;
+                break;
+            case "HeightMillimetres":
+                schema.Minimum = "20";
+                schema.Maximum = "2000";
                 break;
             case "PublicationYear":
                 schema.Minimum = "1";

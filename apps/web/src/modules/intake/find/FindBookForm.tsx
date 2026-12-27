@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import type { IntakeDraftV1 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
-import { CopyFields, copyDetailFields } from "../../libraries";
+import { CopyFields, copyDetailFields, seriesText } from "../../libraries";
 import { CoverCamera, type BookSide } from "../../media";
 import type { IntakeSessionDefaults } from "../candidateToDraft";
 import { AddResultNotice, type AddResult } from "../components/AddResultNotice";
@@ -746,6 +746,7 @@ function FoundBook({
     candidate.publicationPlace,
     candidate.publicationYear?.toString(),
     candidate.editionStatement,
+    seriesText(candidate.seriesTitle, candidate.seriesNumber),
     candidate.pageCount === null
       ? null
       : t("intake.isbn.pages", { count: Number(candidate.pageCount) }),

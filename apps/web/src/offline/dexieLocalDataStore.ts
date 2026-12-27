@@ -954,6 +954,13 @@ function sanitizeIntakeBook(draft: IntakeDraftV1): IntakeDraftV1["book"] {
     "intake page count",
     10_000_000,
   );
+  validateOptionalBoundedText(book.seriesTitle, "intake series", 300);
+  validateOptionalBoundedText(book.seriesNumber, "intake series number", 40);
+  validateOptionalPositiveInteger(
+    book.heightMillimetres,
+    "intake height",
+    2_000,
+  );
   if (!intakeMedia.has(book.copyMedium)) {
     throw new Error("Invalid local intake medium.");
   }
@@ -1379,6 +1386,9 @@ function sanitizeBook(item: OfflineBookProjection): OfflineBookProjection {
     ...(item.coverDesign === undefined
       ? {}
       : { coverDesign: item.coverDesign }),
+    ...(item.heightMillimetres === undefined
+      ? {}
+      : { heightMillimetres: item.heightMillimetres }),
   };
 }
 

@@ -1638,6 +1638,10 @@ export interface components {
       acquiredOn?: null | string;
       acquisitionSource?: null | string;
       note?: null | string;
+      seriesTitle?: null | string;
+      seriesNumber?: null | string;
+      /** Format: int32 */
+      heightMillimetres?: null | number | string;
     };
     AddToReadEntryRequest: {
       /** @enum {null|string} */
@@ -1818,6 +1822,8 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       coverRevision?: null | number | string;
+      /** Format: int32 */
+      heightMillimetres?: null | number | string;
     };
     BookListResponse: {
       items: components["schemas"]["BookListItemResponse"][];
@@ -1854,6 +1860,10 @@ export interface components {
       translators: string[];
       /** @enum {string} */
       format: "Print" | "EBook" | "Audiobook";
+      seriesTitle?: null | string;
+      seriesNumber?: null | string;
+      /** Format: int32 */
+      heightMillimetres?: null | number | string;
     };
     BookNotesResponse: {
       items: components["schemas"]["ReadingNoteResponse"][];
@@ -2141,6 +2151,10 @@ export interface components {
       sharedEditionId: null | string;
       provider: string;
       sourceUrl: null | string;
+      seriesTitle?: null | string;
+      seriesNumber?: null | string;
+      /** Format: int32 */
+      heightMillimetres?: null | number | string;
     };
     IntakeFieldSource: {
       field: string;
@@ -2176,6 +2190,10 @@ export interface components {
       sharedEditionId: null | string;
       provider: string;
       sources: components["schemas"]["IntakeFieldSource"][];
+      seriesTitle?: null | string;
+      seriesNumber?: null | string;
+      /** Format: int32 */
+      heightMillimetres?: null | number | string;
     };
     IsbnIntakeLookupResponse: {
       status: string;
@@ -2735,6 +2753,10 @@ export interface components {
       durationSeconds?: null | number | string;
       authors?: null | string[];
       translators?: null | string[];
+      seriesTitle?: null | string;
+      seriesNumber?: null | string;
+      /** Format: int32 */
+      heightMillimetres?: null | number | string;
     };
     UpdateCopyRequest: {
       /** Format: int64 */
@@ -4564,7 +4586,7 @@ export interface operations {
         /** @description Copy lifecycle state. Defaults to Active. */
         state?: "Active" | "Archived";
         /** @description Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last. */
-        sort?: "Newest" | "Title" | "Author" | "Publisher" | "Year";
+        sort?: "Newest" | "Title" | "Author" | "Publisher" | "Year" | "Series";
         /** @description Only books in this category of the library. */
         category?: string;
       };

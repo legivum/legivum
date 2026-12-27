@@ -124,7 +124,8 @@ internal sealed class CatalogPromotionService(
             localEdition.PublicationPlace,
             localEdition.PublicationYear,
             localEdition.EditionNumber,
-            localEdition.EditionStatement);
+            localEdition.EditionStatement,
+            localEdition.SeriesAndSize);
         database.Add(sharedEdition);
 
         EditionIdentifier[] identifiers = await database.Set<EditionIdentifier>()

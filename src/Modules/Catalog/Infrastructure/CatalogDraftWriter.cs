@@ -39,7 +39,8 @@ internal sealed class CatalogDraftWriter(
             draft.PublicationPlace,
             draft.PublicationYear,
             draft.EditionNumber,
-            draft.EditionStatement);
+            draft.EditionStatement,
+            draft.SeriesAndSize);
         EditionIdentifier? identifier = EditionIdentifier.CreateOptionalIsbn(
             edition.Id,
             edition.ScopeKey,
