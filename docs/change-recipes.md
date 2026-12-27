@@ -1,0 +1,132 @@
+# Change recipes
+
+The steps of changes that come up often, with the places that are easy to
+forget. [AGENTS.md](../AGENTS.md) has the rules, [architecture.md](architecture.md)
+the boundaries and [commands.md](commands.md) the canonical checks.
+
+## A new worktree
+
+```bash
+git worktree add -b work/NAME .worktrees/NAME origin/main
+cd .worktrees/NAME
+corepack pnpm install --frozen-lockfile
+dotnet restore
+```
+
+Without `dotnet restore`, `format-check` reports missing types in projects you never
+built. That is not a formatting problem.
+
+## Focused checks
+
+```bash
+# One part of the web app; browser tests do not need the server.
+corepack pnpm --filter @legivum/web exec vitest run src/modules/reading
+corepack pnpm --filter @legivum/web run typecheck
+corepack pnpm --filter @legivum/web run lint
+
+# One journey at phone size.
+corepack pnpm --filter @legivum/web exec playwright test reading-flows --project=chromium-narrow
+
+# One .NET test class. `dotnet test FOLDER` does not work here.
+dotnet build tests/Legivum.Api.IntegrationTests
+dotnet test --no-build --project tests/Legivum.Api.IntegrationTests -- --filter-class '*WorkRating*'
+```
+
+Run browser tests on their own. Beside database tests they can lose their browser
+and fail for no reason of yours.
+
+## A new table
+
+1. The entity in the module's `Domain`, its `IEntityTypeConfiguration` in
+   `Infrastructure`, and the configuration in the module's
+   `...ModelConfiguration`. Name the keys, checks and indexes. A limit in code is
+   also a check in the database.
+2. A foreign key to another module's table must be listed in
+   `tests/Legivum.Architecture.Tests/Policy/CSharpArchitecturePolicy.cs`. Often a plain
+   ID is enough: ratings and reading goals have no foreign key.
+3. The migration:
+
+   ```bash
+   dotnet tool restore
+   dotnet build src/Legivum.Host
+   dotnet dotnet-ef migrations add AddThing \
+     --project src/BuildingBlocks/Legivum.BuildingBlocks.csproj \
+     --startup-project src/Legivum.Host \
+     --output-dir Persistence/Migrations
+   ```
+
+   Remove the byte order mark the tool writes at the start of its files; the other
+   sources have none. Read the migration: it must do only what you meant.
+
+4. Raise `ExpectedMigrationCount` in `MigrationRunnerTests`, and add the table and its
+   indexes to the module's schema test (`CatalogSchemaTests`, `LibrariesSchemaTests`,
+   `ReadingSchemaTests` and so on).
+5. Run **all** of `tests/Legivum.Persistence.IntegrationTests`, not only the new
+   test. Other tests list tables as well.
+
+Two branches that each add a migration conflict in the model snapshot. Cut the
+second from the first, or remove and add its migration again after merging.
+
+## A new endpoint
+
+1. Contracts in `Contracts`, the use case in `Features`, mapping only in `Endpoints`.
+   The host may not use a module's internal namespaces.
+2. Add the operation's name to the lists in
+   `src/Legivum.Host/Http/OpenApiContractPolicy.cs`: one for operations that need a
+   session, one for those that need the `X-CSRF-Token` header. Limits of request
+   fields belong there too.
+3. `corepack pnpm generate:api`, then build the API tests again: they compare with a
+   copy of the contract in their output folder.
+4. A write the client may repeat after a lost answer must not happen twice. Let
+   the client choose the ID, or ask for an idempotency key, and ask for the
+   expected revision when something is replaced.
+5. The API test covers another account, a missing CSRF token, no session, a stale
+   revision and values just outside the limits.
+
+## A new field of a book
+
+An edition's detail passes through many layers. Follow an existing one:
+
+```bash
+git grep -n -i publicationPlace -- src apps/web/src tests
+```
+
+- The request fingerprint in `ManualBookDraft` writes a new field only when it is
+  given. Requests sent before an update then still match.
+- Drafts saved on a device before the field existed have no such property. Keep it
+  optional in `offline/localDataStore.ts` and check it in `dexieLocalDataStore.ts`.
+- The generated OpenAPI file and client change too (`corepack pnpm generate:api`).
+
+## Texts
+
+Every text is in `apps/web/src/shared/i18n/texts/en.ts` and `tr.ts`; add it to both.
+Only the language in use is fetched. Tests that render a screen create their own
+instance with `createAppI18n`.
+
+## A new screen
+
+- A page few people open is loaded lazily in `app/router.ts`, as the pages for names
+  and categories are. `corepack pnpm run build` in `apps/web` checks the size budgets.
+- A new request on a page that exists needs a handler in the tests that show the page:
+  the defaults in `src/test/mocks/apiWorker.ts` for component tests, and
+  `e2e/fixtures.ts` for journeys. An unanswered request fails the test.
+- Look at 390 px width in Turkish, light and dark. Turkish labels are longer.
+- Anything that pushes the to-read list down on the Reading page can put its handles
+  under the tab bar, and dragging fails at phone size. The `to-read-flows` journey
+  notices.
+- Something that needs the server must have an answer for being offline. The error
+  for that is a `TypeError`; see [offline.md](offline.md).
+- What touches an edge of the screen uses the `--safe-*` and `--edge-*` names in
+  `theme.css`, so that it stays clear of a phone's camera and bars.
+
+## The Android app
+
+CI does not build it. After changing `apps/web/android` or what it calls, build it
+yourself with JDK 21:
+
+```bash
+cd apps/web
+corepack pnpm run android:build:debug
+```
+
+An XML comment with two dashes in it is enough to break the build.

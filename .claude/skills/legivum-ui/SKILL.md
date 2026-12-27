@@ -20,8 +20,7 @@ the working procedure around those rules.
 3. Find the components involved. Most screens are under
    `apps/web/src/modules/<module>/routes/`; shared styles are
    `apps/web/src/app/styles.css` and tokens `apps/web/src/shared/ui/theme.css`.
-   Strings are in `apps/web/src/shared/i18n/resources.ts` (English and
-   Turkish side by side; change both).
+   Strings are in `apps/web/src/shared/i18n/texts/en.ts` and `tr.ts`; change both.
 
 ## While changing
 
