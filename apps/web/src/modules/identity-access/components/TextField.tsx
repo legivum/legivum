@@ -11,6 +11,7 @@ export function TextField({
   inputRef,
   disabled = false,
   minLength,
+  placeholder,
   onChange,
 }: {
   id: string;
@@ -23,6 +24,7 @@ export function TextField({
   inputRef?: Ref<HTMLInputElement>;
   disabled?: boolean;
   minLength?: number;
+  placeholder?: string;
   onChange: (value: string) => void;
 }) {
   const hintId = hint === undefined ? undefined : `${id}-hint`;
@@ -44,6 +46,7 @@ export function TextField({
         required
         disabled={disabled}
         minLength={minLength}
+        placeholder={placeholder}
         aria-describedby={describedBy}
         aria-invalid={error === undefined ? undefined : true}
         onChange={(event) => {
