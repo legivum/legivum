@@ -115,6 +115,9 @@ internal static class OpenApiContractPolicy
                 "declineToReadMatch" or
                 "removeToReadEntry" or
                 "restoreToReadEntry" or
+                "getYearlyReadingGoal" or
+                "setYearlyReadingGoal" or
+                "removeYearlyReadingGoal" or
                 "applySyncReadingProgress" or
                 "pullSyncLibraries")
             {
@@ -192,6 +195,8 @@ internal static class OpenApiContractPolicy
                 "declineToReadMatch" or
                 "removeToReadEntry" or
                 "restoreToReadEntry" or
+                "setYearlyReadingGoal" or
+                "removeYearlyReadingGoal" or
                 "applySyncReadingProgress")
             {
                 AddRequiredHeader(
@@ -754,6 +759,10 @@ internal static class OpenApiContractPolicy
                 break;
             case ("Legivum.Modules.Planning.Contracts.ToReadReadingResponse", "Status"):
                 SetStringEnum(schema, "Reading", "Paused");
+                break;
+            case ("Legivum.Modules.Planning.Contracts.SetYearlyGoalRequest", "TargetBooks"):
+                schema.Minimum = "1";
+                schema.Maximum = "1000";
                 break;
             case ("Legivum.Modules.Planning.Contracts.ToReadListResponse", "Items"):
                 schema.MaxItems = 300;

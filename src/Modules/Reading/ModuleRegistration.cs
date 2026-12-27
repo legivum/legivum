@@ -24,6 +24,7 @@ public static class ModuleRegistration
         services.AddScoped<ReadingSessionService>();
         services.AddScoped<IAccountReadingReader, AccountReadingReader>();
         services.AddScoped<IOpenReadingReader, OpenReadingReader>();
+        services.AddScoped<IFinishedReadingCounter, FinishedReadingCounter>();
         services.AddScoped<WorkRatingService>();
         return services;
     }

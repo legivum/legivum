@@ -387,6 +387,14 @@ export const test = base.extend<{
       await page.route("**/api/v1/to-read/works", (route) =>
         json(route, 200, { works: [], recentlyFinished: [] }),
       );
+      await page.route("**/api/v1/reading-goals/*", (route) =>
+        json(route, 200, {
+          year: Number(route.request().url().split("/").at(-1)),
+          targetBooks: null,
+          finishedBooks: 0,
+          revision: null,
+        }),
+      );
       await page.route("**/api/v1/reading-sessions**", (route) =>
         json(route, 200, { active: null, items: [], nextCursor: null }),
       );

@@ -1341,6 +1341,34 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/reading-goals/{year}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the reading goal of a year
+     * @description Returns the readings finished in that year, and the number of books the reader wants to finish when a goal is set.
+     */
+    get: operations["getYearlyReadingGoal"];
+    /**
+     * Set the reading goal of a year
+     * @description Sets how many books the reader wants to finish, up to the coming year. A new goal replaces the old one.
+     */
+    put: operations["setYearlyReadingGoal"];
+    post?: never;
+    /**
+     * Remove the reading goal of a year
+     * @description Changes no reading. Succeeds when there is no goal.
+     */
+    delete: operations["removeYearlyReadingGoal"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/sync/libraries": {
     parameters: {
       query?: never;
@@ -2330,6 +2358,12 @@ export interface components {
       /** Format: int64 */
       expectedRevision?: null | number | string;
     };
+    SetYearlyGoalRequest: {
+      /** Format: int32 */
+      targetBooks: number | string;
+      /** Format: int64 */
+      expectedRevision?: null | number | string;
+    };
     SharedCatalogEditionSearchItem: {
       /** Format: uuid */
       sharedEditionId: string;
@@ -2505,6 +2539,16 @@ export interface components {
       revision: number | string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    YearlyGoalResponse: {
+      /** Format: int32 */
+      year: number | string;
+      /** Format: int32 */
+      targetBooks: null | number | string;
+      /** Format: int32 */
+      finishedBooks: number | string;
+      /** Format: int64 */
+      revision: null | number | string;
     };
   };
   responses: never;
@@ -7712,6 +7756,154 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  getYearlyReadingGoal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        year: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YearlyGoalResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  setYearlyReadingGoal: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        year: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetYearlyGoalRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["YearlyGoalResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+    };
+  };
+  removeYearlyReadingGoal: {
+    parameters: {
+      query: {
+        expectedRevision: number | string;
+      };
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        year: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["PlanningProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
         headers: {
           [name: string]: unknown;
         };

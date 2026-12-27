@@ -17,6 +17,14 @@ const handlers = [
   http.get("/api/v1/to-read/works", () =>
     HttpResponse.json({ works: [], recentlyFinished: [] }),
   ),
+  http.get("/api/v1/reading-goals/:year", ({ params }) =>
+    HttpResponse.json({
+      year: Number(params.year),
+      targetBooks: null,
+      finishedBooks: 0,
+      revision: null,
+    }),
+  ),
   // The signed-in home lists readings in progress and library shortcuts.
   http.get("/api/v1/readings", () =>
     HttpResponse.json({ items: [], nextCursor: null }),

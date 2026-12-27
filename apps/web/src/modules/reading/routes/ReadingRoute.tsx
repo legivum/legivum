@@ -6,6 +6,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import { listReadings, type ReadingListItem } from "../api/readingApi";
+import { ReadingGoals } from "../components/ReadingGoals";
 import { ReadingRows } from "../components/ReadingRows";
 import { ToReadSection } from "../components/ToReadSection";
 
@@ -76,6 +77,7 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
           items={current}
         />
       )}
+      <ReadingGoals client={client} />
       <ToReadSection
         client={client}
         onReadingStarted={() => void load(undefined, true)}

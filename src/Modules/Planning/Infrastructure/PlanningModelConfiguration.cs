@@ -12,5 +12,6 @@ internal sealed class PlanningModelConfiguration : ILegivumModelConfiguration
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.ApplyConfiguration(new BookListConfiguration());
         modelBuilder.ApplyConfiguration(new BookListEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new ReadingGoalConfiguration());
     }
 }
