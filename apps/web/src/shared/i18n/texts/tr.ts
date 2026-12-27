@@ -437,6 +437,7 @@ const tr: SameTexts<typeof en> = {
     savedTitle: "Çevrimdışı kayıtlı kopya",
     savedDescription:
       "{{date}} tarihinde kaydedilmiş salt okunur veri. Değişiklikler ve tüm ayrıntılar için bağlantı gerekir.",
+    savedAt: "Kaydedildiği tarih: {{date}}",
     librariesEmptyTitle: "Çevrimdışı kullanılabilecek kayıtlı kütüphane yok",
     librariesEmptyDescription:
       "Yeniden bağlanıp güncel listeyi bu cihazda saklamak için kütüphanelerini bir kez aç.",
@@ -482,6 +483,8 @@ const tr: SameTexts<typeof en> = {
     emptyDescription: "Başka bir terim dene veya filtreleri genişlet.",
     errorTitle: "Arama kullanılamıyor",
     errorDescription: "Bağlantını kontrol edip tekrar dene.",
+    offlineEmpty:
+      "Bu cihazda henüz kayıtlı bir kitap listesi yok. Legivum'u bir kez bağlantı varken aç.",
     loadingMore: "Yükleniyor…",
     loadMore: "Daha fazla yükle",
     unknownAuthor: "Yazar bilinmiyor",

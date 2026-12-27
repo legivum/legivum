@@ -429,6 +429,7 @@ const en = {
     savedTitle: "Offline saved copy",
     savedDescription:
       "Read-only data saved on {{date}}. Changes and full details need a connection.",
+    savedAt: "Saved on {{date}}",
     librariesEmptyTitle: "No saved libraries are available offline",
     librariesEmptyDescription:
       "Reconnect and open your libraries once to make their current list available here.",
@@ -474,6 +475,8 @@ const en = {
     emptyDescription: "Try another term or broaden the filters.",
     errorTitle: "Search is unavailable",
     errorDescription: "Check your connection and try again.",
+    offlineEmpty:
+      "No list of books was saved on this device yet. Open Legivum once with a connection.",
     loadingMore: "Loading…",
     loadMore: "Load more",
     unknownAuthor: "Unknown author",

@@ -31,6 +31,10 @@ import {
   type SignOutResultKind,
 } from "./authContext";
 import { clearSetupToken, readSetupToken } from "./setupToken";
+import {
+  LEASE_CHECK_INTERVAL_MS,
+  useOfflineRecheck,
+} from "./useOfflineRecheck";
 import { createAuthenticatedApiClient } from "./authenticatedApiClient";
 import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
 import {
@@ -45,9 +49,6 @@ import {
   type SessionChannel,
 } from "../../../offline/sessionLock";
 
-const FIRST_RECHECK_DELAY_MS = 5_000;
-const MAX_RECHECK_DELAY_MS = 60_000;
-const LEASE_CHECK_INTERVAL_MS = 60_000;
 // Signing in holds the session lock, so a stalled request must end. Generous,
 // because password hashing is slow on small servers.
 const TRANSITION_TIMEOUT_MS = 20_000;
@@ -419,57 +420,17 @@ function WebAuthProvider({
       ? (state.account?.accountId ?? null)
       : null;
 
-  useEffect(() => {
-    if (offlineAccountId === null) return;
-    let active = true;
-    let delay = FIRST_RECHECK_DELAY_MS;
-    let retryTimer: number | undefined;
-    const checkServer = () => {
-      window.clearTimeout(retryTimer);
-      void revalidate().finally(() => {
-        if (!active) return;
-        // Several wake-ups can share one check; keep a single timer.
-        window.clearTimeout(retryTimer);
-        retryTimer = window.setTimeout(checkServer, delay);
-        delay = Math.min(delay * 2, MAX_RECHECK_DELAY_MS);
-      });
-    };
-    const checkLease = async () => {
-      const allowed = await canOpenOffline(offlineAccountId);
-      if (
-        active &&
-        !allowed &&
-        stateRef.current.verification === "offline-unverified"
-      )
-        publish({ ...signedOutState, status: "error" });
-    };
-    const wake = () => {
-      if (document.visibilityState === "hidden") return;
-      void checkLease();
-      checkServer();
-    };
-    retryTimer = window.setTimeout(checkServer, delay);
-    const leaseTimer = window.setInterval(() => {
-      void checkLease();
-    }, recheckIntervalMs);
-    window.addEventListener("online", wake);
-    window.addEventListener("focus", wake);
-    document.addEventListener("visibilitychange", wake);
-    return () => {
-      active = false;
-      window.clearTimeout(retryTimer);
-      window.clearInterval(leaseTimer);
-      window.removeEventListener("online", wake);
-      window.removeEventListener("focus", wake);
-      document.removeEventListener("visibilitychange", wake);
-    };
-  }, [
-    canOpenOffline,
+  const onLeaseEnded = useCallback(() => {
+    if (stateRef.current.verification === "offline-unverified")
+      publish({ ...signedOutState, status: "error" });
+  }, [publish]);
+  useOfflineRecheck({
     offlineAccountId,
-    publish,
-    recheckIntervalMs,
+    canOpenOffline,
     revalidate,
-  ]);
+    onLeaseEnded,
+    recheckIntervalMs,
+  });
 
   const mustRevoke = pendingRevocation === "pending";
   useEffect(() => {

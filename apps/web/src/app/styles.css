@@ -481,8 +481,12 @@
     font-weight: 560;
   }
 
-  .chips > button:hover {
+  .chips > button:hover:not(:disabled) {
     border-color: var(--brand);
+  }
+
+  .chips > button:disabled {
+    opacity: 0.55;
   }
 
   .chips > button[aria-pressed="true"] {

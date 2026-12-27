@@ -2,12 +2,17 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 
 import { createLegivumApiClient } from "../../../shared/api/apiClient";
+import {
+  browserLocalStorage,
+  createSessionRecords,
+} from "../../../offline/sessionHint";
 import { NativeAuth } from "../native/nativeAuthBridge";
 import { AuthMessage } from "../components/AuthMessage";
 import { AuthScreen } from "../components/AuthScreen";
@@ -19,13 +24,20 @@ import {
   type AuthContextValue,
   type AuthStatus,
   type LoginResultKind,
+  type SessionVerification,
 } from "./authContext";
-import { createNativeAuthenticatedApiClient } from "./nativeAuthenticatedApiClient";
+import {
+  createNativeAuthenticatedApiClient,
+  createUnreachableApiClient,
+} from "./nativeAuthenticatedApiClient";
+import { checkNativeSession } from "./nativeSessionCheck";
+import { useOfflineRecheck } from "./useOfflineRecheck";
 
 type NativeState = Readonly<{
   status: AuthStatus;
   account: AuthAccount | null;
   instanceOrigin: string | null;
+  verification: SessionVerification;
 }>;
 
 const unavailableClient = createLegivumApiClient({
@@ -33,149 +45,337 @@ const unavailableClient = createLegivumApiClient({
   fetch: () => Promise.resolve(new Response(null, { status: 503 })),
 });
 
-export function NativeAuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<NativeState>({
-    status: "loading",
-    account: null,
-    instanceOrigin: null,
-  });
-  const [reloadKey, setReloadKey] = useState(0);
+const loading: NativeState = {
+  status: "loading",
+  account: null,
+  instanceOrigin: null,
+  verification: "verified",
+};
 
-  const markUnauthenticated = useCallback(() => {
-    setState((current) => ({
-      ...current,
-      status: "unauthenticated",
-      account: null,
-    }));
+// Everything that ends or starts a session moves this first. An answer to a
+// question of an earlier session then changes nothing.
+class SessionGeneration {
+  #current = 0;
+  #onRejected: (origin: string) => void = () => undefined;
+
+  read = (): number => this.#current;
+  advance = (): number => (this.#current += 1);
+
+  /** The API client outlives renders, so it reports a 401 through here. */
+  reject = (asked: number, origin: string): void => {
+    if (asked === this.#current) this.#onRejected(origin);
+  };
+
+  listenForRejection(listener: (origin: string) => void): void {
+    this.#onRejected = listener;
+  }
+}
+
+const recordsOf = (origin: string) =>
+  createSessionRecords(browserLocalStorage, origin);
+
+export function NativeAuthProvider({
+  children,
+  now = Date.now,
+  checkLimitMs,
+}: {
+  children: ReactNode;
+  now?: () => number;
+  checkLimitMs?: number;
+}) {
+  const [state, setState] = useState<NativeState>(loading);
+  // What answers need before React renders it.
+  const stateRef = useRef(state);
+  const [generation] = useState(() => new SessionGeneration());
+  const recheck = useRef<Promise<"reopen" | "closed"> | null>(null);
+
+  const publish = useCallback((next: NativeState) => {
+    stateRef.current = next;
+    setState(next);
   }, []);
-
-  const apiClient = useMemo(
-    () =>
-      state.instanceOrigin === null
-        ? unavailableClient
-        : createNativeAuthenticatedApiClient({
-            baseUrl: state.instanceOrigin,
-            getAccessToken: () => NativeAuth.getAccessToken(),
-            onUnauthorized: markUnauthenticated,
-          }),
-    [markUnauthenticated, state.instanceOrigin],
+  const publishClosed = useCallback(
+    (status: AuthStatus, instanceOrigin: string | null) => {
+      publish({ ...loading, status, instanceOrigin });
+    },
+    [publish],
   );
 
-  const resolveAccount = useCallback(
-    async (instanceOrigin: string): Promise<boolean> => {
-      const client = createNativeAuthenticatedApiClient({
-        baseUrl: instanceOrigin,
-        getAccessToken: () => NativeAuth.getAccessToken(),
-        onUnauthorized: markUnauthenticated,
-      });
+  /** The single way a refused session closes; saved data stays. */
+  const closeRejected = useCallback(
+    (origin: string) => {
+      generation.advance();
+      recordsOf(origin).clearHint();
+      publishClosed("unauthenticated", origin);
+    },
+    [generation, publishClosed],
+  );
+
+  const instanceOrigin = state.instanceOrigin;
+  // Until the server answers, screens go straight to the saved copy instead of
+  // waiting for an address that may be out of reach. A new client then makes
+  // them load again.
+  const offlineOnly = state.verification === "offline-unverified";
+  const apiClient = useMemo(
+    () =>
+      instanceOrigin === null
+        ? unavailableClient
+        : offlineOnly
+          ? createUnreachableApiClient(instanceOrigin)
+          : createNativeAuthenticatedApiClient({
+              baseUrl: instanceOrigin,
+              getAccessToken: () => NativeAuth.getAccessToken(),
+              getSessionGeneration: generation.read,
+              onUnauthorized: (asked) => {
+                generation.reject(asked, instanceOrigin);
+              },
+            }),
+    [generation, instanceOrigin, offlineOnly],
+  );
+  useEffect(() => {
+    generation.listenForRejection(closeRejected);
+  }, [closeRejected, generation]);
+
+  const ask = useCallback(
+    (origin: string) =>
+      checkNativeSession({
+        credentials: NativeAuth,
+        origin,
+        ...(checkLimitMs === undefined ? {} : { limitMs: checkLimitMs }),
+      }),
+    [checkLimitMs],
+  );
+
+  const canOpenOffline = useCallback(
+    async (accountId: string): Promise<boolean> => {
+      const origin = stateRef.current.instanceOrigin;
+      if (origin === null) return false;
       try {
-        const { data, response } = await client.GET("/api/v1/auth/me");
-        if (data !== undefined) {
-          setState({
-            status: "authenticated",
-            instanceOrigin,
-            account: {
-              accountId: data.accountId,
-              username: data.username,
-              isInstanceAdmin: data.isInstanceAdmin,
-            },
-          });
-          return true;
-        }
-        setState({
-          status: response.status === 401 ? "unauthenticated" : "error",
-          account: null,
-          instanceOrigin,
-        });
-        return false;
+        const { probeOfflineAccess } =
+          await import("../../../offline/libraryPullRuntime");
+        return await probeOfflineAccess(
+          { accountId, instanceOrigin: origin },
+          now,
+        );
       } catch {
-        setState({ status: "error", account: null, instanceOrigin });
         return false;
       }
     },
-    [markUnauthenticated],
+    [now],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const configuration = await NativeAuth.getConfiguration();
-        if (cancelled) return;
-        if (configuration.instanceOrigin === undefined) {
-          setState({
-            status: "instance-required",
-            account: null,
-            instanceOrigin: null,
-          });
+  /** Only a confirmed session leaves a hint to open its data by. */
+  const confirm = useCallback(
+    async (origin: string, account: AuthAccount) => {
+      const mine = generation.read();
+      publish({
+        status: "authenticated",
+        account,
+        instanceOrigin: origin,
+        verification: "verified",
+      });
+      const records = recordsOf(origin);
+      // Erased data must not come back through a hint before the next sign-in.
+      if (records.readErased() !== null) {
+        const { isPartitionErased } =
+          await import("../../../offline/libraryPullRuntime");
+        if (
+          await isPartitionErased({
+            accountId: account.accountId,
+            instanceOrigin: origin,
+          })
+        )
           return;
-        }
-        if (!configuration.hasRefreshToken) {
-          setState({
-            status: "unauthenticated",
-            account: null,
-            instanceOrigin: configuration.instanceOrigin,
-          });
-          return;
-        }
-        await resolveAccount(configuration.instanceOrigin);
-      } catch {
-        if (!cancelled) {
-          setState((current) => ({
-            ...current,
-            status: "error",
-            account: null,
-          }));
-        }
       }
-    };
-    void load();
+      if (mine !== generation.read()) return;
+      records.writeHint({
+        accountId: account.accountId,
+        username: account.username,
+        verifiedAt: now(),
+      });
+    },
+    [generation, now, publish],
+  );
+
+  const load = useCallback(async () => {
+    const mine = generation.advance();
+    const isCurrent = () => mine === generation.read();
+    let origin: string | null = stateRef.current.instanceOrigin;
+    try {
+      const configuration = await NativeAuth.getConfiguration();
+      if (!isCurrent()) return;
+      origin = configuration.instanceOrigin ?? null;
+      if (origin === null) {
+        publishClosed("instance-required", null);
+        return;
+      }
+      const records = recordsOf(origin);
+      if (!configuration.hasRefreshToken) {
+        // Whoever signs in next must not find the last account's data.
+        records.clearHint();
+        publishClosed("unauthenticated", origin);
+        return;
+      }
+      publish({ ...loading, instanceOrigin: origin });
+      const check = await ask(origin);
+      if (!isCurrent()) return;
+      if (check.kind === "verified") {
+        await confirm(origin, check.account);
+        return;
+      }
+      if (check.kind === "unauthenticated") {
+        closeRejected(origin);
+        return;
+      }
+      const hint = records.readHint();
+      if (
+        check.kind === "unreachable" &&
+        hint !== null &&
+        (await canOpenOffline(hint.accountId))
+      ) {
+        if (!isCurrent()) return;
+        publish({
+          status: "authenticated",
+          account: {
+            accountId: hint.accountId,
+            username: hint.username,
+            isInstanceAdmin: false,
+          },
+          instanceOrigin: origin,
+          verification: "offline-unverified",
+        });
+        return;
+      }
+    } catch {
+      // Shown as an error below.
+    }
+    if (isCurrent()) publishClosed("error", origin);
+  }, [
+    ask,
+    canOpenOffline,
+    closeRejected,
+    confirm,
+    generation,
+    publish,
+    publishClosed,
+  ]);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
     return () => {
-      cancelled = true;
+      generation.advance();
     };
-  }, [reloadKey, resolveAccount]);
+  }, [generation, load]);
+
+  /** Asks the server about an open session; at most one check runs at a time. */
+  const revalidate = useCallback((): Promise<"reopen" | "closed"> => {
+    recheck.current ??= (async () => {
+      const mine = generation.read();
+      const { status, instanceOrigin: origin } = stateRef.current;
+      if (status !== "authenticated" || origin === null)
+        return "closed" as const;
+      const check = await ask(origin);
+      if (mine !== generation.read()) return "closed" as const;
+      if (check.kind === "verified") {
+        await confirm(origin, check.account);
+        return "reopen" as const;
+      }
+      if (check.kind === "unauthenticated") closeRejected(origin);
+      return "closed" as const;
+    })().finally(() => {
+      recheck.current = null;
+    });
+    return recheck.current;
+  }, [ask, closeRejected, confirm, generation]);
+
+  const closeUnverified = useCallback(() => {
+    if (stateRef.current.verification === "offline-unverified")
+      publishClosed("error", stateRef.current.instanceOrigin);
+  }, [publishClosed]);
+  useOfflineRecheck({
+    offlineAccountId:
+      state.verification === "offline-unverified"
+        ? (state.account?.accountId ?? null)
+        : null,
+    canOpenOffline,
+    revalidate,
+    onLeaseEnded: closeUnverified,
+  });
 
   const configureInstance = useCallback(
     async (instanceUrl: string, allowInsecureHttp = false) => {
+      generation.advance();
       try {
         const result = await NativeAuth.configureInstance({
           instanceUrl,
           allowInsecureHttp,
         });
-        setState({
-          status: "unauthenticated",
-          account: null,
-          instanceOrigin: result.instanceOrigin,
-        });
+        recordsOf(result.instanceOrigin).clearHint();
+        publishClosed("unauthenticated", result.instanceOrigin);
         return "success" as const;
       } catch {
         return "error" as const;
       }
     },
-    [],
+    [generation, publishClosed],
   );
 
   const disconnectInstance = useCallback(async () => {
+    const origin = stateRef.current.instanceOrigin;
+    generation.advance();
+    if (origin !== null) recordsOf(origin).clearHint();
     await NativeAuth.disconnectInstance();
-    setState({
-      status: "instance-required",
-      account: null,
-      instanceOrigin: null,
-    });
-  }, []);
+    publishClosed("instance-required", null);
+  }, [generation, publishClosed]);
 
   const signInNative = useCallback(async () => {
-    if (state.instanceOrigin === null) return "error" as const;
+    const origin = stateRef.current.instanceOrigin;
+    if (origin === null) return "error" as const;
+    const mine = generation.advance();
+    // Before the sign-in page opens: if the app is closed there, or the server
+    // is gone afterwards, the last account's data stays shut.
+    recordsOf(origin).clearHint();
     try {
       const result = await NativeAuth.authorize();
       if (!result.authenticated) return "invalid" as const;
-      return (await resolveAccount(state.instanceOrigin))
-        ? ("authenticated" as const)
-        : ("error" as const);
+      const check = await ask(origin);
+      if (mine !== generation.read()) return "error" as const;
+      if (check.kind === "unauthenticated") {
+        closeRejected(origin);
+        return "error" as const;
+      }
+      if (check.kind !== "verified") {
+        publishClosed("error", origin);
+        return "error" as const;
+      }
+      recordsOf(origin).clearErased();
+      await confirm(origin, check.account);
+      return "authenticated" as const;
     } catch {
       return "error" as const;
     }
-  }, [resolveAccount, state.instanceOrigin]);
+  }, [ask, closeRejected, confirm, generation, publishClosed]);
+
+  const signOut = useCallback(async () => {
+    const origin = stateRef.current.instanceOrigin;
+    // First of all: the server may still answer an earlier question while the
+    // app waits for it to end the session.
+    generation.advance();
+    if (origin !== null) recordsOf(origin).clearHint();
+    try {
+      await NativeAuth.logout();
+    } catch {
+      // The token may still be on the phone, so this is no sign-out.
+      return "error" as const;
+    }
+    publishClosed("unauthenticated", origin);
+    return "success" as const;
+  }, [generation, publishClosed]);
+
+  const confirmLocalData = useCallback(async () => {
+    const outcome = await revalidate();
+    if (outcome === "closed") closeUnverified();
+    return outcome;
+  }, [closeUnverified, revalidate]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -186,38 +386,41 @@ export function NativeAuthProvider({ children }: { children: ReactNode }) {
       mode: "native" as const,
       instanceOrigin: state.instanceOrigin,
       retry: () => {
-        setState((current) => ({ ...current, status: "loading" }));
-        setReloadKey((key) => key + 1);
+        publish({
+          ...loading,
+          instanceOrigin: stateRef.current.instanceOrigin,
+        });
+        void load();
       },
       signIn: () => Promise.resolve("error" as const),
       signInNative,
       configureInstance,
       disconnectInstance,
       completeSetup: () => Promise.resolve("error" as const),
-      signOut: async () => {
-        await NativeAuth.logout();
-        markUnauthenticated();
-        return "success" as const;
-      },
-      // The browser session lifecycle does not apply to native credentials.
-      sessionVerification: "verified" as const,
+      signOut,
+      sessionVerification: state.verification,
+      // The token is gone from the phone at once, so nothing waits here.
       pendingRevocation: "none" as const,
       sessionNotice: null,
       dismissSessionNotice: () => undefined,
       runSessionTransition: <T,>(
         request: (signal: AbortSignal | null) => Promise<T>,
       ) => request(null),
-      confirmLocalData: () => Promise.resolve("reopen" as const),
+      confirmLocalData,
     }),
     [
       apiClient,
       configureInstance,
+      confirmLocalData,
       disconnectInstance,
-      markUnauthenticated,
+      load,
+      publish,
       signInNative,
+      signOut,
       state.account,
       state.instanceOrigin,
       state.status,
+      state.verification,
     ],
   );
 

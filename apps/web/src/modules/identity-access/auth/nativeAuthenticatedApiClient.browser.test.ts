@@ -7,6 +7,12 @@ import {
 } from "./nativeAuthenticatedApiClient";
 
 const origin = "https://books.example";
+const validToken = () =>
+  Promise.resolve<NativeAccessToken>({
+    authenticated: true,
+    accessToken: "memory-only-token",
+    expiresAtMillis: Date.now() + 60_000,
+  });
 
 describe("native authenticated API client", () => {
   it.each([true, false])(
@@ -21,6 +27,7 @@ describe("native authenticated API client", () => {
       const client = createNativeAuthenticatedApiClient({
         baseUrl: origin,
         getAccessToken: () => token,
+        getSessionGeneration: () => 1,
         onUnauthorized,
         fetch: transport,
       });
@@ -54,6 +61,7 @@ describe("native authenticated API client", () => {
           accessToken: "memory-only-token",
           expiresAtMillis: Date.now() + 60_000,
         }),
+      getSessionGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: (input, init) => {
         sent = new Request(input, init);
@@ -76,6 +84,7 @@ describe("native authenticated API client", () => {
     const guardedFetch = createNativeAuthenticatedApiFetch({
       baseUrl: origin,
       getAccessToken,
+      getSessionGeneration: () => 1,
       onUnauthorized: vi.fn(),
       fetch: transport,
     });
@@ -100,6 +109,7 @@ describe("native authenticated API client", () => {
           accessToken: "rejected",
           expiresAtMillis: Date.now() + 60_000,
         }),
+      getSessionGeneration: () => 1,
       onUnauthorized,
       fetch: () => Promise.resolve(new Response(null, { status: 401 })),
     });
@@ -108,5 +118,65 @@ describe("native authenticated API client", () => {
       params: { query: { limit: 20 } },
     });
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      "a token that cannot be renewed",
+      () =>
+        Promise.reject(
+          Object.assign(new Error("Session renewal failed."), {
+            code: "REFRESH_FAILED",
+          }),
+        ),
+      () => Promise.resolve(Response.json({})),
+    ],
+    [
+      "a tunnel without its server",
+      undefined,
+      () =>
+        Promise.resolve(
+          new Response("<h1>error 1033</h1>", {
+            status: 530,
+            headers: { "Content-Type": "text/html" },
+          }),
+        ),
+    ],
+  ] as const)(
+    "reports %s like a lost connection",
+    async (_name, getToken, transport) => {
+      const onUnauthorized = vi.fn();
+      const client = createNativeAuthenticatedApiClient({
+        baseUrl: origin,
+        getAccessToken: getToken ?? validToken,
+        getSessionGeneration: () => 1,
+        onUnauthorized,
+        fetch: transport,
+      });
+      await expect(
+        client.GET("/api/v1/libraries", { params: { query: { limit: 1 } } }),
+      ).rejects.toBeInstanceOf(TypeError);
+      expect(onUnauthorized).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps an error the server itself reports", async () => {
+    const client = createNativeAuthenticatedApiClient({
+      baseUrl: origin,
+      getAccessToken: validToken,
+      getSessionGeneration: () => 1,
+      onUnauthorized: vi.fn(),
+      fetch: () =>
+        Promise.resolve(
+          new Response("{}", {
+            status: 503,
+            headers: { "Content-Type": "application/problem+json" },
+          }),
+        ),
+    });
+    const { response } = await client.GET("/api/v1/libraries", {
+      params: { query: { limit: 1 } },
+    });
+    expect(response.status).toBe(503);
   });
 });

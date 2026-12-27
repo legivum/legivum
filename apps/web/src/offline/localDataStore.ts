@@ -3,6 +3,8 @@ import type { components } from "../shared/api/generated/schema";
 export const LOCAL_PAGE_LIMIT = 100;
 export const LOCAL_LIBRARY_PAGE_LIMIT = 100;
 export const LOCAL_BOOK_PAGE_LIMIT = 500;
+/** A longer list is saved up to here, newest books first. */
+export const LOCAL_BOOK_LIST_LIMIT = 10_000;
 export const LOCAL_READING_PROGRESS_OUTBOX_LIMIT = 10_000;
 export const LOCAL_READING_PROGRESS_DRAIN_LIMIT = 20;
 export const LOCAL_INTAKE_DRAFT_LIMIT = 500;
@@ -78,6 +80,13 @@ export interface BookPageWrite extends OfflinePage<OfflineBookProjection> {
   readonly libraryId: string;
   readonly state: OfflineCopyState;
   readonly cursor: string | null;
+}
+
+export interface BookListWrite {
+  readonly libraryId: string;
+  readonly state: OfflineCopyState;
+  readonly items: readonly OfflineBookProjection[];
+  readonly fetchedAt: string;
 }
 
 export type IntakeDraftStatus = "Ready" | "Added";
@@ -258,6 +267,25 @@ export interface LocalDataStore {
     cursor: string | null,
     now?: number,
   ): Promise<OfflinePage<OfflineBookProjection> | null>;
+  /**
+   * Saves every book of a library at once, so a broken download leaves the
+   * former list. `false` when the library may not be read any more.
+   */
+  replaceBookList(list: BookListWrite, now?: number): Promise<boolean>;
+  /**
+   * The whole saved list, newest first, with what visited pages learned since;
+   * without one, the first visited page.
+   */
+  readBookList(
+    libraryId: string,
+    state: OfflineCopyState,
+    now?: number,
+  ): Promise<OfflinePage<OfflineBookProjection> | null>;
+  /** When the whole list was last saved. */
+  readBookListTime(
+    libraryId: string,
+    state: OfflineCopyState,
+  ): Promise<string | null>;
   listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]>;
   putIntakeDraft(draft: IntakeDraftV1): Promise<void>;
   removeIntakeDraft(libraryId: string, draftId: string): Promise<boolean>;

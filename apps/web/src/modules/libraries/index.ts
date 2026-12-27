@@ -36,5 +36,6 @@ export {
   noCopyDetails,
   type CopyDetailFields,
 } from "./copyDetails";
+export { lettersOf } from "./nameGroups";
 export { LibraryShortcuts } from "./components/LibraryListStates";
 export { useLibrarySummary } from "./state/useLibrarySummary";
