@@ -40,7 +40,7 @@ clock checks and self-hosted lease settings. Reading-progress changes have a dur
 outbox and can be queued for later delivery. Book-intake review drafts are also
 stored locally until submitted. These are not a general offline write API:
 creating or editing libraries and books, the page of a single book, the reading
-journal and the to-read list still require the server; adding a reviewed book
+journal, reading notes and the to-read list still require the server; adding a reviewed book
 requires a connection.
 
 Each local database is partitioned by normalized instance origin and account

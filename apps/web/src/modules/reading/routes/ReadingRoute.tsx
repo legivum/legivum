@@ -64,6 +64,7 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
     <section className="page page--medium">
       <PageHeader
         title={t("reading.title")}
+        oneLine
         actions={
           <Link to="/reading/notes" className="btn btn--secondary btn--sm">
             <Icon name="edit" size={16} />
