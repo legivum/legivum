@@ -273,7 +273,7 @@ describe("finding a book by its cover", () => {
       screen.getByLabelText("Binding"),
       "Paperback",
     );
-    await userEvent.type(screen.getByLabelText("Condition"), "Good");
+    await userEvent.selectOptions(screen.getByLabelText("Condition"), "Good");
     await userEvent.type(
       screen.getByLabelText("Acquisition source"),
       "Used bookshop",

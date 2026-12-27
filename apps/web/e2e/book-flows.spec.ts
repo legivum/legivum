@@ -360,7 +360,7 @@ test("manage a copy location, metadata, and archive lifecycle", async ({
   await expect(page).toHaveURL(`/libraries/${libraryId}/copies/${copy.id}`);
   await page.getByRole("button", { name: "Edit copy" }).click();
   await page.locator("#copy-location").selectOption(location.id);
-  await page.getByLabel("Condition").fill("Very good");
+  await page.getByLabel("Condition").selectOption("Very good");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Copy details saved.")).toBeVisible();
   await page.getByRole("button", { name: "Book actions" }).click();

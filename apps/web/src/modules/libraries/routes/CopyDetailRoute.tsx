@@ -40,6 +40,7 @@ import {
   copyBindings,
   copyDetailFields,
   copyDetailValues,
+  knownCondition,
   noCopyDetails,
 } from "../copyDetails";
 import { PrivateBookCover } from "../../media";
@@ -675,6 +676,7 @@ function LocationCreator({
 function CopyMetadata({ copy }: { copy: CopyDetail }) {
   const { t } = useTranslation();
   const binding = copyBindings.find((name) => name === copy.binding);
+  const condition = knownCondition(copy.condition ?? "");
   return (
     <dl className="facts">
       <dt>{t("copy.location")}</dt>
@@ -686,7 +688,11 @@ function CopyMetadata({ copy }: { copy: CopyDetail }) {
         </>
       ) : null}
       <dt>{t("copy.condition")}</dt>
-      <dd>{copy.condition ?? "—"}</dd>
+      <dd>
+        {condition === null
+          ? (copy.condition ?? "—")
+          : t(`copy.conditions.${condition}`)}
+      </dd>
       <dt>{t("copy.acquiredOn")}</dt>
       <dd>{copy.acquiredOn ?? "—"}</dd>
       <dt>{t("copy.acquisitionSource")}</dt>

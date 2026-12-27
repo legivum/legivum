@@ -1423,7 +1423,10 @@ describe("library books", () => {
       screen.getByLabelText("Binding"),
       "Hardcover with dust jacket",
     );
-    await userEvent.type(screen.getByLabelText("Condition"), "Very good");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Condition"),
+      "Very good",
+    );
     await userEvent.type(screen.getByLabelText("Private note"), "Signed copy");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Copy details saved.")).toBeVisible();
