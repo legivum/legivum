@@ -17,6 +17,8 @@ internal sealed class BookCategory
     internal Guid Id { get; private set; }
     internal Guid LibraryId { get; private set; }
     internal string Name { get; private set; } = string.Empty;
+    // One of the CommonSubjects, or null for a name that means something only here.
+    internal string? Subject { get; private set; }
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
 
@@ -36,9 +38,14 @@ internal sealed class BookCategory
         };
     }
 
-    internal void Rename(string name, DateTimeOffset now)
+    internal void Change(string name, string? subject, DateTimeOffset now)
     {
+        if (subject is not null && !CommonSubjects.IsKnown(subject))
+        {
+            throw new ArgumentException("The common subject is unknown.", nameof(subject));
+        }
         Name = Canonicalize(name);
+        Subject = subject;
         UpdatedAt = now > UpdatedAt ? now : UpdatedAt;
     }
 

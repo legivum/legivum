@@ -716,6 +716,91 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/categories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the categories of a library
+     * @description Returns every category with its number of books, by name. Every member may see them.
+     */
+    get: operations["listLibraryCategories"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/categories/{categoryId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Change a category
+     * @description Sets its name and the common subject it stands for, if any. Its books stay in it. Refused when another category of the library has the name.
+     */
+    put: operations["changeLibraryCategory"];
+    post?: never;
+    /**
+     * Remove a category
+     * @description Its books stay in the library. Succeeds when there is no such category.
+     */
+    delete: operations["removeLibraryCategory"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/categories/change-books": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change the categories of several books
+     * @description Gives categories to at most 100 books, or takes them away. Repeating the request changes nothing more.
+     */
+    post: operations["changeBookCategories"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/categories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get the categories of a book */
+    get: operations["getBookCategories"];
+    /**
+     * Set the categories of a book
+     * @description Replaces all of them, at most 10. A name the library lacks becomes a new category; case and accents do not matter.
+     */
+    put: operations["setBookCategories"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries/{libraryId}/locations": {
     parameters: {
       query?: never;
@@ -1583,6 +1668,14 @@ export interface components {
       isInstanceAdmin: boolean;
       csrfToken: string;
     };
+    BookCategoryListResponse: {
+      items: components["schemas"]["BookCategoryResponse"][];
+    };
+    BookCategoryResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+    };
     BookCopyResponse: {
       /** Format: uuid */
       id: string;
@@ -1761,6 +1854,61 @@ export interface components {
       sharedEditionId: string;
       /** Format: uuid */
       sharedWorkId: string;
+    };
+    ChangeBookCategoriesRequest: {
+      catalogEntryIds: string[];
+      add: string[];
+      remove: string[];
+    };
+    ChangeLibraryCategoryRequest: {
+      name: string;
+      /** @enum {null|string} */
+      subject?:
+        | "novel"
+        | "short-stories"
+        | "poetry"
+        | "plays"
+        | "crime-fiction"
+        | "science-fiction"
+        | "fantasy"
+        | "historical-fiction"
+        | "comics"
+        | "children"
+        | "young-adult"
+        | "essays"
+        | "memoirs"
+        | "biography"
+        | "philosophy"
+        | "religion"
+        | "mythology"
+        | "psychology"
+        | "society"
+        | "politics"
+        | "law"
+        | "economics"
+        | "business"
+        | "history"
+        | "archaeology"
+        | "travel"
+        | "language"
+        | "literary-studies"
+        | "art"
+        | "architecture"
+        | "music"
+        | "film-and-theatre"
+        | "photography"
+        | "sport"
+        | "health"
+        | "food"
+        | "hobbies"
+        | "nature"
+        | "science"
+        | "mathematics"
+        | "computing"
+        | "engineering"
+        | "education"
+        | "reference"
+        | null;
     };
     ChangeLibraryMemberRoleRequest: {
       /** @enum {string} */
@@ -2021,6 +2169,63 @@ export interface components {
       instance?: null | string;
       code: string;
       traceId: string;
+    };
+    LibraryCategoryListResponse: {
+      items: components["schemas"]["LibraryCategoryResponse"][];
+    };
+    LibraryCategoryResponse: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      bookCount: number | string;
+      /** @enum {null|string} */
+      subject:
+        | "novel"
+        | "short-stories"
+        | "poetry"
+        | "plays"
+        | "crime-fiction"
+        | "science-fiction"
+        | "fantasy"
+        | "historical-fiction"
+        | "comics"
+        | "children"
+        | "young-adult"
+        | "essays"
+        | "memoirs"
+        | "biography"
+        | "philosophy"
+        | "religion"
+        | "mythology"
+        | "psychology"
+        | "society"
+        | "politics"
+        | "law"
+        | "economics"
+        | "business"
+        | "history"
+        | "archaeology"
+        | "travel"
+        | "language"
+        | "literary-studies"
+        | "art"
+        | "architecture"
+        | "music"
+        | "film-and-theatre"
+        | "photography"
+        | "sport"
+        | "health"
+        | "food"
+        | "hobbies"
+        | "nature"
+        | "science"
+        | "mathematics"
+        | "computing"
+        | "engineering"
+        | "education"
+        | "reference"
+        | null;
     };
     LibraryInvitationListItemResponse: {
       /** Format: uuid */
@@ -2345,6 +2550,9 @@ export interface components {
     RevokeLibraryInvitationRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
+    };
+    SetBookCategoriesRequest: {
+      names: string[];
     };
     SetBookCoverDesignRequest: {
       design: null | string;
@@ -4347,6 +4555,8 @@ export interface operations {
         state?: "Active" | "Archived";
         /** @description Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last. */
         sort?: "Newest" | "Title" | "Author" | "Publisher" | "Year";
+        /** @description Only books in this category of the library. */
+        category?: string;
       };
       header?: never;
       path: {
@@ -4714,6 +4924,367 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BookMetadataResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  listLibraryCategories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryCategoryListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  changeLibraryCategory: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        categoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeLibraryCategoryRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  removeLibraryCategory: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        categoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  changeBookCategories: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeBookCategoriesRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  getBookCategories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        catalogEntryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCategoryListResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  setBookCategories: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        catalogEntryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetBookCategoriesRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookCategoryListResponse"];
         };
       };
       /** @description Bad Request */

@@ -124,6 +124,7 @@ public sealed class LibraryQueryPlanIntegrationTests
             20,
             null,
             BookListState.Active,
+            categoryId: null,
             timeout.Token);
 
         Assert.Equal(ListLibraryBooksStatus.Found, result.Status);

@@ -34,7 +34,8 @@ internal sealed class BookCategoryService(
                     database.Set<Copy>().Any(copy =>
                         copy.LibraryId == libraryId &&
                         copy.CatalogEntryId == assignment.CatalogEntryId &&
-                        copy.State == CopyState.Active))))
+                        copy.State == CopyState.Active)),
+                category.Subject))
             .ToListAsync(cancellationToken);
         return new(BookCategoryStatus.Ok, Library: new LibraryCategoryListResponse(categories));
     }
@@ -92,11 +93,11 @@ internal sealed class BookCategoryService(
             cancellationToken));
     }
 
-    internal async Task<BookCategoryResult> RenameAsync(
+    internal async Task<BookCategoryResult> ChangeCategoryAsync(
         Guid accountId,
         Guid libraryId,
         Guid categoryId,
-        RenameLibraryCategoryRequest request,
+        ChangeLibraryCategoryRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -105,7 +106,8 @@ internal sealed class BookCategoryService(
         {
             return new(access);
         }
-        if (!TryCanonicalize(request.Name, out string name))
+        if (!TryCanonicalize(request.Name, out string name) ||
+            request.Subject is not null && !CommonSubjects.IsKnown(request.Subject))
         {
             return new(BookCategoryStatus.Invalid);
         }
@@ -122,7 +124,7 @@ internal sealed class BookCategoryService(
         {
             return new(BookCategoryStatus.NameTaken);
         }
-        category.Rename(name, timeProvider.GetUtcNow());
+        category.Change(name, request.Subject, timeProvider.GetUtcNow());
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(BookCategoryStatus.Ok);

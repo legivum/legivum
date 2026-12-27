@@ -35,6 +35,14 @@ public sealed class BookCategoryIntegrationTests(AssistantTestInstance instance)
         await SendAsync(HttpMethod.Put, $"{categories}/{philosophy:D}", new { name = "Düşünce" }, HttpStatusCode.NoContent);
         Assert.Equal(["Düşünce"], await NamesAsync(book));
 
+        // The own name may stand for a subject that every Legivum knows.
+        Assert.Null(await SubjectAsync(categories, "Düşünce"));
+        await SendAsync(HttpMethod.Put, $"{categories}/{philosophy:D}", new { name = "Düşünce", subject = "philosophy" }, HttpStatusCode.NoContent);
+        Assert.Equal("philosophy", await SubjectAsync(categories, "Düşünce"));
+        await SendAsync(HttpMethod.Put, $"{categories}/{philosophy:D}", new { name = "Düşünce", subject = "Philosophy" }, HttpStatusCode.BadRequest);
+        await SendAsync(HttpMethod.Put, $"{categories}/{philosophy:D}", new { name = "Düşünce" }, HttpStatusCode.NoContent);
+        Assert.Null(await SubjectAsync(categories, "Düşünce"));
+
         foreach (object invalid in new object[]
         {
             new { names = Of(" ") },
@@ -162,6 +170,14 @@ public sealed class BookCategoryIntegrationTests(AssistantTestInstance instance)
         using JsonDocument found = await SendAsync(HttpMethod.Get, categories, null, HttpStatusCode.OK, account);
         return [.. found.RootElement.GetProperty("items").EnumerateArray()
             .Select(item => $"{item.GetProperty("name").GetString()}: {item.GetProperty("bookCount").GetInt32()}")];
+    }
+
+    private async Task<string?> SubjectAsync(string categories, string name)
+    {
+        using JsonDocument found = await SendAsync(HttpMethod.Get, categories, null, HttpStatusCode.OK);
+        return found.RootElement.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == name)
+            .GetProperty("subject").GetString();
     }
 
     private async Task<Guid> IdAsync(string categories, string name)

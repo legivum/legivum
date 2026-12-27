@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
+using Legivum.Modules.Libraries.Contracts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -74,7 +75,7 @@ internal static class OpenApiContractPolicy
                 "renameLibraryAuthors" or
                 "listLibraryCategories" or
                 "getBookCategories" or
-                "renameLibraryCategory" or
+                "changeLibraryCategory" or
                 "removeLibraryCategory" or
                 "changeBookCategories" or
                 "setBookCategories" or
@@ -170,7 +171,7 @@ internal static class OpenApiContractPolicy
                 "addLibraryBook" or
                 "renameLibraryPublishers" or
                 "renameLibraryAuthors" or
-                "renameLibraryCategory" or
+                "changeLibraryCategory" or
                 "removeLibraryCategory" or
                 "changeBookCategories" or
                 "setBookCategories" or
@@ -755,6 +756,10 @@ internal static class OpenApiContractPolicy
     {
         switch (declaringType, propertyName)
         {
+            case ("Legivum.Modules.Libraries.Contracts.LibraryCategoryResponse", "Subject"):
+            case ("Legivum.Modules.Libraries.Contracts.ChangeLibraryCategoryRequest", "Subject"):
+                SetNullableStringEnum(schema, [.. BookCategorySubjects.All]);
+                break;
             case ("Legivum.Modules.Planning.Contracts.AddToReadEntryRequest", "TargetKind"):
                 SetNullableStringEnum(schema, "LibraryCatalogEntry", "SharedEdition");
                 break;

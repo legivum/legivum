@@ -19,8 +19,8 @@ internal static class BookCategoryEndpoints
         Describe(endpoints.MapGet(Categories, ListAsync), "listLibraryCategories", "List the categories of a library")
             .WithDescription("Returns every category with its number of books, by name. Every member may see them.")
             .Produces<LibraryCategoryListResponse>();
-        DescribeChange(endpoints.MapPut(Categories + "/{categoryId:guid}", RenameAsync), "renameLibraryCategory", "Rename a category")
-            .WithDescription("Its books stay in it. Refused when another category of the library has the name.")
+        DescribeChange(endpoints.MapPut(Categories + "/{categoryId:guid}", ChangeCategoryAsync), "changeLibraryCategory", "Change a category")
+            .WithDescription("Sets its name and the common subject it stands for, if any. Its books stay in it. Refused when another category of the library has the name.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         DescribeChange(endpoints.MapDelete(Categories + "/{categoryId:guid}", RemoveAsync), "removeLibraryCategory", "Remove a category")
@@ -94,17 +94,17 @@ internal static class BookCategoryEndpoints
         RunAsync(context, antiforgery, actorAccessor,
             accountId => service.ChangeForBooksAsync(accountId, libraryId, request, cancellationToken), cancellationToken);
 
-    private static Task<IResult> RenameAsync(
+    private static Task<IResult> ChangeCategoryAsync(
         Guid libraryId,
         Guid categoryId,
-        RenameLibraryCategoryRequest request,
+        ChangeLibraryCategoryRequest request,
         HttpContext context,
         IAntiforgery antiforgery,
         IAuthenticatedRequestActorAccessor actorAccessor,
         BookCategoryService service,
         CancellationToken cancellationToken) =>
         RunAsync(context, antiforgery, actorAccessor,
-            accountId => service.RenameAsync(accountId, libraryId, categoryId, request, cancellationToken), cancellationToken);
+            accountId => service.ChangeCategoryAsync(accountId, libraryId, categoryId, request, cancellationToken), cancellationToken);
 
     private static Task<IResult> RemoveAsync(
         Guid libraryId,

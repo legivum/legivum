@@ -1394,6 +1394,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnName("search_name")
                         .HasComputedColumnSql("lower(translate(name, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
 
+                    b.Property<string>("Subject")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("subject");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1411,6 +1416,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.ToTable("categories", "libraries", t =>
                         {
                             t.HasCheckConstraint("ck_categories_name", "char_length(name) BETWEEN 1 AND 80 AND name = btrim(name) AND name !~ '[[:cntrl:]]'");
+
+                            t.HasCheckConstraint("ck_categories_subject", "subject IS NULL OR subject ~ '^[a-z]+(-[a-z]+)*$'");
 
                             t.HasCheckConstraint("ck_categories_timestamps", "created_at <= updated_at");
                         });

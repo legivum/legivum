@@ -367,7 +367,7 @@ public sealed class ApiContractIntegrationTests(
             .EnumerateArray()
             .Where(parameter => parameter.GetProperty("in").GetString() == "query")
             .ToArray();
-        Assert.Equal(4, listBookParameters.Length);
+        Assert.Equal(5, listBookParameters.Length);
         Assert.Contains(
             listBookParameters,
             parameter => parameter.GetProperty("name").GetString() == "limit" &&

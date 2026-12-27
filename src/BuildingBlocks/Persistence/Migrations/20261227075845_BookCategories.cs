@@ -19,6 +19,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     id = table.Column<Guid>(type: "uuid", nullable: false),
                     library_id = table.Column<Guid>(type: "uuid", nullable: false),
                     name = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: false),
+                    subject = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     search_name = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: true, computedColumnSql: "lower(translate(name, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", stored: true)
@@ -28,6 +29,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     table.PrimaryKey("pk_categories", x => x.id);
                     table.UniqueConstraint("ak_categories_id_library_id", x => new { x.id, x.library_id });
                     table.CheckConstraint("ck_categories_name", "char_length(name) BETWEEN 1 AND 80 AND name = btrim(name) AND name !~ '[[:cntrl:]]'");
+                    table.CheckConstraint("ck_categories_subject", "subject IS NULL OR subject ~ '^[a-z]+(-[a-z]+)*$'");
                     table.CheckConstraint("ck_categories_timestamps", "created_at <= updated_at");
                     table.ForeignKey(
                         name: "fk_categories_libraries_library_id",

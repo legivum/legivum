@@ -16,6 +16,7 @@ internal sealed class BookCategoryConfiguration : IEntityTypeConfiguration<BookC
             table.HasCheckConstraint(
                 "ck_categories_name",
                 "char_length(name) BETWEEN 1 AND 80 AND name = btrim(name) AND name !~ '[[:cntrl:]]'");
+            table.HasCheckConstraint("ck_categories_subject", "subject IS NULL OR subject ~ '^[a-z]+(-[a-z]+)*$'");
             table.HasCheckConstraint("ck_categories_timestamps", "created_at <= updated_at");
         });
         builder.HasKey(value => value.Id).HasName("pk_categories");
@@ -24,6 +25,7 @@ internal sealed class BookCategoryConfiguration : IEntityTypeConfiguration<BookC
         builder.Property(value => value.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(value => value.LibraryId).HasColumnName("library_id");
         builder.Property(value => value.Name).HasColumnName("name").HasMaxLength(BookCategory.MaximumNameLength);
+        builder.Property(value => value.Subject).HasColumnName("subject").HasMaxLength(CommonSubjects.MaximumCodeLength);
         builder.Property<string>(SearchName).HasColumnName("search_name")
             .HasMaxLength(BookCategory.MaximumNameLength)
             .HasComputedColumnSql(SearchKey.Sql("name"), stored: true);
