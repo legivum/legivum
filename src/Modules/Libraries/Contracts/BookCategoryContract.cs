@@ -5,7 +5,8 @@ public sealed record LibraryCategoryResponse(
     Guid Id,
     string Name,
     int BookCount,
-    // What the category is in every Legivum; null when it means something only here.
+    // The code of what the category is in every Legivum, such as "philosophy";
+    // null when it means something only here. A newer server may know more codes.
     string? Subject);
 
 public sealed record LibraryCategoryListResponse(IReadOnlyList<LibraryCategoryResponse> Items);
@@ -25,9 +26,3 @@ public sealed record ChangeBookCategoriesRequest(
     // Names to give to all of these books; one the library lacks is created.
     IReadOnlyList<string> Add,
     IReadOnlyList<Guid> Remove);
-
-/// <summary>The codes of the common subjects, for the published contract.</summary>
-public static class BookCategorySubjects
-{
-    public static IReadOnlyList<string> All => Domain.CommonSubjects.All;
-}

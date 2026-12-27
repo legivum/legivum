@@ -1862,53 +1862,7 @@ export interface components {
     };
     ChangeLibraryCategoryRequest: {
       name: string;
-      /** @enum {null|string} */
-      subject?:
-        | "novel"
-        | "short-stories"
-        | "poetry"
-        | "plays"
-        | "crime-fiction"
-        | "science-fiction"
-        | "fantasy"
-        | "historical-fiction"
-        | "comics"
-        | "children"
-        | "young-adult"
-        | "essays"
-        | "memoirs"
-        | "biography"
-        | "philosophy"
-        | "religion"
-        | "mythology"
-        | "psychology"
-        | "society"
-        | "politics"
-        | "law"
-        | "economics"
-        | "business"
-        | "history"
-        | "archaeology"
-        | "travel"
-        | "language"
-        | "literary-studies"
-        | "art"
-        | "architecture"
-        | "music"
-        | "film-and-theatre"
-        | "photography"
-        | "sport"
-        | "health"
-        | "food"
-        | "hobbies"
-        | "nature"
-        | "science"
-        | "mathematics"
-        | "computing"
-        | "engineering"
-        | "education"
-        | "reference"
-        | null;
+      subject?: null | string;
     };
     ChangeLibraryMemberRoleRequest: {
       /** @enum {string} */
@@ -2179,53 +2133,7 @@ export interface components {
       name: string;
       /** Format: int32 */
       bookCount: number | string;
-      /** @enum {null|string} */
-      subject:
-        | "novel"
-        | "short-stories"
-        | "poetry"
-        | "plays"
-        | "crime-fiction"
-        | "science-fiction"
-        | "fantasy"
-        | "historical-fiction"
-        | "comics"
-        | "children"
-        | "young-adult"
-        | "essays"
-        | "memoirs"
-        | "biography"
-        | "philosophy"
-        | "religion"
-        | "mythology"
-        | "psychology"
-        | "society"
-        | "politics"
-        | "law"
-        | "economics"
-        | "business"
-        | "history"
-        | "archaeology"
-        | "travel"
-        | "language"
-        | "literary-studies"
-        | "art"
-        | "architecture"
-        | "music"
-        | "film-and-theatre"
-        | "photography"
-        | "sport"
-        | "health"
-        | "food"
-        | "hobbies"
-        | "nature"
-        | "science"
-        | "mathematics"
-        | "computing"
-        | "engineering"
-        | "education"
-        | "reference"
-        | null;
+      subject: null | string;
     };
     LibraryInvitationListItemResponse: {
       /** Format: uuid */

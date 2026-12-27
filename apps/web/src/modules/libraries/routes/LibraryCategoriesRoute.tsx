@@ -13,10 +13,9 @@ import {
   listLibraryCategories,
   removeLibraryCategory,
   type CategoryFailure,
-  type CommonSubject,
   type LibraryCategory,
 } from "../api/categoryApi";
-import { commonSubjects, subjectNamed } from "../commonSubjects";
+import { commonSubjects, subjectLabel, subjectNamed } from "../commonSubjects";
 import {
   mayEditBooks,
   readLibraryState,
@@ -73,7 +72,7 @@ function LibraryCategories({
     queueMicrotask(() => void load());
   }, [load]);
 
-  const connect = async (category: LibraryCategory, subject: CommonSubject) => {
+  const connect = async (category: LibraryCategory, subject: string) => {
     const failure = await changeLibraryCategory(
       client,
       libraryId,
@@ -129,6 +128,10 @@ function LibraryCategories({
             {items.map((category) => {
               const offered =
                 category.subject === null ? subjectNamed(category.name) : null;
+              const tiedTo =
+                category.subject === null
+                  ? null
+                  : subjectLabel(category.subject, language);
               return (
                 <li
                   key={category.id}
@@ -144,10 +147,10 @@ function LibraryCategories({
                     <span className="t-caption t-muted whitespace-nowrap">
                       {t("categories.books", { count: category.bookCount })}
                     </span>
-                    {category.subject === null ? null : (
+                    {tiedTo === null ? null : (
                       <p className="t-small t-muted m-0">
                         {t("categories.tiedTo", {
-                          subject: commonSubjects[category.subject][language],
+                          subject: tiedTo,
                         })}
                       </p>
                     )}
@@ -158,7 +161,7 @@ function LibraryCategories({
                         onClick={() => void connect(category, offered)}
                       >
                         {t("categories.tie", {
-                          subject: commonSubjects[offered][language],
+                          subject: subjectLabel(offered, language),
                         })}
                       </button>
                     )}
@@ -230,7 +233,7 @@ function CategoryEditor({
     if (problem === null) onChanged();
     else setFailure(problem);
   };
-  const subjects = Object.entries(commonSubjects)
+  const subjects = [...commonSubjects]
     .map(([code, label]) => ({ code, label: label[language] }))
     .sort((left, right) => left.label.localeCompare(right.label, language));
 
@@ -246,7 +249,7 @@ function CategoryEditor({
               libraryId,
               category.id,
               name,
-              subject === "" ? null : (subject as CommonSubject),
+              subject === "" ? null : subject,
             ),
           );
         }}
@@ -281,6 +284,10 @@ function CategoryEditor({
             }}
           >
             <option value="">{t("categories.noSubject")}</option>
+            {/* One this app does not know stays unless the reader changes it. */}
+            {subject === "" || commonSubjects.has(subject) ? null : (
+              <option value={subject}>{subject}</option>
+            )}
             {subjects.map(({ code, label }) => (
               <option key={code} value={code}>
                 {label}

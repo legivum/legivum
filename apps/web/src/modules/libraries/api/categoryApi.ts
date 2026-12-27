@@ -1,14 +1,14 @@
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
-import type { components } from "../../../shared/api/generated/schema";
 
-type ServerCategory = components["schemas"]["LibraryCategoryResponse"];
-export type CommonSubject = NonNullable<ServerCategory["subject"]>;
 export type LibraryCategory = Readonly<{
   id: string;
   name: string;
   bookCount: number;
-  /** What it is in every Legivum; null when it means something only here. */
-  subject: CommonSubject | null;
+  /**
+   * What it is in every Legivum; null when it means something only here. A
+   * newer server may name one this app does not know.
+   */
+  subject: string | null;
 }>;
 export type BookCategory = Readonly<{ id: string; name: string }>;
 
@@ -96,7 +96,7 @@ export function changeLibraryCategory(
   libraryId: string,
   categoryId: string,
   name: string,
-  subject: CommonSubject | null,
+  subject: string | null,
 ): Promise<CategoryFailure | null> {
   return change(() =>
     client.PUT("/api/v1/libraries/{libraryId}/categories/{categoryId}", {
