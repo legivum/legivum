@@ -32,6 +32,7 @@ export function BookMenu({
   toRead,
   onEdit,
   onEditCover,
+  onCategorize,
   onPromoted,
   onReadingChanged,
 }: Readonly<{
@@ -45,6 +46,7 @@ export function BookMenu({
   toRead: ToReadIndex;
   onEdit: () => void;
   onEditCover: () => void;
+  onCategorize: () => void;
   onPromoted: () => Promise<boolean>;
   onReadingChanged: () => void;
 }>) {
@@ -164,6 +166,11 @@ export function BookMenu({
       <MenuItem icon="image" onSelect={onEditCover}>
         {t("books.cover.manage")}
       </MenuItem>
+      {book.canEditMetadata ? (
+        <MenuItem icon="tag" onSelect={onCategorize}>
+          {t("categories.title")}
+        </MenuItem>
+      ) : null}
       {canEdit ? (
         <MenuItem icon="pencil" onSelect={onEdit}>
           {t("books.card.edit")}

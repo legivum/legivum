@@ -1,0 +1,141 @@
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import type { components } from "../../../shared/api/generated/schema";
+
+type ServerCategory = components["schemas"]["LibraryCategoryResponse"];
+export type CommonSubject = NonNullable<ServerCategory["subject"]>;
+export type LibraryCategory = Readonly<{
+  id: string;
+  name: string;
+  bookCount: number;
+  /** What it is in every Legivum; null when it means something only here. */
+  subject: CommonSubject | null;
+}>;
+export type BookCategory = Readonly<{ id: string; name: string }>;
+
+/** As many as the server lets one book have. */
+export const MOST_CATEGORIES = 10;
+
+export type CategoryFailure =
+  "name-taken" | "too-many" | "invalid" | "forbidden" | "not-found" | "error";
+
+const csrf = { "X-CSRF-Token": "managed-by-auth-provider" } as const;
+
+export async function listLibraryCategories(
+  client: LegivumApiClient,
+  libraryId: string,
+): Promise<readonly LibraryCategory[] | null> {
+  try {
+    const { data } = await client.GET(
+      "/api/v1/libraries/{libraryId}/categories",
+      { params: { path: { libraryId } } },
+    );
+    return (
+      data?.items.map((item) => ({
+        ...item,
+        bookCount: Number(item.bookCount),
+      })) ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function getBookCategories(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+): Promise<readonly BookCategory[] | null> {
+  try {
+    const { data } = await client.GET(
+      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/categories",
+      { params: { path: { libraryId, catalogEntryId } } },
+    );
+    return data?.items ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function setBookCategories(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+  names: readonly string[],
+): Promise<CategoryFailure | null> {
+  return change(() =>
+    client.PUT(
+      "/api/v1/libraries/{libraryId}/catalog-entries/{catalogEntryId}/categories",
+      {
+        body: { names: [...names] },
+        params: { path: { libraryId, catalogEntryId }, header: csrf },
+      },
+    ),
+  );
+}
+
+export function giveCategories(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryIds: readonly string[],
+  names: readonly string[],
+): Promise<CategoryFailure | null> {
+  return change(() =>
+    client.POST("/api/v1/libraries/{libraryId}/categories/change-books", {
+      body: {
+        catalogEntryIds: [...catalogEntryIds],
+        add: [...names],
+        remove: [],
+      },
+      params: { path: { libraryId }, header: csrf },
+    }),
+  );
+}
+
+export function changeLibraryCategory(
+  client: LegivumApiClient,
+  libraryId: string,
+  categoryId: string,
+  name: string,
+  subject: CommonSubject | null,
+): Promise<CategoryFailure | null> {
+  return change(() =>
+    client.PUT("/api/v1/libraries/{libraryId}/categories/{categoryId}", {
+      body: { name, subject },
+      params: { path: { libraryId, categoryId }, header: csrf },
+    }),
+  );
+}
+
+export function removeLibraryCategory(
+  client: LegivumApiClient,
+  libraryId: string,
+  categoryId: string,
+): Promise<CategoryFailure | null> {
+  return change(() =>
+    client.DELETE("/api/v1/libraries/{libraryId}/categories/{categoryId}", {
+      params: { path: { libraryId, categoryId }, header: csrf },
+    }),
+  );
+}
+
+async function change(
+  send: () => Promise<{ error?: unknown; response: Response }>,
+): Promise<CategoryFailure | null> {
+  try {
+    const { error, response } = await send();
+    if (response.ok) return null;
+    if (response.status === 400) return "invalid";
+    if (response.status === 403) return "forbidden";
+    if (response.status === 404) return "not-found";
+    if (response.status !== 409) return "error";
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? error.code
+        : null;
+    return code === "legivum.libraries.category_name_taken"
+      ? "name-taken"
+      : "too-many";
+  } catch {
+    return "error";
+  }
+}

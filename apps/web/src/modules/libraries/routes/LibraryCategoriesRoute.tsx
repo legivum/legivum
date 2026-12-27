@@ -1,0 +1,327 @@
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, Navigate, useLocation, useParams } from "react-router";
+
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { normalizeLanguage } from "../../../shared/i18n/languagePreference";
+import { Dialog } from "../../../shared/ui/Dialog";
+import { PageHeader } from "../../../shared/ui/PageHeader";
+import { useToast } from "../../../shared/ui/toastContext";
+import { useAuth } from "../../identity-access";
+import {
+  changeLibraryCategory,
+  listLibraryCategories,
+  removeLibraryCategory,
+  type CategoryFailure,
+  type CommonSubject,
+  type LibraryCategory,
+} from "../api/categoryApi";
+import { commonSubjects, subjectNamed } from "../commonSubjects";
+import {
+  mayEditBooks,
+  readLibraryState,
+  useLibrarySummary,
+} from "../state/useLibrarySummary";
+
+export function LibraryCategoriesRoute() {
+  const { status, apiClient } = useAuth();
+  const { libraryId } = useParams();
+  const { t } = useTranslation();
+  if (status === "loading")
+    return (
+      <div role="status" className="pending-state">
+        {t("categories.loading")}
+      </div>
+    );
+  if (status === "setup-required") return <Navigate to="/setup" replace />;
+  if (status === "unauthenticated") return <Navigate to="/login" replace />;
+  if (status === "error" || libraryId === undefined)
+    return <Navigate to="/libraries" replace />;
+  return (
+    <LibraryCategories
+      key={libraryId}
+      client={apiClient}
+      libraryId={libraryId}
+    />
+  );
+}
+
+function LibraryCategories({
+  client,
+  libraryId,
+}: Readonly<{ client: LegivumApiClient; libraryId: string }>) {
+  const { t, i18n } = useTranslation();
+  const language = normalizeLanguage(i18n.resolvedLanguage);
+  const known = readLibraryState(useLocation().state);
+  const summary = useLibrarySummary(
+    client,
+    libraryId,
+    known.libraryName,
+    known.libraryRole,
+  );
+  const mayEdit = mayEditBooks(summary.role);
+  const notify = useToast();
+  const [items, setItems] = useState<
+    readonly LibraryCategory[] | "loading" | "error"
+  >("loading");
+  const [editing, setEditing] = useState<LibraryCategory | null>(null);
+
+  const load = useCallback(async () => {
+    setItems((await listLibraryCategories(client, libraryId)) ?? "error");
+  }, [client, libraryId]);
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+
+  const connect = async (category: LibraryCategory, subject: CommonSubject) => {
+    const failure = await changeLibraryCategory(
+      client,
+      libraryId,
+      category.id,
+      category.name,
+      subject,
+    );
+    if (failure !== null) notify(t("categories.saveFailed"));
+    void load();
+  };
+
+  const books = `/libraries/${libraryId}/books`;
+  return (
+    <section className="page page--medium">
+      <PageHeader
+        crumbs={[
+          { label: t("navigation.libraries"), to: "/libraries" },
+          {
+            label: summary.name ?? t("books.title"),
+            to: books,
+            state: {
+              libraryName: summary.name ?? undefined,
+              libraryRole: summary.role ?? undefined,
+            },
+          },
+        ]}
+        title={t("categories.title")}
+      />
+      {items === "loading" ? (
+        <div role="status" className="pending-state">
+          {t("categories.loading")}
+        </div>
+      ) : items === "error" ? (
+        <div role="alert" className="error-state">
+          <h2>{t("categories.failed")}</h2>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => {
+              setItems("loading");
+              void load();
+            }}
+          >
+            {t("books.retry")}
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        <p className="status-text">{t("categories.none")}</p>
+      ) : (
+        <>
+          <p className="field__hint mb-3">{t("categories.hint")}</p>
+          <ul className="item-list">
+            {items.map((category) => {
+              const offered =
+                category.subject === null ? subjectNamed(category.name) : null;
+              return (
+                <li
+                  key={category.id}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      to={`${books}?category=${category.id}`}
+                      className="link break-words"
+                    >
+                      {category.name}
+                    </Link>{" "}
+                    <span className="t-caption t-muted whitespace-nowrap">
+                      {t("categories.books", { count: category.bookCount })}
+                    </span>
+                    {category.subject === null ? null : (
+                      <p className="t-small t-muted m-0">
+                        {t("categories.tiedTo", {
+                          subject: commonSubjects[category.subject][language],
+                        })}
+                      </p>
+                    )}
+                    {offered === null || !mayEdit ? null : (
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm -ms-3 mt-1 text-start whitespace-normal"
+                        onClick={() => void connect(category, offered)}
+                      >
+                        {t("categories.tie", {
+                          subject: commonSubjects[offered][language],
+                        })}
+                      </button>
+                    )}
+                  </div>
+                  {mayEdit ? (
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm flex-none"
+                      aria-label={t("categories.changeNamed", {
+                        name: category.name,
+                      })}
+                      onClick={() => {
+                        setEditing(category);
+                      }}
+                    >
+                      {t("categories.change")}
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {editing === null ? null : (
+        <CategoryEditor
+          client={client}
+          libraryId={libraryId}
+          category={editing}
+          onClose={() => {
+            setEditing(null);
+          }}
+          onChanged={() => {
+            setEditing(null);
+            void load();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function CategoryEditor({
+  client,
+  libraryId,
+  category,
+  onClose,
+  onChanged,
+}: Readonly<{
+  client: LegivumApiClient;
+  libraryId: string;
+  category: LibraryCategory;
+  onClose: () => void;
+  onChanged: () => void;
+}>) {
+  const { t, i18n } = useTranslation();
+  const language = normalizeLanguage(i18n.resolvedLanguage);
+  const [name, setName] = useState(category.name);
+  const [subject, setSubject] = useState<string>(category.subject ?? "");
+  const [removing, setRemoving] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<CategoryFailure | null>(null);
+
+  const run = async (change: () => Promise<CategoryFailure | null>) => {
+    setPending(true);
+    setFailure(null);
+    const problem = await change();
+    setPending(false);
+    if (problem === null) onChanged();
+    else setFailure(problem);
+  };
+  const subjects = Object.entries(commonSubjects)
+    .map(([code, label]) => ({ code, label: label[language] }))
+    .sort((left, right) => left.label.localeCompare(right.label, language));
+
+  return (
+    <Dialog title={category.name} onClose={onClose} closeDisabled={pending}>
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() =>
+            changeLibraryCategory(
+              client,
+              libraryId,
+              category.id,
+              name,
+              subject === "" ? null : (subject as CommonSubject),
+            ),
+          );
+        }}
+      >
+        <div className="field">
+          <label className="field__label" htmlFor="category-name">
+            {t("categories.name")}
+          </label>
+          <input
+            id="category-name"
+            className="input"
+            required
+            maxLength={80}
+            autoComplete="off"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="category-subject">
+            {t("categories.subject")}
+          </label>
+          <select
+            id="category-subject"
+            className="input"
+            aria-describedby="category-subject-hint"
+            value={subject}
+            onChange={(event) => {
+              setSubject(event.target.value);
+            }}
+          >
+            <option value="">{t("categories.noSubject")}</option>
+            {subjects.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <p id="category-subject-hint" className="field__hint">
+            {t("categories.subjectHint")}
+          </p>
+        </div>
+        {failure === null ? null : (
+          <p role="alert" className="notice notice--error">
+            {failure === "name-taken"
+              ? t("categories.nameTaken")
+              : t("categories.saveFailed")}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={pending || name.trim() === ""}
+          >
+            {pending ? t("categories.saving") : t("categories.save")}
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            disabled={pending}
+            onClick={() => {
+              if (removing)
+                void run(() =>
+                  removeLibraryCategory(client, libraryId, category.id),
+                );
+              else setRemoving(true);
+            }}
+          >
+            {removing ? t("categories.removeSure") : t("categories.remove")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
