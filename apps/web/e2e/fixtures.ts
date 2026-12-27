@@ -387,6 +387,13 @@ export const test = base.extend<{
       await page.route("**/api/v1/to-read/works", (route) =>
         json(route, 200, { works: [], recentlyFinished: [] }),
       );
+      await page.route("**/api/v1/libraries/*/categories", (route) =>
+        json(route, 200, { items: [] }),
+      );
+      await page.route(
+        "**/api/v1/libraries/*/catalog-entries/*/categories",
+        (route) => json(route, 200, { items: [] }),
+      );
       await page.route("**/api/v1/reading-goals/*", (route) =>
         json(route, 200, {
           year: Number(route.request().url().split("/").at(-1)),

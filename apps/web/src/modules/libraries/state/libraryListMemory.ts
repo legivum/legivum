@@ -9,6 +9,7 @@ import type {
 export interface LeftList {
   readonly copyState: CopyLifecycleState;
   readonly sort: BookListSort;
+  readonly categoryId: string | null;
   readonly items: readonly BookListItem[];
   readonly nextCursor: string | null;
 }

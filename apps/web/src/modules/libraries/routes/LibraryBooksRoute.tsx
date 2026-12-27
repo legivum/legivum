@@ -14,6 +14,7 @@ import {
   useLocation,
   useNavigationType,
   useParams,
+  useSearchParams,
 } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
@@ -28,6 +29,7 @@ import {
   MenuSeparator,
 } from "../../../shared/ui/Menu";
 import { PageHeader } from "../../../shared/ui/PageHeader";
+import { useToast } from "../../../shared/ui/toastContext";
 import {
   OfflineEmptyState,
   OfflineSavedNotice,
@@ -42,6 +44,10 @@ import {
   type ReadingState,
 } from "../../reading";
 import {
+  listLibraryCategories,
+  type LibraryCategory,
+} from "../api/categoryApi";
+import {
   bookListSorts,
   listLibraryBooks,
   type BookListItem,
@@ -51,6 +57,7 @@ import {
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMenu } from "../components/BookMenu";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import { CategoryDialog } from "../components/CategoryDialog";
 import { ManualBookForm } from "../components/ManualBookForm";
 import { PrivateBookCover, type BookSide, type KnownPhoto } from "../../media";
 import { SharedCatalogForm } from "../components/SharedCatalogForm";
@@ -112,14 +119,21 @@ export function AuthenticatedLibraryBooks({
   libraryRole?: string | undefined;
 }) {
   const { t } = useTranslation();
+  const notify = useToast();
+  const location = useLocation();
   const [sort, setSort] = useState<BookListSort>(readStoredSort);
+  // In the address, so that a book's category can lead here and back.
+  const [search, setSearch] = useSearchParams();
+  const categoryId = search.get("category");
   // Coming back from a book shows the list as it was left, already scrolled to
   // the same place, and then looks for changes.
   const navigationType = useNavigationType();
   const [left] = useState(() => {
     if (navigationType !== NavigationType.Pop) return undefined;
     const list = leftList(client, libraryId);
-    return list?.sort === sort ? list : undefined;
+    return list?.sort === sort && list.categoryId === categoryId
+      ? list
+      : undefined;
   });
   const [items, setItems] = useState<readonly BookListItem[]>(
     left?.items ?? [],
@@ -188,7 +202,14 @@ export function AuthenticatedLibraryBooks({
         cursor === undefined && visible !== "replace" ? shown.current : 0;
       const outcome = localOnly
         ? { kind: "unavailable" as const }
-        : await listLibraryBooks(client, libraryId, copyState, cursor, sort);
+        : await listLibraryBooks(
+            client,
+            libraryId,
+            copyState,
+            cursor,
+            sort,
+            categoryId,
+          );
       if (version !== requestVersion.current) return false;
       // A refresh keeps as many books as there were, or the page would jump.
       if (outcome.kind === "ok") {
@@ -201,6 +222,7 @@ export function AuthenticatedLibraryBooks({
             copyState,
             next,
             sort,
+            categoryId,
           );
           if (version !== requestVersion.current) return false;
           if (more.kind !== "ok") {
@@ -258,8 +280,8 @@ export function AuthenticatedLibraryBooks({
         return false;
       }
       try {
-        // The saved copy has one order.
-        if (sort === "Newest")
+        // The saved copy has one order and all books.
+        if (sort === "Newest" && categoryId === null)
           await store?.replaceBookPage({
             cursor: cursor ?? null,
             fetchedAt: new Date().toISOString(),
@@ -288,7 +310,7 @@ export function AuthenticatedLibraryBooks({
       setListState("ready");
       return true;
     },
-    [client, copyState, libraryId, sort, store],
+    [categoryId, client, copyState, libraryId, sort, store],
   );
 
   const refreshOffline = useEffectEvent(() => {
@@ -341,8 +363,16 @@ export function AuthenticatedLibraryBooks({
   useEffect(() => {
     if (listState !== "ready") return;
     if (offline) forgetList(client, libraryId);
-    else leaveList(client, libraryId, { copyState, sort, items, nextCursor });
+    else
+      leaveList(client, libraryId, {
+        copyState,
+        sort,
+        categoryId,
+        items,
+        nextCursor,
+      });
   }, [
+    categoryId,
     client,
     copyState,
     items,
@@ -352,6 +382,28 @@ export function AuthenticatedLibraryBooks({
     offline,
     sort,
   ]);
+
+  const [categories, setCategories] = useState<readonly LibraryCategory[]>([]);
+  const loadCategories = useCallback(async () => {
+    const found = await listLibraryCategories(client, libraryId);
+    if (found !== null) setCategories(found);
+  }, [client, libraryId]);
+  useEffect(() => {
+    if (!offline) queueMicrotask(() => void loadCategories());
+  }, [loadCategories, offline]);
+  const chooseCategory = (next: string | null) => {
+    setSelection(null);
+    setSearch(next === null ? {} : { category: next }, {
+      replace: true,
+      state: location.state as unknown,
+    });
+  };
+  // The books being given categories, and those picked for it.
+  const [categorizing, setCategorizing] = useState<
+    readonly BookListItem[] | null
+  >(null);
+  const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
+  const selected = items.filter((book) => selection?.has(book.id) === true);
 
   const refreshVisibleItems = useCallback(
     () => load(undefined, "keep"),
@@ -431,6 +483,23 @@ export function AuthenticatedLibraryBooks({
           onChanged={() => {
             setCoverRefreshVersion((version) => version + 1);
             void refreshVisibleItems();
+          }}
+        />
+      )}
+      {offline || categorizing === null ? null : (
+        <CategoryDialog
+          client={client}
+          libraryId={libraryId}
+          books={categorizing}
+          onClose={() => {
+            setCategorizing(null);
+          }}
+          onSaved={() => {
+            notify(t("categories.saved"));
+            setCategorizing(null);
+            setSelection(null);
+            void loadCategories();
+            if (categoryId !== null) void refreshVisibleItems();
           }}
         />
       )}
@@ -534,6 +603,26 @@ export function AuthenticatedLibraryBooks({
               >
                 {t("books.searchLibrary")}
               </MenuLink>
+              {!offline && mayEditBooks(summary.role) && items.length > 0 ? (
+                <MenuItem
+                  icon="check"
+                  onSelect={() => {
+                    chooseView("covers");
+                    setSelection(new Set());
+                  }}
+                >
+                  {t("categories.select")}
+                </MenuItem>
+              ) : null}
+              {!offline && mayEditBooks(summary.role) ? (
+                <MenuLink
+                  icon="tag"
+                  to={`/libraries/${libraryId}/categories`}
+                  state={navigationState}
+                >
+                  {t("categories.title")}
+                </MenuLink>
+              ) : null}
               {!offline && mayEditBooks(summary.role)
                 ? (["authors", "publishers"] as const).map((kind) => (
                     <MenuLink
@@ -605,20 +694,39 @@ export function AuthenticatedLibraryBooks({
             ))}
           </div>
           {offline ? null : (
-            <select
-              className="input toolbar__order"
-              aria-label={t("ui.orders.label")}
-              value={sort}
-              onChange={(event) => {
-                chooseSort(event.target.value as BookListSort);
-              }}
-            >
-              {bookListSorts.map((value) => (
-                <option key={value} value={value}>
-                  {t(`ui.orders.${value}`)}
-                </option>
-              ))}
-            </select>
+            <div className="flex w-full gap-2 sm:w-auto">
+              {categories.length === 0 && categoryId === null ? null : (
+                <select
+                  className="input toolbar__order min-w-0 flex-1"
+                  aria-label={t("categories.filter")}
+                  value={categoryId ?? ""}
+                  onChange={(event) => {
+                    chooseCategory(event.target.value || null);
+                  }}
+                >
+                  <option value="">{t("categories.all")}</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {`${category.name} (${String(category.bookCount)})`}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <select
+                className="input toolbar__order min-w-0 flex-1"
+                aria-label={t("ui.orders.label")}
+                value={sort}
+                onChange={(event) => {
+                  chooseSort(event.target.value as BookListSort);
+                }}
+              >
+                {bookListSorts.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`ui.orders.${value}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
         {listState === "loading" ? (
@@ -633,6 +741,19 @@ export function AuthenticatedLibraryBooks({
             description={t("offline.booksEmptyDescription")}
             onRetry={() => void load()}
           />
+        ) : items.length === 0 && categoryId !== null && !offline ? (
+          <div className="empty">
+            <h2>{t("categories.emptyTitle")}</h2>
+            <button
+              type="button"
+              className="btn btn--secondary mt-3"
+              onClick={() => {
+                chooseCategory(null);
+              }}
+            >
+              {t("categories.showAll")}
+            </button>
+          </div>
         ) : items.length === 0 ? (
           <EmptyBooks
             archived={copyState === "Archived"}
@@ -657,6 +778,15 @@ export function AuthenticatedLibraryBooks({
             onPromoted={refreshVisibleItems}
             onEdit={setEditingCatalogEntryId}
             onEditCover={setEditingCoverEntryId}
+            onCategorize={(book) => {
+              setCategorizing([book]);
+            }}
+            selection={offline ? null : selection}
+            onToggle={(book) => {
+              const next = new Set(selection);
+              if (!next.delete(book.id)) next.add(book.id);
+              setSelection(next);
+            }}
             coverRefreshVersion={coverRefreshVersion}
             readOnly={offline}
           />
@@ -670,7 +800,53 @@ export function AuthenticatedLibraryBooks({
           />
         ) : null}
       </div>
+      {offline || selection === null ? null : (
+        <SelectionBar
+          count={selected.length}
+          onCancel={() => {
+            setSelection(null);
+          }}
+          onGive={() => {
+            setCategorizing(selected);
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+// The server changes at most this many books in one step.
+const MOST_SELECTED = 100;
+
+function SelectionBar({
+  count,
+  onCancel,
+  onGive,
+}: Readonly<{ count: number; onCancel: () => void; onGive: () => void }>) {
+  const { t } = useTranslation();
+  return (
+    <div className="panel sticky bottom-20 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 lg:bottom-4">
+      <p role="status" className="m-0 font-semibold">
+        {count === 0
+          ? t("categories.pick")
+          : count > MOST_SELECTED
+            ? t("categories.pickedTooMany", { maximum: MOST_SELECTED })
+            : t("categories.picked", { count })}
+      </p>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn--secondary" onClick={onCancel}>
+          {t("categories.cancel")}
+        </button>
+        <button
+          type="button"
+          className="btn btn--primary"
+          disabled={count === 0 || count > MOST_SELECTED}
+          onClick={onGive}
+        >
+          {t("categories.give")}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -839,6 +1015,9 @@ function BookCollection({
   onPromoted,
   onEdit,
   onEditCover,
+  onCategorize,
+  selection,
+  onToggle,
   coverRefreshVersion,
   readOnly,
 }: {
@@ -852,6 +1031,10 @@ function BookCollection({
   onPromoted: () => Promise<boolean>;
   onEdit: (catalogEntryId: string) => void;
   onEditCover: (catalogEntryId: string) => void;
+  onCategorize: (book: BookListItem) => void;
+  /** The books picked so far; null when books open instead. */
+  selection: ReadonlySet<string> | null;
+  onToggle: (book: BookListItem) => void;
   coverRefreshVersion: number;
   readOnly: boolean;
 }) {
@@ -977,6 +1160,18 @@ function BookCollection({
             <article aria-labelledby={titleId} className="book-card">
               {readOnly ? (
                 <div className="book-card__link">{content}</div>
+              ) : selection !== null ? (
+                <label className="book-card__link book-card__link--pick">
+                  <input
+                    type="checkbox"
+                    aria-labelledby={titleId}
+                    checked={selection.has(book.id)}
+                    onChange={() => {
+                      onToggle(book);
+                    }}
+                  />
+                  {content}
+                </label>
               ) : (
                 <Link
                   to={`/libraries/${libraryId}/copies/${book.id}`}
@@ -986,7 +1181,7 @@ function BookCollection({
                   {content}
                 </Link>
               )}
-              {readOnly ? null : (
+              {readOnly || selection !== null ? null : (
                 <div className="book-card__menu">
                   <BookMenu
                     client={client}
@@ -1002,6 +1197,9 @@ function BookCollection({
                     }}
                     onEditCover={() => {
                       onEditCover(book.catalogEntryId);
+                    }}
+                    onCategorize={() => {
+                      onCategorize(book);
                     }}
                     onPromoted={onPromoted}
                     onReadingChanged={() => {

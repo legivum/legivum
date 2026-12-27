@@ -18,6 +18,9 @@ function useLanguageSelection() {
   const { i18n } = useTranslation();
   const selected = normalizeLanguage(i18n.resolvedLanguage);
   const select = async (language: SupportedLanguage): Promise<void> => {
+    await i18n.loadLanguages(language);
+    // Without a connection the texts may not come; the page keeps its language.
+    if (!i18n.hasResourceBundle(language, "translation")) return;
     writeLanguagePreference(getBrowserStorage(), language);
     await i18n.changeLanguage(language);
   };

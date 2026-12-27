@@ -27,6 +27,7 @@ public static class CSharpArchitecturePolicy
         new("Legivum.Modules.Libraries.Domain.LibraryInvitation", "Legivum.Modules.IdentityAccess.Domain.Account", ["IssuerAccountId"], [], "fk_library_invitations_accounts_issuer_account_id"),
         new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId"], ["Id", "LibraryId"], "fk_copies_library_editions_catalog_entry_library"),
         new("Legivum.Modules.Libraries.Domain.Copy", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId", "CatalogFormat"], ["Id", "LibraryId", "EditionFormat"], "fk_copies_library_editions_catalog_entry_library_format"),
+        new("Legivum.Modules.Libraries.Domain.BookCategoryAssignment", "Legivum.Modules.Catalog.Domain.LibraryEditionBinding", ["CatalogEntryId", "LibraryId"], ["Id", "LibraryId"], "fk_book_categories_library_editions_entry_library"),
     ];
 
     private static readonly string[] DomainForbiddenNamespaces =

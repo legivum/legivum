@@ -40,6 +40,8 @@ public sealed class LibrariesSchemaTests
         Assert.Equal(
             [
                 "account_library_sync_states",
+                "book_categories",
+                "categories",
                 "copies",
                 "copy_location_history",
                 "libraries",
@@ -340,7 +342,7 @@ public sealed class LibrariesSchemaTests
                 timeout.Token,
                 ("id", preservedAccountId)));
         Assert.Equal(
-            9,
+            11,
             (await ReadLibraryTablesAsync(connectionString, timeout.Token)).Length);
         Assert.Equal(
             4,

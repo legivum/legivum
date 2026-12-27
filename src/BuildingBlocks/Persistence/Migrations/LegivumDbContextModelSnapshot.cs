@@ -1367,6 +1367,88 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SearchName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("search_name")
+                        .HasComputedColumnSql("lower(translate(name, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("subject");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categories");
+
+                    b.HasAlternateKey("Id", "LibraryId")
+                        .HasName("ak_categories_id_library_id");
+
+                    b.HasIndex("LibraryId", "SearchName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_categories_library_search_name");
+
+                    b.ToTable("categories", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_categories_name", "char_length(name) BETWEEN 1 AND 80 AND name = btrim(name) AND name !~ '[[:cntrl:]]'");
+
+                            t.HasCheckConstraint("ck_categories_subject", "subject IS NULL OR subject ~ '^[a-z]+(-[a-z]+)*$'");
+
+                            t.HasCheckConstraint("ck_categories_timestamps", "created_at <= updated_at");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategoryAssignment", b =>
+                {
+                    b.Property<Guid>("CatalogEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_entry_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.HasKey("CatalogEntryId", "CategoryId")
+                        .HasName("pk_book_categories");
+
+                    b.HasIndex("CatalogEntryId", "LibraryId")
+                        .HasDatabaseName("ix_book_categories_entry_library");
+
+                    b.HasIndex("CategoryId", "LibraryId")
+                        .HasDatabaseName("ix_book_categories_category_library");
+
+                    b.ToTable("book_categories", "libraries");
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3274,6 +3356,35 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_web_sessions_accounts_account_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategory", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_categories_libraries_library_id");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategoryAssignment", b =>
+                {
+                    b.HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogEntryId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_categories_library_editions_entry_library");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.BookCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_categories_categories_category_library");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>

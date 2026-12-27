@@ -86,5 +86,13 @@ internal static class RelationalModelBridgeConfiguration
             .HasPrincipalKey("Id", "LibraryId", "EditionFormat")
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_copies_library_editions_catalog_entry_library_format");
+
+        modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategoryAssignment")
+            .HasOne("Legivum.Modules.Catalog.Domain.LibraryEditionBinding", null)
+            .WithMany(null)
+            .HasForeignKey("CatalogEntryId", "LibraryId")
+            .HasPrincipalKey("Id", "LibraryId")
+            .OnDelete(DeleteBehavior.Cascade)
+            .HasConstraintName("fk_book_categories_library_editions_entry_library");
     }
 }

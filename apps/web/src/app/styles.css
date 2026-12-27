@@ -1881,6 +1881,22 @@
     text-decoration: none;
   }
 
+  /* The checkbox lies on the cover, so the grid keeps its places. */
+  .book-card__link--pick {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .book-card__link--pick > input {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 2;
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: var(--brand);
+  }
+
   .book-card__link:hover .cover {
     box-shadow:
       var(--shadow-book),

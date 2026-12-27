@@ -30,6 +30,7 @@ import {
   type CopyDetail,
   type LibraryLocation,
 } from "../api/libraryApi";
+import { BookCategories } from "../components/BookCategories";
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
 import { CopyFields } from "../components/CopyFields";
@@ -363,6 +364,14 @@ export function AuthenticatedCopyDetail({
               title={copy.title}
             />
           )}
+          <BookCategories
+            key={copy.catalogEntryId}
+            client={client}
+            libraryId={libraryId}
+            catalogEntryId={copy.catalogEntryId}
+            title={copy.title}
+            canEdit={copy.canEdit}
+          />
           <EditionFacts copy={copy} metadata={metadata} />
         </div>
       </div>

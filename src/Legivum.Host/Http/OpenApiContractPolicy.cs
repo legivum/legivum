@@ -72,6 +72,12 @@ internal static class OpenApiContractPolicy
                 "listLibraryAuthors" or
                 "renameLibraryPublishers" or
                 "renameLibraryAuthors" or
+                "listLibraryCategories" or
+                "getBookCategories" or
+                "changeLibraryCategory" or
+                "removeLibraryCategory" or
+                "changeBookCategories" or
+                "setBookCategories" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
@@ -164,6 +170,10 @@ internal static class OpenApiContractPolicy
                 "addLibraryBook" or
                 "renameLibraryPublishers" or
                 "renameLibraryAuthors" or
+                "changeLibraryCategory" or
+                "removeLibraryCategory" or
+                "changeBookCategories" or
+                "setBookCategories" or
                 "updateLibraryBookMetadata" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
@@ -287,6 +297,8 @@ internal static class OpenApiContractPolicy
                 sort.Description =
                     "Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last.";
                 SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year");
+                GetParameter(operation, "category").Description =
+                    "Only books in this category of the library.";
             }
 
             if (operation.OperationId is "listReadingSessions")

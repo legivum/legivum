@@ -5,6 +5,8 @@ export { JoinRoute } from "./routes/JoinRoute";
 export { readAndClearJoinCredential } from "./routes/joinCredential";
 // Seldom opened, so the browser reads their code only when they are. The
 // service worker still keeps it, so they open without a connection too.
+export const loadLibraryCategoriesRoute = () =>
+  import("./routes/LibraryCategoriesRoute");
 export const loadLibraryNamesRoutes = () =>
   import("./routes/LibraryNamesRoute");
 export const loadLibraryInvitationsRoute = () =>
