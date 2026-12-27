@@ -90,6 +90,7 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 edition.PageCount,
                 edition.DurationSeconds,
                 edition.PublicationYear,
+                edition.HeightMillimetres,
                 Kind = CatalogProjectionRow.BookKind,
                 CreditedAs = (string?)null,
                 Position = -1,
@@ -146,6 +147,7 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 PageCount = (int?)null,
                 DurationSeconds = (int?)null,
                 PublicationYear = (int?)null,
+                HeightMillimetres = (int?)null,
                 Kind = CatalogProjectionRow.Author,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -202,6 +204,7 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 PageCount = (int?)null,
                 DurationSeconds = (int?)null,
                 PublicationYear = (int?)null,
+                HeightMillimetres = (int?)null,
                 Kind = CatalogProjectionRow.Translator,
                 CreditedAs = (string?)contribution.CreditedAs,
                 contribution.Position,
@@ -228,7 +231,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 row.Position,
                 row.PageCount,
                 row.DurationSeconds,
-                row.PublicationYear));
+                row.PublicationYear,
+                row.HeightMillimetres));
     }
 
     internal static IReadOnlyList<CatalogBookProjection> Assemble(
@@ -269,7 +273,8 @@ internal sealed class CatalogBookProjectionReader(LegivumDbContext database)
                 ContributorNames(entryRows, CatalogProjectionRow.Translator),
                 book.PageCount,
                 book.DurationSeconds,
-                book.PublicationYear));
+                book.PublicationYear,
+                book.HeightMillimetres));
         }
 
         return result;
@@ -321,7 +326,8 @@ internal sealed record CatalogProjectionRow(
     int Position,
     int? PageCount = null,
     int? DurationSeconds = null,
-    int? PublicationYear = null)
+    int? PublicationYear = null,
+    int? HeightMillimetres = null)
 {
     internal const int BookKind = 0;
     internal const int Author = 1;

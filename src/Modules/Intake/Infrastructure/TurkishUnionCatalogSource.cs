@@ -53,7 +53,10 @@ internal sealed partial class TurkishUnionCatalogSource(
                 match.SourceUrl,
                 match.Provider,
                 match.Translators,
-                match.PublicationPlace)),
+                match.PublicationPlace,
+                match.SeriesTitle,
+                match.SeriesNumber,
+                match.HeightMillimetres)),
         };
     }
 

@@ -40,7 +40,11 @@ internal sealed record ManualBookDraft(
             request.DurationSeconds,
             request.Authors,
             request.Translators,
-            format);
+            format,
+            CatalogSeriesAndSize.Create(
+                request.SeriesTitle,
+                request.SeriesNumber,
+                request.HeightMillimetres));
 
         ValidateFormatMedium(format, medium);
         CopyDetails details = CopyDetails.Create(
@@ -143,6 +147,14 @@ internal static class BookRequestFingerprint
         if (draft.PublicationPlace is not null)
         {
             WriteString(writer, draft.PublicationPlace);
+        }
+        if (draft.SeriesAndSize != CatalogSeriesAndSize.None)
+        {
+            // No text and no copy detail starts with this byte.
+            WriteByte(writer, 2);
+            WriteString(writer, draft.SeriesAndSize.SeriesTitle);
+            WriteString(writer, draft.SeriesAndSize.SeriesNumber);
+            WriteNullableInt32(writer, draft.SeriesAndSize.HeightMillimetres);
         }
         writer.Write(EncodeDetails(details));
         return SHA256.HashData(writer.WrittenSpan);

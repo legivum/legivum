@@ -98,6 +98,23 @@ describe("what a draft says about the copy", () => {
   });
 });
 
+describe("the series and height of a draft", () => {
+  it("are saved, and refused where they make no sense", () => {
+    const reviewed = review(manualDraft(), {
+      seriesTitle: " Modern Klasikler ",
+      seriesNumber: "45",
+      height: "19,5",
+    });
+    expect(reviewed?.book).toMatchObject({
+      seriesTitle: "Modern Klasikler",
+      seriesNumber: "45",
+      heightMillimetres: 195,
+    });
+    expect(review(manualDraft(), { seriesNumber: "45" })).toBeNull();
+    expect(review(manualDraft(), { height: "tall" })).toBeNull();
+  });
+});
+
 describe("intake draft default location", () => {
   const location = "01989d56-e1db-4d8f-8f38-4f4b5ec04dfb";
 
@@ -161,6 +178,9 @@ function review(
     editionNumber: draft.book.editionNumber?.toString() ?? "",
     editionStatement: draft.book.editionStatement ?? "",
     pageCount: draft.book.pageCount?.toString() ?? "",
+    seriesTitle: draft.book.seriesTitle ?? "",
+    seriesNumber: draft.book.seriesNumber ?? "",
+    height: "",
     authors: draft.book.authors.join(", "),
     translators: (draft.book.translators ?? []).join(", "),
     isbn: draft.book.isbn ?? "",

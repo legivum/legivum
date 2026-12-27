@@ -1,3 +1,4 @@
+using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Catalog.Domain;
 using Xunit;
 
@@ -363,7 +364,9 @@ public sealed class CatalogDomainTests
             " İkinci baskı ",
             240,
             null,
+            CatalogSeriesAndSize.Create(" Dizi ", " 12 ", 210),
             updatedAt);
+        Assert.Equal(("Dizi", "12", 210), (edition.SeriesTitle, edition.SeriesNumber, edition.HeightMillimetres));
 
         Assert.True(binding.TryAdvanceRevision(1));
         Assert.False(binding.TryAdvanceRevision(1));

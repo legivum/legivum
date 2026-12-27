@@ -36,6 +36,7 @@ export {
   noCopyDetails,
   type CopyDetailFields,
 } from "./copyDetails";
+export { heightText, parseHeight, seriesText } from "./bookSize";
 export { lettersOf } from "./nameGroups";
 export { LibraryShortcuts } from "./components/LibraryListStates";
 export { useLibrarySummary } from "./state/useLibrarySummary";

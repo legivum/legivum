@@ -227,6 +227,18 @@ export function BookFields({
           />
         </label>
         <label className="field__label grid gap-1.5">
+          {t("books.add.heightLabel")}
+          <input
+            value={fields.height}
+            disabled={disabled}
+            inputMode="decimal"
+            onChange={(event) => {
+              onChange({ height: event.target.value });
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="field__label grid gap-1.5">
           {t("books.add.editionNumberLabel")}
           <input
             value={fields.editionNumber}
@@ -245,6 +257,28 @@ export function BookFields({
             disabled={disabled}
             onChange={(event) => {
               onChange({ editionStatement: event.target.value });
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="field__label grid gap-1.5">
+          {t("books.add.seriesLabel")}
+          <input
+            value={fields.seriesTitle}
+            disabled={disabled}
+            onChange={(event) => {
+              onChange({ seriesTitle: event.target.value });
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className="field__label grid gap-1.5">
+          {t("books.add.seriesNumberLabel")}
+          <input
+            value={fields.seriesNumber}
+            disabled={disabled}
+            onChange={(event) => {
+              onChange({ seriesNumber: event.target.value });
             }}
             className={inputClass}
           />

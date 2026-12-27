@@ -17,7 +17,10 @@ public sealed record UpdateBookMetadataRequest(
     int? PageCount = null,
     int? DurationSeconds = null,
     IReadOnlyList<string>? Authors = null,
-    IReadOnlyList<string>? Translators = null);
+    IReadOnlyList<string>? Translators = null,
+    string? SeriesTitle = null,
+    string? SeriesNumber = null,
+    int? HeightMillimetres = null);
 
 public sealed record BookMetadataResponse(
     Guid CatalogEntryId,
@@ -40,4 +43,7 @@ public sealed record BookMetadataResponse(
     int? DurationSeconds,
     IReadOnlyList<string> Authors,
     IReadOnlyList<string> Translators,
-    string Format);
+    string Format,
+    string? SeriesTitle = null,
+    string? SeriesNumber = null,
+    int? HeightMillimetres = null);

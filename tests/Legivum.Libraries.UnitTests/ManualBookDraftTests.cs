@@ -60,6 +60,11 @@ public sealed class ManualBookDraftTests
         ManualBookDraft without = ManualBookDraft.Create(libraryId, request);
         ManualBookDraft blank = ManualBookDraft.Create(libraryId, request with { PublicationPlace = "  " });
         ManualBookDraft with = ManualBookDraft.Create(libraryId, request with { PublicationPlace = " Ankara " });
+        ManualBookDraft inSeries = ManualBookDraft.Create(libraryId, request with { SeriesTitle = "Ankara" });
+        ManualBookDraft tall = ManualBookDraft.Create(libraryId, request with { HeightMillimetres = 210 });
+
+        Assert.Equal(4, new[] { without, with, inSeries, tall }
+            .Select(draft => Convert.ToHexStringLower(draft.Fingerprint)).Distinct().Count());
 
         Assert.Equal("Ankara", with.CatalogDraft.PublicationPlace);
         Assert.Equal(without.Fingerprint, blank.Fingerprint);

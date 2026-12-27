@@ -15,6 +15,9 @@ export interface DraftCandidate {
   readonly pageCount: number | string | null;
   readonly editionNumber?: number | string | null;
   readonly editionStatement?: string | null;
+  readonly seriesTitle?: string | null;
+  readonly seriesNumber?: string | null;
+  readonly heightMillimetres?: number | string | null;
   readonly authors: readonly string[];
   readonly translators: readonly string[];
   readonly format: string;
@@ -67,6 +70,15 @@ export function candidateToDraft(
     ...(candidate.editionStatement === undefined
       ? {}
       : { editionStatement: candidate.editionStatement }),
+    ...(candidate.seriesTitle == null
+      ? {}
+      : {
+          seriesTitle: candidate.seriesTitle,
+          seriesNumber: candidate.seriesNumber ?? null,
+        }),
+    ...(candidate.heightMillimetres == null
+      ? {}
+      : { heightMillimetres: numberValue(candidate.heightMillimetres) }),
     authors: candidate.authors,
     translators: candidate.translators,
     isbn: candidate.isbn,

@@ -20,6 +20,20 @@ describe("book spines", () => {
     expect(width(5_000)).toBe(3.25);
   });
 
+  it("stand as tall as the book is, within what a shelf can show", () => {
+    const height = (millimetres: number, aspect: number | null = null) =>
+      Number.parseFloat(
+        (
+          spineStyle("book", 200, aspect, millimetres) as Record<string, string>
+        )["--h"] ?? "",
+      );
+    expect(height(195)).toBeLessThan(height(210));
+    expect(height(210)).toBeLessThan(height(235));
+    expect(height(210, 0.1)).toBe(height(210));
+    expect(height(50)).toBe(8);
+    expect(height(900)).toBe(15);
+  });
+
   it("stand level when they are photographed", () => {
     const heights = ["a", "b", "Devlet", "Phaidros"].map(
       (seed) => (spineStyle(seed, 200, 0.1) as Record<string, string>)["--h"],

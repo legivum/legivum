@@ -2,6 +2,8 @@ import type { IntakeDraftV1, IntakeManualBookV1 } from "../../offline";
 import {
   copyDetailFields,
   copyDetailValues,
+  heightText,
+  parseHeight,
   type AddBookRequest,
   type CopyDetailFields,
 } from "../libraries";
@@ -18,6 +20,10 @@ export interface IntakeReviewFields extends CopyDetailFields {
   readonly editionNumber: string;
   readonly editionStatement: string;
   readonly pageCount: string;
+  readonly seriesTitle: string;
+  readonly seriesNumber: string;
+  /** In centimetres, as it is typed. */
+  readonly height: string;
   readonly authors: string;
   readonly translators: string;
   readonly isbn: string;
@@ -39,6 +45,9 @@ export function fieldsOf(draft: IntakeDraftV1): IntakeReviewFields {
     editionNumber: draft.book.editionNumber?.toString() ?? "",
     editionStatement: draft.book.editionStatement ?? "",
     pageCount: draft.book.pageCount?.toString() ?? "",
+    seriesTitle: draft.book.seriesTitle ?? "",
+    seriesNumber: draft.book.seriesNumber ?? "",
+    height: heightText(draft.book.heightMillimetres, "en"),
     authors: draft.book.authors.join(", "),
     translators: (draft.book.translators ?? []).join(", "),
     isbn: draft.book.isbn ?? "",
@@ -78,6 +87,9 @@ export function createReviewedDraft(
   const editionNumber = optionalInteger(fields.editionNumber, 1_000_000);
   const editionStatement = optionalText(fields.editionStatement, 120);
   const pageCount = optionalInteger(fields.pageCount, 10_000_000);
+  const seriesTitle = optionalText(fields.seriesTitle, 300);
+  const seriesNumber = optionalText(fields.seriesNumber, 40);
+  const heightMillimetres = parseHeight(fields.height);
   if (
     !validTitle(title) ||
     !validAuthors(authors) ||
@@ -92,6 +104,10 @@ export function createReviewedDraft(
     editionNumber === undefined ||
     editionStatement === undefined ||
     pageCount === undefined ||
+    seriesTitle === undefined ||
+    seriesNumber === undefined ||
+    (seriesTitle === null && seriesNumber !== null) ||
+    heightMillimetres === undefined ||
     !validCopyDetails(fields)
   ) {
     return null;
@@ -139,6 +155,9 @@ export function createReviewedDraft(
             editionNumber,
             editionStatement,
             pageCount,
+            seriesTitle,
+            seriesNumber,
+            heightMillimetres,
             copyMedium: compatibleMedium(fields.format, fields.copyMedium),
             hideFromPublic: fields.hideFromPublic,
             locationId: locationForMedium(
@@ -170,6 +189,9 @@ export function isDraftMetadataEdited(
       (draft.book.editionNumber?.toString() ?? "") ||
     fields.editionStatement.trim() !== (draft.book.editionStatement ?? "") ||
     fields.pageCount.trim() !== (draft.book.pageCount?.toString() ?? "") ||
+    fields.seriesTitle.trim() !== (draft.book.seriesTitle ?? "") ||
+    fields.seriesNumber.trim() !== (draft.book.seriesNumber ?? "") ||
+    parseHeight(fields.height) !== (draft.book.heightMillimetres ?? null) ||
     fields.authors.trim() !== draft.book.authors.join(", ") ||
     fields.translators.trim() !== (draft.book.translators ?? []).join(", ") ||
     fields.isbn.trim() !== (draft.book.isbn ?? "") ||
@@ -189,6 +211,9 @@ export function toAddRequest(book: IntakeManualBookV1): AddBookRequest {
     editionNumber: book.editionNumber ?? null,
     editionStatement: book.editionStatement ?? null,
     pageCount: book.pageCount ?? null,
+    seriesTitle: book.seriesTitle ?? null,
+    seriesNumber: book.seriesNumber ?? null,
+    heightMillimetres: book.heightMillimetres ?? null,
     authors: book.authors.length === 0 ? null : [...book.authors],
     translators:
       book.translators === undefined || book.translators.length === 0

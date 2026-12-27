@@ -65,7 +65,8 @@ public sealed class ManualCatalogDraft
         int? durationSeconds,
         ImmutableArray<string> authors,
         ImmutableArray<string> translators,
-        CatalogEditionFormat format)
+        CatalogEditionFormat format,
+        CatalogSeriesAndSize seriesAndSize)
     {
         LibraryId = libraryId;
         Title = title;
@@ -85,6 +86,7 @@ public sealed class ManualCatalogDraft
         Authors = authors;
         Translators = translators;
         Format = format;
+        SeriesAndSize = seriesAndSize;
     }
 
     public Guid LibraryId { get; }
@@ -105,6 +107,7 @@ public sealed class ManualCatalogDraft
     public ImmutableArray<string> Authors { get; }
     public ImmutableArray<string> Translators { get; }
     public CatalogEditionFormat Format { get; }
+    public CatalogSeriesAndSize SeriesAndSize { get; }
 
     public static ManualCatalogDraft Create(
         Guid libraryId,
@@ -124,7 +127,8 @@ public sealed class ManualCatalogDraft
         int? durationSeconds,
         IEnumerable<string>? authors,
         IEnumerable<string>? translators,
-        CatalogEditionFormat format)
+        CatalogEditionFormat format,
+        CatalogSeriesAndSize? seriesAndSize = null)
     {
         if (libraryId == Guid.Empty)
         {
@@ -178,7 +182,8 @@ public sealed class ManualCatalogDraft
             durationSeconds,
             CanonicalizeContributors(authors, nameof(authors)),
             CanonicalizeContributors(translators, nameof(translators)),
-            format);
+            format,
+            seriesAndSize ?? CatalogSeriesAndSize.None);
     }
 
     private static ImmutableArray<string> CanonicalizeContributors(
@@ -224,7 +229,8 @@ public sealed record CatalogBookProjection(
     ImmutableArray<string> Translators,
     int? PageCount = null,
     int? DurationSeconds = null,
-    int? PublicationYear = null);
+    int? PublicationYear = null,
+    int? HeightMillimetres = null);
 
 public sealed record CatalogProjectionQuery
 {
@@ -297,7 +303,8 @@ public sealed record CatalogLocalMetadata(
     int? DurationSeconds,
     ImmutableArray<string> Authors,
     ImmutableArray<string> Translators,
-    CatalogEditionFormat Format);
+    CatalogEditionFormat Format,
+    CatalogSeriesAndSize SeriesAndSize);
 
 public sealed record CatalogLocalMetadataUpdate(
     CatalogLibraryEditionId CatalogEntryId,

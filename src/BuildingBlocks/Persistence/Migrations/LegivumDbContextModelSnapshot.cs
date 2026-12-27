@@ -267,6 +267,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("format");
 
+                    b.Property<int?>("HeightMillimetres")
+                        .HasColumnType("integer")
+                        .HasColumnName("height_millimetres");
+
                     b.Property<string>("Language")
                         .HasMaxLength(35)
                         .HasColumnType("character varying(35)")
@@ -323,6 +327,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnName("search_title")
                         .HasComputedColumnSql("lower(translate(printed_title, 'İIıÇçĞğÖöŞşÜüÂâÎîÛûÁáÀàÄäÃãÅåÉéÈèÊêËëÍíÌìÏïÓóÒòÔôÕõÚúÙùÑñ', 'iiiccggoossuuaaiiuuaaaaaaaaaaeeeeeeeeiiiiiioooooooouuuunn'))", true);
 
+                    b.Property<string>("SeriesNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("series_number");
+
+                    b.Property<string>("SeriesTitle")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("series_title");
+
                     b.Property<string>("Subtitle")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -374,6 +388,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_editions_format", "format IN ('Print', 'EBook', 'Audiobook')");
 
+                            t.HasCheckConstraint("ck_editions_height", "height_millimetres IS NULL OR height_millimetres BETWEEN 20 AND 2000");
+
                             t.HasCheckConstraint("ck_editions_language", "language IS NULL OR (char_length(language) BETWEEN 1 AND 35 AND language ~ '^[a-z]{2,8}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$')");
 
                             t.HasCheckConstraint("ck_editions_page_count", "page_count IS NULL OR page_count BETWEEN 1 AND 10000000");
@@ -387,6 +403,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_editions_publisher", "publisher IS NULL OR (char_length(publisher) BETWEEN 1 AND 300 AND publisher !~ E'[\\r\\n]')");
 
                             t.HasCheckConstraint("ck_editions_scope_owner", "(scope = 'Shared' AND owner_library_id IS NULL AND scope_key = '00000000-0000-0000-0000-000000000000'::uuid) OR (scope = 'Library' AND owner_library_id IS NOT NULL AND scope_key = owner_library_id AND owner_library_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_editions_series", "(series_title IS NULL OR (char_length(series_title) BETWEEN 1 AND 300 AND series_title !~ E'[\\r\\n]')) AND (series_number IS NULL OR (series_title IS NOT NULL AND char_length(series_number) BETWEEN 1 AND 40 AND series_number !~ E'[\\r\\n]'))");
 
                             t.HasCheckConstraint("ck_editions_statement", "edition_statement IS NULL OR (char_length(edition_statement) BETWEEN 1 AND 120 AND edition_statement !~ E'[\\r\\n]')");
 

@@ -144,6 +144,12 @@ internal sealed partial class KygmIsbnMetadataProvider(
         string? publicationText = Subfield(record, marc, "264", "c") ??
             Subfield(record, marc, "260", "c");
 
+        (string? series, string? number) = MarcSeries.Read(
+            MarcSeries.Tags.SelectMany(tag => record.Elements(marc + "datafield")
+                .Where(field => (string?)field.Attribute("tag") == tag))
+                .Select(field => (FirstOf(field, marc, "a"), FirstOf(field, marc, "v"))),
+            publisher);
+
         return new IsbnMetadataProviderCandidate(
             canonicalIsbn,
             title,
@@ -157,8 +163,15 @@ internal sealed partial class KygmIsbnMetadataProvider(
             "KYGM",
             translators,
             LibraryCatalogSource.Place(
-                Subfield(record, marc, "264", "a") ?? Subfield(record, marc, "260", "a")));
+                Subfield(record, marc, "264", "a") ?? Subfield(record, marc, "260", "a")),
+            series,
+            number,
+            MarcSeries.HeightMillimetres(Subfield(record, marc, "300", "c")));
     }
+
+    private static string? FirstOf(XElement field, XNamespace marc, string code) =>
+        field.Elements(marc + "subfield")
+            .FirstOrDefault(subfield => (string?)subfield.Attribute("code") == code)?.Value;
 
     private static XDocument ReadXml(byte[] payload, int maximumCharacters)
     {

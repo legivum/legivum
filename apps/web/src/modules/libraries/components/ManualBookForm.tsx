@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { addLibraryBook, type AddBookRequest } from "../api/libraryApi";
+import { parseHeight } from "../bookSize";
 import {
   contributorsAreValid,
   optionalLanguage,
@@ -40,6 +41,9 @@ export function ManualBookForm({
   const [place, setPlace] = useState("");
   const [editionNumber, setEditionNumber] = useState("");
   const [editionStatement, setEditionStatement] = useState("");
+  const [seriesTitle, setSeriesTitle] = useState("");
+  const [seriesNumber, setSeriesNumber] = useState("");
+  const [height, setHeight] = useState("");
   const [durationSeconds, setDurationSeconds] = useState("");
   const [authors, setAuthors] = useState("");
   const [translators, setTranslators] = useState("");
@@ -86,6 +90,9 @@ export function ManualBookForm({
     const canonicalPublisher = optionalText(publisher);
     const canonicalPlace = optionalText(place);
     const canonicalEditionStatement = optionalText(editionStatement);
+    const canonicalSeries = optionalText(seriesTitle);
+    const canonicalSeriesNumber = optionalText(seriesNumber);
+    const heightMillimetres = parseHeight(height);
     const contributorsAreInvalid =
       !contributorsAreValid(canonicalAuthors) ||
       !contributorsAreValid(canonicalTranslators);
@@ -102,6 +109,12 @@ export function ManualBookForm({
       canonicalPublisher === undefined ||
       canonicalPlace === undefined ||
       canonicalEditionStatement === undefined ||
+      canonicalSeries === undefined ||
+      canonicalSeriesNumber === undefined ||
+      heightMillimetres === undefined ||
+      (canonicalSeries === null && canonicalSeriesNumber !== null) ||
+      !optionalTextWithin(canonicalSeries, 300) ||
+      !optionalTextWithin(canonicalSeriesNumber, 40) ||
       (canonicalOriginalTitle === null &&
         canonicalOriginalTitleLanguage !== null) ||
       (format !== "Audiobook" && duration !== null) ||
@@ -133,6 +146,9 @@ export function ManualBookForm({
       isbn: canonicalIsbn || null,
       pageCount: pages,
       durationSeconds: format === "Audiobook" ? duration : null,
+      seriesTitle: canonicalSeries,
+      seriesNumber: canonicalSeriesNumber,
+      heightMillimetres,
       authors: canonicalAuthors.length === 0 ? null : canonicalAuthors,
       translators:
         canonicalTranslators.length === 0 ? null : canonicalTranslators,
@@ -164,6 +180,9 @@ export function ManualBookForm({
       setPublisher("");
       setEditionNumber("");
       setEditionStatement("");
+      setSeriesTitle("");
+      setSeriesNumber("");
+      setHeight("");
       setDurationSeconds("");
       setAuthors("");
       setTranslators("");
@@ -394,6 +413,24 @@ export function ManualBookForm({
             label={t("books.add.editionStatementLabel")}
             value={editionStatement}
             onChange={setEditionStatement}
+          />
+          <TextInput
+            id="book-series"
+            label={t("books.add.seriesLabel")}
+            value={seriesTitle}
+            onChange={setSeriesTitle}
+          />
+          <TextInput
+            id="book-series-number"
+            label={t("books.add.seriesNumberLabel")}
+            value={seriesNumber}
+            onChange={setSeriesNumber}
+          />
+          <TextInput
+            id="book-height"
+            label={t("books.add.heightLabel")}
+            value={height}
+            onChange={setHeight}
           />
           {format === "Audiobook" ? (
             <TextInput

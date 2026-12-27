@@ -19,7 +19,10 @@ public sealed record IsbnIntakeCandidate(
     string Format,
     Guid? SharedEditionId,
     string Provider,
-    IReadOnlyList<IntakeFieldSource> Sources);
+    IReadOnlyList<IntakeFieldSource> Sources,
+    string? SeriesTitle = null,
+    string? SeriesNumber = null,
+    int? HeightMillimetres = null);
 
 public sealed record IntakeFieldSource(
     string Field,
@@ -45,7 +48,10 @@ public sealed record IsbnMetadataProviderCandidate(
     string? SourceUrl,
     string Provider,
     IReadOnlyList<string> Translators,
-    string? PublicationPlace = null);
+    string? PublicationPlace = null,
+    string? SeriesTitle = null,
+    string? SeriesNumber = null,
+    int? HeightMillimetres = null);
 
 public sealed record IsbnMetadataProviderResult(
     IsbnMetadataProviderStatus Status,

@@ -2597,7 +2597,14 @@
             "in": "query",
             "description": "Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last.",
             "schema": {
-              "enum": ["Newest", "Title", "Author", "Publisher", "Year"],
+              "enum": [
+                "Newest",
+                "Title",
+                "Author",
+                "Publisher",
+                "Year",
+                "Series"
+              ],
               "type": "string"
             }
           },
@@ -8872,6 +8879,21 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "seriesTitle": {
+            "maxLength": 300,
+            "type": ["null", "string"]
+          },
+          "seriesNumber": {
+            "maxLength": 40,
+            "type": ["null", "string"]
+          },
+          "heightMillimetres": {
+            "maximum": 2000,
+            "minimum": 20,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -9403,6 +9425,11 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["null", "integer", "string"],
             "format": "int64"
+          },
+          "heightMillimetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -9529,6 +9556,17 @@
           "format": {
             "enum": ["Print", "EBook", "Audiobook"],
             "type": "string"
+          },
+          "seriesTitle": {
+            "type": ["null", "string"]
+          },
+          "seriesNumber": {
+            "type": ["null", "string"]
+          },
+          "heightMillimetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -10427,6 +10465,17 @@
           },
           "sourceUrl": {
             "type": ["null", "string"]
+          },
+          "seriesTitle": {
+            "type": ["null", "string"]
+          },
+          "seriesNumber": {
+            "type": ["null", "string"]
+          },
+          "heightMillimetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -10551,6 +10600,17 @@
             "items": {
               "$ref": "#/components/schemas/IntakeFieldSource"
             }
+          },
+          "seriesTitle": {
+            "type": ["null", "string"]
+          },
+          "seriesNumber": {
+            "type": ["null", "string"]
+          },
+          "heightMillimetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -12360,6 +12420,21 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          "seriesTitle": {
+            "maxLength": 300,
+            "type": ["null", "string"]
+          },
+          "seriesNumber": {
+            "maxLength": 40,
+            "type": ["null", "string"]
+          },
+          "heightMillimetres": {
+            "maximum": 2000,
+            "minimum": 20,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },

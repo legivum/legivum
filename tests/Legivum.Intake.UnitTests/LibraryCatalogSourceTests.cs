@@ -26,6 +26,7 @@ public sealed class LibraryCatalogSourceTests
         ("250", "  \u001fa155. baskı."),
         ("264", " 1\u001faİstanbul :\u001fbCan Yayınları,\u001fc2021."),
         ("300", "  \u001fa188 pages ;\u001fc20 cm."),
+        ("490", "0 \u001faÇağdaş dünya yazarları ;\u001fv12"),
         ("700", "1 \u001faİnce, Özdemir,\u001fd1936-\u001fetranslator."),
         ("700", "1 \u001faAlpan, Cem,\u001feeditor."));
 
@@ -52,6 +53,9 @@ public sealed class LibraryCatalogSourceTests
         Assert.Equal("tur", book.EditionLanguage);
         Assert.Equal("9789750726439", book.Isbn);
         Assert.Equal("City Library", book.Provider);
+        Assert.Equal("Çağdaş dünya yazarları", book.SeriesTitle);
+        Assert.Equal("12", book.SeriesNumber);
+        Assert.Equal(200, book.HeightMillimetres);
         Assert.Contains("Simyacı", catalog.SearchText, StringComparison.Ordinal);
         Assert.Contains("Coelho", catalog.SearchText, StringComparison.Ordinal);
     }

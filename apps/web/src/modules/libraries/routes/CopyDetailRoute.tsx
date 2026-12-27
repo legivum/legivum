@@ -31,6 +31,7 @@ import {
   type CopyDetail,
   type LibraryLocation,
 } from "../api/libraryApi";
+import { heightText, seriesText } from "../bookSize";
 import { BookCategories } from "../components/BookCategories";
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
@@ -497,7 +498,7 @@ function EditionFacts({
   copy,
   metadata,
 }: Readonly<{ copy: CopyDetail; metadata: BookMetadata | null }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const rows: [string, string][] = [
     [
       t("copy.facts.format"),
@@ -522,7 +523,16 @@ function EditionFacts({
     t("copy.facts.edition"),
     metadata?.editionStatement ?? metadata?.editionNumber,
   );
+  add(
+    t("copy.facts.series"),
+    seriesText(metadata?.seriesTitle, metadata?.seriesNumber),
+  );
   add(t("copy.facts.pages"), metadata?.pageCount);
+  if (metadata?.heightMillimetres != null)
+    add(
+      t("copy.facts.height"),
+      `${heightText(metadata.heightMillimetres, i18n.language)} cm`,
+    );
   add(t("copy.facts.isbn"), copy.isbn);
   add(t("copy.facts.originalTitle"), metadata?.originalTitle);
   return (

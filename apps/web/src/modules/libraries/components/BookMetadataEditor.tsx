@@ -16,6 +16,7 @@ import {
   parseBoundedInteger,
   splitContributors,
 } from "./bookMetadataValidation";
+import { heightText, parseHeight } from "../bookSize";
 
 type EditorState = "loading" | "ready" | "unavailable" | "error";
 
@@ -34,6 +35,9 @@ interface Fields {
   isbn: string;
   pageCount: string;
   durationSeconds: string;
+  seriesTitle: string;
+  seriesNumber: string;
+  height: string;
   authors: string;
   translators: string;
 }
@@ -361,6 +365,30 @@ export function BookMetadataEditor({
                       change("editionStatement", value);
                     }}
                   />
+                  <EditorInput
+                    id="edit-book-series"
+                    label={t("books.add.seriesLabel")}
+                    value={fields.seriesTitle}
+                    onChange={(value) => {
+                      change("seriesTitle", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-series-number"
+                    label={t("books.add.seriesNumberLabel")}
+                    value={fields.seriesNumber}
+                    onChange={(value) => {
+                      change("seriesNumber", value);
+                    }}
+                  />
+                  <EditorInput
+                    id="edit-book-height"
+                    label={t("books.add.heightLabel")}
+                    value={fields.height}
+                    onChange={(value) => {
+                      change("height", value);
+                    }}
+                  />
                   {metadata.format === "Audiobook" ? (
                     <EditorInput
                       id="edit-book-duration"
@@ -455,6 +483,9 @@ function toFields(metadata: BookMetadata): Fields {
     isbn: metadata.isbn ?? "",
     pageCount: stringValue(metadata.pageCount),
     durationSeconds: stringValue(metadata.durationSeconds),
+    seriesTitle: metadata.seriesTitle ?? "",
+    seriesNumber: metadata.seriesNumber ?? "",
+    height: heightText(metadata.heightMillimetres, "en"),
     authors: metadata.authors.join(", "),
     translators: metadata.translators.join(", "),
   };
@@ -486,6 +517,9 @@ function createUpdateRequest(
     fields.durationSeconds,
     10_000_000,
   );
+  const seriesTitle = optionalText(fields.seriesTitle);
+  const seriesNumber = optionalText(fields.seriesNumber);
+  const heightMillimetres = parseHeight(fields.height);
   const isbn = fields.isbn.trim();
   if (
     title.length === 0 ||
@@ -505,6 +539,12 @@ function createUpdateRequest(
     editionNumber === undefined ||
     pageCount === undefined ||
     durationSeconds === undefined ||
+    seriesTitle === undefined ||
+    seriesNumber === undefined ||
+    heightMillimetres === undefined ||
+    (seriesTitle === null && seriesNumber !== null) ||
+    !optionalTextWithin(seriesTitle, 300) ||
+    !optionalTextWithin(seriesNumber, 40) ||
     (originalTitle === null && originalTitleLanguage !== null) ||
     (metadata.format !== "Audiobook" && durationSeconds !== null) ||
     !optionalTextWithin(originalTitle, 500) ||
@@ -532,6 +572,9 @@ function createUpdateRequest(
     isbn: isbn || null,
     pageCount,
     durationSeconds: metadata.format === "Audiobook" ? durationSeconds : null,
+    seriesTitle,
+    seriesNumber,
+    heightMillimetres,
     authors: authors.length === 0 ? null : authors,
     translators: translators.length === 0 ? null : translators,
   };

@@ -2075,7 +2075,7 @@
 
   @media (max-width: 30rem) {
     .shelf {
-      --row: calc(12.5rem * var(--shelf-scale, 1));
+      --row: calc(13.5rem * var(--shelf-scale, 1));
       padding: 0;
     }
 

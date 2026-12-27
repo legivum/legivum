@@ -427,6 +427,7 @@ export const bookListSorts = [
   "Author",
   "Publisher",
   "Year",
+  "Series",
 ] as const;
 export type BookListSort = (typeof bookListSorts)[number];
 
