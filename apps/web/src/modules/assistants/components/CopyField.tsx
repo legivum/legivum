@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useToast } from "../../../shared/ui/toastContext";
+import { copyText } from "../../../shared/platform/copyText";
 
 /** A value to take elsewhere: selectable, and copied with one button. */
 export function CopyField({
@@ -51,7 +52,7 @@ export function CopyField({
           className="btn btn--secondary btn--sm"
           aria-label={t("assistants.copyLabel", { label })}
           onClick={() => {
-            navigator.clipboard.writeText(value).then(
+            copyText(value).then(
               () => {
                 notify(t("assistants.copied"));
               },

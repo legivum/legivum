@@ -7,6 +7,7 @@ import {
 } from "../candidateToDraft";
 import { submitIntakeDraft } from "../batchIntake";
 import type { BookCandidate } from "./bookSearchApi";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 /** The reader's own photos of a book, kept until it is added. */
 export interface BookPhotos {
@@ -60,7 +61,7 @@ async function savePhoto(
   const file = new File([photo], "cover.jpg", { type: "image/jpeg" });
   // The server handles a few images at a time and asks others to come back;
   // the same key makes repeating safe.
-  const operationId = crypto.randomUUID();
+  const operationId = createRandomId();
   for (const delay of [0, ...BUSY_DELAYS_MS]) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     const outcome = await putBookCover(

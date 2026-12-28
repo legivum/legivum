@@ -788,6 +788,7 @@ const en = {
       linkLabel: "Invitation link",
       copy: "Copy link",
       copied: "Invitation link copied.",
+      copyFailed: "Could not copy. Select the link and copy it yourself.",
       pendingTitle: "Pending invitations",
       empty: "There are no pending invitations.",
       newAccountAllowed: "Can create an account",

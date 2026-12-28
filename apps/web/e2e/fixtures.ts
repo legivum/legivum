@@ -4,7 +4,11 @@ import type { components } from "../src/shared/api/generated/schema";
 
 type PullPage = components["schemas"]["LibraryPullResponse"];
 
-const applicationOrigin = "http://127.0.0.1:4173";
+const applicationOrigins = [
+  "http://127.0.0.1:4173",
+  // The project "chromium-home-network", see playwright.config.ts.
+  "http://casaos.local:4173",
+];
 
 const account = {
   accountId: "00000000-0000-0000-0000-0000000000a1",
@@ -163,7 +167,7 @@ export const test = base.extend<{
       await context.route(/https?:\/\/.*/, async (route) => {
         const requestOrigin = new URL(route.request().url()).origin;
 
-        if (requestOrigin === applicationOrigin) {
+        if (applicationOrigins.includes(requestOrigin)) {
           await route.continue();
           return;
         }

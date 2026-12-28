@@ -46,4 +46,29 @@ export default typescriptEslint.config(
       ],
     },
   },
+  {
+    // Missing on a home network without encryption, where Legivum runs as well.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "src/test/**"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "crypto",
+          property: "randomUUID",
+          message: "Use createRandomId from shared/platform/randomId.",
+        },
+        {
+          object: "crypto",
+          property: "subtle",
+          message: "Use sha256Hex from shared/platform/sha256.",
+        },
+        {
+          object: "navigator",
+          property: "clipboard",
+          message: "Use copyText from shared/platform/copyText.",
+        },
+      ],
+    },
+  },
 );

@@ -13,6 +13,8 @@ import {
   revokeLibraryInvitation,
   type LibraryInvitation,
 } from "../api/libraryApi";
+import { createRandomId } from "../../../shared/platform/randomId";
+import { copyText } from "../../../shared/platform/copyText";
 
 type ListState = "loading" | "ready" | "forbidden" | "unavailable" | "error";
 
@@ -106,7 +108,7 @@ export function AuthenticatedLibraryInvitations({
     const attempt =
       creationAttempt.current?.role === role
         ? creationAttempt.current
-        : { id: crypto.randomUUID(), role };
+        : { id: createRandomId(), role };
     creationAttempt.current = attempt;
     const outcome = await createLibraryInvitation(
       client,
@@ -245,11 +247,14 @@ export function AuthenticatedLibraryInvitations({
                     <button
                       type="button"
                       onClick={() => {
-                        void navigator.clipboard
-                          .writeText(createdUrl)
-                          .then(() => {
+                        copyText(createdUrl).then(
+                          () => {
                             setMessage(t("invitations.manage.copied"));
-                          });
+                          },
+                          () => {
+                            setMessage(t("invitations.manage.copyFailed"));
+                          },
+                        );
                       }}
                       className="btn btn--secondary btn--sm"
                     >

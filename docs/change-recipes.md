@@ -157,6 +157,19 @@ You can send a part first as a draft and ask about texts whose use is not clear.
 - What touches an edge of the screen uses the `--safe-*` and `--edge-*` names in
   `theme.css`, so that it stays clear of a phone's camera and bars.
 
+## A home network without encryption
+
+Legivum also runs at addresses such as `http://casaos.local:8095`. Browsers trust
+`127.0.0.1` but not those, and leave out `crypto.randomUUID`, `crypto.subtle`,
+`navigator.clipboard`, Web Locks, service workers and the live camera. So a feature that
+works while you develop can do nothing there. Use the functions in
+`apps/web/src/shared/platform`; the linter refuses the first three. The project
+`chromium-home-network` runs the journeys at such an address:
+
+```bash
+corepack pnpm --filter @legivum/web exec playwright test --project=chromium-home-network
+```
+
 ## The Android app
 
 CI does not build it. After changing `apps/web/android` or what it calls, build it

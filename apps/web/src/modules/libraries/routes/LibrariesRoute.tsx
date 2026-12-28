@@ -30,6 +30,7 @@ import {
   LibraryList,
   ListError,
 } from "../components/LibraryListStates";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 type ListState = "loading" | "ready" | "error" | "offline-empty";
 
@@ -339,7 +340,7 @@ function CreateLibraryForm({
     const idempotencyKey =
       retryable.current?.fingerprint === fingerprint
         ? retryable.current.idempotencyKey
-        : crypto.randomUUID();
+        : createRandomId();
     retryable.current = { fingerprint, idempotencyKey };
     setPending(true);
     setMessage(null);

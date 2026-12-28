@@ -8,6 +8,7 @@ import {
   type CopyDetailFields,
 } from "../libraries";
 import { locationForMedium } from "./candidateToDraft";
+import { createRandomId } from "../../shared/platform/randomId";
 
 export interface IntakeReviewFields extends CopyDetailFields {
   readonly title: string;
@@ -169,7 +170,7 @@ export function createReviewedDraft(
         };
   return submissionFingerprint(next) === submissionFingerprint(draft)
     ? next
-    : { ...next, idempotencyKey: crypto.randomUUID() };
+    : { ...next, idempotencyKey: createRandomId() };
 }
 
 export function isDraftMetadataEdited(

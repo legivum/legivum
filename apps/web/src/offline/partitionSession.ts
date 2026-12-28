@@ -31,6 +31,7 @@ import {
   withSessionLock,
   type SessionMessage,
 } from "./sessionLock";
+import { createRandomId } from "../shared/platform/randomId";
 
 export type PartitionState =
   | { readonly kind: "opening" }
@@ -460,7 +461,7 @@ export function startPartitionSession({
     }
     const partition = name;
     if (partition === null || opened === null) return { kind: "failed" };
-    const nonce = crypto.randomUUID();
+    const nonce = createRandomId();
     const attempt = { started: false };
     const outcome = await withSessionLock(
       "exclusive",

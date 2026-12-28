@@ -9,6 +9,7 @@ import {
   type ReuseSharedBookRequest,
   type SharedEditionSearchItem,
 } from "../api/libraryApi";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 type SearchState = "idle" | "loading" | "ready" | "error";
 type CopyMedium = ReuseSharedBookRequest["copyMedium"];
@@ -89,7 +90,7 @@ export function SharedCatalogForm({
     const key =
       retryable.current?.fingerprint === fingerprint
         ? retryable.current.key
-        : crypto.randomUUID();
+        : createRandomId();
     retryable.current = { fingerprint, key };
     setMessage(null);
     setPending(true);
