@@ -8,6 +8,10 @@ What changed for people who use or run Legivum, newest version first.
   shelves. You see what is new, what you already have and what is not clear before
   anything is added. [How it works](docs/import.md).
 - The list of books to read has no limit any more.
+- Share a quote from your notes as a picture, in four looks and two sizes. The
+  picture is made on your device; your own thoughts are never in it.
+- The menus on the page of all notes open again. A link to a book lay over them.
+- The Android app no longer closes when you save a large table of your data.
 
 ## 0.2.0
 

@@ -622,6 +622,44 @@ const en = {
     saving: "Saving…",
     unsaved: "This note is not saved yet.",
     discard: "Close without saving",
+    share: "Share as a picture",
+    picture: {
+      title: "Share the quote as a picture",
+      preparing: "Drawing the picture…",
+      description: "A picture with the quote “{{quote}}” from {{title}}",
+      openFailed:
+        "This could not be opened. Check your connection and try again.",
+      design: "Look",
+      designs: {
+        shelf: "Shelf",
+        page: "Page",
+        binding: "Binding",
+        night: "Night",
+      },
+      size: "Size",
+      sizes: { normal: "Normal", story: "Story" },
+      mark: "Show the small Legivum mark",
+      photo: "Show the photo of the cover",
+      photoFailed:
+        "The photo could not be loaded, so the drawn cover is shown.",
+      bookFailed:
+        "The author and the book's own colour could not be loaded, so they are missing here.",
+      page: "page {{page}}",
+      private:
+        "Your own thoughts are not in the picture. It is made on this device and goes nowhere until you share it.",
+      share: "Share",
+      save: "Save the picture",
+      saved: "The picture was saved.",
+      noRoom: "The quote is too long for this look.",
+      tooLong:
+        "This quote is too long to be readable in one picture. Write the part you want to share in a note of its own.",
+      useOther: "Use {{design}}, {{size}}",
+      failure: {
+        draw: "The picture could not be drawn. Close this and try again.",
+        share: "The picture could not be shared. You can save it instead.",
+        save: "The picture could not be saved. Try again.",
+      },
+    },
     remove: "Delete the note",
     removeTitle: "Delete this note?",
     removeHint: "It cannot be brought back.",

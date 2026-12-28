@@ -154,6 +154,9 @@ You can send a part first as a draft and ask about texts whose use is not clear.
   notices.
 - Something that needs the server must have an answer for being offline. The error
   for that is a `TypeError`; see [offline.md](offline.md).
+- The link in an `.item-row__title` covers its whole row. Use the class only inside
+  `.item-row--link`; elsewhere the link covers the page and nothing below it can be
+  pressed. Component tests do not notice, a journey does.
 - What touches an edge of the screen uses the `--safe-*` and `--edge-*` names in
   `theme.css`, so that it stays clear of a phone's camera and bars.
 
@@ -170,6 +173,14 @@ works while you develop can do nothing there. Use the functions in
 corepack pnpm --filter @legivum/web exec playwright test --project=chromium-home-network
 ```
 
+## A file for the reader
+
+`shared/platform/saveFile.ts` saves a file or opens the device's share window, in
+browsers and in the Android app, whose web view can do neither. Ask `canShareFile`
+before offering to share: at an address without encryption only saving works. Have the
+file ready before the button is pressed, because browsers open the share window only
+right after a press.
+
 ## The Android app
 
 CI does not build it. After changing `apps/web/android` or what it calls, build it
@@ -179,5 +190,9 @@ yourself with JDK 21:
 cd apps/web
 corepack pnpm run android:build:debug
 ```
+
+A plugin that opens another screen must take large values out of its call first
+(`FileSavePlugin` does): Capacitor stores the call with the app's state, and Android
+ends an app whose state is too large. Try it with a file of a few hundred kilobytes.
 
 An XML comment with two dashes in it is enough to break the build.

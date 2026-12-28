@@ -7,12 +7,15 @@ import type { ReadingNote } from "../api/readingNoteApi";
 export function ReadingNoteCard({
   note,
   heading,
+  onShare,
   onEdit,
   onRemove,
 }: Readonly<{
   note: ReadingNote;
   /** The book, where notes on several are listed. */
   heading?: ReactNode;
+  /** Offered for notes with a quote. */
+  onShare: () => void;
   onEdit: () => void;
   onRemove: () => void;
 }>) {
@@ -42,6 +45,11 @@ export function ReadingNoteCard({
         <MenuItem icon="pencil" onSelect={onEdit}>
           {t("notes.edit")}
         </MenuItem>
+        {note.quote === null ? null : (
+          <MenuItem icon="share" onSelect={onShare}>
+            {t("notes.share")}
+          </MenuItem>
+        )}
         <MenuItem icon="close" onSelect={onRemove}>
           {t("notes.remove")}
         </MenuItem>

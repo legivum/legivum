@@ -384,6 +384,8 @@ export function AuthenticatedCopyDetail({
           key={metadata.workId}
           client={client}
           workId={metadata.workId}
+          title={copy.title}
+          book={{ libraryId, copyId: copy.id }}
         />
       )}
 

@@ -10,6 +10,7 @@ export {
   deleteBookCover,
   getBookCover,
   putBookCover,
+  readCoverPhoto,
   setBookCoverDesign,
   type BookCoverFailure,
   type BookCoverMetadata,

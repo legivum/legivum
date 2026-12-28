@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "./fixtures";
 import { breadcrumb, openBookActions } from "./ui";
 
@@ -319,4 +321,70 @@ test("start a reading, record progress, and keep the attempt in personal history
       document.documentElement.clientWidth,
   );
   expect(hasHorizontalOverflow).toBe(false);
+});
+
+test("saves a quote as a picture from the page of all notes", async ({
+  page,
+}) => {
+  const id = (end: string) => `0198ba45-4b40-7d87-b299-5099e34e0${end}`;
+  const at = "2026-08-17T12:00:00Z";
+  const book = {
+    libraryId: id("a05"),
+    copyId: id("b03"),
+    catalogEntryId: id("b04"),
+    coverDesign: null,
+  };
+  const item = (end: string, title: string, quote: string) => ({
+    note: {
+      id: id(end),
+      workId: id("b06"),
+      quote,
+      text: null,
+      page: 47,
+      revision: 1,
+      createdAt: at,
+      updatedAt: at,
+    },
+    title,
+    book,
+  });
+  await page.route("**/api/v1/reading-notes**", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          item("c01", "Gece Bekçisi", "İnsan ışığı söndürünce değil"),
+          item("c02", "Avlu", "Yağmur indi avluya"),
+        ],
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.route(`**/copies/${book.copyId}`, (route) =>
+    route.fulfill({
+      json: {
+        catalogEntryId: book.catalogEntryId,
+        authors: ["Nağme Işıker"],
+        coverDesign: null,
+      },
+    }),
+  );
+  await page.route(`**/catalog-entries/${book.catalogEntryId}/cover`, (route) =>
+    route.fulfill({
+      json: { present: false, spinePresent: false, revision: 0 },
+    }),
+  );
+  await page.goto("/reading/notes");
+  // A link of another note must not lie on this button.
+  await page.getByRole("button", { name: "Note actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Share as a picture" }).click();
+  await expect(
+    page.getByRole("img", { name: /İnsan ışığı söndürünce değil/u }),
+  ).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save the picture" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("Gece Bekçisi.jpg");
+  const bytes = await readFile(await download.path());
+  expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  await expect(page.getByText("The picture was saved.")).toBeVisible();
 });
