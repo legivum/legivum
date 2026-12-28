@@ -147,7 +147,7 @@ public sealed class ApiContractIntegrationTests(
             "Percent",
             "Location",
             "Seconds");
-        AssertStringBounds(schemas, "CompleteSetupRequest", "credential", 46, 46);
+        AssertStringBounds(schemas, "CompleteSetupRequest", "credential", 23, 46);
         AssertStringBounds(schemas, "CompleteSetupRequest", "username", 3, 64);
         AssertStringBounds(schemas, "CompleteSetupRequest", "password", 12, 128);
         AssertStringBounds(schemas, "LoginRequest", "username", 3, 64);

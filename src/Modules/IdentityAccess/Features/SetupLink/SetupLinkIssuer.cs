@@ -11,7 +11,7 @@ internal sealed class SetupLinkIssuer(
     LegivumDbContext database,
     TimeProvider timeProvider) : ISetupLinkIssuer
 {
-    private const short CredentialVersion = 1;
+    internal const short CredentialVersion = 1;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
     public async Task<SetupLinkCredential> IssueAsync(

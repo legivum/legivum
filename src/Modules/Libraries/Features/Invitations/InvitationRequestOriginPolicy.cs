@@ -7,16 +7,15 @@ namespace Legivum.Modules.Libraries.Features.Invitations;
 
 internal sealed class InvitationRequestOriginPolicy(IConfiguration configuration)
 {
-    private readonly string _canonicalOrigin =
-        CanonicalOriginPolicy.Resolve(configuration)
-            .GetLeftPart(UriPartial.Authority);
-
     internal bool IsSameOrigin(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        string ownOrigin = CanonicalOriginPolicy
+            .ResolveForRequest(configuration, request.Host.Host, request.Host.Port)
+            .GetLeftPart(UriPartial.Authority);
         StringValues origins = request.Headers.Origin;
         if (origins.Count != 1 ||
-            !string.Equals(origins[0], _canonicalOrigin, StringComparison.Ordinal))
+            !string.Equals(origins[0], ownOrigin, StringComparison.Ordinal))
         {
             return false;
         }

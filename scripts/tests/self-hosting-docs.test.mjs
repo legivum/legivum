@@ -270,6 +270,7 @@ test("public documents contain no broken relative links", async () => {
     "CHANGELOG.md",
     "docs/self-hosting.md",
     "docs/install.md",
+    "docs/home-server.md",
     "docs/releasing.md",
   ]) {
     await assertRelativeMarkdownLinksExist(document);

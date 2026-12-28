@@ -48,6 +48,7 @@ internal static class HostApplication
         builder.Services.AddLegivumDataProtection();
         builder.Services.AddIdentityAccessModule(
             forceSecureCookies: canonicalOrigin.Scheme == Uri.UriSchemeHttps);
+        builder.Services.AddSetupCodeFile(builder.Configuration);
         builder.Services.AddNativeAuthorizationServer(allowInsecureLoopbackOAuth);
         builder.Services.AddNativeClientCors();
         builder.Services.AddCatalogModule();

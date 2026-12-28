@@ -30,6 +30,7 @@ import {
   type SetupResultKind,
   type SignOutResultKind,
 } from "./authContext";
+import { setupCodeCredential } from "./setupCode";
 import { clearSetupToken, readSetupToken } from "./setupToken";
 import {
   LEASE_CHECK_INTERVAL_MS,
@@ -139,6 +140,7 @@ function WebAuthProvider({
     readSetupToken(),
   );
   const setupTokenPresent = setupToken !== null;
+  const [setupCodeAccepted, setSetupCodeAccepted] = useState(false);
   const [state, setState] = useState<AuthState>(loadingState);
   const [sessionNotice, setSessionNotice] = useState<SessionNotice | null>(
     null,
@@ -178,11 +180,13 @@ function WebAuthProvider({
       if (!isCurrent() || stateRef.current.status === "authenticated") return;
       if (setup.kind === "error")
         publish({ ...signedOutState, status: "error" });
-      else
+      else {
+        setSetupCodeAccepted(setup.acceptsCode);
         publish({
           ...signedOutState,
           status: setup.setupRequired ? "setup-required" : "unauthenticated",
         });
+      }
     },
     [publish],
   );
@@ -551,13 +555,18 @@ function WebAuthProvider({
   );
 
   const completeSetup = useCallback(
-    async (username: string, password: string): Promise<SetupResultKind> => {
-      if (setupToken === null) {
+    async (
+      username: string,
+      password: string,
+      code?: string,
+    ): Promise<SetupResultKind> => {
+      const credential = setupToken ?? setupCodeCredential(code ?? "");
+      if (credential === null) {
         return "invalid";
       }
       const outcome = await runSessionTransition(
         (signal) =>
-          completeSetupRequest(setupToken, username, password, signal),
+          completeSetupRequest(credential, username, password, signal),
         (result) => (result.kind === "authenticated" ? result.account : null),
       );
       if (outcome.kind === "authenticated") {
@@ -623,6 +632,7 @@ function WebAuthProvider({
       status: state.status,
       account: state.account,
       setupTokenPresent,
+      setupCodeAccepted,
       apiClient,
       mode: "web",
       instanceOrigin: window.location.origin,
@@ -643,6 +653,7 @@ function WebAuthProvider({
     [
       state,
       setupTokenPresent,
+      setupCodeAccepted,
       apiClient,
       bootstrap,
       signIn,

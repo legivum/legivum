@@ -192,6 +192,8 @@ const tr: SameTexts<typeof en> = {
       description: "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
       retry: "Tekrar dene",
     },
+    unencrypted:
+      "Bu adres şifreli değil: aynı ağdaki başkaları şifreni okuyabilir. Yalnızca güvendiğin bir ağda kullan. Canlı kamera HTTPS ister; fotoğraf seçmek çalışır.",
     setup: {
       title: "İlk yöneticiyi oluştur",
       subtitle: "Bu Legivum örneği için kimlik bilgilerini belirle.",
@@ -205,6 +207,12 @@ const tr: SameTexts<typeof en> = {
       invalid:
         "Kurulum tamamlanamadı. Bağlantının süresi dolmuş ya da bilgiler geçersiz olabilir. Yeni bir kurulum bağlantısı üretip tekrar dene.",
       genericError: "Bir şeyler ters gitti. Lütfen tekrar dene.",
+      code: {
+        label: "Kurulum kodu",
+        hint: "Sunucunda, Legivum'un “setup” klasöründeki SETUP-CODE.txt dosyasında yazar. Dosyayı sunucunun dosya yöneticisiyle aç.",
+        invalid:
+          "Kurulum tamamlanamadı. Kurulum kodunu kontrol et; bir gün geçtiyse dosyada yenisi vardır. Kullanıcı adı en az 3, şifre en az 12 karakter olmalı.",
+      },
       missing: {
         title: "Bu kurulum bağlantısı geçerli değil.",
         description:
