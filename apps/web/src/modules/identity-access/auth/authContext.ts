@@ -37,6 +37,8 @@ export interface AuthContextValue {
   readonly status: AuthStatus;
   readonly account: AuthAccount | null;
   readonly setupTokenPresent: boolean;
+  /** The server wrote a setup code that can be typed instead of a link. */
+  readonly setupCodeAccepted: boolean;
   readonly apiClient: LegivumApiClient;
   readonly mode: "web" | "native";
   readonly instanceOrigin: string | null;
@@ -54,6 +56,7 @@ export interface AuthContextValue {
   readonly completeSetup: (
     username: string,
     password: string,
+    code?: string,
   ) => Promise<SetupResultKind>;
   readonly signOut: () => Promise<SignOutResultKind>;
   /** `offline-unverified`: opened from saved data; the server has not answered. */

@@ -7,6 +7,7 @@ public static class CanonicalOriginPolicy
 {
     public const string ConfigurationKey = "LEGIVUM_ORIGIN";
     public const string InsecureHttpConfigurationKey = "LEGIVUM_ALLOW_INSECURE_HTTP";
+    public const string HomeAddressesConfigurationKey = "LEGIVUM_HOME_ADDRESSES";
     public const string DefaultOrigin = "http://127.0.0.1:8080";
 
     public static Uri Resolve(IConfiguration configuration)
@@ -30,6 +31,28 @@ public static class CanonicalOriginPolicy
         }
 
         return origin;
+    }
+
+    /// <summary>
+    /// The origin a request may call its own. It is the configured one, except
+    /// where a home server opens Legivum under whatever address it has in the
+    /// home: then it is the address the browser used, if that is one of a home.
+    /// </summary>
+    public static Uri ResolveForRequest(
+        IConfiguration configuration,
+        string? host,
+        int? port)
+    {
+        Uri canonical = Resolve(configuration);
+        if (canonical.Scheme == Uri.UriSchemeHttps ||
+            !IsEnabled(configuration[InsecureHttpConfigurationKey]) ||
+            !IsEnabled(configuration[HomeAddressesConfigurationKey]) ||
+            !HomeNetworkAddress.Matches(host))
+        {
+            return canonical;
+        }
+
+        return new UriBuilder(Uri.UriSchemeHttp, host, port ?? 80).Uri;
     }
 
     private static bool IsAllowedScheme(Uri origin, bool allowInsecureHttp) =>

@@ -382,6 +382,7 @@ export function NativeAuthProvider({
       status: state.status,
       account: state.account,
       setupTokenPresent: false,
+      setupCodeAccepted: false,
       apiClient,
       mode: "native" as const,
       instanceOrigin: state.instanceOrigin,

@@ -1185,7 +1185,8 @@ function normalizeScope(scope: LocalDataScope): LocalDataScope {
       (url.hostname === "localhost" ||
         url.hostname === "127.0.0.1" ||
         url.hostname === "[::1]" ||
-        isPrivateIpv4(url.hostname));
+        isPrivateIpv4(url.hostname) ||
+        isHomeName(url.hostname));
     if (
       (url.protocol !== "https:" && !localHttp) ||
       url.pathname !== "/" ||
@@ -1204,6 +1205,13 @@ function normalizeScope(scope: LocalDataScope): LocalDataScope {
   } catch {
     throw new Error("Invalid local data scope.");
   }
+}
+
+// The names HomeNetworkAddress.cs accepts on the server.
+function isHomeName(hostname: string): boolean {
+  return /^(?:[a-z0-9-]+|.+\.(?:local|lan|home|home\.arpa|internal))$/u.test(
+    hostname,
+  );
 }
 
 function isPrivateIpv4(hostname: string): boolean {
