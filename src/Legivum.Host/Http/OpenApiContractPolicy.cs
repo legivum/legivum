@@ -78,6 +78,8 @@ internal static class OpenApiContractPolicy
                 "removeLibraryCategory" or
                 "changeBookCategories" or
                 "setBookCategories" or
+                "previewBookImport" or
+                "addImportedBooks" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
@@ -180,6 +182,8 @@ internal static class OpenApiContractPolicy
                 "removeLibraryCategory" or
                 "changeBookCategories" or
                 "setBookCategories" or
+                "previewBookImport" or
+                "addImportedBooks" or
                 "updateLibraryBookMetadata" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
@@ -436,6 +440,7 @@ internal static class OpenApiContractPolicy
         {
             ConfigureReadingProperty(schema, readingType.FullName, readingProperty);
             ConfigurePlanningProperty(schema, readingType.FullName, readingProperty);
+            ConfigureImportProperty(schema, readingType.FullName, readingProperty);
         }
 
         if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo
@@ -830,8 +835,42 @@ internal static class OpenApiContractPolicy
                 schema.Minimum = "1";
                 schema.Maximum = "1000";
                 break;
-            case ("Legivum.Modules.Planning.Contracts.ToReadListResponse", "Items"):
-                schema.MaxItems = 300;
+        }
+    }
+
+    private static void ConfigureImportProperty(
+        OpenApiSchema schema,
+        string? declaringType,
+        string propertyName)
+    {
+        switch (declaringType, propertyName)
+        {
+            case ("Legivum.Modules.Intake.Contracts.ImportBooksRequest", "Source"):
+                schema.Pattern = "^[a-z-]{1,40}$";
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportBooksRequest", "Rows"):
+                schema.MinItems = 1;
+                schema.MaxItems = 200;
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "SourceId"):
+                schema.MinLength = 1;
+                schema.MaxLength = 100;
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Place"):
+                SetStringEnum(schema, "Shelf", "Archive", "None");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Status"):
+                SetNullableStringEnum(schema, "ToRead", "Reading", "Finished");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Notes"):
+            case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Categories"):
+                schema.MaxItems = 10;
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportRowResponse", "Status"):
+                SetStringEnum(schema, "New", "Existing", "Doubtful", "Invalid", "Failed");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.ImportRowResponse", "Problem"):
+                SetNullableStringEnum(schema, "TooManyCategories");
                 break;
         }
     }

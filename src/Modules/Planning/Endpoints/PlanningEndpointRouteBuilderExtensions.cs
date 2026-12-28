@@ -21,7 +21,7 @@ public static class PlanningEndpointRouteBuilderExtensions
         endpoints.MapGet("/api/v1/to-read", ReadListAsync)
             .WithName("getToReadList")
             .WithSummary("Get the personal list of books to read")
-            .WithDescription("Returns every listed book in the reader's own order, at most 300.")
+            .WithDescription("Returns every listed book in the reader's own order.")
             .WithTags("Planning")
             .Produces<ToReadListResponse>()
             .Produces<PlanningProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
@@ -314,7 +314,6 @@ public static class PlanningEndpointRouteBuilderExtensions
             ToReadStatus.RevisionConflict => ConflictProblem("revision_conflict"),
             ToReadStatus.StateConflict => ConflictProblem("state_conflict"),
             ToReadStatus.AlreadyListed => ConflictProblem("already_listed"),
-            ToReadStatus.ListFull => ConflictProblem("list_full"),
             ToReadStatus.IdempotencyConflict => ConflictProblem("idempotency_conflict"),
             _ => throw new InvalidOperationException("The list change result is invalid."),
         };

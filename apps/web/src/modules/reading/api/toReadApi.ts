@@ -15,7 +15,6 @@ export type ToReadFailureKind =
   | "not-found"
   | "conflict"
   | "already-listed"
-  | "full"
   | "error";
 
 export type ToReadChangeOutcome =
@@ -187,6 +186,5 @@ function failureKind(status: number, problem: unknown): ToReadFailureKind {
       ? problem.code
       : null;
   if (code === "legivum.planning.already_listed") return "already-listed";
-  if (code === "legivum.planning.list_full") return "full";
   return "conflict";
 }

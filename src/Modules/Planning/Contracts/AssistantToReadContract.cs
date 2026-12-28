@@ -19,7 +19,6 @@ public enum AssistantToReadOutcome
     // The entry is a book Legivum knows, so its title and author belong to the
     // library. Its note can be changed.
     KnownBook,
-    ListFull,
 }
 
 public static class AssistantToReadLimits

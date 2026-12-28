@@ -21,6 +21,13 @@ import { ToReadRow, type ToReadRowActions } from "./ToReadRow";
 
 /** The rows shown at first, so the rest of the page stays within reach. */
 const SHOWN_AT_FIRST = 5;
+/** How many more each time: a list can hold thousands. */
+const SHOWN_MORE = 100;
+
+/** The next step that includes the row at this index. */
+function showingMore(index: number): number {
+  return (Math.floor(index / SHOWN_MORE) + 1) * SHOWN_MORE;
+}
 
 // The reader's list of books to read, in the order they chose.
 export function ToReadSection({
@@ -33,7 +40,7 @@ export function ToReadSection({
   const { remove, fail } = useToReadActions(client);
   const [entries, setEntries] = useState<readonly ToReadEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [visible, setVisible] = useState(SHOWN_AT_FIRST);
   const [dialog, setDialog] = useState<"add" | ToReadEntry | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const section = useRef<HTMLElement>(null);
@@ -85,7 +92,7 @@ export function ToReadSection({
       const next = moveItem(current, from, to);
       const after = next[to - 1]?.id ?? null;
       setEntries(next);
-      if (to >= SHOWN_AT_FIRST) setExpanded(true);
+      setVisible((shown) => (to < shown ? shown : showingMore(to)));
       setAnnouncement(
         t("toRead.move.done", { title: moved.title, position: to + 1 }),
       );
@@ -170,7 +177,7 @@ export function ToReadSection({
   };
 
   const count = entries?.length ?? 0;
-  const shown = expanded ? entries : entries?.slice(0, SHOWN_AT_FIRST);
+  const shown = entries?.slice(0, visible);
   return (
     <section
       ref={section}
@@ -246,14 +253,18 @@ export function ToReadSection({
             <button
               type="button"
               className="btn btn--secondary btn--sm mt-3"
-              aria-expanded={expanded}
+              aria-expanded={visible > SHOWN_AT_FIRST}
               onClick={() => {
-                setExpanded(!expanded);
+                setVisible(
+                  visible < count ? showingMore(visible) : SHOWN_AT_FIRST,
+                );
               }}
             >
-              {expanded
+              {visible >= count
                 ? t("toRead.showFewer")
-                : t("toRead.showAll", { count })}
+                : count <= SHOWN_MORE
+                  ? t("toRead.showAll", { count })
+                  : t("toRead.showMore", { shown: visible, count })}
             </button>
           )}
         </>
@@ -269,7 +280,8 @@ export function ToReadSection({
           }}
           onAdded={(entry) => {
             setDialog(null);
-            setExpanded(true);
+            // It went to the end, which a very long list does not show.
+            setVisible((shown) => Math.max(shown, SHOWN_MORE));
             notify(t("toRead.added", { title: entry.title }));
             announceToReadChange();
           }}

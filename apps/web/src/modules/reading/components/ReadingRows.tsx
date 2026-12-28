@@ -34,9 +34,12 @@ function ReadingRow({
   const { t, i18n } = useTranslation();
   const attempt = item.currentAttempt;
   const progress = attempt === null ? null : formatProgress(attempt, t);
-  const date = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-  }).format(new Date(item.activityAt));
+  const date =
+    attempt === null
+      ? finishDate(item, i18n.language)
+      : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+          new Date(item.activityAt),
+        );
   const readingPath = `/reading/${item.id}`;
   // The title opens the book when one of the reader's libraries still holds
   // it; the reading's own page (progress and history) stays one tap away.
@@ -94,7 +97,7 @@ function ReadingRow({
             {attempt !== null || item.rating == null ? null : (
               <RatingMark stars={Number(item.rating.stars)} />
             )}
-            <span>{date}</span>
+            {date === null ? null : <span>{date}</span>}
           </p>
         </div>
         {book === null ? (
@@ -115,6 +118,19 @@ function ReadingRow({
       </div>
     </li>
   );
+}
+
+// A book that was finished long ago may have been recorded today. Without a
+// known date there is none to show.
+function finishDate(
+  { finishedOn, finishedYear }: Partial<ReadingListItem>,
+  locale: string,
+): string | null {
+  if (finishedOn == null) return finishedYear?.toString() ?? null;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(`${finishedOn}T00:00:00Z`));
 }
 
 function formatProgress(attempt: ReadingAttempt, t: TFunction): string {

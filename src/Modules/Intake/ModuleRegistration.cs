@@ -1,5 +1,6 @@
 using Legivum.Modules.Intake.Contracts;
 using Legivum.Modules.Intake.Features;
+using Legivum.Modules.Intake.Features.Imports;
 using Legivum.Modules.Intake.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,7 @@ public static class ModuleRegistration
         services.AddSingleton(OpenLibraryRequestGate.OneRequestPerSecond());
         services.AddSingleton(KygmCatalogRequestGate.OneRequestPerSecond());
         services.AddScoped<IsbnIntakeLookupService>();
+        services.AddScoped<BookImportService>();
         services.AddScoped<IIsbnMetadataProvider, CompositeIsbnMetadataProvider>();
         services.AddHttpClient<OpenLibraryIsbnMetadataProvider>(client =>
             {

@@ -72,7 +72,11 @@ public sealed record ReadingListItemResponse(
     DateTimeOffset ActivityAt,
     ReadingAttemptResponse? CurrentAttempt,
     ReadingBookResponse? Book = null,
-    WorkRatingResponse? Rating = null);
+    WorkRatingResponse? Rating = null,
+    // When the latest reading ended, for a book that is not being read: the
+    // date, only the year, or neither when unknown.
+    DateOnly? FinishedOn = null,
+    int? FinishedYear = null);
 
 public sealed record ReadingListResponse(
     IReadOnlyList<ReadingListItemResponse> Items,

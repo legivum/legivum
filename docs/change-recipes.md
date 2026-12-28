@@ -88,6 +88,26 @@ second from the first, or remove and add its migration again after merging.
 5. The API test covers another account, a missing CSRF token, no session, a stale
    revision and values just outside the limits.
 
+## A change that several modules store
+
+One module leads and owns the transaction. The others offer a contract whose
+`Stage...` methods add to the shared `DbContext` and leave `SaveChanges` to the caller;
+`ILibraryBookImporter`, `IReadingImporter` and `IToReadImporter` are examples. Then all
+of it is stored or nothing.
+
+If the same input can come twice, make the ID from it with `DerivedId`. The
+second time finds the first record, without a table that remembers what was done.
+Never change what an ID is made from: earlier records would look new.
+
+After a failed row call `ChangeTracker.Clear()`, or the next row stores it again.
+
+## Another file format for the import
+
+A reader in `apps/web/src/modules/import/files` turns the file into a `BookList`
+(`bookList.ts`) with its own `source` name. The questions, the comparison and the server do
+not know the format. Take only what the file says: a value that can be read in
+two ways is left out and named in `leftOut`.
+
 ## A new field of a book
 
 An edition's detail passes through many layers. Follow an existing one:

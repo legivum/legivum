@@ -83,8 +83,8 @@ Legivum had its first release in December 2026. One person maintains it in their
 spare time, so expect rough edges and keep [backups](docs/install.md#back-up-and-restore).
 The programming interface may change between versions.
 
-You cannot import a book list yet, for example from Goodreads. That is the next
-large feature. The [roadmap](ROADMAP.md) says what else may come, and the
+[Importing a book list from Goodreads](docs/import.md) comes with the next version.
+The [roadmap](ROADMAP.md) says what else may come, and the
 [changelog](CHANGELOG.md) what each version brought.
 
 ## Install

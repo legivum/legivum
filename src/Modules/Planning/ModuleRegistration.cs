@@ -22,6 +22,7 @@ public static class ModuleRegistration
         services.AddScoped<ToReadStore>();
         services.AddScoped<ToReadProjector>();
         services.AddScoped<ToReadService>();
+        services.AddScoped<IToReadImporter, ToReadImporter>();
         services.AddScoped<YearlyGoalService>();
         services.AddScoped<IAssistantToReadList, AssistantToReadList>();
         services.TryAddEnumerable(

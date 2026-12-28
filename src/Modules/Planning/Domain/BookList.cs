@@ -6,8 +6,6 @@ namespace Legivum.Modules.Planning.Domain;
 // covers its note.
 internal sealed class BookList
 {
-    internal const int MaximumEntries = 300;
-
     private readonly List<BookListEntry> entries = [];
 
     private BookList()
@@ -58,7 +56,7 @@ internal sealed class BookList
         DateTimeOffset now)
     {
         IReadOnlyList<BookListEntry> order = InOrder();
-        EnsureRoomFor(book.WorkId, order.Count);
+        EnsureNotListed(book.WorkId);
         BookListEntry entry = BookListEntry.Create(
             Id,
             book,
@@ -113,7 +111,7 @@ internal sealed class BookList
     internal void PutBack(BookListEntry entry, DateTimeOffset now)
     {
         List<BookListEntry> order = [.. InOrder()];
-        EnsureRoomFor(entry.WorkId, order.Count);
+        EnsureNotListed(entry.WorkId);
         int to = order.FindIndex(candidate => candidate.Position >= entry.Position);
         order.Insert(to < 0 ? order.Count : to, entry);
         entry.PutBack(now);
@@ -130,15 +128,11 @@ internal sealed class BookList
         entry.Connect(book, now);
     }
 
-    private void EnsureRoomFor(Guid? workId, int count)
+    private void EnsureNotListed(Guid? workId)
     {
         if (workId is Guid known && FindWork(known) is not null)
         {
             throw new AlreadyListedException();
-        }
-        if (count >= MaximumEntries)
-        {
-            throw new ListFullException();
         }
     }
 
@@ -164,6 +158,3 @@ internal enum BookListKind
 
 internal sealed class AlreadyListedException()
     : InvalidOperationException("The work is already on the list.");
-
-internal sealed class ListFullException()
-    : InvalidOperationException("The list is full.");

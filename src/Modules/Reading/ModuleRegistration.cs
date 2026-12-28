@@ -27,6 +27,7 @@ public static class ModuleRegistration
         services.AddScoped<IFinishedReadingCounter, FinishedReadingCounter>();
         services.AddScoped<WorkRatingService>();
         services.AddScoped<ReadingNoteService>();
+        services.AddScoped<IReadingImporter, ReadingImporter>();
         return services;
     }
 

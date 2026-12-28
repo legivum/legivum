@@ -47,6 +47,10 @@ internal sealed class ReadingRecord
         DateTimeOffset now) =>
         AddAttempt(editionId, copyId, startedOn ?? DateOnly.FromDateTime(now.UtcDateTime), now);
 
+    // A book the reader is in, by a list that does not say since when.
+    internal ReadingAttempt RecordOpen(Guid? editionId, Guid? copyId, DateTimeOffset now) =>
+        AddAttempt(editionId, copyId, startedOn: null, now);
+
     private ReadingAttempt AddAttempt(
         Guid? editionId,
         Guid? copyId,

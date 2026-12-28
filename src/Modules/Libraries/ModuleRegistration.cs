@@ -4,6 +4,7 @@ using Legivum.Modules.Libraries.Features.Books;
 using Legivum.Modules.Libraries.Features.Categories;
 using Legivum.Modules.Libraries.Features.Copies;
 using Legivum.Modules.Libraries.Features.Creation;
+using Legivum.Modules.Libraries.Features.Imports;
 using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
@@ -48,6 +49,7 @@ public static class ModuleRegistration
         services.AddScoped<LibraryBookMetadataService>();
         services.AddScoped<LibraryNameService>();
         services.AddScoped<BookCategoryService>();
+        services.AddScoped<ILibraryBookImporter, LibraryBookImporter>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ILibraryReadingBookLocator, LibraryReadingBookLocator>();
         services.AddScoped<ILibraryTitleMatchReader, LibraryTitleMatchReader>();

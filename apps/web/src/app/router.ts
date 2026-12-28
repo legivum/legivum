@@ -62,6 +62,13 @@ export const appRoutes = [
         Component: BookIntakeRoute,
       },
       {
+        path: "libraries/:libraryId/import",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await import("../modules/import")).ImportRoute,
+        }),
+      },
+      {
         path: "libraries/:libraryId/publishers",
         HydrateFallback: RoutePending,
         lazy: async () => ({

@@ -59,7 +59,6 @@ internal sealed class ToReadService(
         List<ToReadWorkResponse> works = await entries
             .Where(entry => entry.TakenOffAt == null && entry.WorkId != null)
             .OrderBy(entry => entry.Position)
-            .Take(BookList.MaximumEntries)
             .Select(entry => new ToReadWorkResponse(entry.WorkId!.Value, entry.Id, entry.Revision))
             .ToListAsync(cancellationToken);
         DateTimeOffset since = timeProvider.GetUtcNow() - UndoWindow;
@@ -451,10 +450,6 @@ internal sealed class ToReadService(
         {
             return ToReadStatus.AlreadyListed;
         }
-        catch (ListFullException)
-        {
-            return ToReadStatus.ListFull;
-        }
         catch (ArgumentException)
         {
             return ToReadStatus.Invalid;
@@ -493,30 +488,13 @@ internal sealed class ToReadService(
             hasChanged);
     }
 
-    // The same title, as the search compares it, unless two named authors differ.
     private static BookListEntry? FindSame(
         BookList list,
         BookListBook book,
-        BookListEntry? except = null)
-    {
-        string title = Key(book.Title);
-        string author = Key(book.Author);
-        return list.InOrder().FirstOrDefault(entry =>
-        {
-            string listedAuthor = Key(entry.Author);
-            return entry != except &&
-                Key(entry.Title) == title &&
-                (author.Length == 0 ||
-                 listedAuthor.Length == 0 ||
-                 author.Contains(listedAuthor, StringComparison.Ordinal) ||
-                 listedAuthor.Contains(author, StringComparison.Ordinal));
-        });
-
-        static string Key(string? text) => string.Join(
-            ' ',
-            SearchKey.Fold(text ?? string.Empty)
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-    }
+        BookListEntry? except = null) =>
+        list.InOrder().FirstOrDefault(entry =>
+            entry != except && new WantedBookKey(entry.Title, entry.Author).IsSameAs(
+                new WantedBookKey(book.Title, book.Author)));
 
     private static bool IsRightAfter(BookList list, BookListEntry entry, Guid? afterEntryId)
     {
@@ -558,6 +536,5 @@ internal enum ToReadStatus
     RevisionConflict,
     StateConflict,
     AlreadyListed,
-    ListFull,
     IdempotencyConflict,
 }

@@ -33,6 +33,7 @@ public static class IntakeEndpointRouteBuilderExtensions
             .Produces<BookTextSearchResponse>()
             .Produces<IntakeProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<IntakeProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
+        BookImportEndpoints.Map(endpoints);
         return endpoints;
     }
 
@@ -89,7 +90,7 @@ public static class IntakeEndpointRouteBuilderExtensions
             cancellationToken));
     }
 
-    private static ProblemHttpResult Problem(int status, string title, string code) =>
+    internal static ProblemHttpResult Problem(int status, string title, string code) =>
         TypedResults.Problem(
             statusCode: status,
             title: title,
