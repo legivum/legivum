@@ -275,6 +275,7 @@ export function ToReadSection({
       {dialog === "add" ? (
         <AddWantedBookDialog
           client={client}
+          listed={entries ?? []}
           onClose={() => {
             setDialog(null);
           }}

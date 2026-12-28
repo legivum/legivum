@@ -1377,6 +1377,9 @@ const en = {
       author: "Author (optional)",
       titleMissing: "Write the title of the book.",
       save: "Add to my list",
+      alreadyListed: "“{{title}}” is already on your list.",
+      alreadyListedBy: "“{{title}}” by {{author}} is already on your list.",
+      addAnyway: "Add anyway",
     },
     match: {
       title: "Is this the book you added to {{library}}?",

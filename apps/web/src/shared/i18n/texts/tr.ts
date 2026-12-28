@@ -1378,6 +1378,9 @@ const tr: SameTexts<typeof en> = {
       author: "Yazar (isteğe bağlı)",
       titleMissing: "Kitabın adını yaz.",
       save: "Listeme ekle",
+      alreadyListed: "“{{title}}” zaten listende.",
+      alreadyListedBy: "“{{title}}” ({{author}}) zaten listende.",
+      addAnyway: "Yine de ekle",
     },
     match: {
       title: "{{library}} kütüphanesine eklenen bu kitap mı?",

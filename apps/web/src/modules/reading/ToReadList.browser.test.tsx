@@ -296,6 +296,37 @@ describe("the list of books to read", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
+  it("says that a typed book is already listed, and adds it when asked again", async () => {
+    const server = serveList([entry(1, "Suç ve Ceza")]);
+    await openReading();
+    await userEvent.click(screen.getByRole("button", { name: "Add a book" }));
+    const dialog = screen.getByRole("dialog");
+    const title = within(dialog).getByLabelText("Title");
+    await userEvent.fill(title, "suc ve ceza");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add to my list" }),
+    );
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "is already on your list",
+    );
+    expect(server.added).toHaveLength(0);
+
+    // Another title is another question.
+    await userEvent.fill(title, "suc ve ceza 2");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await userEvent.fill(title, "suc ve ceza");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add to my list" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add anyway" }),
+    );
+    await waitFor(() => {
+      expect(titles()).toEqual(["Suç ve Ceza", "suc ve ceza"]);
+    });
+    expect(server.added).toHaveLength(1);
+  });
+
   it("adds a book the reader does not have, once, and changes its note", async () => {
     const server = serveList([entry(1, "A")]);
     await openReading();
