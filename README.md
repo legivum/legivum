@@ -31,8 +31,8 @@ run Docker, such as a home server or a NAS.
   Categories of your own and the series of a book keep them in order.
 - **Follow your reading.** Record your progress, time a session, and keep the
   history of books you finished, set aside or read again. Set a goal for the
-  year, and keep quotes and thoughts. Your reading belongs to your account, also
-  in a shared library.
+  year, and keep quotes and thoughts. A quote can be shared as a picture. Your
+  reading belongs to your account, also in a shared library.
 - **Share a library.** Invite people with a link and choose whether they may
   look, edit or manage.
 - **Search all your libraries** by title, contributor or ISBN, and filter by

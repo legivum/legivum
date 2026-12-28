@@ -13,9 +13,9 @@ import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
 import {
   listReadingNotes,
-  type ReadingNote,
   type ReadingNoteListItem,
 } from "../api/readingNoteApi";
+import { ShareQuote } from "../quote/ShareQuote";
 import { ReadingNoteCard } from "../components/ReadingNoteCard";
 import {
   ReadingNoteDialog,
@@ -40,8 +40,8 @@ function AllNotes({ client }: Readonly<{ client: LegivumApiClient }>) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [open, setOpen] = useState<Readonly<{
-    kind: "edit" | "remove";
-    note: ReadingNote;
+    kind: "share" | "edit" | "remove";
+    item: ReadingNoteListItem;
   }> | null>(null);
   const requestVersion = useRef(0);
 
@@ -126,33 +126,39 @@ function AllNotes({ client }: Readonly<{ client: LegivumApiClient }>) {
         </div>
       ) : (
         <ul className="item-list">
-          {items.map(({ note, title, book }) => (
-            <li key={note.id}>
-              <ReadingNoteCard
-                note={note}
-                heading={
-                  <h2 className="item-row__title">
-                    {book === null ? (
-                      title
-                    ) : (
-                      <Link
-                        className="link"
-                        to={`/libraries/${book.libraryId}/copies/${book.copyId}`}
-                      >
-                        {title}
-                      </Link>
-                    )}
-                  </h2>
-                }
-                onEdit={() => {
-                  setOpen({ kind: "edit", note });
-                }}
-                onRemove={() => {
-                  setOpen({ kind: "remove", note });
-                }}
-              />
-            </li>
-          ))}
+          {items.map((item) => {
+            const { note, title, book } = item;
+            return (
+              <li key={note.id}>
+                <ReadingNoteCard
+                  note={note}
+                  heading={
+                    <h2 className="t-h3 serif">
+                      {book === null ? (
+                        title
+                      ) : (
+                        <Link
+                          className="link"
+                          to={`/libraries/${book.libraryId}/copies/${book.copyId}`}
+                        >
+                          {title}
+                        </Link>
+                      )}
+                    </h2>
+                  }
+                  onShare={() => {
+                    setOpen({ kind: "share", item });
+                  }}
+                  onEdit={() => {
+                    setOpen({ kind: "edit", item });
+                  }}
+                  onRemove={() => {
+                    setOpen({ kind: "remove", item });
+                  }}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
       {state === "ready" && nextCursor !== null ? (
@@ -168,17 +174,27 @@ function AllNotes({ client }: Readonly<{ client: LegivumApiClient }>) {
       {open === null ? null : open.kind === "edit" ? (
         <ReadingNoteDialog
           client={client}
-          workId={open.note.workId}
-          note={open.note}
+          workId={open.item.note.workId}
+          note={open.item.note}
           onClose={() => {
             setOpen(null);
           }}
           onSaved={done}
         />
+      ) : open.kind === "share" ? (
+        <ShareQuote
+          client={client}
+          note={open.item.note}
+          title={open.item.title}
+          book={open.item.book}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
       ) : (
         <RemoveNoteDialog
           client={client}
-          note={open.note}
+          note={open.item.note}
           onClose={() => {
             setOpen(null);
           }}

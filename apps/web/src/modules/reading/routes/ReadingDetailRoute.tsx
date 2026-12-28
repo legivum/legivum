@@ -284,6 +284,8 @@ function AuthenticatedReadingDetail({
         key={reading.workId}
         client={client}
         workId={reading.workId}
+        title={reading.title}
+        book={reading.book ?? null}
         currentPage={
           currentAttempt?.latestProgress?.unit === "Page"
             ? Number(currentAttempt.latestProgress.value)

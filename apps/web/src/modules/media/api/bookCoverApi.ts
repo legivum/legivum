@@ -176,3 +176,20 @@ export async function setBookCoverDesign(
     return "unavailable";
   }
 }
+
+/** The photograph of a book's front, or `null` when there is none to show. */
+export async function readCoverPhoto(
+  client: LegivumApiClient,
+  libraryId: string,
+  catalogEntryId: string,
+  signal: AbortSignal,
+): Promise<Blob | null> {
+  const content = await getBookCoverBytes(
+    client,
+    libraryId,
+    catalogEntryId,
+    "front",
+    signal,
+  );
+  return content.kind === "ok" ? content.blob : null;
+}

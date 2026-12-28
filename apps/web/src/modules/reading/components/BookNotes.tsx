@@ -4,21 +4,27 @@ import { useTranslation } from "react-i18next";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { listBookNotes, type ReadingNote } from "../api/readingNoteApi";
+import { ShareQuote, type QuotedBook } from "../quote/ShareQuote";
 import { ReadingNoteCard } from "./ReadingNoteCard";
 import { ReadingNoteDialog, RemoveNoteDialog } from "./ReadingNoteDialogs";
 
 type OpenDialog =
   | Readonly<{ kind: "write"; note: ReadingNote | null }>
-  | Readonly<{ kind: "remove"; note: ReadingNote }>;
+  | Readonly<{ kind: "share" | "remove"; note: ReadingNote }>;
 
 // The reader's own notes on one book, in the order of its pages.
 export function BookNotes({
   client,
   workId,
+  title,
+  book,
   currentPage = null,
 }: Readonly<{
   client: LegivumApiClient;
   workId: string;
+  title: string;
+  /** The copy the notes are shown with, if a library still has one. */
+  book: QuotedBook | null;
   currentPage?: number | null;
 }>) {
   const { t } = useTranslation();
@@ -87,6 +93,9 @@ export function BookNotes({
             <li key={note.id}>
               <ReadingNoteCard
                 note={note}
+                onShare={() => {
+                  setOpen({ kind: "share", note });
+                }}
                 onEdit={() => {
                   setOpen({ kind: "write", note });
                 }}
@@ -108,6 +117,16 @@ export function BookNotes({
             setOpen(null);
           }}
           onSaved={done}
+        />
+      ) : open.kind === "share" ? (
+        <ShareQuote
+          client={client}
+          note={open.note}
+          title={title}
+          book={book}
+          onClose={() => {
+            setOpen(null);
+          }}
         />
       ) : (
         <RemoveNoteDialog
