@@ -302,6 +302,8 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
             "reading_statuses",
             query.ReadingStatuses?.Select(status => status.ToString()).ToArray(),
             NpgsqlDbType.Array | NpgsqlDbType.Text);
+        Add(command, "category_key", query.CategoryKey, NpgsqlDbType.Text);
+        Add(command, "without_category", query.WithoutCategory, NpgsqlDbType.Boolean);
         Add(command, "cursor_at", null, NpgsqlDbType.TimestampTz);
         Add(command, "cursor_id", null, NpgsqlDbType.Uuid);
         Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);

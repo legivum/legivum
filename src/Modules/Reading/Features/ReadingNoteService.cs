@@ -37,12 +37,13 @@ internal sealed class ReadingNoteService(
         return new BookNotesResponse([.. notes.Select(ToResponse)]);
     }
 
-    /// <summary>All notes, newest first. Every word of the query has to be in the note.</summary>
+    /// <summary>All notes, or those on one work, newest first. Every word of the query has to be in the note.</summary>
     internal async Task<ReadingNoteResult> ListAsync(
         Guid accountId,
         int limit,
         string? cursorValue,
         string? query,
+        Guid? workId,
         CancellationToken cancellationToken)
     {
         if (limit is < 1 or > MaximumPageSize ||
@@ -55,7 +56,7 @@ internal sealed class ReadingNoteService(
 
         IQueryable<ReadingNote> notes = database.Set<ReadingNote>()
             .AsNoTracking()
-            .Where(note => note.AccountId == accountId);
+            .Where(note => note.AccountId == accountId && (workId == null || note.WorkId == workId));
         foreach (string word in SearchKey.Fold(query ?? string.Empty)
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.Ordinal))

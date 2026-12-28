@@ -24,6 +24,7 @@ public static class ModuleRegistration
         services.AddScoped<ToReadService>();
         services.AddScoped<IToReadImporter, ToReadImporter>();
         services.AddScoped<YearlyGoalService>();
+        services.AddScoped<IAccountGoalReader>(provider => provider.GetRequiredService<YearlyGoalService>());
         services.AddScoped<IAssistantToReadList, AssistantToReadList>();
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<IReadingCompletionHandler, FinishedBookHandler>());

@@ -445,7 +445,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         AuthenticatedRequestActor? actor = await actorAccessor.GetCurrentAsync(cancellationToken);
         return actor is null
             ? UnauthorizedProblem()
-            : MapNote(await service.ListAsync(actor.AccountId, limit, cursor, query, cancellationToken));
+            : MapNote(await service.ListAsync(actor.AccountId, limit, cursor, query, workId: null, cancellationToken));
     }
 
     private static async Task<IResult> SetReadingNoteAsync(

@@ -377,7 +377,41 @@ internal sealed class SecurityAuditEvent
         Guid credentialId,
         IReadOnlyList<string> permissions,
         AssistantListChange change,
+        DateTimeOffset occurredAt) =>
+        ForAssistantChange(
+            "AssistantReadingListChanged",
+            accountId,
+            credentialKind,
+            credentialId,
+            permissions,
+            change,
+            occurredAt);
+
+    internal static SecurityAuditEvent AssistantChangedCategories(
+        Guid accountId,
+        AssistantCredentialKind credentialKind,
+        Guid credentialId,
+        IReadOnlyList<string> permissions,
+        AssistantCategoryChange change,
+        DateTimeOffset occurredAt) =>
+        ForAssistantChange(
+            "AssistantCategoriesChanged",
+            accountId,
+            credentialKind,
+            credentialId,
+            permissions,
+            change,
+            occurredAt);
+
+    private static SecurityAuditEvent ForAssistantChange<TChange>(
+        string eventName,
+        Guid accountId,
+        AssistantCredentialKind credentialKind,
+        Guid credentialId,
+        IReadOnlyList<string> permissions,
+        TChange change,
         DateTimeOffset occurredAt)
+        where TChange : struct, Enum
     {
         ArgumentNullException.ThrowIfNull(permissions);
         if (accountId == Guid.Empty ||
@@ -389,7 +423,7 @@ internal sealed class SecurityAuditEvent
         }
 
         return Create(
-            "AssistantReadingListChanged",
+            eventName,
             "Succeeded",
             change.ToString(),
             AuditRetentionClass.StandardAccountLibrary,
@@ -402,17 +436,15 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: SummarizePermissions(permissions));
     }
 
+    // At most 32 characters, the width of the column.
     private static string SummarizePermissions(IReadOnlyList<string> permissions)
     {
-        bool sensitive = permissions.Contains(AssistantPermissions.LocationsRead) ||
-            permissions.Contains(AssistantPermissions.NotesRead);
-        return (permissions.Contains(AssistantPermissions.ListsWrite), sensitive) switch
-        {
-            (true, true) => "WriteListReadSensitive",
-            (true, false) => "WriteList",
-            (false, true) => "ReadSensitive",
-            _ => "Read",
-        };
+        string changes =
+            (permissions.Contains(AccessPermissions.ListsWrite) ? "List" : string.Empty) +
+            (permissions.Contains(AccessPermissions.CategoriesWrite) ? "Categories" : string.Empty);
+        bool sensitive = permissions.Any(AccessPermissions.IsSensitive);
+        return (changes.Length == 0 ? string.Empty : "Write" + changes) +
+            (sensitive ? "ReadSensitive" : changes.Length == 0 ? "Read" : string.Empty);
     }
 
     private static SecurityAuditEvent ForNativeGrant(

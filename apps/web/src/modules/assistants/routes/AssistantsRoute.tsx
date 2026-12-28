@@ -15,11 +15,17 @@ import { AccessRow } from "../components/AccessRow";
 import { ConnectedAssistants } from "../components/ConnectedAssistants";
 import { CopyField } from "../components/CopyField";
 import { CreateKeyDialog } from "../components/CreateKeyDialog";
+import type { PermissionArea } from "../permissionAreas";
 
 type Listing =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "error" }>
-  | Readonly<{ kind: "ready"; endpoint: string; keys: readonly AccessKey[] }>;
+  | Readonly<{
+      kind: "ready";
+      endpoint: string;
+      keys: readonly AccessKey[];
+      areas: readonly PermissionArea[];
+    }>;
 
 export function AssistantsRoute() {
   const { t } = useTranslation();
@@ -51,7 +57,12 @@ function Assistants({ client }: Readonly<{ client: LegivumApiClient }>) {
     if (version !== requestVersion.current) return;
     setListing(
       outcome.kind === "ok"
-        ? { kind: "ready", endpoint: outcome.endpoint, keys: outcome.keys }
+        ? {
+            kind: "ready",
+            endpoint: outcome.endpoint,
+            keys: outcome.keys,
+            areas: outcome.areas,
+          }
         : { kind: "error" },
     );
   }, [client]);
@@ -199,6 +210,7 @@ function Assistants({ client }: Readonly<{ client: LegivumApiClient }>) {
             <CreateKeyDialog
               client={client}
               endpoint={listing.endpoint}
+              areas={listing.areas}
               onCreated={(key) => {
                 setListing((current) =>
                   current.kind === "ready"

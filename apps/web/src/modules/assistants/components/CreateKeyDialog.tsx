@@ -4,12 +4,15 @@ import { useTranslation } from "react-i18next";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Dialog } from "../../../shared/ui/Dialog";
 import {
-  assistantPermissions,
   createAccessKey,
-  opensSomething,
   type AccessKey,
   type CreateAccessKeyOutcome,
 } from "../api/accessKeyApi";
+import {
+  chosen,
+  opensSomething,
+  type PermissionArea,
+} from "../permissionAreas";
 import { AccessTerms } from "./AccessTerms";
 import { initialTerms } from "./accessTermsValue";
 import { CopyField } from "./CopyField";
@@ -17,18 +20,20 @@ import { CopyField } from "./CopyField";
 export function CreateKeyDialog({
   client,
   endpoint,
+  areas,
   onCreated,
   onClose,
 }: Readonly<{
   client: LegivumApiClient;
   endpoint: string;
+  areas: readonly PermissionArea[];
   onCreated: (key: AccessKey) => void;
   onClose: () => void;
 }>) {
   const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState("Claude Code");
-  const [terms, setTerms] = useState(initialTerms);
+  const [terms, setTerms] = useState(() => initialTerms(areas));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<
     Exclude<CreateAccessKeyOutcome["kind"], "created"> | "permissions" | null
@@ -46,7 +51,7 @@ export function CreateKeyDialog({
     setFailure(null);
     const outcome = await createAccessKey(client, {
       name: name.trim(),
-      permissions: assistantPermissions.filter((item) => permissions.has(item)),
+      permissions: chosen(permissions, areas),
       expiresInDays: terms.lifetime,
       password: terms.password,
     });
@@ -124,7 +129,7 @@ export function CreateKeyDialog({
             {t("assistants.create.nameHint")}
           </p>
         </div>
-        <AccessTerms value={terms} onChange={setTerms} />
+        <AccessTerms value={terms} areas={areas} onChange={setTerms} />
         {failure === null ? null : (
           <p role="alert" className="field__error">
             {t(`assistants.create.failures.${failure}`)}

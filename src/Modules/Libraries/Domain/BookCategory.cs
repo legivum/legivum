@@ -22,15 +22,15 @@ internal sealed class BookCategory
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
 
-    internal static BookCategory Create(Guid libraryId, string name, DateTimeOffset now)
+    internal static BookCategory Create(Guid libraryId, string name, DateTimeOffset now, Guid? id = null)
     {
-        if (libraryId == Guid.Empty || now.Offset != TimeSpan.Zero)
+        if (libraryId == Guid.Empty || id == Guid.Empty || now.Offset != TimeSpan.Zero)
         {
             throw new ArgumentException("Category identity is invalid.");
         }
         return new BookCategory
         {
-            Id = Guid.CreateVersion7(),
+            Id = id ?? Guid.CreateVersion7(),
             LibraryId = libraryId,
             Name = Canonicalize(name),
             CreatedAt = now,

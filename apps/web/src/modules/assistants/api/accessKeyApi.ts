@@ -1,36 +1,23 @@
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import type { components } from "../../../shared/api/generated/schema";
+import type { PermissionArea } from "../permissionAreas";
 
 export type AccessKey = components["schemas"]["AccessKeyResponse"];
 export type AccessKeyDraft = components["schemas"]["CreateAccessKeyRequest"];
 export type KeyLifetime = AccessKeyDraft["expiresInDays"];
 
-export const assistantPermissions = [
-  "books:read",
-  "reading:read",
-  "lists:read",
-  "locations:read",
-  "notes:read",
-  "lists:write",
-] as const;
-export type AssistantPermission = (typeof assistantPermissions)[number];
-
-/** A choice that opens something: a sensitive permission alone does not. */
-export function opensSomething(
-  permissions: ReadonlySet<AssistantPermission>,
-): boolean {
-  return (["books:read", "reading:read", "lists:read"] as const).some((item) =>
-    permissions.has(item),
-  );
-}
-
 /** Translation keys cannot contain the colon of a permission's name. */
 export function permissionTextKey(permission: string): string {
-  return `assistants.permissions.${permission.replace(":", "-")}`;
+  return `assistants.permissions.names.${permission.replace(":", "-")}`;
 }
 
 export type AccessKeysOutcome =
-  | Readonly<{ kind: "ok"; endpoint: string; keys: readonly AccessKey[] }>
+  | Readonly<{
+      kind: "ok";
+      endpoint: string;
+      keys: readonly AccessKey[];
+      areas: readonly PermissionArea[];
+    }>
   | Readonly<{ kind: "error" }>;
 
 export async function listAccessKeys(
@@ -40,7 +27,12 @@ export async function listAccessKeys(
     const { data } = await client.GET("/api/v1/account/access-keys");
     return data === undefined
       ? { kind: "error" }
-      : { kind: "ok", endpoint: data.endpoint, keys: data.items };
+      : {
+          kind: "ok",
+          endpoint: data.endpoint,
+          keys: data.items,
+          areas: data.areas,
+        };
   } catch {
     return { kind: "error" };
   }

@@ -9,8 +9,8 @@ using ModelContextProtocol.Server;
 
 namespace Legivum.Modules.Assistants.Features.Tools;
 
-// The one thing an assistant can change: the user's own list of books to read.
-// Each call changes one entry, names the version it saw, and can be undone.
+// Changes the user's own list of books to read. Each call changes one entry,
+// names the version it saw, and can be undone.
 internal sealed class ToReadTools(
     AssistantRequest request,
     IAssistantToReadList list,
@@ -26,7 +26,7 @@ internal sealed class ToReadTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ToReadListData))]
-    [RequiresPermission(AssistantPermissions.ListsRead)]
+    [RequiresPermission(AccessPermissions.ListsRead)]
     [Description(
         "Returns the user's list of books to read, in the order the user chose. An entry is a book from a " +
         "library or one typed by name that the user does not have yet.")]
@@ -75,7 +75,7 @@ internal sealed class ToReadTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ToReadChangeData))]
-    [RequiresPermission(AssistantPermissions.ListsWrite)]
+    [RequiresPermission(AccessPermissions.ListsWrite)]
     [Description(
         "Adds one book to the end of the user's list of books to read. Use only when the user asked for it. " +
         "Give bookId for a book in the user's library, or title and author for one the user does not have. " +
@@ -95,7 +95,7 @@ internal sealed class ToReadTools(
         CancellationToken cancellationToken = default)
     {
         AssistantActor actor = request.Actor;
-        if (note is not null && !actor.Can(AssistantPermissions.NotesRead))
+        if (note is not null && !actor.Can(AccessPermissions.NotesRead))
         {
             return NotesRefused();
         }
@@ -149,7 +149,7 @@ internal sealed class ToReadTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ToReadChangeData))]
-    [RequiresPermission(AssistantPermissions.ListsWrite)]
+    [RequiresPermission(AccessPermissions.ListsWrite)]
     [Description(
         "Corrects the note of one entry, and its title and author if it was typed by name (typedByName is " +
         "true). Use only when the user asked for it. The result holds the previous values. The title and " +
@@ -171,7 +171,7 @@ internal sealed class ToReadTools(
         CancellationToken cancellationToken = default)
     {
         AssistantActor actor = request.Actor;
-        if (note is not null && !actor.Can(AssistantPermissions.NotesRead))
+        if (note is not null && !actor.Can(AccessPermissions.NotesRead))
         {
             // It would replace words the assistant was not allowed to see.
             return NotesRefused();
@@ -203,7 +203,7 @@ internal sealed class ToReadTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ToReadChangeData))]
-    [RequiresPermission(AssistantPermissions.ListsWrite)]
+    [RequiresPermission(AccessPermissions.ListsWrite)]
     [Description("Moves one entry of the list of books to read. Use only when the user asked for it.")]
     public async Task<CallToolResult> MoveAsync(
         [Description("entryId from list_books_to_read.")]
@@ -231,7 +231,7 @@ internal sealed class ToReadTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ToReadChangeData))]
-    [RequiresPermission(AssistantPermissions.ListsWrite)]
+    [RequiresPermission(AccessPermissions.ListsWrite)]
     [Description(
         "Takes one entry off the list of books to read. Use only when the user asked for it. The book itself " +
         "stays in the library, and put_back_book_to_read undoes this for 30 days.")]
@@ -255,7 +255,7 @@ internal sealed class ToReadTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ToReadChangeData))]
-    [RequiresPermission(AssistantPermissions.ListsWrite)]
+    [RequiresPermission(AccessPermissions.ListsWrite)]
     [Description("Undoes remove_book_to_read: puts the entry back where it was.")]
     public async Task<CallToolResult> PutBackAsync(
         [Description("entryId of the entry that was taken off.")]
@@ -312,11 +312,8 @@ internal sealed class ToReadTools(
 
     // Counts the change that follows. Called last, right before the list is.
     private CallToolResult? FindRefusal() =>
-        allowance.Take(request.Actor.CredentialId) is { } refusal
-            ? ToolResults.Error(string.Create(
-                CultureInfo.InvariantCulture,
-                $"Too many changes: {refusal.Limit} {(refusal.IsDaily ? "a day" : "a minute")} are allowed. " +
-                $"Nothing was done. Try again in {refusal.RetryAfterSeconds} seconds."))
+        allowance.Take(request.Actor.CredentialId, ChangeKind.ReadingList) is { } refusal
+            ? ToolResults.Refused(refusal)
             : null;
 
     private static CallToolResult NotesRefused() =>
@@ -328,16 +325,16 @@ internal sealed class ToReadTools(
         entry.Author,
         entry.Book?.CopyId,
         entry.WorkId is null,
-        request.Actor.Can(AssistantPermissions.ReadingRead)
+        request.Actor.Can(AccessPermissions.ReadingRead)
             ? entry.Reading is not null
             : null,
-        request.Actor.Can(AssistantPermissions.NotesRead) ? ToolResults.Bounded(entry.Note) : null,
+        request.Actor.Can(AccessPermissions.NotesRead) ? ToolResults.Bounded(entry.Note) : null,
         entry.AddedAt,
         entry.Revision);
 
     private string[] NotShared() =>
     [
-        .. request.Actor.Can(AssistantPermissions.ReadingRead) ? Array.Empty<string>() : ["readingNow"],
-        .. request.Actor.Can(AssistantPermissions.NotesRead) ? Array.Empty<string>() : ["note"],
+        .. request.Actor.Can(AccessPermissions.ReadingRead) ? Array.Empty<string>() : ["readingNow"],
+        .. request.Actor.Can(AccessPermissions.NotesRead) ? Array.Empty<string>() : ["note"],
     ];
 }

@@ -22,7 +22,9 @@ public sealed record AccessKeyResponse(
 public sealed record AccessKeyListResponse(
     // Where assistants connect, under the instance's canonical origin.
     string Endpoint,
-    IReadOnlyList<AccessKeyResponse> Items);
+    IReadOnlyList<AccessKeyResponse> Items,
+    // What a new key can be allowed to do on this server.
+    IReadOnlyList<PermissionArea> Areas);
 
 public sealed record CreatedAccessKeyResponse(
     AccessKeyResponse Key,

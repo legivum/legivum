@@ -92,7 +92,7 @@ internal sealed class AssistantAuthorizationHandler(
 
         string[] requested =
         [
-            .. AssistantPermissions.All.Where(permission =>
+            .. AccessPermissions.All.Where(permission =>
                 request.GetScopes().Length == 0 || request.HasScope(permission)),
         ];
         string sealedRequest = protector.Seal(new PendingAssistantRequest(

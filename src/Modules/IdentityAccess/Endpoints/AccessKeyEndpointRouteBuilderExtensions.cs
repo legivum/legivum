@@ -24,7 +24,8 @@ public static class AccessKeyEndpointRouteBuilderExtensions
             .WithName("listAccessKeys")
             .WithSummary("List the account's assistant access keys")
             .WithDescription(
-                "Returns at most 50 keys, working ones first. A key's secret is never returned.")
+                "Returns at most 50 keys, working ones first, and what a new key can be allowed to do. " +
+                "A key's secret is never returned.")
             .WithTags("Identity")
             .Produces<AccessKeyListResponse>()
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status401Unauthorized, ProblemContentType);
@@ -71,7 +72,8 @@ public static class AccessKeyEndpointRouteBuilderExtensions
             .GetLeftPart(UriPartial.Authority) + AssistantEndpoint.Path;
         return TypedResults.Ok(new AccessKeyListResponse(
             endpoint,
-            await service.ListAsync(session.AccountId, cancellationToken)));
+            await service.ListAsync(session.AccountId, cancellationToken),
+            AccessPermissions.Areas));
     }
 
     private static async Task<Results<Created<CreatedAccessKeyResponse>, ProblemHttpResult>> CreateAsync(

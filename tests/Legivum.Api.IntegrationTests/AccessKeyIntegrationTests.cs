@@ -65,6 +65,7 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
         Assert.DoesNotContain(secretPart, listing, StringComparison.Ordinal);
         Assert.DoesNotContain(secret[..28], listing, StringComparison.Ordinal);
         Assert.Equal("https://library.example/mcp", listed.RootElement.GetProperty("endpoint").GetString());
+        Assert.Equal(7, listed.RootElement.GetProperty("areas").GetArrayLength());
         JsonElement own = listed.RootElement.GetProperty("items").EnumerateArray()
             .Single(item => item.GetProperty("id").GetGuid() == keyId);
         Assert.Equal("Active", own.GetProperty("status").GetString());

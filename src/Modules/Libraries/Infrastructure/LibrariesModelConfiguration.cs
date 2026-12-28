@@ -21,6 +21,7 @@ internal sealed class LibrariesModelConfiguration : ILegivumModelConfiguration
         modelBuilder.ApplyConfiguration(new CopyLocationHistoryConfiguration());
         modelBuilder.ApplyConfiguration(new BookCategoryConfiguration());
         modelBuilder.ApplyConfiguration(new BookCategoryAssignmentConfiguration());
+        modelBuilder.ApplyConfiguration(new CategoryPlanConfiguration());
         RelationalModelBridgeConfiguration.Configure(modelBuilder);
     }
 }

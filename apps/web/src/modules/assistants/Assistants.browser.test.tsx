@@ -15,6 +15,7 @@ import {
   unauthenticatedMe,
 } from "../../test/mocks/identityHandlers";
 import type { AccessKey, AccessKeyDraft } from "./api/accessKeyApi";
+import type { PermissionArea } from "./permissionAreas";
 import type {
   AssistantConnection,
   ConnectionAnswer,
@@ -35,6 +36,46 @@ const laptop: AccessKey = {
   expiresAt: "2027-03-01T10:00:00Z",
   lastUsedAt: null,
 };
+
+const areas: PermissionArea[] = [
+  area("books", ["books:read"]),
+  area("categories", ["categories:read"], ["categories:write"], {
+    needs: "books",
+  }),
+  area("places", ["locations:read"], [], { isSensitive: true, needs: "books" }),
+  area("readings", ["reading:read"]),
+  area("to-read", ["lists:read"], ["lists:write"]),
+  area("goal", ["goals:read"]),
+  area("notes", ["notes:read", "reading-notes:read"], [], {
+    isSensitive: true,
+  }),
+  // From a server newer than this app.
+  area("something-new", ["something-new:read"]),
+];
+
+function area(
+  name: string,
+  see: string[],
+  change: string[] = [],
+  more: Partial<PermissionArea> = {},
+): PermissionArea {
+  return { name, see, change, isSensitive: false, needs: null, ...more };
+}
+
+/** What is chosen in the row of an area. */
+function choices(root: Pick<typeof screen, "getByRole">, name: string) {
+  return within(root.getByRole("group", { name: new RegExp(`^${name}`) }));
+}
+
+function expectChoice(
+  root: Pick<typeof screen, "getByRole">,
+  name: string,
+  choice: "Off" | "See" | "Change",
+) {
+  expect(
+    choices(root, name).getByRole("button", { pressed: true }),
+  ).toHaveTextContent(choice);
+}
 
 const claude: AssistantConnection = {
   id: "00000000-0000-0000-0000-000000000002",
@@ -69,7 +110,9 @@ function listing(
   items: readonly AccessKey[],
   endpoint = "https://books.example/mcp",
 ) {
-  return http.get(keysPath, () => HttpResponse.json({ endpoint, items }));
+  return http.get(keysPath, () =>
+    HttpResponse.json({ endpoint, items, areas }),
+  );
 }
 
 function connections(items: readonly AssistantConnection[] = []) {
@@ -96,23 +139,18 @@ describe("assistants page", () => {
     await screen.findByText(/No assistant has access yet/);
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByRole("checkbox", { name: "Books" })).toBeChecked();
-    expect(dialog.getByRole("checkbox", { name: "Reading" })).toBeChecked();
-    expect(dialog.getByRole("checkbox", { name: "Places" })).not.toBeChecked();
-    expect(dialog.getByRole("checkbox", { name: "Notes" })).not.toBeChecked();
-    const change = dialog.getByRole("checkbox", {
-      name: "Change the To read list",
-    });
-    const list = dialog.getByRole("checkbox", { name: "To read" });
-    expect(list).toBeChecked();
-    expect(change).not.toBeChecked();
-    // Changing needs seeing: the two follow each other.
-    await userEvent.click(list);
-    await userEvent.click(change);
-    expect(list).toBeChecked();
-    await userEvent.click(list);
-    expect(change).not.toBeChecked();
-    await userEvent.click(list);
+    for (const name of ["Books", "Categories", "Readings", "To read"]) {
+      expectChoice(dialog, name, "See");
+    }
+    expectChoice(dialog, "Reading goal", "See");
+    expectChoice(dialog, "Places", "Off");
+    expectChoice(dialog, "Notes and quotes", "Off");
+    expect(dialog.getByText(/it can never delete for good/)).toBeVisible();
+    // No button for what does not exist yet, and no unknown name.
+    expect(
+      choices(dialog, "Books").queryByRole("button", { name: "Change" }),
+    ).toBeNull();
+    expect(dialog.queryByText(/something-new/)).toBeNull();
     expect(dialog.getByLabelText("Works for")).toHaveValue("90");
     await userEvent.type(dialog.getByLabelText("Your password"), "my password");
     await userEvent.click(dialog.getByRole("button", { name: "Create key" }));
@@ -125,7 +163,13 @@ describe("assistants page", () => {
     expect(drafts).toEqual([
       {
         name: "Claude Code",
-        permissions: ["books:read", "reading:read", "lists:read"],
+        permissions: [
+          "books:read",
+          "categories:read",
+          "reading:read",
+          "lists:read",
+          "goals:read",
+        ],
         expiresInDays: 90,
         password: "my password",
       },
@@ -133,6 +177,41 @@ describe("assistants page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByDisplayValue(secret)).toBeNull();
     expect(screen.getByText("Claude Code")).toBeVisible();
+  });
+
+  it("has ready-made choices, and lets what needs another follow it", async () => {
+    apiWorker.use(authenticatedMe(), connections(), listing([]));
+    await open();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Create key" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    const quick = within(dialog.getByRole("group", { name: "Quick choice" }));
+    expect(quick.getByRole("button", { pressed: true })).toHaveTextContent(
+      "Read only",
+    );
+
+    await userEvent.click(quick.getByRole("button", { name: "My helper" }));
+    expectChoice(dialog, "Categories", "Change");
+    expectChoice(dialog, "To read", "Change");
+    expectChoice(dialog, "Places", "Off");
+    expect(dialog.getByText(/show you the plan first/)).toBeVisible();
+    await userEvent.click(quick.getByRole("button", { name: "Everything" }));
+    expectChoice(dialog, "Places", "See");
+    expectChoice(dialog, "Notes and quotes", "See");
+
+    // Without books there is nothing to sort and nothing to find a place for.
+    await userEvent.click(
+      choices(dialog, "Books").getByRole("button", { name: "Off" }),
+    );
+    expectChoice(dialog, "Categories", "Off");
+    expectChoice(dialog, "Places", "Off");
+    expectChoice(dialog, "Readings", "See");
+    expect(quick.queryByRole("button", { pressed: true })).toBeNull();
+    await userEvent.click(
+      choices(dialog, "Categories").getByRole("button", { name: "Change" }),
+    );
+    expectChoice(dialog, "Books", "See");
   });
 
   it("explains a wrong password and a choice that opens nothing", async () => {
@@ -159,14 +238,15 @@ describe("assistants page", () => {
     );
     expect(dialog.getByLabelText("Your password")).toHaveValue("");
 
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Books" }));
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Reading" }));
-    await userEvent.click(dialog.getByRole("checkbox", { name: "To read" }));
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Notes" }));
+    for (const name of ["Books", "Readings", "To read", "Reading goal"]) {
+      await userEvent.click(
+        choices(dialog, name).getByRole("button", { name: "Off" }),
+      );
+    }
     await userEvent.type(dialog.getByLabelText("Your password"), "right");
     await userEvent.click(dialog.getByRole("button", { name: "Create key" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "Choose Books, Reading or To read.",
+      "Let it see at least one thing",
     );
   });
 
@@ -221,7 +301,11 @@ describe("assistants page", () => {
       http.get(keysPath, () =>
         fail
           ? HttpResponse.json({ code: "x" }, { status: 500 })
-          : HttpResponse.json({ endpoint: "https://a.example/mcp", items: [] }),
+          : HttpResponse.json({
+              endpoint: "https://a.example/mcp",
+              items: [],
+              areas,
+            }),
       ),
     );
     await open();
@@ -288,6 +372,7 @@ describe("assistant consent page", () => {
       "notes:read",
       "lists:write",
     ],
+    areas,
   };
   const page = "/assistants/connect#request=sealed";
 
@@ -298,7 +383,7 @@ describe("assistant consent page", () => {
     });
   }
 
-  it("names the address that asks and sends only what was ticked", async () => {
+  it("names the address that asks and sends only what was chosen", async () => {
     const answers: ConnectionAnswer[] = [];
     apiWorker.use(
       authenticatedMe(),
@@ -317,19 +402,19 @@ describe("assistant consent page", () => {
         name: "Let claude.ai read your library?",
       }),
     ).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Places" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Notes" })).not.toBeChecked();
+    expectChoice(screen, "Places", "Off");
+    expectChoice(screen, "Notes and quotes", "Off");
     expect(screen.queryByText(/program on the device/)).toBeNull();
-    const change = screen.getByRole("checkbox", {
-      name: "Change the To read list",
-    });
-    expect(change).not.toBeChecked();
     expect(screen.getByText(/It can change nothing/)).toBeVisible();
-    await userEvent.click(change);
+    await userEvent.click(
+      choices(screen, "To read").getByRole("button", { name: "Change" }),
+    );
     expect(
-      screen.getByText(/It can change your To read list and nothing else/),
+      screen.getByText(/It can change only what you set to Change/),
     ).toBeVisible();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Notes" }));
+    await userEvent.click(
+      choices(screen, "Notes and quotes").getByRole("button", { name: "See" }),
+    );
     await userEvent.type(screen.getByLabelText("Your password"), "wrong one");
     await userEvent.click(screen.getByRole("button", { name: "Allow" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -341,10 +426,13 @@ describe("assistant consent page", () => {
         allow: true,
         permissions: [
           "books:read",
+          "categories:read",
           "reading:read",
           "lists:read",
-          "notes:read",
           "lists:write",
+          "goals:read",
+          "notes:read",
+          "reading-notes:read",
         ],
         expiresInDays: 90,
         password: "wrong one",
@@ -360,13 +448,16 @@ describe("assistant consent page", () => {
         returnHost: "localhost",
         returnsToThisDevice: true,
         requestedPermissions: ["books:read"],
+        areas: [area("books", ["books:read"])],
       }),
     );
     await open("tr", page);
     expect(
       await screen.findByText("Bu, kullandığın cihazdaki bir program."),
     ).toBeVisible();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Görsün" })).toHaveLength(1);
+    // One thing to choose needs no ready-made choices.
+    expect(screen.queryByRole("group", { name: "Hazır seçim" })).toBeNull();
   });
 
   it("refuses to leave this instance and reports an ended request", async () => {

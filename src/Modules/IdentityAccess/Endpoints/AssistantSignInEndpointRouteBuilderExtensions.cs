@@ -113,7 +113,7 @@ public static class AssistantSignInEndpointRouteBuilderExtensions
             ? Results.Json(new ProtectedResourceMetadata(
                 policy.Resource,
                 [policy.Issuer],
-                AssistantPermissions.All,
+                AccessPermissions.All,
                 HeaderOnly,
                 "Legivum"))
             : Results.NotFound();

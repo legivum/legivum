@@ -19,4 +19,16 @@ internal sealed class AssistantAuditRecorder(
             change,
             timeProvider.GetUtcNow()));
     }
+
+    public void RecordCategoryChange(AssistantActor actor, AssistantCategoryChange change)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        database.Add(SecurityAuditEvent.AssistantChangedCategories(
+            actor.AccountId,
+            actor.CredentialKind,
+            actor.CredentialId,
+            actor.Permissions,
+            change,
+            timeProvider.GetUtcNow()));
+    }
 }

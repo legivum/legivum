@@ -48,7 +48,7 @@ internal sealed class AccessKeyService(
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(request);
         if (!AccessKey.TryNormalizeName(request.Name, out string name) ||
-            !AssistantPermissions.TryNormalize(request.Permissions, out IReadOnlyList<string> permissions) ||
+            !AccessPermissions.TryNormalize(request.Permissions, out IReadOnlyList<string> permissions) ||
             !AllowedLifetimesInDays.Contains(request.ExpiresInDays))
         {
             return AccessKeyCreation.Failed(AccessKeyCreationStatus.Invalid);

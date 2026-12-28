@@ -262,6 +262,9 @@ public sealed class AssistantSignInIntegrationTests(AssistantTestInstance instan
         Assert.Equal(
             BooksAndReading,
             review.RootElement.GetProperty("requestedPermissions").EnumerateArray().Select(item => item.GetString()!));
+        Assert.Equal(
+            ["books", "readings"],
+            review.RootElement.GetProperty("areas").EnumerateArray().Select(area => area.GetProperty("name").GetString()!));
 
         // Another reader, a changed seal, no antiforgery token, a wrong
         // password and a permission nobody asked for.

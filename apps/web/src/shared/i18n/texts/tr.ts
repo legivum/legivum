@@ -15,7 +15,7 @@ const tr: SameTexts<typeof en> = {
   assistants: {
     title: "Asistanlar",
     intro:
-      "Claude veya başka bir yapay zekâ asistanı kitaplarına bakabilsin. Yalnızca izin verdiklerini okur. Değiştirebileceği tek şey, ona da izin verirsen, okuyacakların listesidir.",
+      "Claude veya başka bir yapay zekâ asistanı kitaplarına bakabilsin. Yalnızca izin verdiklerini görür ve değiştirir.",
     loading: "Anahtarların yükleniyor…",
     copy: "Kopyala",
     copyLabel: "Kopyala: {{label}}",
@@ -28,29 +28,65 @@ const tr: SameTexts<typeof en> = {
     },
     permissions: {
       label: "Neler yapabilsin",
-      "books-read": {
-        name: "Kitaplar",
-        hint: "Kütüphanelerindeki kitaplar ve bilgileri.",
+      quick: "Hazır seçim",
+      presets: {
+        read: "Yalnız okusun",
+        helper: "Yardımcım",
+        everything: "Hepsi",
       },
-      "reading-read": {
-        name: "Okumalar",
-        hint: "Ne okuduğun, neleri ne zaman bitirdiğin ve verdiğin puanlar.",
+      off: "Kapalı",
+      see: "Görsün",
+      change: "Değiştirsin",
+      sensitive: "Özel",
+      never:
+        "Ne seçersen seç şunları hiç yapamaz: kalıcı silmek; hesaplara, üyelere, davetlere ve parolalara dokunmak; yedekten dönmek.",
+      areas: {
+        books: {
+          name: "Kitaplar",
+          hint: "Kütüphanelerindeki kitaplar ve bilgileri.",
+        },
+        categories: {
+          name: "Kategoriler",
+          hint: "Kitaplarını ayırdığın adlar. Kütüphanenin bütün üyeleri görür.",
+        },
+        places: {
+          name: "Kitabın yeri",
+          hint: "Her kitabın evde nerede durduğu.",
+        },
+        readings: {
+          name: "Okumalar ve puanlar",
+          hint: "Ne okuduğun, neleri ne zaman bitirdiğin, seansların ve puanların.",
+        },
+        "to-read": {
+          name: "Okuyacaklarım",
+          hint: "Okumak istediğin kitapların listesi.",
+        },
+        goal: {
+          name: "Okuma hedefi",
+          hint: "Yıllık hedefin ve ne kadarını tamamladığın.",
+        },
+        notes: {
+          name: "Notlar ve alıntılar",
+          hint: "Kitapların, seansların ve listen için yazdıkların ile sakladığın alıntılar.",
+        },
       },
-      "lists-read": {
-        name: "Okuyacaklarım",
-        hint: "Okumak istediğin kitapların listesi.",
+      changes: {
+        categories:
+          "Kitaplarını düzenleyebildiğin kütüphanelerde birçok kitabı birden, bütün üyeler için ayırabilir. Önce sana planı göstermesi gerekir; yapılan 30 gün geri alınabilir.",
+        "to-read":
+          "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkan kitap geri konabilir.",
       },
-      "lists-write": {
-        name: "Okuyacaklarım listesini değiştirme",
-        hint: "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkan kitap geri konabilir.",
-      },
-      "locations-read": {
-        name: "Yerler",
-        hint: "Her kitabın evde nerede durduğu.",
-      },
-      "notes-read": {
-        name: "Notlar",
-        hint: "Kitapların, okuma seansların ve listen için yazdıkların.",
+      names: {
+        "books-read": "Kitaplar",
+        "categories-read": "Kategoriler",
+        "categories-write": "Kategorileri değiştirme",
+        "locations-read": "Kitabın yeri",
+        "reading-read": "Okumalar ve puanlar",
+        "lists-read": "Okuyacaklarım",
+        "lists-write": "Okuyacaklarım listesini değiştirme",
+        "goals-read": "Okuma hedefi",
+        "notes-read": "Notlar",
+        "reading-notes-read": "Alıntılar ve okuma notları",
       },
     },
     connected: {
@@ -78,8 +114,8 @@ const tr: SameTexts<typeof en> = {
         "Buradaki herhangi bir program bu adı kullanabilir. Yalnızca bağlantıyı az önce kendin başlattıysan devam et.",
       readOnly:
         "Hiçbir şeyi değiştiremez. Bağlantıyı istediğin an Asistanlar sayfasından kesebilirsin.",
-      changesList:
-        "Yalnızca Okuyacaklarım listeni değiştirebilir, başka hiçbir şeyi değiştiremez. Bağlantıyı istediğin an Asistanlar sayfasından kesebilirsin.",
+      changes:
+        "Yalnızca “Değiştirsin” dediklerini değiştirebilir. Bağlantıyı istediğin an Asistanlar sayfasından kesebilirsin.",
       allow: "İzin ver",
       refuse: "İzin verme",
       limit: "Bağlı 20 asistanın var. Önce birinin bağlantısını kes.",
@@ -154,7 +190,7 @@ const tr: SameTexts<typeof en> = {
       submit: "Anahtar oluştur",
       submitting: "Oluşturuluyor…",
       failures: {
-        permissions: "Kitaplar, Okumalar veya Okuyacaklarım iznini seç.",
+        permissions: "Kitaplar veya Okumalar gibi en az bir şeyi görsün.",
         "wrong-password": "Parola doğru değil.",
         "rate-limited": "Çok fazla deneme. Bir dakika bekleyip yeniden dene.",
         limit: "Çalışan 20 anahtarın var. Önce birini iptal et.",

@@ -310,7 +310,7 @@
       "get": {
         "tags": ["Identity"],
         "summary": "List the account's assistant access keys",
-        "description": "Returns at most 50 keys, working ones first. A key's secret is never returned.",
+        "description": "Returns at most 50 keys, working ones first, and what a new key can be allowed to do. A key's secret is never returned.",
         "operationId": "listAccessKeys",
         "responses": {
           "200": {
@@ -9047,7 +9047,7 @@
         }
       },
       "AccessKeyListResponse": {
-        "required": ["endpoint", "items"],
+        "required": ["endpoint", "items", "areas"],
         "type": "object",
         "properties": {
           "endpoint": {
@@ -9057,6 +9057,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AccessKeyResponse"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionArea"
             }
           }
         }
@@ -9568,7 +9574,8 @@
           "clientHost",
           "returnHost",
           "returnsToThisDevice",
-          "requestedPermissions"
+          "requestedPermissions",
+          "areas"
         ],
         "type": "object",
         "properties": {
@@ -9588,6 +9595,12 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionArea"
             }
           }
         }
@@ -11837,6 +11850,33 @@
           "afterEntryId": {
             "type": ["null", "string"],
             "format": "uuid"
+          }
+        }
+      },
+      "PermissionArea": {
+        "required": ["name", "see", "change", "isSensitive", "needs"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "see": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "change": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isSensitive": {
+            "type": "boolean"
+          },
+          "needs": {
+            "type": ["null", "string"]
           }
         }
       },

@@ -39,6 +39,11 @@ internal static class ToolResults
         Content = [new TextContentBlock { Text = message }],
     };
 
+    internal static CallToolResult Refused(ChangeRefusal refusal) => Error(string.Create(
+        CultureInfo.InvariantCulture,
+        $"Too many changes: {refusal.Limit} {(refusal.IsDaily ? "a day" : "a minute")} are allowed. " +
+        $"Nothing was done. Try again in {refusal.RetryAfterSeconds} seconds."));
+
     internal static string Count(int number, string one, string many) =>
         string.Create(CultureInfo.InvariantCulture, $"{number} {(number == 1 ? one : many)}");
 

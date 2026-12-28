@@ -13,3 +13,13 @@ public sealed record YearlyGoalResponse(
     // whose finish date is unknown belongs to no year.
     int FinishedBooks,
     long? Revision);
+
+// Reads one account's yearly goal for another module.
+public interface IAccountGoalReader
+{
+    // This year when none is given. Null when the year is out of range.
+    Task<YearlyGoalResponse?> ReadAsync(
+        Guid accountId,
+        int? year,
+        CancellationToken cancellationToken);
+}
