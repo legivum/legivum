@@ -48,6 +48,8 @@ test("the store file is one file with the database image of the backups", () => 
   assert.equal(images.length, 2);
   for (const image of images)
     assert.ok(read("compose.recovery.yaml").includes(`image: ${image}`));
+  // The name of an installation made with ./legivum, whose books it would replace.
+  assert.match(compose, /^name: legivum-home$/mu);
   // Nobody has to choose a password, and none stands in the file.
   assert.doesNotMatch(compose, /PASSWORD: /u);
 });

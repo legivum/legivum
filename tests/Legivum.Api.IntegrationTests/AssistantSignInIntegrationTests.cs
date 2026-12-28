@@ -266,7 +266,13 @@ public sealed class AssistantSignInIntegrationTests(AssistantTestInstance instan
         // Another reader, a changed seal, no antiforgery token, a wrong
         // password and a permission nobody asked for.
         await AssertAnswerAsync(client, instance.Guest, sealedRequest, HttpStatusCode.Gone);
-        await AssertAnswerAsync(client, instance.Owner, sealedRequest[..^2] + "AA", HttpStatusCode.Gone);
+        // Changed in the middle: the end may already be what a test would write
+        // there, and its last character holds bits that nobody reads.
+        int middle = sealedRequest.Length / 2;
+        string changed = sealedRequest[..middle]
+            + (sealedRequest[middle] == 'A' ? 'B' : 'A')
+            + sealedRequest[(middle + 1)..];
+        await AssertAnswerAsync(client, instance.Owner, changed, HttpStatusCode.Gone);
         await AssertAnswerAsync(
             client, instance.Owner with { Csrf = "x" }, sealedRequest, HttpStatusCode.BadRequest);
         await AssertAnswerAsync(
