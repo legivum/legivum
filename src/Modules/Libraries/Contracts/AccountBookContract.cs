@@ -8,7 +8,13 @@ public sealed record AccountBookQuery(
     string? ReadingStatus = null,
     string? Sort = null,
     int? Limit = null,
-    string? Cursor = null);
+    string? Cursor = null,
+    // By name, in every library that has one; case and accents do not matter.
+    string? Category = null,
+    // Only books in no category. Not together with one.
+    bool WithoutCategory = false);
+
+public sealed record AccountBookSeries(string Title, string? Number);
 
 public interface IAccountBookReader
 {
@@ -16,6 +22,12 @@ public interface IAccountBookReader
     Task<BookSearchResponse?> SearchAsync(
         Guid accountId,
         AccountBookQuery query,
+        CancellationToken cancellationToken);
+
+    // Keyed by catalog entry; a book of no series is absent. The caller has
+    // already proved that the account may see these books.
+    Task<IReadOnlyDictionary<Guid, AccountBookSeries>> ReadSeriesAsync(
+        IReadOnlyCollection<Guid> catalogEntryIds,
         CancellationToken cancellationToken);
 
     // Null when the copy does not exist or the account may not see it.

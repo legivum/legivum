@@ -49,6 +49,8 @@ public static class ModuleRegistration
         services.AddScoped<LibraryBookMetadataService>();
         services.AddScoped<LibraryNameService>();
         services.AddScoped<BookCategoryService>();
+        services.AddScoped<IAccountCategoryReader, AccountCategoryReader>();
+        services.AddScoped<IAssistantCategoryPlanner, AssistantCategoryPlanner>();
         services.AddScoped<ILibraryBookImporter, LibraryBookImporter>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ILibraryReadingBookLocator, LibraryReadingBookLocator>();

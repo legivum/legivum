@@ -114,6 +114,19 @@ internal sealed class AccessibleBookSearchService(
           AND (@location_id IS NULL OR c.location_id = @location_id)
           AND (@reading_statuses IS NULL OR
                COALESCE(latest_attempt.status, 'NotStarted') = ANY(@reading_statuses))
+          AND (@category_key IS NULL OR EXISTS (
+              SELECT 1
+              FROM libraries.book_categories assignment
+              JOIN libraries.categories category
+                ON category.id = assignment.category_id AND category.library_id = assignment.library_id
+              WHERE assignment.catalog_entry_id = c.catalog_entry_id
+                AND assignment.library_id = c.library_id
+                AND category.search_name = @category_key))
+          AND (NOT @without_category OR NOT EXISTS (
+              SELECT 1
+              FROM libraries.book_categories assignment
+              WHERE assignment.catalog_entry_id = c.catalog_entry_id
+                AND assignment.library_id = c.library_id))
           __CURSOR__
         __ORDER__
         """;
@@ -325,6 +338,8 @@ internal sealed class AccessibleBookSearchService(
             "reading_statuses",
             query.ReadingStatuses?.Select(status => status.ToString()).ToArray(),
             NpgsqlDbType.Array | NpgsqlDbType.Text);
+        Add(command, "category_key", query.CategoryKey, NpgsqlDbType.Text);
+        Add(command, "without_category", query.WithoutCategory, NpgsqlDbType.Boolean);
         Add(command, "isbn", query.Isbn, NpgsqlDbType.Text);
         Add(command, "pattern", query.Pattern, NpgsqlDbType.Text);
         Add(command, "other_patterns", query.OtherPatterns, NpgsqlDbType.Array | NpgsqlDbType.Text);

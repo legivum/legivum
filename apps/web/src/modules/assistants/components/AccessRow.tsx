@@ -43,7 +43,7 @@ export function AccessRow({
         <p className="item-row__meta">
           {access.permissions
             .map((permission) =>
-              t(`${permissionTextKey(permission)}.name`, {
+              t(permissionTextKey(permission), {
                 defaultValue: permission,
               }),
             )

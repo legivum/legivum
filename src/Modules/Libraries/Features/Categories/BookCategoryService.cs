@@ -268,12 +268,12 @@ internal sealed class BookCategoryService(
             select new BookCategoryResponse(category.Id, category.Name))
             .ToListAsync(cancellationToken)));
 
-    private Task<List<BookCategory>> LoadAsync(Guid libraryId, CancellationToken cancellationToken) =>
+    internal Task<List<BookCategory>> LoadAsync(Guid libraryId, CancellationToken cancellationToken) =>
         database.Set<BookCategory>()
             .Where(category => category.LibraryId == libraryId)
             .ToListAsync(cancellationToken);
 
-    private async Task<bool> HasBooksAsync(
+    internal async Task<bool> HasBooksAsync(
         Guid libraryId,
         Guid[] catalogEntryIds,
         CancellationToken cancellationToken) =>
@@ -286,7 +286,7 @@ internal sealed class BookCategoryService(
 
     // Changes of one library's categories happen one after the other, so two
     // members cannot create the same name at once.
-    private async Task LockAsync(Guid libraryId, CancellationToken cancellationToken)
+    internal async Task LockAsync(Guid libraryId, CancellationToken cancellationToken)
     {
         string key = $"library-categories:{libraryId:D}";
         _ = await database.Database.SqlQuery<int>(
@@ -294,7 +294,7 @@ internal sealed class BookCategoryService(
             .SingleAsync(cancellationToken);
     }
 
-    private async Task<BookCategoryStatus> CheckEditAsync(
+    internal async Task<BookCategoryStatus> CheckEditAsync(
         Guid accountId,
         Guid libraryId,
         CancellationToken cancellationToken) =>
@@ -316,7 +316,7 @@ internal sealed class BookCategoryService(
             .Select(membership => (LibraryRole?)membership.Role)
             .SingleOrDefaultAsync(cancellationToken);
 
-    private static bool TryReadNames(
+    internal static bool TryReadNames(
         IReadOnlyList<string> names,
         out Dictionary<string, string> wanted)
     {

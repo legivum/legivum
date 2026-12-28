@@ -41,6 +41,8 @@ public sealed class CatalogSchemaTests
     [
         "ix_book_categories_category_library",
         "ix_book_categories_entry_library",
+        "ix_category_plans_account_id",
+        "ix_category_plans_library_id",
         "ix_contributor_names_contributor_scope",
         "ix_contributors_owner_library_id",
         "ix_copies_archived_by_account_id",
@@ -80,6 +82,7 @@ public sealed class CatalogSchemaTests
         "ix_work_titles_work_scope",
         "ix_works_owner_library_id",
         "ux_categories_library_search_name",
+        "ux_category_plans_token_hash",
         "ux_contributor_names_contributor_position",
         "ux_contributor_names_preferred",
         "ux_copies_creator_request",

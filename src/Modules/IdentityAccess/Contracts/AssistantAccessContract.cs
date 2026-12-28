@@ -1,49 +1,5 @@
 namespace Legivum.Modules.IdentityAccess.Contracts;
 
-// What an assistant may be allowed to do. The names are a versioned public
-// contract: a stored name is never given a wider meaning later, and a new
-// ability gets a new name that has to be granted separately.
-public static class AssistantPermissions
-{
-    public const string BooksRead = "books:read";
-    public const string ReadingRead = "reading:read";
-
-    // Sensitive reads. Neither is implied by another permission.
-    public const string LocationsRead = "locations:read";
-    public const string NotesRead = "notes:read";
-
-    // The account's list of books to read, and nothing beside it.
-    public const string ListsRead = "lists:read";
-    public const string ListsWrite = "lists:write";
-
-    public static IReadOnlyList<string> All { get; } =
-        [BooksRead, ReadingRead, ListsRead, LocationsRead, NotesRead, ListsWrite];
-
-    // Accepts known names only, and puts them in catalogue order.
-    public static bool TryNormalize(
-        IReadOnlyCollection<string>? requested,
-        out IReadOnlyList<string> permissions)
-    {
-        permissions = [];
-        if (requested is null ||
-            requested.Count is 0 ||
-            requested.Count > All.Count ||
-            requested.Any(name => !All.Contains(name, StringComparer.Ordinal)))
-        {
-            return false;
-        }
-
-        permissions = [.. All.Where(name => requested.Contains(name, StringComparer.Ordinal))];
-        // A note or a place is always part of something else, so a sensitive
-        // permission alone would open nothing; and a list that may be changed
-        // has to be seen.
-        return (permissions.Contains(BooksRead) ||
-                permissions.Contains(ReadingRead) ||
-                permissions.Contains(ListsRead)) &&
-            (!permissions.Contains(ListsWrite) || permissions.Contains(ListsRead));
-    }
-}
-
 public enum AssistantCredentialKind
 {
     AccessKey,
@@ -92,11 +48,20 @@ public enum AssistantListChange
     PutBack,
 }
 
+public enum AssistantCategoryChange
+{
+    PlanCarriedOut,
+    PlanUndone,
+}
+
 public interface IAssistantAuditRecorder
 {
     // Adds the entry to the caller's unit of work, so it is stored together
     // with the change or not at all. It names the credential, never a book.
     void RecordReadingListChange(AssistantActor actor, AssistantListChange change);
+
+    // The same for a plan that gave or took categories.
+    void RecordCategoryChange(AssistantActor actor, AssistantCategoryChange change);
 }
 
 public static class AssistantEndpoint

@@ -90,7 +90,16 @@ public sealed record BookData(
     decimal? Stars,
     [property: Description("Where the copy stands in the house.")]
     string? Location,
+    [property: Description("The publisher's series the book belongs to. Null when it is in none.")]
+    BookSeriesData? Series,
+    [property: Description("The categories the members of the library sorted the book into. Empty when it is in none.")]
+    IReadOnlyList<string>? Categories,
     DateTimeOffset AddedAt);
+
+public sealed record BookSeriesData(
+    string Title,
+    [property: Description("Its number there as printed, such as 12 or 3a.")]
+    string? Number);
 
 public sealed record BookDetailData(
     Guid BookId,
@@ -106,6 +115,10 @@ public sealed record BookDetailData(
     int? DurationSeconds,
     string? Isbn,
     string Format,
+    [property: Description("The publisher's series the book belongs to. Null when it is in none.")]
+    BookSeriesData? Series,
+    [property: Description("The categories the members of the library sorted the book into. Empty when it is in none.")]
+    IReadOnlyList<string>? Categories,
     Guid LibraryId,
     bool IsArchived,
     DateTimeOffset AddedAt,
@@ -158,10 +171,95 @@ public sealed record ReadingHistoryData(
 public sealed record LibraryOverviewData(
     IReadOnlyList<LibraryData> Libraries,
     int BookCount,
+    [property: Description("Books in no category, in all libraries. search_books with withoutCategory lists them.")]
+    int? BooksWithoutCategory,
     ReadingCountsData? Reading,
     IReadOnlyList<string> NotShared);
 
-public sealed record LibraryData(Guid LibraryId, string Name, int BookCount);
+public sealed record LibraryData(
+    Guid LibraryId,
+    string Name,
+    int BookCount,
+    [property: Description("Whether the user may edit the books of this library, and so their categories.")]
+    bool? MayEditBooks,
+    [property: Description("The library's categories by name. All its members see and share them.")]
+    IReadOnlyList<CategoryData>? Categories);
+
+public sealed record CategoryData(string Name, int BookCount);
+
+public sealed record ReadingGoalData(
+    int Year,
+    [property: Description("How many books the user wants to finish in the year. Null when no goal is set.")]
+    int? TargetBooks,
+    [property: Description("Readings finished in the year so far; a book read twice counts twice.")]
+    int FinishedBooks,
+    [property: Description("Books still to finish, 0 when the goal is reached. Null when no goal is set.")]
+    int? RemainingBooks);
+
+public sealed record ReadingNoteListData(
+    [property: Description("Newest first.")]
+    IReadOnlyList<ReadingNoteData> Notes,
+    [property: Description("Pass this as cursor to get the next page. Null on the last page.")]
+    string? NextCursor);
+
+public sealed record ReadingNoteData(
+    string BookTitle,
+    [property: Description("Use with get_book. Null when the book is no longer in a library.")]
+    Guid? BookId,
+    [property: Description("Words copied from the book.")]
+    string? Quote,
+    [property: Description("What the user wrote about it.")]
+    string? Text,
+    int? Page,
+    DateTimeOffset CreatedAt);
+
+public sealed record BookCategoriesInput(
+    [property: Description("bookId from search_books.")]
+    Guid BookId,
+    [property: Description("All categories the book is to have afterwards, at most 10. Name the ones it keeps too; an empty list takes all away.")]
+    IReadOnlyList<string> Categories);
+
+public sealed record CategoryPlanData(
+    [property: Description("Pass this to commit_category_changes, only after the user agreed. It works once.")]
+    string ConfirmationToken,
+    DateTimeOffset ExpiresAt,
+    Guid LibraryId,
+    string LibraryName,
+    int ChangedBookCount,
+    [property: Description("Books that already are as asked for. They are not listed.")]
+    int UnchangedBookCount,
+    [property: Description("Names the library does not have yet. The plan makes them.")]
+    IReadOnlyList<string> NewCategories,
+    IReadOnlyList<PlannedCategoryData> Categories,
+    IReadOnlyList<PlannedBookData> Books);
+
+public sealed record PlannedCategoryData(
+    string Name,
+    [property: Description("Books that get this category.")]
+    int GivenTo,
+    [property: Description("Books that lose it.")]
+    int TakenFrom);
+
+public sealed record PlannedBookData(
+    Guid BookId,
+    string Title,
+    IReadOnlyList<string> Before,
+    IReadOnlyList<string> After);
+
+public sealed record CategoryCommitData(
+    [property: Description("Pass this to undo_category_changes to go back.")]
+    Guid PlanId,
+    int ChangedBookCount,
+    [property: Description("Until when it can be undone.")]
+    DateTimeOffset UndoUntil);
+
+public sealed record CategoryUndoData(
+    [property: Description("Books that have their earlier categories again.")]
+    int RestoredBookCount,
+    [property: Description("Books that were changed in the meantime and stay as they are.")]
+    int LeftAloneBookCount,
+    [property: Description("Categories the plan had made that are gone again.")]
+    int RemovedCategoryCount);
 
 public sealed record ReadingCountsData(
     [property: Description("Books in the libraries that the user has not started.")]

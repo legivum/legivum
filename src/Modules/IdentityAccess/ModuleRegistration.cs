@@ -174,7 +174,7 @@ public static class ModuleRegistration
                 // Registering a scope only makes its name known. Which client may
                 // ask for it is decided by the client's own permissions.
                 options.RegisterScopes(
-                    [NativeClientRegistry.ApiScope, .. AssistantPermissions.All]);
+                    [NativeClientRegistry.ApiScope, .. AccessPermissions.All]);
 
                 options.SetAccessTokenLifetime(NativeClientRegistry.AccessTokenLifetime);
                 options.SetAuthorizationCodeLifetime(

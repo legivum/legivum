@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Libraries.Domain;
 using Legivum.Modules.Libraries.Features.Copies;
@@ -11,7 +12,8 @@ internal sealed class AccountBookReader(
     LegivumDbContext database,
     AccessibleBookSearchService search,
     CopyManagementService copies,
-    ListLibrariesService libraries) : IAccountBookReader
+    ListLibrariesService libraries,
+    ICatalogEditionFactsReader editionFacts) : IAccountBookReader
 {
     private const int MaximumListedLibraries = 50;
 
@@ -31,9 +33,33 @@ internal sealed class AccountBookReader(
             query.Cursor,
             out BookSearchQuery? parsed,
             out _,
-            query.Sort)
+            query.Sort,
+            query.Category,
+            query.WithoutCategory)
             ? await search.SearchAsync(accountId, parsed!, cancellationToken)
             : null;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, AccountBookSeries>> ReadSeriesAsync(
+        IReadOnlyCollection<Guid> catalogEntryIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(catalogEntryIds);
+        var series = new Dictionary<Guid, AccountBookSeries>();
+        foreach (Guid[] page in catalogEntryIds.Distinct().Chunk(CatalogProjectionQuery.MaximumEntryCount))
+        {
+            IReadOnlyDictionary<Guid, CatalogEditionFacts> facts = await editionFacts.ReadAsync(
+                new CatalogProjectionQuery([.. page.Select(id => new CatalogLibraryEditionId(id))]),
+                cancellationToken);
+            foreach ((Guid entryId, CatalogEditionFacts edition) in facts)
+            {
+                if (edition.SeriesAndSize.SeriesTitle is { } title)
+                {
+                    series[entryId] = new AccountBookSeries(title, edition.SeriesAndSize.SeriesNumber);
+                }
+            }
+        }
+        return series;
     }
 
     public async Task<CopyDetailResponse?> FindAsync(

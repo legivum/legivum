@@ -42,6 +42,7 @@ public sealed class LibrariesSchemaTests
                 "account_library_sync_states",
                 "book_categories",
                 "categories",
+                "category_plans",
                 "copies",
                 "copy_location_history",
                 "libraries",

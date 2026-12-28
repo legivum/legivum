@@ -5,7 +5,6 @@ import { Link, Navigate, useLocation } from "react-router";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
-import { assistantPermissions, opensSomething } from "../api/accessKeyApi";
 import {
   answerConnectionRequest,
   reviewConnectionRequest,
@@ -17,6 +16,12 @@ import {
   initialTerms,
   type AccessTermsValue,
 } from "../components/accessTermsValue";
+import {
+  changesSomething,
+  chosen,
+  namedAreas,
+  opensSomething,
+} from "../permissionAreas";
 
 const problems = ["https", "client", "busy", "ended", "error"] as const;
 type Problem = (typeof problems)[number];
@@ -80,7 +85,7 @@ export function ConnectAssistant({
 }>) {
   const { t } = useTranslation();
   const [review, setReview] = useState<Review>({ kind: "loading" });
-  const [terms, setTerms] = useState<AccessTermsValue>(initialTerms);
+  const [terms, setTerms] = useState<AccessTermsValue>(() => initialTerms([]));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
 
@@ -88,6 +93,7 @@ export function ConnectAssistant({
     let current = true;
     void reviewConnectionRequest(client, request).then((outcome) => {
       if (!current) return;
+      if (outcome.kind === "ok") setTerms(initialTerms(outcome.request.areas));
       setReview(
         outcome.kind === "ok"
           ? { kind: "ready", request: outcome.request }
@@ -111,12 +117,8 @@ export function ConnectAssistant({
   }
 
   const asked = review.request;
-  const offered = assistantPermissions.filter((permission) =>
-    asked.requestedPermissions.includes(permission),
-  );
-  const allowed = offered.filter((permission) =>
-    terms.permissions.has(permission),
-  );
+  const areas = namedAreas(asked.areas);
+  const allowed = chosen(terms.permissions, areas);
 
   const answer = async (allow: boolean) => {
     if (allow && !opensSomething(new Set(allowed))) {
@@ -176,11 +178,11 @@ export function ConnectAssistant({
             {t("assistants.connect.returns", { host: asked.returnHost })}
           </p>
         )}
-        <AccessTerms value={terms} offered={offered} onChange={setTerms} />
+        <AccessTerms value={terms} areas={areas} onChange={setTerms} />
         <p className="status-text">
           {t(
-            allowed.includes("lists:write")
-              ? "assistants.connect.changesList"
+            changesSomething(terms.permissions, areas)
+              ? "assistants.connect.changes"
               : "assistants.connect.readOnly",
           )}
         </p>

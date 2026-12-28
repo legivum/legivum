@@ -25,7 +25,9 @@ public sealed record AssistantRequestResponse(
     // Where the browser goes after the answer.
     string ReturnHost,
     bool ReturnsToThisDevice,
-    IReadOnlyList<string> RequestedPermissions);
+    IReadOnlyList<string> RequestedPermissions,
+    // The same request as the areas a person chooses from.
+    IReadOnlyList<PermissionArea> Areas);
 
 public sealed record AnswerAssistantRequest(
     [property: StringLength(8192, MinimumLength = 1)] string Request,

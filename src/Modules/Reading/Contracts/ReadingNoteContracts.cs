@@ -32,3 +32,18 @@ public sealed record SetReadingNoteRequest(
     string? Text = null,
     int? Page = null,
     long? ExpectedRevision = null);
+
+// Reads one account's reading notes for another module.
+public interface IAccountReadingNoteReader
+{
+    // Newest first, of one book when its entry is given. The caller has already
+    // proved that the account may see that entry. Null when the query, the limit
+    // or the cursor is not valid.
+    Task<ReadingNoteListResponse?> ListAsync(
+        Guid accountId,
+        Guid? catalogEntryId,
+        string? query,
+        int limit,
+        string? cursor,
+        CancellationToken cancellationToken);
+}

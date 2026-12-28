@@ -2,24 +2,35 @@ using System.Collections.Concurrent;
 
 namespace Legivum.Modules.Assistants.Features;
 
-// How often one credential may change something. It keeps the times of the last
-// day, at most one hundred of them, so it can say exactly when there is room
-// again. Counting starts over when the server does.
-internal sealed class ChangeAllowance(TimeProvider timeProvider)
+// How often one kind of change may happen. Each kind is counted apart, so that
+// sorting a library leaves the room of the list of books to read as it is.
+internal sealed record ChangeKind(string Name, int PerMinute, int PerDay)
 {
     // Enough to put a list in order in one conversation, far too little to
     // rework it without anyone noticing.
-    internal const int PerMinute = 20;
-    internal const int PerDay = 100;
+    internal static readonly ChangeKind ReadingList = new("reading-list", 20, 100);
+
+    // Counts whole plans, each of which a person agreed to: enough to sort a
+    // large library in small portions.
+    internal static readonly ChangeKind CategoryPlans = new("category-plans", 10, 40);
+}
+
+// How often one credential may change something. It keeps the times of the last
+// day, at most as many as the day allows, so it can say exactly when there is
+// room again. Counting starts over when the server does.
+internal sealed class ChangeAllowance(TimeProvider timeProvider)
+{
     private const int TidyAbove = 1_000;
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
-    private readonly ConcurrentDictionary<Guid, List<DateTimeOffset>> uses = new();
+    private readonly ConcurrentDictionary<(Guid CredentialId, ChangeKind Kind), List<DateTimeOffset>> uses = new();
 
     // Null when there is room, and the change is counted.
-    internal ChangeRefusal? Take(Guid credentialId)
+    internal ChangeRefusal? Take(Guid credentialId, ChangeKind kind)
     {
+        ArgumentNullException.ThrowIfNull(kind);
+        (Guid, ChangeKind) key = (credentialId, kind);
         DateTimeOffset now = timeProvider.GetUtcNow();
         if (uses.Count > TidyAbove)
         {
@@ -28,25 +39,25 @@ internal sealed class ChangeAllowance(TimeProvider timeProvider)
 
         while (true)
         {
-            List<DateTimeOffset> times = uses.GetOrAdd(credentialId, static _ => []);
+            List<DateTimeOffset> times = uses.GetOrAdd(key, static _ => []);
             lock (times)
             {
-                if (!uses.TryGetValue(credentialId, out List<DateTimeOffset>? current) || current != times)
+                if (!uses.TryGetValue(key, out List<DateTimeOffset>? current) || current != times)
                 {
                     // Tidied away in between.
                     continue;
                 }
                 times.RemoveAll(time => now - time >= Day);
-                if (times.Count >= PerDay)
+                if (times.Count >= kind.PerDay)
                 {
-                    return new ChangeRefusal(IsDaily: true, PerDay, SecondsUntil(times[^PerDay] + Day, now));
+                    return new ChangeRefusal(IsDaily: true, kind.PerDay, SecondsUntil(times[^kind.PerDay] + Day, now));
                 }
-                if (times.Count >= PerMinute && now - times[^PerMinute] < Minute)
+                if (times.Count >= kind.PerMinute && now - times[^kind.PerMinute] < Minute)
                 {
                     return new ChangeRefusal(
                         IsDaily: false,
-                        PerMinute,
-                        SecondsUntil(times[^PerMinute] + Minute, now));
+                        kind.PerMinute,
+                        SecondsUntil(times[^kind.PerMinute] + Minute, now));
                 }
                 times.Add(now);
                 return null;
@@ -56,13 +67,13 @@ internal sealed class ChangeAllowance(TimeProvider timeProvider)
 
     private void Tidy(DateTimeOffset now)
     {
-        foreach ((Guid credentialId, List<DateTimeOffset> times) in uses)
+        foreach (((Guid, ChangeKind) key, List<DateTimeOffset> times) in uses)
         {
             lock (times)
             {
                 if (times.Count == 0 || now - times[^1] >= Day)
                 {
-                    uses.TryRemove(new KeyValuePair<Guid, List<DateTimeOffset>>(credentialId, times));
+                    uses.TryRemove(new KeyValuePair<(Guid, ChangeKind), List<DateTimeOffset>>(key, times));
                 }
             }
         }

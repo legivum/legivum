@@ -1,7 +1,8 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { AssistantPermission, KeyLifetime } from "../api/accessKeyApi";
+import type { KeyLifetime } from "../api/accessKeyApi";
+import type { PermissionArea } from "../permissionAreas";
 import type { AccessTermsValue } from "./accessTermsValue";
 import { PermissionFields } from "./PermissionFields";
 
@@ -10,11 +11,11 @@ const lifetimes: readonly KeyLifetime[] = [7, 30, 90, 365];
 /** What, for how long, and the password: the same for a key and a sign-in. */
 export function AccessTerms({
   value,
-  offered,
+  areas,
   onChange,
 }: Readonly<{
   value: AccessTermsValue;
-  offered?: readonly AssistantPermission[];
+  areas: readonly PermissionArea[];
   onChange: (value: AccessTermsValue) => void;
 }>) {
   const { t } = useTranslation();
@@ -22,8 +23,8 @@ export function AccessTerms({
   return (
     <>
       <PermissionFields
+        areas={areas}
         selected={value.permissions}
-        {...(offered === undefined ? {} : { offered })}
         onChange={(permissions) => {
           onChange({ ...value, permissions });
         }}

@@ -13,7 +13,10 @@ internal sealed record BookSearchQuery(
     IReadOnlyList<BookSearchReadingStatus>? ReadingStatuses,
     int Limit,
     BookSearchCursor? Cursor,
-    BookSearchSort Sort = BookSearchSort.Newest)
+    BookSearchSort Sort = BookSearchSort.Newest,
+    // The folded name of a category, in whichever library it is.
+    string? CategoryKey = null,
+    bool WithoutCategory = false)
 {
     internal const int DefaultLimit = 20;
     internal const int MaximumLimit = 50;
@@ -40,7 +43,9 @@ internal sealed record BookSearchQuery(
         string? cursor,
         out BookSearchQuery? result,
         out BookSearchValidationError error,
-        string? sort = null)
+        string? sort = null,
+        string? category = null,
+        bool withoutCategory = false)
     {
         result = null;
         error = BookSearchValidationError.Query;
@@ -51,7 +56,9 @@ internal sealed record BookSearchQuery(
         {
             return false;
         }
-        if (libraryId == Guid.Empty || locationId == Guid.Empty)
+        if (libraryId == Guid.Empty ||
+            locationId == Guid.Empty ||
+            category is not null && (withoutCategory || category.Contains('\0', StringComparison.Ordinal)))
         {
             error = BookSearchValidationError.Filter;
             return false;
@@ -150,7 +157,9 @@ internal sealed record BookSearchQuery(
             parsedReadingStatuses,
             pageSize,
             position,
-            order);
+            order,
+            category is null ? null : SearchKey.Fold(category.Trim()),
+            withoutCategory);
         return true;
     }
 

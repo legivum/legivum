@@ -1,17 +1,18 @@
-import type { AssistantPermission, KeyLifetime } from "../api/accessKeyApi";
+import type { KeyLifetime } from "../api/accessKeyApi";
+import {
+  readOnly,
+  type PermissionArea,
+  type Permissions,
+} from "../permissionAreas";
 
 export type AccessTermsValue = Readonly<{
-  permissions: ReadonlySet<AssistantPermission>;
+  permissions: Permissions;
   lifetime: KeyLifetime;
   password: string;
 }>;
 
-export const initialTerms: AccessTermsValue = {
-  permissions: new Set<AssistantPermission>([
-    "books:read",
-    "reading:read",
-    "lists:read",
-  ]),
-  lifetime: 90,
-  password: "",
-};
+export function initialTerms(
+  areas: readonly PermissionArea[],
+): AccessTermsValue {
+  return { permissions: readOnly(areas), lifetime: 90, password: "" };
+}

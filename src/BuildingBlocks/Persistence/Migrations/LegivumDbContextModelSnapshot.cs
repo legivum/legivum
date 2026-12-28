@@ -1467,6 +1467,77 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                     b.ToTable("book_categories", "libraries");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.CategoryPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("BookCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("book_count");
+
+                    b.Property<DateTimeOffset?>("CarriedOutAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("carried_out_at");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credential_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_category_plans");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_category_plans_account_id");
+
+                    b.HasIndex("LibraryId")
+                        .HasDatabaseName("ix_category_plans_library_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_category_plans_token_hash");
+
+                    b.ToTable("category_plans", "libraries", t =>
+                        {
+                            t.HasCheckConstraint("ck_category_plans_book_count", "book_count BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_category_plans_timestamps", "created_at < expires_at AND (carried_out_at IS NULL OR (carried_out_at >= created_at AND carried_out_at < expires_at)) AND (undone_at IS NULL OR (carried_out_at IS NOT NULL AND undone_at >= carried_out_at))");
+
+                            t.HasCheckConstraint("ck_category_plans_token_hash", "octet_length(token_hash) = 32");
+                        });
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3483,6 +3554,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_book_categories_categories_category_library");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Libraries.Domain.CategoryPlan", b =>
+                {
+                    b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_category_plans_libraries_library_id");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.Copy", b =>

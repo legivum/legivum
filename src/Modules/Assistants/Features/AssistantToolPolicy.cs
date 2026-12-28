@@ -11,33 +11,34 @@ using ModelContextProtocol.Server;
 
 namespace Legivum.Modules.Assistants.Features;
 
-// Names the permission a tool needs. A tool without it does not exist for any
+// Names the permissions a tool needs, all of them. A tool without it does not exist for any
 // caller, so forgetting the attribute closes a tool instead of opening it.
 [AttributeUsage(AttributeTargets.Method)]
-internal sealed class RequiresPermissionAttribute(string permission) : Attribute
+internal sealed class RequiresPermissionAttribute(params string[] permissions) : Attribute
 {
-    internal string Permission { get; } = permission;
+    internal string[] Permissions { get; } = permissions;
 }
 
 internal static partial class AssistantToolPolicy
 {
-    internal static readonly Type[] ToolTypes = [typeof(BookTools), typeof(ReadingTools), typeof(ToReadTools)];
+    internal static readonly Type[] ToolTypes = 
+        [typeof(BookTools), typeof(CategoryTools), typeof(ReadingTools), typeof(ToReadTools)];
 
-    private static readonly FrozenDictionary<string, string> PermissionByTool = ToolTypes
+    private static readonly FrozenDictionary<string, string[]> PermissionsByTool = ToolTypes
         .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
         .Select(method => (
             Tool: method.GetCustomAttribute<McpServerToolAttribute>(),
             Needs: method.GetCustomAttribute<RequiresPermissionAttribute>()))
-        .Where(item => item.Tool?.Name is not null && item.Needs is not null)
+        .Where(item => item.Tool?.Name is not null && item.Needs?.Permissions.Length > 0)
         .ToFrozenDictionary(
             item => item.Tool!.Name!,
-            item => item.Needs!.Permission,
+            item => item.Needs!.Permissions,
             StringComparer.Ordinal);
 
     internal static bool Allows(AssistantActor actor, string? tool) =>
         tool is not null &&
-        PermissionByTool.TryGetValue(tool, out string? permission) &&
-        actor.Can(permission);
+        PermissionsByTool.TryGetValue(tool, out string[]? permissions) &&
+        permissions.All(actor.Can);
 
     // A caller sees only the tools it may use.
     internal static McpRequestHandler<ListToolsRequestParams, ListToolsResult> FilterList(
@@ -64,11 +65,11 @@ internal static partial class AssistantToolPolicy
             string? tool = context.Params?.Name;
             ILogger logger = context.Services!.GetRequiredService<ILoggerFactory>()
                 .CreateLogger("Legivum.Modules.Assistants.Tools");
-            if (tool is null || !PermissionByTool.TryGetValue(tool, out string? permission))
+            if (tool is null || !PermissionsByTool.ContainsKey(tool))
             {
                 throw new McpProtocolException("Unknown tool.", McpErrorCode.InvalidParams);
             }
-            if (!actor.Can(permission))
+            if (!Allows(actor, tool))
             {
                 ToolRefused(logger, tool, actor.CredentialId);
                 return ToolResults.Error(

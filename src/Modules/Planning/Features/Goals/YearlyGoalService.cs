@@ -10,7 +10,7 @@ namespace Legivum.Modules.Planning.Features.Goals;
 internal sealed class YearlyGoalService(
     LegivumDbContext database,
     IFinishedReadingCounter finishedReadings,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider) : IAccountGoalReader
 {
     internal async Task<YearlyGoalResult> ReadAsync(
         Guid accountId,
@@ -23,6 +23,12 @@ internal sealed class YearlyGoalService(
                 await FindOwnedAsync(accountId, year, cancellationToken),
                 cancellationToken)
             : YearlyGoalResult.Invalid;
+
+    async Task<YearlyGoalResponse?> IAccountGoalReader.ReadAsync(
+        Guid accountId,
+        int? year,
+        CancellationToken cancellationToken) =>
+        (await ReadAsync(accountId, year ?? timeProvider.GetUtcNow().Year, cancellationToken)).Goal;
 
     internal async Task<YearlyGoalResult> SetAsync(
         Guid accountId,

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Reading.Contracts;
@@ -12,6 +13,7 @@ namespace Legivum.Modules.Assistants.Features.Tools;
 internal sealed class BookTools(
     AssistantRequest request,
     IAccountBookReader books,
+    IAccountCategoryReader categories,
     IAccountReadingReader readings)
 {
     [McpServerTool(
@@ -23,11 +25,11 @@ internal sealed class BookTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(BookSearchData))]
-    [RequiresPermission(AssistantPermissions.BooksRead)]
+    [RequiresPermission(AccessPermissions.BooksRead)]
     [Description(
         "Finds books the user owns, by title, author, translator or ISBN. Leave the query out to " +
         "list all books. Filter by readingStatus to find, for example, books the user owns but " +
-        "has not started. Returns one page; follow nextCursor for more. Only the first page has totalCount.")]
+        "has not started, and by category or withoutCategory. Returns one page; follow nextCursor for more. Only the first page has totalCount.")]
     public async Task<CallToolResult> SearchAsync(
         [MaxLength(100)]
         [Description("Words of a title, author or translator, at least two letters, or an ISBN.")]
@@ -36,6 +38,11 @@ internal sealed class BookTools(
         BookReadingStatus? readingStatus = null,
         [Description("Only books of this library; IDs come from get_library_overview.")]
         Guid? libraryId = null,
+        [MaxLength(CategoryPlanLimits.NameLength)]
+        [Description("Only books in the category of this name; the names come from get_library_overview.")]
+        string? category = null,
+        [Description("True for only the books that are in no category yet.")]
+        bool withoutCategory = false,
         [Description("Newest first (default) or by title.")]
         BookOrder order = BookOrder.Newest,
         [Range(1, 50)]
@@ -46,12 +53,24 @@ internal sealed class BookTools(
         CancellationToken cancellationToken = default)
     {
         AssistantActor actor = request.Actor;
-        bool mayReadReadings = actor.Can(AssistantPermissions.ReadingRead);
-        bool mayReadLocations = actor.Can(AssistantPermissions.LocationsRead);
+        bool mayReadReadings = actor.Can(AccessPermissions.ReadingRead);
+        bool mayReadLocations = actor.Can(AccessPermissions.LocationsRead);
+        bool mayReadCategories = actor.Can(AccessPermissions.CategoriesRead);
         if (readingStatus is not null && !mayReadReadings)
         {
             // Filtering would tell what the missing permission hides.
             return ToolResults.Error("This access does not include the user's reading, so readingStatus cannot be used.");
+        }
+
+        if ((category is not null || withoutCategory) && !mayReadCategories)
+        {
+            return ToolResults.Error(
+                "This access does not include categories, so category and withoutCategory cannot be used.");
+        }
+        if (category is not null &&
+            (withoutCategory || string.IsNullOrWhiteSpace(category) || category.Contains('\0', StringComparison.Ordinal)))
+        {
+            return ToolResults.Error("Give either the name of a category or withoutCategory.");
         }
 
         if (libraryId is Guid library &&
@@ -72,7 +91,9 @@ internal sealed class BookTools(
                 readingStatus?.ToString(),
                 order.ToString(),
                 limit,
-                cursor),
+                cursor,
+                category,
+                withoutCategory),
             cancellationToken);
         if (found is null)
         {
@@ -82,6 +103,20 @@ internal sealed class BookTools(
                     : "cursor is not valid. It works only with the arguments it came from.");
         }
 
+        if (category is not null && found.TotalCount == 0 && !await HasCategoryAsync(category, cancellationToken))
+        {
+            return ToolResults.Error("The user has no category with this name. get_library_overview lists them.");
+        }
+
+        IReadOnlyDictionary<Guid, AccountBookSeries> series = await books.ReadSeriesAsync(
+            [.. found.Items.Select(book => book.CatalogEntryId)],
+            cancellationToken);
+        IReadOnlyDictionary<LibraryBookKey, IReadOnlyList<string>>? sorted = mayReadCategories
+            ? await categories.ReadForBooksAsync(
+                actor.AccountId,
+                [.. found.Items.Select(book => new LibraryBookKey(book.LibraryId, book.CatalogEntryId))],
+                cancellationToken)
+            : null;
         IReadOnlyDictionary<Guid, decimal>? stars = mayReadReadings
             ? await readings.ReadStarsAsync(
                 actor.AccountId,
@@ -103,12 +138,17 @@ internal sealed class BookTools(
                 mayReadReadings ? book.HasCompleted : null,
                 stars is not null && stars.TryGetValue(book.WorkId, out decimal rated) ? rated : null,
                 mayReadLocations ? book.LocationName : null,
+                ToData(series.GetValueOrDefault(book.CatalogEntryId)),
+                sorted is null
+                    ? null
+                    : sorted.GetValueOrDefault(new LibraryBookKey(book.LibraryId, book.CatalogEntryId)) ?? [],
                 book.CreatedAt))],
             found.TotalCount,
             found.NextCursor,
             NotShared(
                 (mayReadReadings, ["readingStatus", "hasBeenRead", "stars"]),
-                (mayReadLocations, ["location"])));
+                (mayReadLocations, ["location"]),
+                (mayReadCategories, ["categories"])));
         return ToolResults.Ok(
             (found.TotalCount is int total && total != data.Books.Count
                 ? string.Create(CultureInfo.InvariantCulture, $"{data.Books.Count} of {total} matching books.")
@@ -126,19 +166,21 @@ internal sealed class BookTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(BookDetailData))]
-    [RequiresPermission(AssistantPermissions.BooksRead)]
+    [RequiresPermission(AccessPermissions.BooksRead)]
     [Description(
-        "Returns one book of the user with its publication details and, where allowed, the user's " +
-        "readings of it, its place in the house and the user's notes.")]
+        "Returns one book of the user with its publication details and, where allowed, its categories, the " +
+        "user's readings of it, its place in the house and the note on the copy. Quotes and notes kept " +
+        "while reading come from list_reading_notes.")]
     public async Task<CallToolResult> GetAsync(
         [Description("bookId from another tool.")]
         Guid bookId,
         CancellationToken cancellationToken = default)
     {
         AssistantActor actor = request.Actor;
-        bool mayReadReadings = actor.Can(AssistantPermissions.ReadingRead);
-        bool mayReadLocations = actor.Can(AssistantPermissions.LocationsRead);
-        bool mayReadNotes = actor.Can(AssistantPermissions.NotesRead);
+        bool mayReadReadings = actor.Can(AccessPermissions.ReadingRead);
+        bool mayReadLocations = actor.Can(AccessPermissions.LocationsRead);
+        bool mayReadNotes = actor.Can(AccessPermissions.NotesRead);
+        bool mayReadCategories = actor.Can(AccessPermissions.CategoriesRead);
         CopyDetailResponse? copy = await books.FindAsync(actor.AccountId, bookId, cancellationToken);
         if (copy is null)
         {
@@ -146,6 +188,11 @@ internal sealed class BookTools(
             return ToolResults.Error("The user has no book with this bookId.");
         }
 
+        var key = new LibraryBookKey(copy.LibraryId, copy.CatalogEntryId);
+        IReadOnlyList<string>? sorted = mayReadCategories
+            ? (await categories.ReadForBooksAsync(actor.AccountId, [key], cancellationToken))
+                .GetValueOrDefault(key) ?? []
+            : null;
         AccountBookReadings? history = mayReadReadings
             ? await readings.ReadBookAsync(actor.AccountId, copy.CatalogEntryId, cancellationToken)
             : null;
@@ -165,6 +212,10 @@ internal sealed class BookTools(
                 copy.Edition?.DurationSeconds,
                 copy.Isbn,
                 copy.Format,
+                copy.Edition?.SeriesTitle is { } seriesTitle
+                    ? new BookSeriesData(seriesTitle, copy.Edition.SeriesNumber)
+                    : null,
+                sorted,
                 copy.LibraryId,
                 copy.State != "Active",
                 copy.CreatedAt,
@@ -181,6 +232,7 @@ internal sealed class BookTools(
                 NotShared(
                     (mayReadReadings, ["stars", "readings", "recentSessions"]),
                     (mayReadLocations, ["location"]),
+                    (mayReadCategories, ["categories"]),
                     (mayReadNotes, mayReadReadings ? ["note", "recentSessions.note"] : ["note"]))));
     }
 
@@ -193,15 +245,28 @@ internal sealed class BookTools(
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(LibraryOverviewData))]
-    [RequiresPermission(AssistantPermissions.BooksRead)]
+    [RequiresPermission(AccessPermissions.BooksRead)]
     [Description(
-        "Returns the user's libraries with their number of books and, where allowed, how many books " +
-        "are unread, being read and finished. A good first call.")]
+        "Returns the user's libraries with their number of books and, where allowed, their categories and how " +
+        "many books are unread, being read and finished. A good first call.")]
     public async Task<CallToolResult> OverviewAsync(CancellationToken cancellationToken = default)
     {
         AssistantActor actor = request.Actor;
-        bool mayReadReadings = actor.Can(AssistantPermissions.ReadingRead);
+        bool mayReadReadings = actor.Can(AccessPermissions.ReadingRead);
         LibraryListResponse libraries = await books.ListLibrariesAsync(actor.AccountId, cancellationToken);
+        IReadOnlyDictionary<Guid, IReadOnlyList<LibraryCategoryResponse>>? sorted = null;
+        IReadOnlySet<Guid>? editable = null;
+        int? withoutCategory = null;
+        if (actor.Can(AccessPermissions.CategoriesRead))
+        {
+            sorted = await categories.ListAsync(actor.AccountId, cancellationToken);
+            editable = await categories.ListEditableLibrariesAsync(actor.AccountId, cancellationToken);
+            BookSearchResponse? unsorted = await books.SearchAsync(
+                actor.AccountId,
+                new AccountBookQuery(WithoutCategory: true, Limit: 1),
+                cancellationToken);
+            withoutCategory = unsorted?.TotalCount ?? 0;
+        }
         ReadingCountsData? counts = null;
         if (mayReadReadings)
         {
@@ -222,15 +287,33 @@ internal sealed class BookTools(
             [.. libraries.Items.Select(library => new LibraryData(
                 library.Id,
                 library.Name,
-                library.ActiveBookCount ?? 0))],
+                library.ActiveBookCount ?? 0,
+                editable?.Contains(library.Id),
+                sorted is null
+                    ? null
+                    : [.. (sorted.GetValueOrDefault(library.Id) ?? [])
+                        .Select(item => new CategoryData(item.Name, item.BookCount))]))],
             libraries.Items.Sum(library => library.ActiveBookCount ?? 0),
+            withoutCategory,
             counts,
-            NotShared((mayReadReadings, ["reading"])));
+            NotShared(
+                (mayReadReadings, ["reading"]),
+                (sorted is not null, ["libraries.categories", "libraries.mayEditBooks", "booksWithoutCategory"])));
         return ToolResults.Ok(
             $"{ToolResults.Count(data.BookCount, "book", "books")} in " +
                 $"{ToolResults.Count(data.Libraries.Count, "library", "libraries")}.",
             data);
     }
+
+    private async Task<bool> HasCategoryAsync(string name, CancellationToken cancellationToken)
+    {
+        string wanted = SearchKey.Fold(name.Trim());
+        return (await categories.ListAsync(request.Actor.AccountId, cancellationToken))
+            .Values.Any(library => library.Any(category => SearchKey.Fold(category.Name) == wanted));
+    }
+
+    private static BookSeriesData? ToData(AccountBookSeries? series) =>
+        series is null ? null : new BookSeriesData(series.Title, series.Number);
 
     // Tells a wrong query from a wrong cursor; the search itself decides.
     private static bool IsSearchable(string? query) =>

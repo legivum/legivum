@@ -6,7 +6,7 @@ const en = {
   assistants: {
     title: "Assistants",
     intro:
-      "Let Claude or another AI assistant look at your books. It reads what you allow. The only thing it can change is your reading list, if you allow that too.",
+      "Let Claude or another AI assistant look at your books. It sees and changes only what you allow.",
     loading: "Loading your keys…",
     copy: "Copy",
     copyLabel: "Copy: {{label}}",
@@ -19,29 +19,65 @@ const en = {
     },
     permissions: {
       label: "What it may do",
-      "books-read": {
-        name: "Books",
-        hint: "The books in your libraries and their details.",
+      quick: "Quick choice",
+      presets: {
+        read: "Read only",
+        helper: "My helper",
+        everything: "Everything",
       },
-      "reading-read": {
-        name: "Reading",
-        hint: "What you are reading, what you have read and when, and your ratings.",
+      off: "Off",
+      see: "See",
+      change: "Change",
+      sensitive: "Private",
+      never:
+        "Whatever you choose, it can never delete for good, touch accounts, members, invitations or passwords, or restore a backup.",
+      areas: {
+        books: {
+          name: "Books",
+          hint: "The books in your libraries and their details.",
+        },
+        categories: {
+          name: "Categories",
+          hint: "The names your books are sorted by. Every member of the library sees them.",
+        },
+        places: {
+          name: "Places",
+          hint: "Where each book stands in your home.",
+        },
+        readings: {
+          name: "Readings and ratings",
+          hint: "What you are reading, what you have read and when, your sessions and your ratings.",
+        },
+        "to-read": {
+          name: "To read",
+          hint: "Your list of books to read.",
+        },
+        goal: {
+          name: "Reading goal",
+          hint: "Your goal for the year and how far you are.",
+        },
+        notes: {
+          name: "Notes and quotes",
+          hint: "What you wrote about your books, sessions and list, and the quotes you kept.",
+        },
       },
-      "lists-read": {
-        name: "To read",
-        hint: "Your list of books to read.",
+      changes: {
+        categories:
+          "It can sort many books at once, for all members, where you may edit books. It has to show you the plan first, and it can be undone for 30 days.",
+        "to-read":
+          "It can add, correct, move and take off books, one at a time. A book taken off can be put back.",
       },
-      "lists-write": {
-        name: "Change the To read list",
-        hint: "Add, correct, move and take off books, one at a time. A book taken off can be put back.",
-      },
-      "locations-read": {
-        name: "Places",
-        hint: "Where each book stands in your home.",
-      },
-      "notes-read": {
-        name: "Notes",
-        hint: "What you wrote about your books, reading sessions and list.",
+      names: {
+        "books-read": "Books",
+        "categories-read": "Categories",
+        "categories-write": "Change categories",
+        "locations-read": "Places",
+        "reading-read": "Readings and ratings",
+        "lists-read": "To read",
+        "lists-write": "Change the To read list",
+        "goals-read": "Reading goal",
+        "notes-read": "Notes",
+        "reading-notes-read": "Quotes and reading notes",
       },
     },
     connected: {
@@ -69,8 +105,8 @@ const en = {
         "Any program here could claim this name. Continue only if you have just started the connection yourself.",
       readOnly:
         "It can change nothing, and you can disconnect it at any time under Assistants.",
-      changesList:
-        "It can change your To read list and nothing else. You can disconnect it at any time under Assistants.",
+      changes:
+        "It can change only what you set to Change. You can disconnect it at any time under Assistants.",
       allow: "Allow",
       refuse: "Don’t allow",
       limit: "You have 20 connected assistants. Disconnect one first.",
@@ -144,7 +180,8 @@ const en = {
       submit: "Create key",
       submitting: "Creating…",
       failures: {
-        permissions: "Choose Books, Reading or To read.",
+        permissions:
+          "Let it see at least one thing, such as Books or Readings.",
         "wrong-password": "The password is not correct.",
         "rate-limited": "Too many attempts. Wait a minute, then try again.",
         limit: "You have 20 working keys. Revoke one first.",

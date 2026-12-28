@@ -79,7 +79,7 @@ internal sealed class AssistantClientRegistrar(
             OpenIddictConstants.Permissions.GrantTypes.RefreshToken,
             OpenIddictConstants.Permissions.ResponseTypes.Code,
             OpenIddictConstants.Permissions.Prefixes.Resource + policy.Resource,
-            .. AssistantPermissions.All.Select(permission =>
+            .. AccessPermissions.All.Select(permission =>
                 OpenIddictConstants.Permissions.Prefixes.Scope + permission),
         ]);
         descriptor.Requirements.Add(

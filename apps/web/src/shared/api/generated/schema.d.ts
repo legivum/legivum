@@ -144,7 +144,7 @@ export interface paths {
     };
     /**
      * List the account's assistant access keys
-     * @description Returns at most 50 keys, working ones first. A key's secret is never returned.
+     * @description Returns at most 50 keys, working ones first, and what a new key can be allowed to do. A key's secret is never returned.
      */
     get: operations["listAccessKeys"];
     put?: never;
@@ -1666,6 +1666,7 @@ export interface components {
     AccessKeyListResponse: {
       endpoint: string;
       items: components["schemas"]["AccessKeyResponse"][];
+      areas: components["schemas"]["PermissionArea"][];
     };
     AccessKeyResponse: {
       /** Format: uuid */
@@ -1830,6 +1831,7 @@ export interface components {
       returnHost: string;
       returnsToThisDevice: boolean;
       requestedPermissions: string[];
+      areas: components["schemas"]["PermissionArea"][];
     };
     AuthenticatedAccountResponse: {
       /** Format: uuid */
@@ -2531,6 +2533,13 @@ export interface components {
       expectedListRevision: number | string;
       /** Format: uuid */
       afterEntryId: null | string;
+    };
+    PermissionArea: {
+      name: string;
+      see: string[];
+      change: string[];
+      isSensitive: boolean;
+      needs: null | string;
     };
     PlanningProblemDetails: {
       type?: null | string;

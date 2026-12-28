@@ -16,7 +16,7 @@ internal sealed class AssistantSignInPolicy(IConfiguration configuration)
     // offline_access is the standard marker for a refresh token; it opens no
     // further data.
     internal static readonly string[] GrantableScopes =
-        [.. AssistantPermissions.All, OpenIddictConstants.Scopes.OfflineAccess];
+        [.. AccessPermissions.All, OpenIddictConstants.Scopes.OfflineAccess];
 
     private readonly Uri origin = CanonicalOriginPolicy.Resolve(configuration);
 

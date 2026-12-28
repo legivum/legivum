@@ -68,7 +68,8 @@ internal sealed class AssistantConnectionService(
             request.ClientHost,
             returnAddress.IdnHost,
             returnAddress.IsLoopback,
-            request.Permissions);
+            request.Permissions,
+            AccessPermissions.Offer(request.Permissions));
     }
 
     internal async Task<AssistantAnswer> AnswerAsync(
@@ -88,7 +89,7 @@ internal sealed class AssistantConnectionService(
         {
             return Continue(request, session.AccountId, connectionId: null);
         }
-        if (!AssistantPermissions.TryNormalize(answer.Permissions, out IReadOnlyList<string> permissions) ||
+        if (!AccessPermissions.TryNormalize(answer.Permissions, out IReadOnlyList<string> permissions) ||
             permissions.Except(request.Permissions, StringComparer.Ordinal).Any() ||
             answer.ExpiresInDays is not int days ||
             !AllowedLifetimesInDays.Contains(days))
