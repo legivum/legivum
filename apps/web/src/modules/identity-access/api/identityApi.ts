@@ -68,14 +68,22 @@ export async function fetchCurrentAccount(
 }
 
 export type SetupStatusResult =
-  | { readonly kind: "ok"; readonly setupRequired: boolean }
+  | {
+      readonly kind: "ok";
+      readonly setupRequired: boolean;
+      readonly acceptsCode: boolean;
+    }
   | { readonly kind: "error" };
 
 export async function fetchSetupStatus(): Promise<SetupStatusResult> {
   try {
     const { data } = await getClient().GET("/api/v1/setup/status");
     if (data !== undefined) {
-      return { kind: "ok", setupRequired: data.setupRequired };
+      return {
+        kind: "ok",
+        setupRequired: data.setupRequired,
+        acceptsCode: data.acceptsCode,
+      };
     }
     return { kind: "error" };
   } catch {

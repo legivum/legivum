@@ -18,6 +18,7 @@ it("offers local instance recovery when the native server is unreachable", async
     status: "error",
     account: null,
     setupTokenPresent: false,
+    setupCodeAccepted: false,
     apiClient: createLegivumApiClient({ baseUrl: window.location.origin }),
     mode: "native",
     instanceOrigin: "http://192.168.1.29:8080",

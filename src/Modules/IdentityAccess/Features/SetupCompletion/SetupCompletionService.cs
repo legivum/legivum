@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.IdentityAccess.Domain;
 using Legivum.Modules.IdentityAccess.Features.Sessions;
+using Legivum.Modules.IdentityAccess.Features.SetupCodes;
+using Legivum.Modules.IdentityAccess.Features.SetupLink;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +16,6 @@ internal sealed class SetupCompletionService(
     SetupCompletionAbuseGuard abuseGuard,
     TimeProvider timeProvider)
 {
-    private const short CredentialVersion = 1;
     private const int MinimumPasswordLength = 12;
     private const int MaximumPasswordLength = 128;
 
@@ -31,7 +32,7 @@ internal sealed class SetupCompletionService(
             return SetupCompletionResult.RateLimited;
         }
 
-        if (!TryParseCredential(credential, out byte[]? setupHash) ||
+        if (!TryParseCredential(credential, out short credentialVersion, out byte[]? setupHash) ||
             password is null ||
             password.Length is < MinimumPasswordLength or > MaximumPasswordLength)
         {
@@ -55,7 +56,7 @@ internal sealed class SetupCompletionService(
                 .AnyAsync(account => account.IsInstanceAdmin, cancellationToken);
             if (setup is null ||
                 administratorExists ||
-                !setup.CanConsume(CredentialVersion, setupHash, now))
+                !setup.CanConsume(credentialVersion, setupHash, now))
             {
                 return SetupCompletionResult.Invalid;
             }
@@ -98,9 +99,16 @@ internal sealed class SetupCompletionService(
 
     private static bool TryParseCredential(
         string? credential,
+        out short version,
         out byte[]? hash)
     {
-        hash = null;
+        if (SetupCode.TryHashCredential(credential, out hash))
+        {
+            version = SetupCode.CredentialVersion;
+            return true;
+        }
+
+        version = SetupLinkIssuer.CredentialVersion;
         const string prefix = "v1.";
         if (credential is null || !credential.StartsWith(prefix, StringComparison.Ordinal))
         {

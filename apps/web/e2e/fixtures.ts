@@ -197,7 +197,10 @@ export const test = base.extend<{
           : problem(route, 401, "legivum.identity.unauthorized");
       });
       await page.route("**/api/v1/setup/status", (route) =>
-        json(route, 200, { setupRequired: controller.setupRequired }),
+        json(route, 200, {
+          setupRequired: controller.setupRequired,
+          acceptsCode: false,
+        }),
       );
       await page.route("**/api/v1/auth/login", (route) => {
         controller.requests.push("login");

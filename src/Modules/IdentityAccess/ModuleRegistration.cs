@@ -11,12 +11,14 @@ using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.InvitedAccounts;
 using Legivum.Modules.IdentityAccess.Features.NativeAuthorization;
 using Legivum.Modules.IdentityAccess.Features.PasswordReset;
+using Legivum.Modules.IdentityAccess.Features.SetupCodes;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupLink;
 using Legivum.Modules.IdentityAccess.Features.SetupState;
 using Legivum.Modules.IdentityAccess.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -112,6 +114,23 @@ public static class ModuleRegistration
             .AddCore(options => options
                 .UseEntityFrameworkCore()
                 .UseDbContext<LegivumDbContext>());
+        return services;
+    }
+
+    // A home server's app store gives nobody a terminal. Where a file is
+    // configured, the running application writes the setup code into it.
+    public static IServiceCollection AddSetupCodeFile(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        if (SetupCodeFile.PathFrom(configuration) is string path)
+        {
+            services.AddScoped<SetupCodeIssuer>();
+            services.AddHostedService(provider => ActivatorUtilities
+                .CreateInstance<SetupCodeWorker>(provider, new SetupCodeFile(path)));
+        }
+
         return services;
     }
 

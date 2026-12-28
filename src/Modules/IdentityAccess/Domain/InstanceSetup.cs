@@ -73,6 +73,11 @@ internal sealed class InstanceSetup
             CryptographicOperations.FixedTimeEquals(storedHash, credentialHash);
     }
 
+    internal bool HasLiveCredential(short credentialVersion, DateTimeOffset now) =>
+        Status == SetupStatus.Pending &&
+        CredentialVersion == credentialVersion &&
+        CredentialExpiresAt > now;
+
     internal void Complete(Guid administratorId, DateTimeOffset now)
     {
         if (administratorId == Guid.Empty || now.Offset != TimeSpan.Zero)

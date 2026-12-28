@@ -134,6 +134,7 @@ describe("Dexie LocalDataStore contract", () => {
     "http://172.15.0.1",
     "http://172.32.0.1",
     "http://192.168.1.29.evil.example",
+    "http://local.evil.example",
     "https://library.example/path",
     "https://user:secret@library.example",
     "not-an-origin",
@@ -145,6 +146,8 @@ describe("Dexie LocalDataStore contract", () => {
 
   it.each([
     "http://192.168.1.29:8080",
+    "http://umbrel.local:8080",
+    "http://casaos:8080",
     "http://10.0.0.2:8080",
     "http://172.16.0.2:8080",
     "http://172.31.255.254:8080",

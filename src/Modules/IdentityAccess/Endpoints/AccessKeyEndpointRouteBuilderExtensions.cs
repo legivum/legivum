@@ -66,7 +66,8 @@ public static class AccessKeyEndpointRouteBuilderExtensions
             return Unauthorized();
         }
 
-        string endpoint = CanonicalOriginPolicy.Resolve(configuration)
+        string endpoint = CanonicalOriginPolicy
+            .ResolveForRequest(configuration, context.Request.Host.Host, context.Request.Host.Port)
             .GetLeftPart(UriPartial.Authority) + AssistantEndpoint.Path;
         return TypedResults.Ok(new AccessKeyListResponse(
             endpoint,
