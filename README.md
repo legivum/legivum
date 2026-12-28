@@ -23,6 +23,8 @@ run Docker, such as a home server or a NAS.
 - **Add a book by photographing its cover.** Legivum reads the title, looks the
   book up and suggests its details. You can also scan the barcode, type the
   ISBN, or type everything yourself.
+- **Bring your list from Goodreads,** with your dates, stars and notes. You see what
+  was recognised [before anything is added](docs/import.md).
 - **See your books as covers or on a shelf.** Your own photos of covers and
   spines are used where you took them. Other books get a drawn cover whose
   layout and colour you can choose.
@@ -43,8 +45,8 @@ run Docker, such as a home server or a NAS.
   [what works offline](docs/offline.md).
 - **Take your data with you** as tables for a spreadsheet.
 - **Ask an assistant.** Claude or another AI assistant can suggest the next book
-  from your own shelf, if you [connect it](docs/assistants.md). You choose what it
-  sees.
+  from your own shelf or sort your books into categories, if you
+  [connect it](docs/assistants.md). You choose what it sees and what it may change.
 
 The interface is in English and Turkish, light and dark.
 
@@ -83,7 +85,6 @@ Legivum had its first release in December 2026. One person maintains it in their
 spare time, so expect rough edges and keep [backups](docs/install.md#back-up-and-restore).
 The programming interface may change between versions.
 
-[Importing a book list from Goodreads](docs/import.md) comes with the next version.
 The [roadmap](ROADMAP.md) says what else may come, and the
 [changelog](CHANGELOG.md) what each version brought.
 
@@ -99,6 +100,9 @@ It asks how you want to open Legivum, starts it and prints a link for creating
 your account. [Install Legivum](docs/install.md) explains the choices, updates,
 backups and removal. To run the containers by hand or build them from source,
 see the [self-hosting guide](docs/self-hosting.md).
+
+A home server with an app store, such as CasaOS, can run Legivum from
+[one Compose file](docs/home-server.md), without a terminal.
 
 ## The Android app
 

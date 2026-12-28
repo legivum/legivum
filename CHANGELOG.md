@@ -2,16 +2,45 @@
 
 What changed for people who use or run Legivum, newest version first.
 
-## Not released yet
+## 0.3.0
 
 - Import the list of books you keep on Goodreads, with your dates, stars, notes and
   shelves. You see what is new, what you already have and what is not clear before
   anything is added. [How it works](docs/import.md).
-- The list of books to read has no limit any more.
+- Rate books in quarter stars. Slide over the stars, or use the small buttons beside
+  them. The ratings you gave stay as they are.
+- When a reading session ends, one card asks where you stopped and for a note, and
+  saves both. A session started by mistake can be cancelled.
 - Share a quote from your notes as a picture, in four looks and two sizes. The
   picture is made on your device; your own thoughts are never in it.
-- The menus on the page of all notes open again. A link to a book lay over them.
+- Install Legivum from the app store of a home server such as CasaOS, without a
+  terminal. [How it works](docs/home-server.md).
+- Let an assistant such as Claude sort your books into categories: it shows a plan,
+  you agree, and it can be undone for 30 days. Assistants can also see categories,
+  series, your goal for the year and, if you allow it, your quotes and thoughts. A
+  new page shows for each area whether an assistant sees it or may change it.
+- An empty library shows the ways to add the first books.
+- The list of books to read has no limit any more, and says when a book you type is
+  already on it.
+
+Fixed:
+
+- **On a home network without encryption the browser could do little more than sign
+  in:** creating libraries, adding books, changing covers, inviting and saving
+  progress did nothing. This concerned installations made with `./legivum setup --lan`
+  since 0.1.0, not the Android app.
+- A book being read no longer disappears from the home page when many finished books
+  are recorded.
+- The page of a reading shows the book's own cover, and the list of readings the day
+  a book was finished instead of the day it was recorded.
+- The menus on the page of all notes open again.
 - The Android app no longer closes when you save a large table of your data.
+
+The database changes. `./legivum update` makes a backup first; going back to 0.2.0
+means restoring it.
+
+Update the server before the Android app. To let an assistant you connected before do
+the new things, disconnect it on the Assistants page and connect it again.
 
 ## 0.2.0
 
