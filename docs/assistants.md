@@ -4,10 +4,10 @@ An assistant such as Claude can look at your Legivum library: which books you
 own, what you are reading and what you have read. You can then ask it for the
 next book to read from your own shelf, or how your reading year went.
 
-An assistant reads what you allow. The only thing it can change is your **To
-read** list, and only if you tick that as well. It cannot change your library,
-copies, readings, ratings or settings, and it never sees accounts, passwords,
-invitations or backups.
+An assistant sees and changes only what you allow. It can change two things so
+far: your **To read** list and the **categories** of your books. Whatever you
+choose, it can never delete for good, touch accounts, members, invitations or
+passwords, or restore a backup.
 
 Legivum speaks the [Model Context Protocol](https://modelcontextprotocol.io)
 (MCP) at one address: your Legivum address followed by `/mcp`. There is nothing
@@ -28,17 +28,25 @@ the **Assistants** page.
 
 1. Open the account menu and choose **Assistants**.
 2. Choose **Create key**, give it the name of the program that will use it, and
-   choose what it may read.
+   choose what it may do.
 3. Enter your password and copy the key. It is shown only once.
 
-| Permission              | What it opens                                                                         | At first |
-| ----------------------- | ------------------------------------------------------------------------------------- | -------- |
-| Books                   | Titles, authors, publisher and other details of the books in your libraries           | on       |
-| Reading                 | What you are reading, your progress, what you finished and when, and your own ratings | on       |
-| To read                 | Your list of books to read                                                            | on       |
-| Places                  | Where a copy stands in your home                                                      | off      |
-| Notes                   | What you wrote about your copies, reading sessions and the books on your list         | off      |
-| Change the To read list | Adding, correcting, moving and taking off books on that list                          | off      |
+Each line is **Off**, **See** or, where there is something to change,
+**Change**:
+
+| Line                 | See                                                                             | Change                                      | At first |
+| -------------------- | ------------------------------------------------------------------------------- | ------------------------------------------- | -------- |
+| Books                | Titles, authors, publisher, series and other details of your books              |                                             | See      |
+| Categories           | The names your books are sorted by. Every member of the library sees them       | Give and take categories, many books a time | See      |
+| Places               | Where a copy stands in your home. _Private_                                     |                                             | Off      |
+| Readings and ratings | What you are reading, what you finished and when, sessions and your own ratings |                                             | See      |
+| To read              | Your list of books to read                                                      | Add, correct, move and take off books       | See      |
+| Reading goal         | Your goal for the year and how far you are                                      |                                             | See      |
+| Notes and quotes     | What you wrote about copies, sessions and your list, and quotes. _Private_      |                                             | Off      |
+
+The ready-made choices set all lines at once: **Read only** is what you see at
+first, **My helper** also lets it change things, and **Everything** adds the
+private lines.
 
 A key works for 90 days unless you choose 7, 30 or 365. It opens what your
 account can open at that moment, including libraries others share with you: if
@@ -47,9 +55,9 @@ not in the rest of Legivum.
 
 ## Let it change your list
 
-With **Change the To read list**, an assistant can add a book from your library,
+With **To read** set to **Change**, an assistant can add a book from your library,
 or one you do not have by title and author. It can correct a book that was typed
-by name, move a book and take one off. With **Notes** allowed as well, it can
+by name, move a book and take one off. With **Notes and quotes** allowed as well, it can
 write and correct the note of any book on the list. The title and author of a
 book in your library can be changed only in Legivum.
 
@@ -63,8 +71,38 @@ Programs such as Claude Code normally ask you before each change. Keep it that
 way: a sentence hidden in a book's description or a note could try to talk an
 assistant into something you did not ask for.
 
-A key or connection never gains this later. To allow it, create a new key or
-connect again.
+## Let it sort your books
+
+With **Categories** set to **Change**, an assistant can give your books
+categories, for example "sort the books that have none". It always takes two
+steps, and the server insists on them:
+
+1. It prepares a plan: every book with its categories before and after, and the
+   new names it would make. Nothing has changed yet.
+2. After you agree, it carries out exactly that plan. A plan works once, for 30
+   minutes, and only for the key or connection that made it. If a book or
+   category of the plan changed in the meantime, nothing happens and it has to
+   make a new plan.
+
+Legivum cannot see your conversation, so it cannot check that the assistant
+really asked you. Read the plan, and let your program ask before
+`commit_category_changes`.
+
+If you do not like the result, ask it to undo the plan. That works for 30 days
+and leaves alone the books that got other categories since.
+
+Categories belong to the library: every member sees them and the change. An
+assistant can change them only where you may edit books yourself. One plan holds
+up to 200 books of one library, and one key or connection can carry out or undo
+10 plans a minute and 40 a day. This does not use up the changes of the To read
+list.
+
+## Allow more later
+
+A key or connection never gains a permission later, not even when a new version
+of Legivum offers more. To allow it, create a new key, or disconnect the
+assistant on the **Assistants** page and in its own settings and connect it
+again.
 
 ## Claude Code
 
@@ -101,7 +139,7 @@ is open to the internet [at your own domain](install.md#choose-how-you-open-it).
      ([OpenAI's guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt)).
 3. Choose **Connect**. Your browser opens your own Legivum, which shows who is
    asking. Check the address in the question (`claude.ai` or `chatgpt.com`),
-   choose what it may read and for how long, and enter your password.
+   choose what it may do and for how long, and enter your password.
 
 Which plans may add a connector is up to Claude and ChatGPT, and may change.
 
@@ -135,6 +173,9 @@ private network address you allowed.
 - "What did I finish this year, and what does that say about my taste?"
 - "Do I have anything by Ursula K. Le Guin?"
 - "Put the first of those on my list, right at the top."
+- "Which of my books have no category? Suggest some and show me the plan."
+- "How far am I with my reading goal?"
+- "Find the quotes I kept about the sea."
 
 ## Keep it safe
 

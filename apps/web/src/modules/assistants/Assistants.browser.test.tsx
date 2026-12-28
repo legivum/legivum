@@ -37,7 +37,7 @@ const laptop: AccessKey = {
   lastUsedAt: null,
 };
 
-const areas: readonly PermissionArea[] = [
+const areas: PermissionArea[] = [
   area("books", ["books:read"]),
   area("categories", ["categories:read"], ["categories:write"], {
     needs: "books",

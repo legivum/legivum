@@ -85,6 +85,7 @@ public sealed class AssistantCategoryIntegrationTests(AssistantTestInstance inst
         JsonElement found = await CallAsync(old, "search_books", new() { ["query"] = "ince memed" });
         Assert.Equal(JsonValueKind.Null, found.GetProperty("books")[0].GetProperty("categories").ValueKind);
         Assert.Equal(["categories"], Strings(found.GetProperty("notShared")));
+        Assert.Equal("NotStarted", found.GetProperty("books")[0].GetProperty("readingStatus").GetString());
         JsonElement book = await CallAsync(old, "get_book", new() { ["bookId"] = instance.PrivateBook.CopyId });
         Assert.Equal(JsonValueKind.Null, book.GetProperty("categories").ValueKind);
         Assert.Equal(["categories"], Strings(book.GetProperty("notShared")));
