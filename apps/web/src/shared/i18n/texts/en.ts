@@ -897,8 +897,18 @@ const en = {
     size: { bigger: "Bigger books", smaller: "Smaller books" },
     moreFailed: "The next books could not be loaded.",
     emptyTitle: "No books here yet",
-    emptyDescription:
-      "Scan a barcode to fill in the details, or type them yourself.",
+    emptyDescription: "How would you like to add your first books?",
+    emptyOfflineDescription: "You can add books when you are back online.",
+    first: {
+      photo: "Photograph the cover",
+      photoHint:
+        "Legivum reads the title and finds the book. Your photo becomes its cover.",
+      list: "Bring your Goodreads list",
+      listHint: "Your books come with their ratings, dates and notes.",
+      type: "Type it yourself",
+      typeHint: "Only the title is needed.",
+      scan: "Scan a barcode or type an ISBN",
+    },
     libraryActions: "Library actions",
     publishers: {
       open: "Publisher names",

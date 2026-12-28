@@ -771,7 +771,8 @@ export function AuthenticatedLibraryBooks({
                     setAdding("manual");
                   }
             }
-            intakePath={`/libraries/${libraryId}/intake`}
+            libraryPath={`/libraries/${libraryId}`}
+            navigationState={navigationState}
           />
         ) : (
           <BookCollection
@@ -931,35 +932,80 @@ function BooksPending() {
 function EmptyBooks({
   archived,
   onAdd,
-  intakePath,
+  libraryPath,
+  navigationState,
 }: {
   archived: boolean;
   onAdd: (() => void) | undefined;
-  intakePath: string;
+  libraryPath: string;
+  navigationState: unknown;
 }) {
   const { t } = useTranslation();
+  if (archived || onAdd === undefined)
+    return (
+      <div className="empty">
+        <h2>
+          {archived ? t("books.emptyArchivedTitle") : t("books.emptyTitle")}
+        </h2>
+        <p>
+          {archived
+            ? t("books.emptyArchivedDescription")
+            : t("books.emptyOfflineDescription")}
+        </p>
+      </div>
+    );
+  // The first thing a new reader sees, so it says what there is to choose.
   return (
-    <div className="empty">
-      <h2>
-        {archived ? t("books.emptyArchivedTitle") : t("books.emptyTitle")}
+    <section className="first-books" aria-labelledby="first-books-title">
+      <h2 id="first-books-title" className="t-h2">
+        {t("books.emptyTitle")}
       </h2>
-      <p>
-        {archived
-          ? t("books.emptyArchivedDescription")
-          : t("books.emptyDescription")}
-      </p>
-      {archived || onAdd === undefined ? null : (
-        <div className="row mt-3 justify-center">
-          <Link to={intakePath} className="btn btn--primary">
-            <Icon name="scan" size={18} />
-            {t("books.add.scan")}
+      <p className="t-muted mt-1 mb-4">{t("books.emptyDescription")}</p>
+      <ul className="first-books__ways">
+        <li>
+          <Link
+            to={`${libraryPath}/intake`}
+            state={navigationState}
+            className="first-books__way"
+          >
+            <Icon name="camera" size={24} />
+            <span>
+              <strong>{t("books.first.photo")}</strong>
+              <span>{t("books.first.photoHint")}</span>
+            </span>
           </Link>
-          <button type="button" className="btn btn--secondary" onClick={onAdd}>
-            {t("books.add.modeManual")}
+        </li>
+        <li>
+          <Link
+            to={`${libraryPath}/import`}
+            state={navigationState}
+            className="first-books__way"
+          >
+            <Icon name="list" size={24} />
+            <span>
+              <strong>{t("books.first.list")}</strong>
+              <span>{t("books.first.listHint")}</span>
+            </span>
+          </Link>
+        </li>
+        <li>
+          <button type="button" className="first-books__way" onClick={onAdd}>
+            <Icon name="edit" size={24} />
+            <span>
+              <strong>{t("books.first.type")}</strong>
+              <span>{t("books.first.typeHint")}</span>
+            </span>
           </button>
-        </div>
-      )}
-    </div>
+        </li>
+      </ul>
+      <Link
+        to={`${libraryPath}/intake#isbn`}
+        state={navigationState}
+        className="link mt-4 inline-block"
+      >
+        {t("books.first.scan")}
+      </Link>
+    </section>
   );
 }
 

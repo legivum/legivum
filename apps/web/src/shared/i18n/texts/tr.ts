@@ -902,7 +902,17 @@ const tr: SameTexts<typeof en> = {
     size: { bigger: "Kitapları büyüt", smaller: "Kitapları küçült" },
     moreFailed: "Kitapların devamı yüklenemedi.",
     emptyTitle: "Burada henüz kitap yok",
-    emptyDescription: "Bilgileri doldurmak için barkodu tara ya da kendin yaz.",
+    emptyDescription: "İlk kitaplarını nasıl eklemek istersin?",
+    emptyOfflineDescription: "Bağlantı gelince kitap ekleyebilirsin.",
+    first: {
+      photo: "Kapağın fotoğrafını çek",
+      photoHint: "Legivum başlığı okur ve kitabı bulur. Fotoğrafın kapak olur.",
+      list: "Goodreads listeni getir",
+      listHint: "Kitapların puanları, tarihleri ve notlarıyla gelir.",
+      type: "Kendin yaz",
+      typeHint: "Yalnızca başlık yeter.",
+      scan: "Barkod tara ya da ISBN yaz",
+    },
     libraryActions: "Kütüphane işlemleri",
     publishers: {
       open: "Yayınevi adları",

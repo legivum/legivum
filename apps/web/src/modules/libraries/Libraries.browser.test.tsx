@@ -1489,8 +1489,16 @@ describe("library books", () => {
     expect(
       await screen.findByRole("heading", { name: "No books here yet" }),
     ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: /^Photograph the cover/u }),
+    ).toHaveAttribute("href", booksPath.replace(/books$/u, "intake"));
+    expect(
+      screen.getByRole("link", { name: /^Bring your Goodreads list/u }),
+    ).toHaveAttribute("href", booksPath.replace(/books$/u, "import"));
 
-    await openAddBook("Type the details");
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Type it yourself/u }),
+    );
     await userEvent.type(screen.getByLabelText("Title"), book.title);
     await userEvent.type(
       screen.getByLabelText("Authors (optional)"),
