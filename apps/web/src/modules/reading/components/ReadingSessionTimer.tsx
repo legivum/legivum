@@ -3,31 +3,33 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { Dialog } from "../../../shared/ui/Dialog";
+import { Icon } from "../../../shared/ui/Icon";
 import {
   listReadingSessions,
+  moveReadingSession,
   startReadingSession,
   stopReadingSession,
   type ReadingAttempt,
   type ReadingSession,
 } from "../api/readingApi";
 import { deviceTimeZone } from "../state/sessionTime";
-import { durationText } from "../state/durationText";
-import { ReadingProgressForm } from "./ReadingProgressForm";
+import {
+  SessionSummary,
+  StoppedSessionCard,
+  type SessionPosition,
+} from "./StoppedSessionCard";
 
 export function ReadingSessionTimer({
   client,
   readingId,
   currentAttempt,
-  onProgressChanged,
-  onSessionStopped,
-  onShowDays,
+  onSessionsChanged,
 }: Readonly<{
   client: LegivumApiClient;
   readingId: string;
   currentAttempt: ReadingAttempt | null;
-  onProgressChanged: () => Promise<void>;
-  onSessionStopped: () => void;
-  onShowDays: () => void;
+  onSessionsChanged: () => void;
 }>) {
   const { t, i18n } = useTranslation();
   const [active, setActive] = useState<ReadingSession | null>(null);
@@ -39,7 +41,11 @@ export function ReadingSessionTimer({
   const [stoppedSession, setStoppedSession] = useState<ReadingSession | null>(
     null,
   );
-  const [savedSeconds, setSavedSeconds] = useState<number | null>(null);
+  // The card is open right after stopping, then folds into a summary.
+  const [cardIsOpen, setCardIsOpen] = useState(false);
+  const [position, setPosition] = useState<SessionPosition | null>(null);
+  const [noteIsOpen, setNoteIsOpen] = useState(false);
+  const [confirmsCancel, setConfirmsCancel] = useState(false);
 
   const load = useCallback(async () => {
     const outcome = await listReadingSessions(client, readingId, { limit: 1 });
@@ -70,17 +76,17 @@ export function ReadingSessionTimer({
   const start = async () => {
     setPending(true);
     setMessage(null);
-    setStoppedSession(null);
-    setSavedSeconds(null);
     const outcome = await startReadingSession(
       client,
       readingId,
       deviceTimeZone(),
       -new Date().getTimezoneOffset(),
-      note.trim() === "" ? null : note,
+      null,
     );
     setPending(false);
     if (outcome.kind === "ok") {
+      setStoppedSession(null);
+      setNoteIsOpen(false);
       setActive(outcome.session);
       setNote(outcome.session.note ?? "");
       setClock(Date.now());
@@ -104,12 +110,10 @@ export function ReadingSessionTimer({
       setStoppedSession(
         outcome.session.readingId === readingId ? outcome.session : null,
       );
-      setSavedSeconds(
-        outcome.session.readingId === readingId
-          ? Number(outcome.session.durationSeconds ?? 0)
-          : null,
-      );
-      onSessionStopped();
+      setCardIsOpen(true);
+      setPosition(null);
+      setConfirmsCancel(false);
+      onSessionsChanged();
       await load();
       return;
     }
@@ -120,7 +124,52 @@ export function ReadingSessionTimer({
     );
   };
 
-  const progressSession = stoppedSession?.endedAt ? stoppedSession : null;
+  // Only an ended session can be deleted, so this ends it first. If the second
+  // step fails, the session is in the history and says so.
+  const cancel = async () => {
+    if (active === null) return;
+    setPending(true);
+    setMessage(null);
+    const ended = await stopReadingSession(
+      client,
+      active.id,
+      active.revision,
+      note.trim() === "" ? null : note,
+    );
+    const outcome =
+      ended.kind === "ok"
+        ? await moveReadingSession(
+            client,
+            ended.session.id,
+            ended.session.revision,
+            "trash",
+          )
+        : ended;
+    setPending(false);
+    setConfirmsCancel(false);
+    if (ended.kind === "ok") {
+      onSessionsChanged();
+      await load();
+    }
+    setMessage(
+      outcome.kind === "ok"
+        ? t("reading.session.cancelled")
+        : ended.kind === "ok"
+          ? t("reading.session.cancelFailed")
+          : t(
+              ended.kind === "conflict"
+                ? "reading.session.conflict"
+                : "reading.session.error",
+            ),
+    );
+  };
+
+  const ended =
+    active === null &&
+    stoppedSession !== null &&
+    stoppedSession.endedAt !== null
+      ? { ...stoppedSession, endedAt: stoppedSession.endedAt }
+      : null;
 
   return (
     <section aria-labelledby="reading-session-heading" className="panel">
@@ -148,9 +197,11 @@ export function ReadingSessionTimer({
       ) : (
         <>
           {active === null ? (
-            <p className="mt-4 text-sm leading-6 text-muted">
-              {t("reading.session.ready")}
-            </p>
+            ended !== null ? null : (
+              <p className="mt-4 text-sm leading-6 text-muted">
+                {t("reading.session.ready")}
+              </p>
+            )
           ) : (
             <div className="mt-5">
               <p
@@ -184,88 +235,134 @@ export function ReadingSessionTimer({
             </div>
           )}
 
-          <label className="field__label mt-4 block">
-            {t("reading.session.note")}
-            <textarea
-              value={note}
-              maxLength={2_000}
-              onChange={(event) => {
-                setNote(event.target.value);
+          {ended === null ? null : cardIsOpen ? (
+            <StoppedSessionCard
+              key={ended.id}
+              client={client}
+              session={ended}
+              attempt={currentAttempt}
+              position={position}
+              onSessionChanged={(session) => {
+                setStoppedSession(session);
+                onSessionsChanged();
               }}
-              rows={3}
-              className="input mt-1.5"
-              placeholder={t("reading.session.notePlaceholder")}
+              onDone={(saved) => {
+                setPosition(saved);
+                setCardIsOpen(false);
+              }}
             />
-          </label>
+          ) : (
+            <SessionSummary
+              session={ended}
+              position={position}
+              onEdit={() => {
+                setCardIsOpen(true);
+              }}
+            />
+          )}
 
-          <button
-            type="button"
-            disabled={pending}
-            aria-busy={pending}
-            onClick={() => void (active === null ? start() : stop())}
-            className="btn btn--primary mt-4"
-          >
-            {pending
-              ? t("reading.saving")
-              : active === null
-                ? t("reading.session.start")
-                : t("reading.session.stop")}
-          </button>
+          {active === null ? null : noteIsOpen || note !== "" ? (
+            <label className="field__label mt-4 block">
+              {t("reading.session.note")}
+              <textarea
+                value={note}
+                maxLength={2_000}
+                // Opened by a tap on "Add a note".
+                autoFocus={noteIsOpen}
+                onChange={(event) => {
+                  // Clearing the text does not close the field under it.
+                  setNoteIsOpen(true);
+                  setNote(event.target.value);
+                }}
+                rows={3}
+                className="input mt-1.5"
+                placeholder={t("reading.session.notePlaceholder")}
+              />
+            </label>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setNoteIsOpen(true);
+              }}
+              className="btn btn--ghost btn--sm mt-3 -ml-3"
+            >
+              <Icon name="plus" />
+              {t("reading.session.addNote")}
+            </button>
+          )}
+
+          {active !== null ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                aria-busy={pending}
+                onClick={() => void stop()}
+                className="btn btn--primary"
+              >
+                {pending ? t("reading.saving") : t("reading.session.stop")}
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setConfirmsCancel(true);
+                }}
+                className="btn btn--ghost"
+              >
+                {t("reading.session.cancel")}
+              </button>
+            </div>
+          ) : ended !== null && cardIsOpen ? null : (
+            <button
+              type="button"
+              disabled={pending}
+              aria-busy={pending}
+              onClick={() => void start()}
+              className="btn btn--primary mt-4"
+            >
+              {pending ? t("reading.saving") : t("reading.session.start")}
+            </button>
+          )}
+
+          {confirmsCancel && active !== null ? (
+            <Dialog
+              title={t("reading.session.cancelTitle")}
+              onClose={() => {
+                setConfirmsCancel(false);
+              }}
+              closeDisabled={pending}
+            >
+              <p className="m-0">{t("reading.session.cancelDescription")}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={pending}
+                  aria-busy={pending}
+                  onClick={() => void cancel()}
+                  className="btn btn--danger"
+                >
+                  {t("reading.session.cancelConfirm")}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setConfirmsCancel(false);
+                  }}
+                  className="btn btn--secondary"
+                >
+                  {t("reading.session.cancelKeep")}
+                </button>
+              </div>
+            </Dialog>
+          ) : null}
 
           {message === null ? null : (
             <p role="alert" className="mt-3 text-sm text-muted">
               {message}
             </p>
-          )}
-
-          {savedSeconds === null ? null : (
-            <div className="row mt-4">
-              <p role="status" className="status-text">
-                {t("reading.session.saved", {
-                  duration: durationText(t, savedSeconds),
-                })}
-              </p>
-              <button
-                type="button"
-                onClick={onShowDays}
-                className="btn btn--ghost btn--sm"
-              >
-                {t("reading.session.showDays")}
-              </button>
-            </div>
-          )}
-
-          {progressSession === null || currentAttempt === null ? null : (
-            <div className="notice notice--success mt-5">
-              <h3 className="t-h3">{t("reading.session.progressTitle")}</h3>
-              <p className="mt-1 text-sm leading-6 text-muted">
-                {t("reading.session.progressDescription")}
-              </p>
-              <div className="mt-4">
-                <ReadingProgressForm
-                  key={progressSession.id}
-                  attempt={currentAttempt}
-                  readingId={readingId}
-                  initialValue={currentAttempt.latestProgress?.value}
-                  occurredAt={progressSession.endedAt}
-                  valueLabel={t("reading.session.endingPosition")}
-                  submitLabel={t("reading.session.saveProgress")}
-                  onChanged={onProgressChanged}
-                  onSaved={() => {
-                    setStoppedSession(null);
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStoppedSession(null);
-                  }}
-                  className="btn btn--ghost btn--sm mt-2"
-                >
-                  {t("reading.session.skipProgress")}
-                </button>
-              </div>
-            </div>
           )}
         </>
       )}

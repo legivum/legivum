@@ -13,6 +13,7 @@ import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
 import { Breadcrumbs, PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
+import { PrivateBookCover } from "../../media";
 import { getReading, type ReadingDetail } from "../api/readingApi";
 import { BookNotes } from "../components/BookNotes";
 import { ReadingDaysPanel } from "../components/ReadingDaysPanel";
@@ -48,8 +49,8 @@ function AuthenticatedReadingDetail({
   const [activeTab, setActiveTab] = useState<"reading" | "history">(
     search.get("tab") === "history" ? "history" : "reading",
   );
-  // Counts the timer's stops, so the reading days show the session it saved.
-  const [stoppedSessions, setStoppedSessions] = useState(0);
+  // Counts what the timer did to sessions, so that the reading days follow.
+  const [sessionChanges, setSessionChanges] = useState(0);
   const ratingRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tabs = ["reading", "history"] as const;
@@ -123,7 +124,17 @@ function AuthenticatedReadingDetail({
               design={reading.book?.coverDesign}
               title={reading.title}
               mark={status === null ? null : "reading"}
-            />
+            >
+              {reading.book == null ? null : (
+                <PrivateBookCover
+                  client={client}
+                  libraryId={reading.book.libraryId}
+                  catalogEntryId={reading.book.catalogEntryId}
+                  refreshVersion={0}
+                  offline={false}
+                />
+              )}
+            </BookCover>
           </span>
           <div className="min-w-0">
             <h1 className="t-title serif">{reading.title}</h1>
@@ -234,13 +245,8 @@ function AuthenticatedReadingDetail({
           client={client}
           readingId={reading.id}
           currentAttempt={currentAttempt}
-          onProgressChanged={load}
-          onSessionStopped={() => {
-            setStoppedSessions((count) => count + 1);
-          }}
-          onShowDays={() => {
-            setActiveTab("history");
-            tabRefs.current[tabs.indexOf("history")]?.focus();
+          onSessionsChanged={() => {
+            setSessionChanges((count) => count + 1);
           }}
         />
         {currentAttempt === null ? null : (
@@ -265,7 +271,7 @@ function AuthenticatedReadingDetail({
           client={client}
           readingId={reading.id}
           locale={i18n.language}
-          refreshKey={stoppedSessions}
+          refreshKey={sessionChanges}
         />
         <ReadingHistoryPanel
           client={client}

@@ -3,27 +3,22 @@ import { useTranslation } from "react-i18next";
 
 import type { ReadingProgressOutboxOperation } from "../../../offline/localDataStore";
 import type { ProgressUnit, ReadingAttempt } from "../api/readingApi";
+import { progressValueIsValid } from "../state/progressValue";
 import { useReadingProgressSync } from "../sync/readingProgressSyncContext";
 
 export function ReadingProgressForm({
   attempt,
   readingId,
-  initialValue,
-  occurredAt = null,
   valueLabel,
   submitLabel,
   onChanged,
-  onSaved,
   onPendingChange,
 }: Readonly<{
   attempt: ReadingAttempt;
   readingId: string;
-  initialValue?: number | string | undefined;
-  occurredAt?: string | null;
   valueLabel: string;
   submitLabel: string;
   onChanged: () => Promise<void>;
-  onSaved?: () => void;
   onPendingChange?: (pending: boolean) => void;
 }>) {
   const { t } = useTranslation();
@@ -37,9 +32,7 @@ export function ReadingProgressForm({
   const [unit, setUnit] = useState<ProgressUnit>(
     attempt.latestProgress?.unit ?? "Page",
   );
-  const [value, setValue] = useState(
-    initialValue === undefined ? "" : String(initialValue),
-  );
+  const [value, setValue] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -69,7 +62,7 @@ export function ReadingProgressForm({
     setMessage(null);
     const outcome = await sync.enqueue({
       expectedRevision: attempt.revision,
-      observedAt: occurredAt,
+      observedAt: null,
       readingAttemptId: attempt.id,
       readingId,
       unit,
@@ -78,7 +71,6 @@ export function ReadingProgressForm({
     if (outcome.kind === "enqueued") {
       setValue("");
       setMessage(t("reading.progress.sync.queued"));
-      onSaved?.();
     } else if (outcome.kind === "already-unresolved") {
       setMessage(t("reading.progress.sync.alreadyPending"));
     } else if (outcome.kind === "full") {
@@ -281,12 +273,4 @@ function isTerminal(operation: ReadingProgressOutboxOperation): boolean {
     operation.state === "Rejected" ||
     operation.state === "InterventionRequired"
   );
-}
-
-function progressValueIsValid(unit: ProgressUnit, value: number): boolean {
-  if (!Number.isFinite(value) || value < 0) return false;
-  if (unit === "Percent") {
-    return value <= 100 && Number.isInteger(value * 1_000);
-  }
-  return Number.isInteger(value) && value <= 100_000_000;
 }

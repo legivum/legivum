@@ -243,12 +243,14 @@ test("start a reading, record progress, and keep the attempt in personal history
   await page.getByRole("button", { name: "Start session" }).click();
   await expect(page.getByText("Live")).toBeVisible();
   await expect(page.getByText(/00:00:0[5-9]/)).toBeVisible();
+  await page.getByRole("button", { name: "Add a session note" }).click();
   await page.getByLabel("Session note (optional)").fill("Session E2E note");
   await page.getByRole("button", { name: "Stop session" }).click();
   await expect(
-    page.getByText("Session saved: Less than a minute."),
+    page.getByText("Session ended · Less than a minute"),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Show reading days" }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByText("Session E2E note")).toBeVisible();
   await page.getByRole("tab", { name: "Reading" }).click();
   expect(sessionCsrf).toBe("csrf-token-value");

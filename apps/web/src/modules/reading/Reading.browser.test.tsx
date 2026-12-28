@@ -575,6 +575,37 @@ describe("reading", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the book's own cover on the page of its reading", async () => {
+    let asked = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json({
+          ...detail,
+          book: { libraryId, catalogEntryId, copyId, coverDesign: null },
+        }),
+      ),
+      http.get(
+        `/api/v1/libraries/${libraryId}/catalog-entries/${catalogEntryId}/cover`,
+        () => {
+          asked += 1;
+          return HttpResponse.json({
+            revision: 0,
+            present: false,
+            canEdit: true,
+            width: null,
+            height: null,
+          });
+        },
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+    await screen.findByRole("heading", { name: "The Republic" });
+    await waitFor(() => {
+      expect(asked).toBeGreaterThan(0);
+    });
+  });
+
   it("shows a persistent live timer and the stopped session interval", async () => {
     const sessionId = "0198ba45-4b40-7d87-b299-5099e34e0a08";
     const startedAt = new Date(Date.now() - 10_000).toISOString();
@@ -685,32 +716,23 @@ describe("reading", () => {
     );
     expect(await screen.findByText("Live")).toBeVisible();
     expect(screen.getByText(/00:00:1\d/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add a session note" }),
+    );
     await userEvent.type(
       screen.getByLabelText("Session note (optional)"),
       "Compared the opening argument",
     );
     await userEvent.click(screen.getByRole("button", { name: "Stop session" }));
 
-    const endingPosition = await screen.findByLabelText("Ending position");
-    expect(endingPosition).toHaveValue(20);
-    await userEvent.clear(endingPosition);
-    await userEvent.type(endingPosition, "42");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Save session progress" }),
-    );
-    await waitFor(() => {
-      expect(
-        screen.queryByLabelText("Ending position"),
-      ).not.toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText("Session saved: Less than a minute."),
-    ).toBeVisible();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Show reading days" }),
-    );
-    expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
+    const position = await screen.findByLabelText("Where you stopped");
+    expect(position).toHaveValue(20);
+    await userEvent.clear(position);
+    await userEvent.type(position, "42");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Page 42 · note added")).toBeVisible();
+    expect(screen.getByText("You read: Less than a minute")).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.getByText("Compared the opening argument")).toBeVisible();
     await waitFor(() => {
       expect(progressBody).toEqual({
