@@ -101,15 +101,23 @@ internal sealed class ReadingAttempt
 
     // For a book read before it was recorded here: nothing the reader did not
     // say is filled in.
-    internal void RecordFinished(DateOnly? finishedOn, int? finishedYear, DateTimeOffset now)
+    internal void RecordEnded(
+        ReadingAttemptStatus status,
+        DateOnly? finishedOn,
+        int? finishedYear,
+        DateTimeOffset now)
     {
+        if (status is not (ReadingAttemptStatus.Completed or ReadingAttemptStatus.Abandoned))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status));
+        }
         if (!IsOpen)
         {
             throw new InvalidOperationException("A terminal reading attempt cannot change status.");
         }
         EnsureUtcAfterCurrent(now);
         EnsureFinish(StartedOn, finishedOn, finishedYear, now);
-        Status = ReadingAttemptStatus.Completed;
+        Status = status;
         FinishedOn = finishedOn;
         FinishedYear = finishedYear;
         AdvanceRevision(now);

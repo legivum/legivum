@@ -34,9 +34,9 @@ internal sealed record ImportRow(
         if (row.Book is null ||
             !Enum.TryParse(row.Place, out ImportPlace place) ||
             !string.Equals(place.ToString(), row.Place, StringComparison.Ordinal) ||
-            row.Status is not (null or "ToRead" or "Reading" or "Finished") ||
+            row.Status is not (null or "ToRead" or "Reading" or "Finished" or "Abandoned") ||
             place == ImportPlace.None && row.Status != "ToRead" ||
-            row.Status != "Finished" && (row.FinishedOn is not null || row.FinishedYear is not null) ||
+            row.Status is not ("Finished" or "Abandoned") && (row.FinishedOn is not null || row.FinishedYear is not null) ||
             row.Notes is { Count: > MaximumNotes } ||
             row.Notes?.Any(note => note is null) == true ||
             row.Categories?.Any(category => category is null) == true)
@@ -51,9 +51,12 @@ internal sealed record ImportRow(
             row.Status == "ToRead",
             new ReadingImport(
                 key,
-                row.Status is "Reading" or "Finished"
-                    ? new ImportedReading(row.Status == "Finished", row.FinishedOn, row.FinishedYear)
-                    : null,
+                row.Status is null or "ToRead"
+                    ? null
+                    : new ImportedReading(
+                        Enum.Parse<ImportedReadingStatus>(row.Status),
+                        row.FinishedOn,
+                        row.FinishedYear),
                 row.Stars,
                 row.Notes ?? []),
             row.Categories ?? [],

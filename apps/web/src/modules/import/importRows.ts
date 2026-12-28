@@ -118,7 +118,7 @@ const typedIsbn = (text: string) => (text.trim() === "" ? null : text.trim());
 export function inImportOrder(
   books: readonly ListedBook[],
 ): readonly ListedBook[] {
-  const rank = { Finished: 1, Reading: 2, ToRead: 3 };
+  const rank = { Finished: 1, Abandoned: 1, Reading: 2, ToRead: 3 };
   const finished = (book: ListedBook) =>
     book.finishedOn ?? `${String(book.finishedYear ?? "0000")}-00-00`;
   return [...books].sort(

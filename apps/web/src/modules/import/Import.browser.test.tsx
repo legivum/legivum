@@ -33,7 +33,7 @@ const file = (rows: readonly string[]) =>
     { type: "text/csv" },
   );
 const list = [
-  '1,Kürk Mantolu Madonna,Sabahattin Ali,,"=""9789753638029""",5,2024/05/17,roman,read,0',
+  '1,Kürk Mantolu Madonna,Sabahattin Ali,,"=""9789753638029""",3.25,2024/05/17,roman,read,0',
   "2,Tutunamayanlar,Oğuz Atay,,,0,,to-read,to-read,0",
   "3,İnce Memed,Yaşar Kemal,,,4,,roman,read,0",
   "4,,Adsız,,,0,,,read,0",
@@ -152,6 +152,8 @@ it("asks, compares, waits for answers and only then adds", async () => {
   await waitFor(() => {
     expect(compared.at(-1)?.[0]?.place).toBe("Archive");
   });
+  expect(screen.getByText(/17 May 2024 · 3,5 yıldız/u)).toBeVisible();
+  expect(screen.getByText(/Goodreads'te 3,25 yıldız.*3,5 oldu/u)).toBeVisible();
   await press("Tutunamayanlar kitabını düzelt");
   const dialog = screen.getByRole("dialog");
   await userEvent.fill(within(dialog).getByLabelText("ISBN"), "123");
@@ -180,7 +182,7 @@ it("asks, compares, waits for answers and only then adds", async () => {
     place: "Archive",
     status: "Finished",
     finishedOn: "2024-05-17",
-    stars: 5,
+    stars: 3.5,
     categories: ["roman"],
   });
   expect(rows[2]?.book.title).toBe("Tutunamayanlar 1");

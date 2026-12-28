@@ -2272,7 +2272,7 @@ export interface components {
       /** @enum {string} */
       place: "Shelf" | "Archive" | "None";
       /** @enum {null|string} */
-      status?: "ToRead" | "Reading" | "Finished" | null;
+      status?: "ToRead" | "Reading" | "Finished" | "Abandoned" | null;
       /** Format: date */
       finishedOn?: null | string;
       /** Format: int32 */

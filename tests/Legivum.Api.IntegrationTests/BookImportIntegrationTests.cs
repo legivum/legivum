@@ -50,6 +50,7 @@ public sealed class BookImportIntegrationTests(
             Row("2", "Dune", "Frank Herbert", place: "Archive", status: "Finished"),
             Row("3", "Solaris", "Stanisław Lem", status: "Reading"),
             Row("4", "Ficciones", "Jorge Luis Borges", status: "Finished", finishedYear: 2019),
+            Row("6", "The Road to Dune", null, status: "Abandoned", stars: 2.5m),
         ];
 
         JsonElement preview = await SendAsync(libraryId, rows, preview: true);
@@ -61,7 +62,7 @@ public sealed class BookImportIntegrationTests(
 
         JsonElement added = await SendAsync(libraryId, rows);
         Assert.Equal(preview.GetRawText(), added.GetRawText());
-        Assert.Equal(3, await CountAsync(
+        Assert.Equal(4, await CountAsync(
             "SELECT count(*) FROM libraries.copies WHERE library_id = @id AND state = 'Active'", libraryId));
         Assert.Equal(1, await CountAsync(
             "SELECT count(*) FROM libraries.copies WHERE library_id = @id AND state = 'Archived'", libraryId));
@@ -75,6 +76,7 @@ public sealed class BookImportIntegrationTests(
                 "Ficciones|Completed|||2019",
                 "Kürk Mantolu Madonna|Completed||2024-05-17|",
                 "Solaris|Reading|||",
+                "The Road to Dune|Abandoned|||",
             ],
             await ReadLinesAsync(
                 """
@@ -89,6 +91,8 @@ public sealed class BookImportIntegrationTests(
                 accountId));
         Assert.Equal(1, await CountAsync(
             "SELECT count(*) FROM reading.ratings WHERE account_id = @id AND half_stars = 10", accountId));
+        Assert.Equal(1, await CountAsync(
+            "SELECT count(*) FROM reading.ratings WHERE account_id = @id AND half_stars = 5", accountId));
         Assert.Equal(2, await CountAsync("SELECT count(*) FROM reading.notes WHERE account_id = @id", accountId));
 
         // The list of readings shows when a book was finished, not when it came.
@@ -96,7 +100,7 @@ public sealed class BookImportIntegrationTests(
         {
             JsonElement readings = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("items");
             Assert.Equal(
-                ["Solaris||", "Ficciones||2019", "Dune||", "Kürk Mantolu Madonna|2024-05-17|"],
+                ["Solaris||", "The Road to Dune||", "Ficciones||2019", "Dune||", "Kürk Mantolu Madonna|2024-05-17|"],
                 readings.EnumerateArray().Select(item =>
                     $"{Title(item)}|{item.GetProperty("finishedOn")}|{item.GetProperty("finishedYear")}"));
         }
@@ -117,8 +121,8 @@ public sealed class BookImportIntegrationTests(
         // Two devices at once.
         object[] both = [Row("5", "Momo", "Michael Ende", status: "Finished")];
         await Task.WhenAll(SendAsync(libraryId, both), SendAsync(libraryId, both));
-        Assert.Equal(5, await CountAsync("SELECT count(*) FROM libraries.copies WHERE created_by_account_id = @id", accountId));
-        Assert.Equal(5, await CountAsync("SELECT count(*) FROM reading.readings WHERE account_id = @id", accountId));
+        Assert.Equal(6, await CountAsync("SELECT count(*) FROM libraries.copies WHERE created_by_account_id = @id", accountId));
+        Assert.Equal(6, await CountAsync("SELECT count(*) FROM reading.readings WHERE account_id = @id", accountId));
     }
 
     private async Task BooksThatAreHereOnlyGetWhatIsMissingAsync()
@@ -226,7 +230,7 @@ public sealed class BookImportIntegrationTests(
             Row("50", " ", "Nobody"),
             Row("51", "Wrong ISBN", null, isbn: "9789753638020"),
             Row("52", "Future", null, status: "Finished", finishedOn: tomorrow),
-            Row("53", "Six stars", null, stars: 6),
+            Row("53", "A quarter star", null, stars: 3.25m),
             Row("54", "A date without an end", null, status: "Reading", finishedOn: "2020-01-01"),
             Row("55", "Read but nowhere", null, place: "None", status: "Finished"),
             Row("56", "Unknown place", null, place: "Garage"),

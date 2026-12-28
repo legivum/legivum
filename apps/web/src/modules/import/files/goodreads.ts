@@ -15,7 +15,11 @@ const statuses = new Map<string, ReadingStatus>([
   ["read", "Finished"],
   ["currently-reading", "Reading"],
   ["to-read", "ToRead"],
+  ["did-not-finish", "Abandoned"],
 ]);
+
+/** What Goodreads writes when nobody has said who the author is. */
+const NO_AUTHOR = "Unknown Author";
 
 /** The longest note Legivum keeps in one piece. */
 const LONGEST_NOTE = 10_000;
@@ -64,17 +68,16 @@ function readBook(
   const shelf = cell("Exclusive Shelf");
   const status = statuses.get(shelf) ?? null;
   const read = readDate(cell("Date Read"));
-  const stars = Number(cell("My Rating"));
-  const author = shorten(oneLine(cell("Author")), longest.name);
+  const hasEnded = status === "Finished" || status === "Abandoned";
+  const rating = readStars(cell("My Rating"));
+  const [author = ""] = names(cell("Author"), "\n");
   return {
     sourceId,
     line,
     title: shorten(title, longest.title),
     authors: author === "" ? [] : [author],
-    otherContributors: cell("Additional Authors")
-      .split(",")
-      .map((name) => shorten(oneLine(name), longest.name))
-      .filter((name) => name !== "" && name !== author)
+    otherContributors: names(cell("Additional Authors"), ",")
+      .filter((name) => name !== author)
       .slice(0, MOST_AUTHORS - 1),
     isbn,
     publisher: shorten(oneLine(cell("Publisher")), longest.name) || null,
@@ -85,11 +88,11 @@ function readBook(
     ...readBinding(cell("Binding")),
     status,
     isOwned: Number(cell("Owned Copies")) > 0,
-    // A date is about having finished the book, whatever shelf it is on now.
-    finishedOn: status === "Finished" ? read.day : null,
-    finishedYear: status === "Finished" ? read.year : null,
-    // Goodreads writes 0 for a book without a rating.
-    stars: Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars : null,
+    // The date is about the end of a reading, whatever else the file holds.
+    finishedOn: hasEnded ? read.day : null,
+    finishedYear: hasEnded ? read.year : null,
+    stars: rating.stars,
+    starsInFile: rating.rounded,
     notes: [cell("My Review"), cell("Private Notes")]
       .map(plainText)
       .flatMap(inPieces),
@@ -103,7 +106,8 @@ function readBook(
     toReadPosition: positionOn("to-read", cell("Bookshelves with positions")),
     leftOut: [
       ...(hasIsbn && isbn === null ? (["isbn"] as const) : []),
-      ...(status === "Finished" && read.isUnclear ? (["date"] as const) : []),
+      ...(hasEnded && read.isUnclear ? (["date"] as const) : []),
+      ...(rating.isUnclear ? (["stars"] as const) : []),
     ],
   };
 }
@@ -155,6 +159,29 @@ function readBinding(text: string): Edition {
   return print(null);
 }
 
+// Goodreads has quarter stars, Legivum halves: a quarter goes up to the next
+// half. A book without a rating has 0.
+function readStars(text: string): {
+  readonly stars: number | null;
+  readonly rounded: number | null;
+  readonly isUnclear: boolean;
+} {
+  // A Turkish spreadsheet writes 3,5.
+  const given = Number(text.replace(",", "."));
+  if (given === 0) return { stars: null, rounded: null, isUnclear: false };
+  if (!(given > 0 && given <= 5))
+    return { stars: null, rounded: null, isUnclear: true };
+  const stars = Math.max(Math.round(given * 2) / 2, 0.5);
+  return { stars, rounded: stars === given ? null : given, isUnclear: false };
+}
+
+function names(text: string, separator: string): readonly string[] {
+  return text
+    .split(separator)
+    .map((name) => shorten(oneLine(name), longest.name))
+    .filter((name) => name !== "" && name !== NO_AUTHOR);
+}
+
 // Goodreads writes 2024/05/17; a spreadsheet may have made it 17.05.2024. An
 // order that could be read in two ways, such as 5/7/2024, is not guessed.
 function readDate(text: string): {
@@ -181,7 +208,10 @@ function readDate(text: string): {
     new Date(time).toISOString().slice(0, 10) !== iso ||
     time > Date.now()
     ? none
-    : { day: iso, year: null, isUnclear: false };
+    : // Goodreads writes this day when the reader gave only the year.
+      iso.endsWith("-01-01")
+      ? { day: null, year: Number(year), isUnclear: false }
+      : { day: iso, year: null, isUnclear: false };
 }
 
 function positionOn(shelf: string, text: string): number | null {

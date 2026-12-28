@@ -8,10 +8,18 @@ public sealed record ReadingImport(
     decimal? Stars,
     IReadOnlyList<string> Notes);
 
-// Finished with the date, only the year, or neither when the list does not say;
-// otherwise the book is being read.
+public enum ImportedReadingStatus
+{
+    Reading,
+    Finished,
+    // Set aside without finishing it.
+    Abandoned,
+}
+
+// A reading that ended has the date, only the year, or neither when the list
+// does not say.
 public sealed record ImportedReading(
-    bool IsFinished,
+    ImportedReadingStatus Status,
     DateOnly? FinishedOn = null,
     int? FinishedYear = null);
 

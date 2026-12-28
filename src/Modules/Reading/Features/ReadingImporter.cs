@@ -16,7 +16,8 @@ internal sealed class ReadingImporter(
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         ImportedReading? reading = import.Reading;
         bool validReading = reading is null ||
-            (reading.IsFinished || reading is { FinishedOn: null, FinishedYear: null }) &&
+            (reading.Status != ImportedReadingStatus.Reading ||
+             reading is { FinishedOn: null, FinishedYear: null }) &&
             (reading.FinishedOn is null || reading.FinishedYear is null) &&
             (reading.FinishedOn is null || reading.FinishedOn <= today) &&
             (reading.FinishedYear is not int year ||
@@ -96,21 +97,24 @@ internal sealed class ReadingImporter(
     {
         var reading = ReadingRecord.Create(accountId, book.WorkId, book.Title, now);
         database.Add(reading);
-        if (!imported.IsFinished)
+        if (imported.Status == ImportedReadingStatus.Reading)
         {
             reading.RecordOpen(book.EditionId, book.CopyId, now);
             return;
         }
-        ReadingAttempt attempt = reading.RecordFinished(
+        bool isFinished = imported.Status == ImportedReadingStatus.Finished;
+        ReadingAttempt attempt = reading.RecordEnded(
+            isFinished ? ReadingAttemptStatus.Completed : ReadingAttemptStatus.Abandoned,
             book.EditionId,
             book.CopyId,
             startedOn: null,
             imported.FinishedOn,
             imported.FinishedYear,
             now);
-        if (book.IsNew)
+        if (book.IsNew || !isFinished)
         {
-            // Nothing else can refer to a work this transaction makes.
+            // Nothing else can refer to a work this transaction makes, and a
+            // book set aside is not finished.
             return;
         }
         var completed = new ReadingCompleted(accountId, book.WorkId, attempt.Id, now);

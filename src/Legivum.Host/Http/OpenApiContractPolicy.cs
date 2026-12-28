@@ -860,7 +860,7 @@ internal static class OpenApiContractPolicy
                 SetStringEnum(schema, "Shelf", "Archive", "None");
                 break;
             case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Status"):
-                SetNullableStringEnum(schema, "ToRead", "Reading", "Finished");
+                SetNullableStringEnum(schema, "ToRead", "Reading", "Finished", "Abandoned");
                 break;
             case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Notes"):
             case ("Legivum.Modules.Intake.Contracts.ImportBookRow", "Categories"):

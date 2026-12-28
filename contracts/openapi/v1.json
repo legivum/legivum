@@ -10967,7 +10967,7 @@
             "type": "string"
           },
           "status": {
-            "enum": ["ToRead", "Reading", "Finished", null],
+            "enum": ["ToRead", "Reading", "Finished", "Abandoned", null],
             "type": ["null", "string"]
           },
           "finishedOn": {

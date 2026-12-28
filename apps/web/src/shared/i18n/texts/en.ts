@@ -438,10 +438,13 @@ const en = {
       ToRead: "To read",
       Reading: "Reading",
       Finished: "Read",
+      Abandoned: "Abandoned",
     },
     noDate: "no date",
-    stars_one: "{{count}} star",
-    stars_other: "{{count}} stars",
+    stars_one: "{{stars}} star",
+    stars_other: "{{stars}} stars",
+    starsRounded:
+      "Goodreads has {{given}} stars. Legivum keeps half stars, so it becomes {{stars}}.",
     notes: "with notes",
     completes: "Will be completed: {{what}}",
     adds: {
@@ -471,6 +474,7 @@ const en = {
     leftOut: {
       isbn: "The ISBN in the file is wrong and is left out.",
       date: "The date in the file is not clear and is left out.",
+      stars: "The rating in the file is not clear and is left out.",
     },
     more: "Show more ({{shown}} of {{count}})",
     unknownAuthor: "author unknown",

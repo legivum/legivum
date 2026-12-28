@@ -16,10 +16,11 @@ public sealed record ImportBookRow(
     // Shelf for a book that is here, Archive for one that was read but is not
     // here, None for a book that only goes on the list of books to read.
     string Place,
-    // ToRead, Reading or Finished; null when the source does not say.
+    // ToRead, Reading, Finished or Abandoned; null when the source does not say.
     string? Status = null,
     DateOnly? FinishedOn = null,
     int? FinishedYear = null,
+    // Half a star to five, in halves.
     decimal? Stars = null,
     IReadOnlyList<string>? Notes = null,
     IReadOnlyList<string>? Categories = null,

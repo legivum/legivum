@@ -35,17 +35,20 @@ export interface ListedBook {
   readonly finishedOn: string | null;
   /** When the file gives no more than the year. */
   readonly finishedYear: number | null;
+  /** Half a star to five, in halves as Legivum keeps them. */
   readonly stars: number | null;
+  /** What the file says when it had to be rounded. */
+  readonly starsInFile: number | null;
   readonly notes: readonly string[];
   /** The reader's own shelves or tags, without the reading status. */
   readonly shelves: readonly string[];
   /** The place on the shelf of books to read, first is 1. */
   readonly toReadPosition: number | null;
   /** Values that were left out because they could not be understood. */
-  readonly leftOut: readonly ("isbn" | "date")[];
+  readonly leftOut: readonly ("isbn" | "date" | "stars")[];
 }
 
-export type ReadingStatus = "ToRead" | "Reading" | "Finished";
+export type ReadingStatus = "ToRead" | "Reading" | "Finished" | "Abandoned";
 
 export interface UnreadableRow {
   readonly line: number;

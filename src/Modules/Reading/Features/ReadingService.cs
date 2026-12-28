@@ -67,7 +67,8 @@ internal sealed class ReadingService(
                 return ReadingResult.Invalid;
             }
             ReadingAttempt attempt = status == ReadingAttemptStatus.Completed
-                ? reading.RecordFinished(
+                ? reading.RecordEnded(
+                    ReadingAttemptStatus.Completed,
                     target.EditionId,
                     request.CopyId,
                     request.StartedOn,

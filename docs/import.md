@@ -18,6 +18,7 @@ then **From a Goodreads list**. You need a role that may add books.
 | --------------------- | ---------------------------------------------------------------------------------------- |
 | Read, and you have it | On the shelf, with the reading in your history                                           |
 | Read, and you do not  | In the archive: not on the shelf, but with its date and stars                            |
+| Did not finish        | On the shelf or in the archive, as a book you set aside                                  |
 | Currently reading     | On the shelf or in the archive, as a book you are in                                     |
 | To read               | On your list of books to read, in the order of your Goodreads shelf                      |
 | Your own shelves      | Categories, but only the shelves you choose. All members of a library see its categories |
@@ -43,6 +44,12 @@ A newer file therefore adds new books but does not update earlier ones.
 
 ## What the file cannot say
 
+- **Quarter stars.** Legivum keeps half stars, so a quarter goes up to the next half: 3.25
+  becomes 3.5 and 3.75 becomes 4. The preview says so for each such book.
+- **Only the year.** If you gave Goodreads only the year, its file says 1 January. Legivum
+  takes 1 January as "only the year is known", also for a book you did finish on
+  that day.
+- **Unknown authors.** "Unknown Author" is left empty; you can fill it in before adding.
 - **Missing dates stay missing.** Goodreads gives one date, also for a book read several
   times, so there is one reading.
 - **Other contributors.** The file does not say who translated a book and who helped to

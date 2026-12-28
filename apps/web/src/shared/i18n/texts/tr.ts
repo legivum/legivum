@@ -445,10 +445,13 @@ const tr: SameTexts<typeof en> = {
       ToRead: "Okunacak",
       Reading: "Okunuyor",
       Finished: "Okundu",
+      Abandoned: "Bırakıldı",
     },
     noDate: "tarihi yok",
-    stars_one: "{{count}} yıldız",
-    stars_other: "{{count}} yıldız",
+    stars_one: "{{stars}} yıldız",
+    stars_other: "{{stars}} yıldız",
+    starsRounded:
+      "Goodreads'te {{given}} yıldız. Legivum yarım yıldız tuttuğu için {{stars}} oldu.",
     notes: "notu var",
     completes: "Tamamlanacak: {{what}}",
     adds: {
@@ -478,6 +481,7 @@ const tr: SameTexts<typeof en> = {
     leftOut: {
       isbn: "Dosyadaki ISBN yanlış, bu yüzden alınmadı.",
       date: "Dosyadaki tarih anlaşılmıyor, bu yüzden alınmadı.",
+      stars: "Dosyadaki puan anlaşılmıyor, bu yüzden alınmadı.",
     },
     more: "Devamını göster ({{shown}} / {{count}})",
     unknownAuthor: "yazarı bilinmiyor",

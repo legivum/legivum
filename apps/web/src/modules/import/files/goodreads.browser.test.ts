@@ -50,6 +50,7 @@ it("reads a line exactly as Goodreads writes it", () => {
       finishedOn: "2020-10-25",
       finishedYear: null,
       stars: 3,
+      starsInFile: null,
       notes: ["Good.\n\nA & B, bold", "mine"],
       shelves: ["horror", "lesbian-space"],
       toReadPosition: null,
@@ -98,6 +99,9 @@ it("never invents a date", () => {
   expect(day("17.05.2024")).toEqual(["2024-05-17", null, []]);
   expect(day("2019")).toEqual([null, 2019, []]);
   expect(day("2019/03")).toEqual([null, 2019, []]);
+  // How Goodreads writes a year without a day.
+  expect(day("2015/01/01")).toEqual([null, 2015, []]);
+  expect(day("2015/01/02")).toEqual(["2015-01-02", null, []]);
   for (const unclear of ["5/7/2024", "2024/02/31", "2999/01/01", "geçen yaz"])
     expect(day(unclear)).toEqual([null, null, ["date"]]);
   // Added, but not finished: the date added is not the date read.
@@ -105,6 +109,65 @@ it("never invents a date", () => {
   expect(
     one({ "Exclusive Shelf": "currently-reading", "Date Read": "2020/01/01" }),
   ).toMatchObject({ status: "Reading", finishedOn: null });
+});
+
+it("keeps half stars and says when it rounds a quarter", () => {
+  const rating = (text: string) => {
+    const book = one({ "My Rating": text });
+    return [book?.stars, book?.starsInFile, book?.leftOut];
+  };
+  expect(rating("0")).toEqual([null, null, []]);
+  expect(rating("")).toEqual([null, null, []]);
+  expect(rating("4.0")).toEqual([4, null, []]);
+  expect(rating("3.5")).toEqual([3.5, null, []]);
+  expect(rating("3,5")).toEqual([3.5, null, []]);
+  expect(rating("3.25")).toEqual([3.5, 3.25, []]);
+  expect(rating("3.75")).toEqual([4, 3.75, []]);
+  expect(rating("4.75")).toEqual([5, 4.75, []]);
+  expect(rating("0.25")).toEqual([0.5, 0.25, []]);
+  for (const unclear of ["6", "-1", "çok iyi"])
+    expect(rating(unclear)).toEqual([null, null, ["stars"]]);
+});
+
+it("knows a book that was set aside, and one without an author", () => {
+  expect(
+    one({
+      "Exclusive Shelf": "did-not-finish",
+      Bookshelves: "did-not-finish, bilim-kurgu",
+      "Date Read": "2020/03/04",
+    }),
+  ).toMatchObject({
+    status: "Abandoned",
+    shelves: ["bilim-kurgu"],
+    finishedOn: "2020-03-04",
+  });
+  expect(
+    one({ Author: "Unknown Author", "Additional Authors": "Unknown Author" }),
+  ).toMatchObject({ authors: [], otherContributors: [] });
+});
+
+it("reads an export as Goodreads makes it at the end of 2026", () => {
+  // Without an average rating, and with decimals in the reader's own.
+  const text = [
+    "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies",
+    '71,"Uydurma Kitap 2 (Uydurma Dizi, #2)",Unknown Author,"Author, Unknown",,"=""0441478123""","=""9780441478120""",4.25,Yayınevi,Kindle Edition,,,,2015/01/01,2026/12/28,,,read,"Virgüllü, ""tırnaklı"" yorum",,,1,1',
+  ].join("\n");
+  expect(readGoodreads(text)?.books[0]).toMatchObject({
+    title: "Uydurma Kitap 2",
+    seriesNumber: "2",
+    authors: [],
+    // The longer number is wrong, the shorter one is not.
+    isbn: "0441478123",
+    stars: 4.5,
+    starsInFile: 4.25,
+    format: "EBook",
+    pageCount: null,
+    finishedOn: null,
+    finishedYear: 2015,
+    isOwned: true,
+    notes: ['Virgüllü, "tırnaklı" yorum'],
+    leftOut: [],
+  });
 });
 
 it("takes only a valid ISBN and says when it leaves one out", () => {

@@ -32,10 +32,16 @@ export function ReviewRow({
           timeZone: "UTC",
         }).format(new Date(`${book.finishedOn}T00:00:00Z`));
 
+  const number = (value: number) =>
+    new Intl.NumberFormat(i18n.language).format(value);
   const facts = [
     book.status === null ? null : t(`import.status.${book.status}`),
-    book.status !== "Finished" ? null : (date ?? t("import.noDate")),
-    book.stars === null ? null : t("import.stars", { count: book.stars }),
+    book.status === "Finished" || book.status === "Abandoned"
+      ? (date ?? t("import.noDate"))
+      : null,
+    book.stars === null
+      ? null
+      : t("import.stars", { count: book.stars, stars: number(book.stars) }),
     book.notes.length === 0 ? null : t("import.notes"),
   ].filter((fact) => fact !== null);
   const isNew = outcome?.status === "New";
@@ -58,7 +64,9 @@ export function ReviewRow({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="serif m-0 break-words">{title}</p>
-          <p className="t-small t-muted m-0">{author}</p>
+          <p className="t-small t-muted m-0">
+            {author === "" ? t("import.unknownAuthor") : author}
+          </p>
           <p className="t-small t-muted m-0">{facts.join(" · ")}</p>
         </div>
         {placing === "skip" ? null : (
@@ -75,6 +83,14 @@ export function ReviewRow({
       {placing !== "skip" && outcome?.status === "Invalid" ? (
         <p className="t-small m-0">{t("import.invalid")}</p>
       ) : null}
+      {book.stars === null || book.starsInFile === null ? null : (
+        <p className="t-small m-0">
+          {t("import.starsRounded", {
+            given: number(book.starsInFile),
+            stars: number(book.stars),
+          })}
+        </p>
+      )}
       {book.leftOut.map((what) => (
         <p key={what} className="t-small m-0">
           {t(`import.leftOut.${what}`)}

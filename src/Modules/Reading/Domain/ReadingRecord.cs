@@ -80,8 +80,10 @@ internal sealed class ReadingRecord
         return attempt;
     }
 
-    // A book read earlier, without the dates the reader did not give.
-    internal ReadingAttempt RecordFinished(
+    // A book finished or set aside earlier, without the dates the reader did
+    // not give.
+    internal ReadingAttempt RecordEnded(
+        ReadingAttemptStatus status,
         Guid? editionId,
         Guid? copyId,
         DateOnly? startedOn,
@@ -90,7 +92,7 @@ internal sealed class ReadingRecord
         DateTimeOffset now)
     {
         ReadingAttempt attempt = AddAttempt(editionId, copyId, startedOn, now);
-        attempt.RecordFinished(finishedOn, finishedYear, now);
+        attempt.RecordEnded(status, finishedOn, finishedYear, now);
         return attempt;
     }
 
