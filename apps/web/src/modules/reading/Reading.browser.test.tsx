@@ -575,6 +575,37 @@ describe("reading", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the book's own cover on the page of its reading", async () => {
+    let asked = 0;
+    apiWorker.use(
+      authenticatedMe(),
+      http.get("/api/v1/readings/:readingId", () =>
+        HttpResponse.json({
+          ...detail,
+          book: { libraryId, catalogEntryId, copyId, coverDesign: null },
+        }),
+      ),
+      http.get(
+        `/api/v1/libraries/${libraryId}/catalog-entries/${catalogEntryId}/cover`,
+        () => {
+          asked += 1;
+          return HttpResponse.json({
+            revision: 0,
+            present: false,
+            canEdit: true,
+            width: null,
+            height: null,
+          });
+        },
+      ),
+    );
+    await renderApplication(`/reading/${readingId}`);
+    await screen.findByRole("heading", { name: "The Republic" });
+    await waitFor(() => {
+      expect(asked).toBeGreaterThan(0);
+    });
+  });
+
   it("shows a persistent live timer and the stopped session interval", async () => {
     const sessionId = "0198ba45-4b40-7d87-b299-5099e34e0a08";
     const startedAt = new Date(Date.now() - 10_000).toISOString();
@@ -711,7 +742,12 @@ describe("reading", () => {
       screen.getByRole("button", { name: "Show reading days" }),
     );
     expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
-    expect(screen.getByText("Compared the opening argument")).toBeVisible();
+    // The history shows it; the note field of the other tab holds it too.
+    expect(
+      screen.getByText("Compared the opening argument", {
+        ignore: "textarea",
+      }),
+    ).toBeVisible();
     await waitFor(() => {
       expect(progressBody).toEqual({
         expectedRevision: "1",

@@ -92,7 +92,7 @@ export function ReadingDaysPanel({
 
   useEffect(() => {
     queueMicrotask(() => void loadTrash());
-  }, [loadTrash]);
+  }, [loadTrash, refreshKey]);
 
   useEffect(() => {
     if (focusRow.current === null) return;
