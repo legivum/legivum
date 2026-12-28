@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.IdentityAccess.Contracts;
 using Legivum.Modules.IdentityAccess.Features.Authentication;
 using Legivum.Modules.IdentityAccess.Features.PasswordReset;
+using Legivum.Modules.IdentityAccess.Features.SetupCodes;
 using Legivum.Modules.IdentityAccess.Features.SetupCompletion;
 using Legivum.Modules.IdentityAccess.Features.SetupState;
 using Microsoft.AspNetCore.Antiforgery;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 
 namespace Legivum.Modules.IdentityAccess.Endpoints;
 
@@ -23,7 +25,8 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
             .WithName("getSetupStatus")
             .WithSummary("Check whether first administrator setup is required")
             .WithDescription(
-                "Returns only whether the instance still needs its first administrator.")
+                "Returns whether the instance still needs its first administrator, and whether " +
+                "it wrote a setup code into its data folder that can be typed instead of a link.")
             .WithTags("Identity")
             .Produces<SetupStatusResponse>()
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json");
@@ -73,11 +76,14 @@ public static class IdentityAccessEndpointRouteBuilderExtensions
     private static async Task<Ok<SetupStatusResponse>> GetSetupStatusAsync(
         HttpContext context,
         [FromServices] SetupStatusService service,
+        [FromServices] IConfiguration configuration,
         CancellationToken cancellationToken)
     {
         SetNoStore(context);
         bool setupRequired = await service.IsSetupRequiredAsync(cancellationToken);
-        return TypedResults.Ok(new SetupStatusResponse(setupRequired));
+        return TypedResults.Ok(new SetupStatusResponse(
+            setupRequired,
+            AcceptsCode: setupRequired && SetupCodeFile.PathFrom(configuration) is not null));
     }
 
     private static async Task<Results<Ok<CompleteSetupResponse>, ProblemHttpResult>> CompleteSetupAsync(

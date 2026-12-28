@@ -8,13 +8,17 @@ import { TextField } from "./TextField";
 export function SetupForm({
   pending = false,
   errorMessage,
+  askCode = false,
   onSubmit,
 }: {
   pending?: boolean;
   errorMessage?: string | undefined;
-  onSubmit: (username: string, password: string) => void;
+  /** Without a setup link, the code from the server's folder shows the right. */
+  askCode?: boolean;
+  onSubmit: (username: string, password: string, code: string) => void;
 }) {
   const { t } = useTranslation();
+  const [code, setCode] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [repeatedPassword, setRepeatedPassword] = useState("");
@@ -33,12 +37,25 @@ export function SetupForm({
           return;
         }
         setPasswordError(undefined);
-        onSubmit(username.trim(), password);
+        onSubmit(username.trim(), password, code);
       }}
     >
       {errorMessage === undefined ? null : (
         <AuthMessage>{errorMessage}</AuthMessage>
       )}
+      {askCode ? (
+        <TextField
+          id="setup-code"
+          label={t("auth.setup.code.label")}
+          type="text"
+          value={code}
+          autoComplete="off"
+          hint={t("auth.setup.code.hint")}
+          placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+          disabled={pending}
+          onChange={setCode}
+        />
+      ) : null}
       <TextField
         id="setup-username"
         label={t("auth.setup.usernameLabel")}

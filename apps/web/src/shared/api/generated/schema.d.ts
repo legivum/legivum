@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * Check whether first administrator setup is required
-     * @description Returns only whether the instance still needs its first administrator.
+     * @description Returns whether the instance still needs its first administrator, and whether it wrote a setup code into its data folder that can be typed instead of a link.
      */
     get: operations["getSetupStatus"];
     put?: never;
@@ -2694,6 +2694,7 @@ export interface components {
     };
     SetupStatusResponse: {
       setupRequired: boolean;
+      acceptsCode: boolean;
     };
     SetWorkRatingRequest: {
       /** Format: double */

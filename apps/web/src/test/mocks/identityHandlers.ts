@@ -34,9 +34,12 @@ export function erroringMe(): HttpHandler {
   );
 }
 
-export function setupStatus(setupRequired: boolean): HttpHandler {
+export function setupStatus(
+  setupRequired: boolean,
+  acceptsCode = false,
+): HttpHandler {
   return http.get("/api/v1/setup/status", () =>
-    HttpResponse.json({ setupRequired }),
+    HttpResponse.json({ setupRequired, acceptsCode }),
   );
 }
 

@@ -22,6 +22,7 @@ docker build --target runtime \
   --tag "$IMAGE:$VERSION-$ARCH" .
 
 LEGIVUM_IMAGE="$IMAGE:$VERSION-$ARCH" scripts/release/try.sh "$VERSION"
+scripts/release/try-store.sh "$IMAGE:$VERSION-$ARCH"
 
 printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 docker push "$IMAGE:$VERSION-$ARCH"
