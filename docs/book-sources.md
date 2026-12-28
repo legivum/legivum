@@ -13,6 +13,9 @@ tolerates a few misread letters, so text read by a camera usually works. Every
 result is a suggestion: you choose the book and can correct it before it is
 added.
 
+A whole list from another program is [imported](import.md) without asking these
+sources.
+
 ## Photograph a book
 
 On **Add books**, photograph the front cover. The text on it is read in your

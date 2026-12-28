@@ -4,7 +4,11 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../BuildingBlocks/Legivum.BuildingBlocks.csproj" />
     <ProjectReference Include="../Catalog/Legivum.Modules.Catalog.csproj" />
     <ProjectReference Include="../IdentityAccess/Legivum.Modules.IdentityAccess.csproj" />
+    <ProjectReference Include="../Libraries/Legivum.Modules.Libraries.csproj" />
+    <ProjectReference Include="../Planning/Legivum.Modules.Planning.csproj" />
+    <ProjectReference Include="../Reading/Legivum.Modules.Reading.csproj" />
   </ItemGroup>
 </Project>

@@ -172,22 +172,7 @@ internal sealed class BookCategoryService(
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await LockAsync(libraryId, cancellationToken);
-        List<BookCategory> categories = await LoadAsync(libraryId, cancellationToken);
-        Dictionary<string, BookCategory> known = categories.ToDictionary(category => SearchKey.Fold(category.Name));
-        DateTimeOffset now = timeProvider.GetUtcNow();
-        var given = new List<BookCategory>(wanted.Count);
-        foreach ((string key, string name) in wanted)
-        {
-            if (!known.TryGetValue(key, out BookCategory? category))
-            {
-                category = BookCategory.Create(libraryId, name, now);
-                known.Add(key, category);
-                database.Add(category);
-            }
-            given.Add(category);
-        }
-        if (known.Count > BookCategory.MaximumPerLibrary)
+        if (await FindOrCreateAsync(libraryId, wanted, cancellationToken) is not { } given)
         {
             return BookCategoryStatus.TooMany;
         }
@@ -220,6 +205,54 @@ internal sealed class BookCategoryService(
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return BookCategoryStatus.Ok;
+    }
+
+    internal static bool AreValid(IReadOnlyCollection<string> names) =>
+        TryReadNames([.. names], out _);
+
+    // For a book staged in the caller's transaction, by somebody who may add
+    // books. False when the library would have too many categories.
+    internal async Task<bool> StageForNewBookAsync(
+        Guid libraryId,
+        Guid catalogEntryId,
+        IReadOnlyList<string> names,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadNames(names, out Dictionary<string, string> wanted))
+        {
+            throw new ArgumentException("Category names are invalid.", nameof(names));
+        }
+        if (await FindOrCreateAsync(libraryId, wanted, cancellationToken) is not { } given)
+        {
+            return false;
+        }
+        database.AddRange(given.Select(category =>
+            BookCategoryAssignment.Create(category, catalogEntryId)));
+        return true;
+    }
+
+    // Null when the library would have too many.
+    private async Task<List<BookCategory>?> FindOrCreateAsync(
+        Guid libraryId,
+        Dictionary<string, string> wanted,
+        CancellationToken cancellationToken)
+    {
+        await LockAsync(libraryId, cancellationToken);
+        List<BookCategory> categories = await LoadAsync(libraryId, cancellationToken);
+        Dictionary<string, BookCategory> known = categories.ToDictionary(category => SearchKey.Fold(category.Name));
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        var given = new List<BookCategory>(wanted.Count);
+        foreach ((string key, string name) in wanted)
+        {
+            if (!known.TryGetValue(key, out BookCategory? category))
+            {
+                category = BookCategory.Create(libraryId, name, now);
+                known.Add(key, category);
+                database.Add(category);
+            }
+            given.Add(category);
+        }
+        return known.Count > BookCategory.MaximumPerLibrary ? null : given;
     }
 
     private async Task<BookCategoryResult> DescribeBookAsync(

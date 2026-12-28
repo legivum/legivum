@@ -67,7 +67,8 @@ internal sealed class ReadingService(
                 return ReadingResult.Invalid;
             }
             ReadingAttempt attempt = status == ReadingAttemptStatus.Completed
-                ? reading.RecordFinished(
+                ? reading.RecordEnded(
+                    ReadingAttemptStatus.Completed,
                     target.EditionId,
                     request.CopyId,
                     request.StartedOn,
@@ -187,6 +188,16 @@ internal sealed class ReadingService(
                 cancellationToken);
         Dictionary<Guid, ReadingAttemptRow> attemptByReading = currentAttempts
             .ToDictionary(attempt => attempt.ReadingId);
+        Guid[] endedIds = [.. rows.Where(row => !row.IsOpen).Select(row => row.Id)];
+        ILookup<Guid, ReadingFinishRow> finishes = (await database.Set<ReadingAttempt>()
+            .AsNoTracking()
+            .Where(attempt => endedIds.Contains(attempt.ReadingId) && attempt.TrashedAt == null)
+            .Select(attempt => new ReadingFinishRow(
+                attempt.ReadingId,
+                attempt.FinishedOn,
+                attempt.FinishedYear))
+            .ToListAsync(cancellationToken))
+            .ToLookup(finish => finish.ReadingId);
         IReadOnlyDictionary<Guid, ReadingBookLocation> books = await bookLocator.LocateAsync(
             accountId,
             [.. rows.Select(row => new ReadingBookCandidate(
@@ -210,6 +221,11 @@ internal sealed class ReadingService(
             ReadingAttemptResponse? attempt = attemptByReading.TryGetValue(row.Id, out ReadingAttemptRow? value)
                 ? ToAttemptResponse(value, latestProgress.GetValueOrDefault(value.Id), [], false)
                 : null;
+            // Of several readings the latest one; an unknown end comes last.
+            ReadingFinishRow? finish = finishes[row.Id]
+                .OrderByDescending(ended => ended.FinishedOn?.Year ?? ended.FinishedYear ?? 0)
+                .ThenByDescending(ended => ended.FinishedOn)
+                .FirstOrDefault();
             return new ReadingListItemResponse(
                 row.Id,
                 row.WorkId,
@@ -217,7 +233,9 @@ internal sealed class ReadingService(
                 row.ActivityAt,
                 attempt,
                 ToBookResponse(books.GetValueOrDefault(row.WorkId), looks),
-                ratingByWork.GetValueOrDefault(row.WorkId));
+                ratingByWork.GetValueOrDefault(row.WorkId),
+                finish?.FinishedOn,
+                finish?.FinishedYear);
         })];
         string? nextCursor = hasMore && rows.Count != 0
             ? ReadingCursorCodec.EncodeOpenFirst(
@@ -976,6 +994,11 @@ internal sealed class ReadingService(
                 attempt.CreatedAt,
                 attempt.UpdatedAt);
     }
+
+    private sealed record ReadingFinishRow(
+        Guid ReadingId,
+        DateOnly? FinishedOn,
+        int? FinishedYear);
 
     private sealed record ProgressRow(
         Guid Id,

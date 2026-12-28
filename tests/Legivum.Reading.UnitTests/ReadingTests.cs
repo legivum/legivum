@@ -189,7 +189,8 @@ public sealed class ReadingTests
     [Fact]
     public void RecordFinished_WithoutDates_InventsNone()
     {
-        ReadingAttempt attempt = CreateReading().RecordFinished(null, null, null, null, null, Now);
+        ReadingAttempt attempt = CreateReading().RecordEnded(
+            ReadingAttemptStatus.Completed, null, null, null, null, null, Now);
 
         Assert.Equal(ReadingAttemptStatus.Completed, attempt.Status);
         Assert.Null(attempt.StartedOn);
@@ -220,7 +221,8 @@ public sealed class ReadingTests
     {
         ReadingRecord reading = CreateReading();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => reading.RecordFinished(
+        Assert.Throws<ArgumentOutOfRangeException>(() => reading.RecordEnded(
+            ReadingAttemptStatus.Completed,
             null,
             null,
             startedOn is null ? null : DateOnly.Parse(startedOn, CultureInfo.InvariantCulture),

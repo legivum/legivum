@@ -9,8 +9,8 @@ in the [changelog](CHANGELOG.md).
 
 ## Now
 
-- Import of book lists, starting with the file Goodreads gives you. You see what
-  was recognised before anything is added.
+- Import of book lists. The [file Goodreads gives you](docs/import.md) comes with the
+  next version; other programs can follow.
 - Make Legivum easy to install, update and restore, and fix what its first
   users run into.
 - Make adding books quicker and more reliable: reading covers and copyright

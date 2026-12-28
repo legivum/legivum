@@ -878,6 +878,198 @@
         }
       }
     },
+    "/api/v1/libraries/{libraryId}/book-imports/preview": {
+      "post": {
+        "tags": ["Intake"],
+        "summary": "Compare rows of a book list with a library",
+        "description": "Says for at most 200 rows what adding them would do. Nothing is written and no outside source is asked.",
+        "operationId": "previewBookImport",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBooksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBooksResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{libraryId}/book-imports": {
+      "post": {
+        "tags": ["Intake"],
+        "summary": "Add rows of a book list to a library",
+        "description": "Adds at most 50 rows, each whole or not at all. Sending a row again adds nothing twice. Readings, ratings and notes belong to the account and never replace what is there.",
+        "operationId": "addImportedBooks",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBooksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBooksResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/libraries": {
       "post": {
         "tags": ["Libraries"],
@@ -7637,7 +7829,7 @@
       "get": {
         "tags": ["Planning"],
         "summary": "Get the personal list of books to read",
-        "description": "Returns every listed book in the reader's own order, at most 300.",
+        "description": "Returns every listed book in the reader's own order.",
         "operationId": "getToReadList",
         "responses": {
           "200": {
@@ -10758,6 +10950,172 @@
           }
         }
       },
+      "ImportBookRow": {
+        "required": ["sourceId", "book", "place"],
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "book": {
+            "$ref": "#/components/schemas/AddBookRequest"
+          },
+          "place": {
+            "enum": ["Shelf", "Archive", "None"],
+            "type": "string"
+          },
+          "status": {
+            "enum": ["ToRead", "Reading", "Finished", "Abandoned", null],
+            "type": ["null", "string"]
+          },
+          "finishedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "finishedYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "stars": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["null", "number", "string"],
+            "format": "double"
+          },
+          "notes": {
+            "maxItems": 10,
+            "type": ["null", "array"],
+            "items": {
+              "type": "string"
+            }
+          },
+          "categories": {
+            "maxItems": 10,
+            "type": ["null", "array"],
+            "items": {
+              "type": "string"
+            }
+          },
+          "sameAsCatalogEntryId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "isAnotherBook": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ImportBooksRequest": {
+        "required": ["source", "rows"],
+        "type": "object",
+        "properties": {
+          "source": {
+            "pattern": "^[a-z-]{1,40}$",
+            "type": "string"
+          },
+          "rows": {
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportBookRow"
+            }
+          }
+        }
+      },
+      "ImportBooksResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowResponse"
+            }
+          }
+        }
+      },
+      "ImportMatchResponse": {
+        "required": [
+          "libraryId",
+          "libraryName",
+          "copyId",
+          "catalogEntryId",
+          "title",
+          "authors",
+          "isbn",
+          "wasImported"
+        ],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "libraryName": {
+            "type": "string"
+          },
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogEntryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "wasImported": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ImportRowResponse": {
+        "required": ["sourceId", "status", "adds"],
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["New", "Existing", "Doubtful", "Invalid", "Failed"],
+            "type": "string"
+          },
+          "adds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImportMatchResponse"
+              }
+            ]
+          },
+          "problem": {
+            "enum": ["TooManyCategories", null],
+            "type": ["null", "string"]
+          }
+        }
+      },
       "InspectLibraryInvitationRequest": {
         "required": ["credential"],
         "type": "object",
@@ -11758,6 +12116,15 @@
                 "$ref": "#/components/schemas/WorkRatingResponse"
               }
             ]
+          },
+          "finishedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "finishedYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
           }
         }
       },
@@ -12638,7 +13005,6 @@
             "format": "int64"
           },
           "items": {
-            "maxItems": 300,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ToReadEntryResponse"

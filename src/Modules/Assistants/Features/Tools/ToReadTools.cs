@@ -302,8 +302,6 @@ internal sealed class ToReadTools(
         AssistantToReadOutcome.KnownBook =>
             "This entry is a book from a library. Its title and author can be changed only in Legivum itself; " +
             "its note can be corrected here.",
-        AssistantToReadOutcome.ListFull =>
-            "The list is full.",
         _ =>
             "The request was not valid.",
     };

@@ -2,6 +2,13 @@
 
 What changed for people who use or run Legivum, newest version first.
 
+## Not released yet
+
+- Import the list of books you keep on Goodreads, with your dates, stars, notes and
+  shelves. You see what is new, what you already have and what is not clear before
+  anything is added. [How it works](docs/import.md).
+- The list of books to read has no limit any more.
+
 ## 0.2.0
 
 - Set how many books you want to finish in a year and see how far you are.

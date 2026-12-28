@@ -12,7 +12,8 @@ namespace Legivum.Modules.Libraries.Features.Books;
 internal sealed class LibraryTitleMatchReader(LegivumDbContext database)
     : ILibraryTitleMatchReader
 {
-    internal const int MaximumQueries = 300;
+    // The most titles of one query; a longer list is asked in parts.
+    private const int ChunkSize = 300;
 
     internal const string MatchSql = """
         WITH wanted AS MATERIALIZED (
@@ -88,16 +89,21 @@ internal sealed class LibraryTitleMatchReader(LegivumDbContext database)
         {
             throw new ArgumentException("Matching account is invalid.", nameof(accountId));
         }
-        if (queries.Count > MaximumQueries)
-        {
-            throw new ArgumentOutOfRangeException(nameof(queries), "Too many titles to match at once.");
-        }
         var matches = new Dictionary<Guid, LibraryTitleMatch>();
-        if (queries.Count == 0)
+        foreach (LibraryTitleQuery[] chunk in queries.Chunk(ChunkSize))
         {
-            return matches;
+            await MatchChunkAsync(accountId, chunk, skippedWorkIds, matches, cancellationToken);
         }
+        return matches;
+    }
 
+    private async Task MatchChunkAsync(
+        Guid accountId,
+        LibraryTitleQuery[] queries,
+        IReadOnlyCollection<Guid> skippedWorkIds,
+        Dictionary<Guid, LibraryTitleMatch> matches,
+        CancellationToken cancellationToken)
+    {
         (Guid Key, Guid WorkId)[] declined = [.. queries.SelectMany(query =>
             query.DeclinedWorkIds.Select(workId => (query.Key, workId)))];
         bool wasClosed = database.Database.GetDbConnection().State == ConnectionState.Closed;
@@ -132,7 +138,6 @@ internal sealed class LibraryTitleMatchReader(LegivumDbContext database)
                     reader.GetString(6),
                     reader.GetFieldValue<string[]>(7));
             }
-            return matches;
         }
         finally
         {

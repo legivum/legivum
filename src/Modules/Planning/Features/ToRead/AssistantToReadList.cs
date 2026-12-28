@@ -115,7 +115,6 @@ internal sealed class AssistantToReadList(ToReadService service) : IAssistantToR
             ToReadStatus.RevisionConflict => AssistantToReadOutcome.Outdated,
             ToReadStatus.StateConflict => AssistantToReadOutcome.KnownBook,
             ToReadStatus.AlreadyListed => AssistantToReadOutcome.AlreadyListed,
-            ToReadStatus.ListFull => AssistantToReadOutcome.ListFull,
             _ => AssistantToReadOutcome.Invalid,
         },
         result.HasChanged,

@@ -20,8 +20,6 @@ export function toReadFailure(t: TFunction, kind: ToReadFailureKind): string {
       return t("toRead.failure.conflict");
     case "already-listed":
       return t("toRead.failure.alreadyListed");
-    case "full":
-      return t("toRead.failure.full");
     case "not-found":
       return t("toRead.failure.notFound");
     case "invalid":

@@ -111,19 +111,6 @@ public sealed class BookListTests
     }
 
     [Fact]
-    public void Add_WhenTheListIsFull_IsRefused()
-    {
-        var list = BookList.CreateToRead(Guid.CreateVersion7(), Now);
-        for (int index = 0; index < BookList.MaximumEntries; index++)
-        {
-            list.Add(BookListBook.Wanted($"Book {index}", null), null, Request(), Now);
-        }
-
-        Assert.Throws<ListFullException>(() =>
-            list.Add(BookListBook.Wanted("One more", null), null, Request(), Now));
-    }
-
-    [Fact]
     public void Connect_TurnsAWantedBookIntoAKnownOne_AndKeepsPlaceAndNote()
     {
         BookList list = CreateList("A", "B", "C");

@@ -315,6 +315,36 @@ describe("rating a book", () => {
     expect(screen.getByText("Your rating")).toBeVisible();
   });
 
+  it("dates a finished book by its reading, never by when it was recorded", async () => {
+    serve();
+    const item = (id: string, title: string, finish: object) => ({
+      id,
+      workId: id,
+      title,
+      activityAt: "2026-12-28T10:00:00Z",
+      currentAttempt: null,
+      ...finish,
+    });
+    apiWorker.use(
+      http.get("/api/v1/readings", () =>
+        HttpResponse.json({
+          items: [
+            item(readingId, "Dated", { finishedOn: "2024-05-17" }),
+            item(copyId, "Year only", { finishedYear: 2019 }),
+            item(libraryId, "Unknown", {}),
+          ],
+          nextCursor: null,
+        }),
+      ),
+    );
+    const { router } = await openBook();
+    await router.navigate("/reading");
+    await screen.findByRole("link", { name: "Dated" });
+    expect(screen.getByText("May 17, 2024")).toBeVisible();
+    expect(screen.getByText("2019")).toBeVisible();
+    expect(screen.queryByText("Dec 28, 2026")).not.toBeInTheDocument();
+  });
+
   it("shows the rating beside finished books only", async () => {
     serve();
     const item = (id: string, title: string, currentAttempt: unknown) => ({

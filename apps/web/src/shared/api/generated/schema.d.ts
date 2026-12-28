@@ -319,6 +319,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/book-imports/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Compare rows of a book list with a library
+     * @description Says for at most 200 rows what adding them would do. Nothing is written and no outside source is asked.
+     */
+    post: operations["previewBookImport"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/book-imports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add rows of a book list to a library
+     * @description Adds at most 50 rows, each whole or not at all. Sending a row again adds nothing twice. Readings, ratings and notes belong to the account and never replace what is there.
+     */
+    post: operations["addImportedBooks"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries": {
     parameters: {
       query?: never;
@@ -1374,7 +1414,7 @@ export interface paths {
     };
     /**
      * Get the personal list of books to read
-     * @description Returns every listed book in the reader's own order, at most 300.
+     * @description Returns every listed book in the reader's own order.
      */
     get: operations["getToReadList"];
     put?: never;
@@ -2226,6 +2266,55 @@ export interface components {
       code: string;
       traceId: string;
     };
+    ImportBookRow: {
+      sourceId: string;
+      book: components["schemas"]["AddBookRequest"];
+      /** @enum {string} */
+      place: "Shelf" | "Archive" | "None";
+      /** @enum {null|string} */
+      status?: "ToRead" | "Reading" | "Finished" | "Abandoned" | null;
+      /** Format: date */
+      finishedOn?: null | string;
+      /** Format: int32 */
+      finishedYear?: null | number | string;
+      /** Format: double */
+      stars?: null | number | string;
+      notes?: null | string[];
+      categories?: null | string[];
+      /** Format: uuid */
+      sameAsCatalogEntryId?: null | string;
+      /** @default false */
+      isAnotherBook: boolean;
+    };
+    ImportBooksRequest: {
+      source: string;
+      rows: components["schemas"]["ImportBookRow"][];
+    };
+    ImportBooksResponse: {
+      items: components["schemas"]["ImportRowResponse"][];
+    };
+    ImportMatchResponse: {
+      /** Format: uuid */
+      libraryId: string;
+      libraryName: string;
+      /** Format: uuid */
+      copyId: string;
+      /** Format: uuid */
+      catalogEntryId: string;
+      title: string;
+      authors: string[];
+      isbn: null | string;
+      wasImported: boolean;
+    };
+    ImportRowResponse: {
+      sourceId: string;
+      /** @enum {string} */
+      status: "New" | "Existing" | "Doubtful" | "Invalid" | "Failed";
+      adds: string[];
+      match?: null | components["schemas"]["ImportMatchResponse"];
+      /** @enum {null|string} */
+      problem?: "TooManyCategories" | null;
+    };
     InspectLibraryInvitationRequest: {
       credential: string;
     };
@@ -2527,6 +2616,10 @@ export interface components {
       currentAttempt: null | components["schemas"]["ReadingAttemptResponse"];
       book?: null | components["schemas"]["ReadingBookResponse"];
       rating?: null | components["schemas"]["WorkRatingResponse"];
+      /** Format: date */
+      finishedOn?: null | string;
+      /** Format: int32 */
+      finishedYear?: null | number | string;
     };
     ReadingListResponse: {
       items: components["schemas"]["ReadingListItemResponse"][];
@@ -3611,6 +3704,136 @@ export interface operations {
       };
       /** @description Unauthorized */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  previewBookImport: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ImportBooksRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportBooksResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  addImportedBooks: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ImportBooksRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportBooksResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
         headers: {
           [name: string]: unknown;
         };

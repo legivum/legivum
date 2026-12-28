@@ -575,6 +575,13 @@ export function AuthenticatedLibraryBooks({
                 >
                   {t("books.add.modeShared")}
                 </MenuItem>
+                <MenuLink
+                  icon="list"
+                  to={`/libraries/${libraryId}/import`}
+                  state={navigationState}
+                >
+                  {t("books.add.modeList")}
+                </MenuLink>
               </Menu>
             )}
             <Menu label={t("books.libraryActions")}>
