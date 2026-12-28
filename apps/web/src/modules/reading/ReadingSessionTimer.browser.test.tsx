@@ -4,10 +4,11 @@ import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { I18nextProvider } from "react-i18next";
 
-import { createAuthenticatedApiClient } from "../identity-access/auth/authenticatedApiClient";
+import { createLegivumApiClient } from "../../shared/api/apiClient";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { ReadingSessionTimer } from "./components/ReadingSessionTimer";
+import { ReadingProgressSyncContext } from "./sync/readingProgressSyncContext";
 
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
 const startedAt = "2026-12-28T10:00:00Z";
@@ -72,26 +73,34 @@ function sessionServer({ refusesTrash = false } = {}) {
   return { asked, state: () => state };
 }
 
+// These readings have no attempt, so nothing is sent through it.
+const no = () => Promise.resolve(false);
+const noProgressSync = {
+  available: false,
+  draining: false,
+  operations: [],
+  appliedVersions: {},
+  enqueue: () => Promise.resolve({ kind: "unavailable" } as const),
+  retry: no,
+  recover: no,
+  remove: no,
+};
+
 async function openTimer() {
   const i18n = await createAppI18n({ storage: { getItem: () => "en" } });
   let changes = 0;
   render(
     <I18nextProvider i18n={i18n}>
-      <ReadingSessionTimer
-        client={createAuthenticatedApiClient({
-          baseUrl: window.location.origin,
-          getCsrfToken: () => "token",
-          getAuthenticationGeneration: () => 0,
-          onUnauthorized: () => undefined,
-        })}
-        readingId={readingId}
-        currentAttempt={null}
-        onProgressChanged={() => Promise.resolve()}
-        onSessionsChanged={() => {
-          changes += 1;
-        }}
-        onShowDays={() => undefined}
-      />
+      <ReadingProgressSyncContext value={noProgressSync}>
+        <ReadingSessionTimer
+          client={createLegivumApiClient({ baseUrl: window.location.origin })}
+          readingId={readingId}
+          currentAttempt={null}
+          onSessionsChanged={() => {
+            changes += 1;
+          }}
+        />
+      </ReadingProgressSyncContext>
     </I18nextProvider>,
   );
   await press("Start session");
@@ -103,38 +112,66 @@ const press = async (name: string) => {
   await userEvent.click(await screen.findByRole("button", { name }));
 };
 
-it("saves a note written after the timer stopped, without starting anew", async () => {
+const note = () => screen.getByLabelText("Session note (optional)");
+
+it("asks once for what is left to say, and opens it again", async () => {
   const server = sessionServer();
   const timer = await openTimer();
   await press("Stop session");
 
-  const note = await screen.findByLabelText("Note for this session (optional)");
-  expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
-  await userEvent.type(note, "The cave again");
-  await press("Save note");
-  expect(await screen.findByText("Note saved.")).toBeVisible();
+  expect(await screen.findByText("Session ended · 25 min")).toBeVisible();
+  // While the card is open nothing here starts another session.
+  expect(screen.queryByRole("button", { name: /Start/u })).toBeNull();
+  await userEvent.type(note(), "The cave again");
+  await press("Save");
+  expect(await screen.findByText("You read: 25 min")).toBeVisible();
+  expect(screen.getByText("note added")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Start session" })).toBeVisible();
+
+  await press("Edit");
+  expect(note()).toHaveValue("The cave again");
+  await userEvent.clear(note());
+  await userEvent.type(note(), "The cave, twice");
+  await press("Save");
   // A second change goes on from the revision the first one made.
-  await userEvent.type(note, "!");
-  await press("Save note");
   await waitFor(() => {
     expect(server.asked).toEqual([
       "start",
       "stop",
       "note 2: The cave again",
-      "note 3: The cave again!",
+      "note 3: The cave, twice",
     ]);
   });
   expect(timer.changes()).toBe(3);
-  expect(
-    screen.getByRole("button", { name: "Start another session" }),
-  ).toBeVisible();
+});
+
+it("saves nothing more when the reader skips", async () => {
+  const server = sessionServer();
+  await openTimer();
+  await press("Stop session");
+  await press("Skip");
+  expect(await screen.findByText("You read: 25 min")).toBeVisible();
+  expect(screen.queryByText("note added")).toBeNull();
+  expect(server.asked).toEqual(["start", "stop"]);
+});
+
+it("keeps a note typed while the timer runs", async () => {
+  sessionServer();
+  await openTimer();
+  expect(screen.queryByLabelText("Session note (optional)")).toBeNull();
+  await press("Add a session note");
+  expect(note()).toHaveFocus();
+  await userEvent.type(note(), "Early thought");
+  await press("Stop session");
+  await screen.findByText("Session ended · 25 min");
+  expect(note()).toHaveValue("Early thought");
 });
 
 it("cancels a session only after asking", async () => {
   const server = sessionServer();
   const timer = await openTimer();
 
-  await press("Cancel session");
+  await press("Cancel");
   expect(
     await screen.findByRole("dialog", { name: "Cancel this session?" }),
   ).toBeVisible();
@@ -142,7 +179,7 @@ it("cancels a session only after asking", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(server.asked).toEqual(["start"]);
 
-  await press("Cancel session");
+  await press("Cancel");
   await press("Yes, delete it");
   expect(await screen.findByText("Session cancelled.")).toBeVisible();
   expect(server.asked).toEqual(["start", "stop", "trash"]);
@@ -155,7 +192,7 @@ it("cancels a session only after asking", async () => {
 it("says where the session is when it could not be deleted", async () => {
   const server = sessionServer({ refusesTrash: true });
   await openTimer();
-  await press("Cancel session");
+  await press("Cancel");
   await press("Yes, delete it");
   expect(
     await screen.findByText(/You can delete it in the history/u),

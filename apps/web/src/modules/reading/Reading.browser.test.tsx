@@ -716,38 +716,24 @@ describe("reading", () => {
     );
     expect(await screen.findByText("Live")).toBeVisible();
     expect(screen.getByText(/00:00:1\d/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add a session note" }),
+    );
     await userEvent.type(
       screen.getByLabelText("Session note (optional)"),
       "Compared the opening argument",
     );
     await userEvent.click(screen.getByRole("button", { name: "Stop session" }));
 
-    const endingPosition = await screen.findByLabelText("Ending position");
-    expect(endingPosition).toHaveValue(20);
-    await userEvent.clear(endingPosition);
-    await userEvent.type(endingPosition, "42");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Save session progress" }),
-    );
-    await waitFor(() => {
-      expect(
-        screen.queryByLabelText("Ending position"),
-      ).not.toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText("Session saved: Less than a minute."),
-    ).toBeVisible();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Show reading days" }),
-    );
-    expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
-    // The history shows it; the note field of the other tab holds it too.
-    expect(
-      screen.getByText("Compared the opening argument", {
-        ignore: "textarea",
-      }),
-    ).toBeVisible();
+    const position = await screen.findByLabelText("Where you stopped");
+    expect(position).toHaveValue(20);
+    await userEvent.clear(position);
+    await userEvent.type(position, "42");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Page 42 · note added")).toBeVisible();
+    expect(screen.getByText("You read: Less than a minute")).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(screen.getByText("Compared the opening argument")).toBeVisible();
     await waitFor(() => {
       expect(progressBody).toEqual({
         expectedRevision: "1",

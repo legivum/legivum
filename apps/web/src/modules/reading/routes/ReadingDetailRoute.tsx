@@ -245,13 +245,8 @@ function AuthenticatedReadingDetail({
           client={client}
           readingId={reading.id}
           currentAttempt={currentAttempt}
-          onProgressChanged={load}
           onSessionsChanged={() => {
             setSessionChanges((count) => count + 1);
-          }}
-          onShowDays={() => {
-            setActiveTab("history");
-            tabRefs.current[tabs.indexOf("history")]?.focus();
           }}
         />
         {currentAttempt === null ? null : (
