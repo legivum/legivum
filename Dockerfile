@@ -91,6 +91,11 @@ LABEL org.opencontainers.image.title="Legivum" \
 
 WORKDIR /app
 COPY --from=dotnet-build /publish/app ./
+# What an installation from a home server's app store runs before the Host. It
+# comes with the image, because such a store passes on a single compose file.
+COPY --chmod=755 deploy/store/prepare.sh deploy/store/backup-before-update.sh \
+     scripts/recovery/artifact.sh scripts/recovery/backup.sh \
+     scripts/recovery/verify-artifact.sh ./store/
 COPY LICENSE NOTICE /licenses/legivum/
 COPY LICENSES /licenses/legivum/LICENSES
 

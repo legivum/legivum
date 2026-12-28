@@ -19,6 +19,9 @@ If you would rather look before you run it, download `install.sh` from the
 
 All commands below are run inside the `legivum` folder.
 
+A home server with an app store, such as CasaOS, can also run Legivum from
+[one Compose file](home-server.md), without a terminal.
+
 ## Choose how you open it
 
 You can change this later; run the command again with another choice.

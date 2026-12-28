@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Legivum in one file, for the app stores of home servers such as CasaOS. It
+# needs no terminal and no other file:
+#   - the password of the database is made on the first start;
+#   - the code for the first account is written to setup/SETUP-CODE.txt;
+#   - the books are saved to the folder backups before another version starts.
+#
+# Everything worth keeping is in LEGIVUM_DATA. The connection is not encrypted:
+# this is for a network you trust. For your own domain see docs/install.md.
+name: legivum
+
+services:
+  app:
+    image: ghcr.io/legivum/legivum:${LEGIVUM_VERSION:?set the version, for example 0.3.0}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Database_FILE: /run/legivum/database-connection
+      LEGIVUM_ALLOW_INSECURE_HTTP: "true"
+      LEGIVUM_HOME_ADDRESSES: "true"
+      LEGIVUM_SETUP_CODE_FILE: /setup/SETUP-CODE.txt
+    ports:
+      - "${LEGIVUM_PORT:-8095}:8080"
+    volumes:
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/system:/run/legivum:ro
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/setup:/setup
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/keys:/var/lib/legivum/data-protection-keys
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/photos:/var/lib/legivum/media
+    user: "1654:1654"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    healthcheck:
+      test: ["CMD", "dotnet", "Legivum.Host.dll", "--health-check"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+
+  prepare:
+    image: ghcr.io/legivum/legivum:${LEGIVUM_VERSION:?}
+    entrypoint: ["sh", "/app/store/prepare.sh"]
+    command: []
+    restart: "no"
+    user: "0:0"
+    volumes:
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}:/data
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+
+  database:
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: legivum
+      POSTGRES_USER: legivum
+      POSTGRES_PASSWORD_FILE: /run/legivum/postgres-password
+    volumes:
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/system:/run/legivum:ro
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U legivum -d legivum"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backup:
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    entrypoint: ["/run/legivum/tools/backup-before-update.sh"]
+    command: []
+    restart: "no"
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      LEGIVUM_BACKUP_ROOT: /backups
+      LEGIVUM_MEDIA_ROOT: /photos/covers
+      LEGIVUM_IMAGE_REFERENCE: ghcr.io/legivum/legivum:${LEGIVUM_VERSION:?}
+      LEGIVUM_POSTGRES_PASSWORD_FILE: /run/legivum/postgres-password
+      PGHOST: database
+      PGPORT: "5432"
+      PGDATABASE: legivum
+      PGUSER: legivum
+    volumes:
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/system:/run/legivum:ro
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/photos:/photos:ro
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/backups:/backups
+    user: "1654:1654"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+
+  migrate:
+    image: ghcr.io/legivum/legivum:${LEGIVUM_VERSION:?}
+    command: ["migrator/Legivum.Migrator.dll"]
+    restart: "no"
+    depends_on:
+      backup:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Database_FILE: /run/legivum/database-connection
+    volumes:
+      - ${LEGIVUM_DATA:-/DATA/AppData/legivum}/system:/run/legivum:ro
+    user: "1654:1654"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]

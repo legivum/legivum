@@ -183,6 +183,8 @@ const en = {
         "We couldn't reach the server. Check your connection and try again.",
       retry: "Try again",
     },
+    unencrypted:
+      "This address is not encrypted: others on the same network could read your password. Use it only on a network you trust. The live camera needs HTTPS; choosing a photo works.",
     setup: {
       title: "Create the first administrator",
       subtitle: "Choose the credentials for this Legivum instance.",
@@ -196,6 +198,12 @@ const en = {
       invalid:
         "Setup could not be completed. The link may have expired, or the details were invalid. Generate a new setup link and try again.",
       genericError: "Something went wrong. Please try again.",
+      code: {
+        label: "Setup code",
+        hint: "It is in the file SETUP-CODE.txt, in the folder “setup” of Legivum on your server. Open it with the server's file manager.",
+        invalid:
+          "Setup could not be completed. Check the setup code; if a day has passed, the file has a new one. The username needs 3 characters, the password 12.",
+      },
       missing: {
         title: "This setup link is not valid.",
         description: "Open the one-time link produced by the setup command.",

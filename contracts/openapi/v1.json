@@ -45,7 +45,7 @@
       "get": {
         "tags": ["Identity"],
         "summary": "Check whether first administrator setup is required",
-        "description": "Returns only whether the instance still needs its first administrator.",
+        "description": "Returns whether the instance still needs its first administrator, and whether it wrote a setup code into its data folder that can be typed instead of a link.",
         "operationId": "getSetupStatus",
         "responses": {
           "200": {
@@ -10330,7 +10330,7 @@
         "properties": {
           "credential": {
             "maxLength": 46,
-            "minLength": 46,
+            "minLength": 23,
             "type": "string"
           },
           "username": {
@@ -12644,10 +12644,13 @@
         }
       },
       "SetupStatusResponse": {
-        "required": ["setupRequired"],
+        "required": ["setupRequired", "acceptsCode"],
         "type": "object",
         "properties": {
           "setupRequired": {
+            "type": "boolean"
+          },
+          "acceptsCode": {
             "type": "boolean"
           }
         }
