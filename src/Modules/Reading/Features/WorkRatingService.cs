@@ -21,7 +21,7 @@ internal sealed class WorkRatingService(
         ArgumentNullException.ThrowIfNull(request);
         if (workId == Guid.Empty ||
             request.ExpectedRevision < 1 ||
-            !WorkRating.TryParseStars(request.Stars, out short halfStars))
+            !WorkRating.TryParseStars(request.Stars, out short quarterStars))
         {
             return WorkRatingResult.Invalid;
         }
@@ -34,7 +34,7 @@ internal sealed class WorkRatingService(
         }
         // The rating the reader asked for is already there, so a repeated
         // request succeeds whatever revision it still carries.
-        if (rating?.HalfStars == halfStars)
+        if (rating?.QuarterStars == quarterStars)
         {
             return WorkRatingResult.Saved(ToResponse(rating));
         }
@@ -46,12 +46,12 @@ internal sealed class WorkRatingService(
         DateTimeOffset now = timeProvider.GetUtcNow();
         if (rating is null)
         {
-            rating = WorkRating.Create(accountId, workId, halfStars, now);
+            rating = WorkRating.Create(accountId, workId, quarterStars, now);
             database.Add(rating);
         }
         else
         {
-            rating.Change(halfStars, now);
+            rating.Change(quarterStars, now);
         }
 
         try
@@ -62,7 +62,7 @@ internal sealed class WorkRatingService(
         {
             database.ChangeTracker.Clear();
             WorkRating? winner = await FindOwnedAsync(accountId, workId, cancellationToken);
-            return winner?.HalfStars == halfStars
+            return winner?.QuarterStars == quarterStars
                 ? WorkRatingResult.Saved(ToResponse(winner))
                 : WorkRatingResult.RevisionConflict;
         }
@@ -152,7 +152,7 @@ internal sealed class WorkRatingService(
             cancellationToken);
 
     private static WorkRatingResponse ToResponse(WorkRating rating) =>
-        new(WorkRating.ToStars(rating.HalfStars), rating.Revision, rating.UpdatedAt);
+        new(WorkRating.ToStars(rating.QuarterStars), rating.Revision, rating.UpdatedAt);
 
     private static bool IsConcurrentChange(DbUpdateException exception) =>
         exception is DbUpdateConcurrencyException ||

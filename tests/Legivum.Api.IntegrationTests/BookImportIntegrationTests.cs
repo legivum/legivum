@@ -50,7 +50,7 @@ public sealed class BookImportIntegrationTests(
             Row("2", "Dune", "Frank Herbert", place: "Archive", status: "Finished"),
             Row("3", "Solaris", "Stanisław Lem", status: "Reading"),
             Row("4", "Ficciones", "Jorge Luis Borges", status: "Finished", finishedYear: 2019),
-            Row("6", "The Road to Dune", null, status: "Abandoned", stars: 2.5m),
+            Row("6", "The Road to Dune", null, status: "Abandoned", stars: 2.75m),
         ];
 
         JsonElement preview = await SendAsync(libraryId, rows, preview: true);
@@ -90,9 +90,9 @@ public sealed class BookImportIntegrationTests(
                 """,
                 accountId));
         Assert.Equal(1, await CountAsync(
-            "SELECT count(*) FROM reading.ratings WHERE account_id = @id AND half_stars = 10", accountId));
+            "SELECT count(*) FROM reading.ratings WHERE account_id = @id AND quarter_stars = 20", accountId));
         Assert.Equal(1, await CountAsync(
-            "SELECT count(*) FROM reading.ratings WHERE account_id = @id AND half_stars = 5", accountId));
+            "SELECT count(*) FROM reading.ratings WHERE account_id = @id AND quarter_stars = 11", accountId));
         Assert.Equal(2, await CountAsync("SELECT count(*) FROM reading.notes WHERE account_id = @id", accountId));
 
         // The list of readings shows when a book was finished, not when it came.
@@ -230,7 +230,7 @@ public sealed class BookImportIntegrationTests(
             Row("50", " ", "Nobody"),
             Row("51", "Wrong ISBN", null, isbn: "9789753638020"),
             Row("52", "Future", null, status: "Finished", finishedOn: tomorrow),
-            Row("53", "A quarter star", null, stars: 3.25m),
+            Row("53", "No such step", null, stars: 3.3m),
             Row("54", "A date without an end", null, status: "Reading", finishedOn: "2020-01-01"),
             Row("55", "Read but nowhere", null, place: "None", status: "Finished"),
             Row("56", "Unknown place", null, place: "Garage"),

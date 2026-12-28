@@ -10,37 +10,37 @@ public sealed class WorkRatingTests
         new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
 
     [Theory]
-    [InlineData("0.5", 1)]
-    [InlineData("1", 2)]
-    [InlineData("2.5", 5)]
-    [InlineData("4.50", 9)]
-    [InlineData("5", 10)]
-    public void TryParseStars_WithHalfSteps_CountsHalfStars(string stars, int expected)
+    [InlineData("0.25", 1)]
+    [InlineData("1", 4)]
+    [InlineData("2.5", 10)]
+    [InlineData("4.750", 19)]
+    [InlineData("5", 20)]
+    public void TryParseStars_WithQuarterSteps_CountsQuarterStars(string stars, int expected)
     {
-        Assert.True(WorkRating.TryParseStars(Parse(stars), out short halfStars));
-        Assert.Equal(expected, halfStars);
-        Assert.Equal(Parse(stars), WorkRating.ToStars(halfStars));
+        Assert.True(WorkRating.TryParseStars(Parse(stars), out short quarterStars));
+        Assert.Equal(expected, quarterStars);
+        Assert.Equal(Parse(stars), WorkRating.ToStars(quarterStars));
     }
 
     [Theory]
     [InlineData("-1")]
     [InlineData("0")]
-    [InlineData("0.4")]
-    [InlineData("2.25")]
+    [InlineData("0.2")]
+    [InlineData("2.3")]
     [InlineData("4.9999")]
-    [InlineData("5.5")]
+    [InlineData("5.25")]
     [InlineData("79228162514264337593543950335")]
-    public void TryParseStars_OutsideTheHalfSteps_Rejects(string stars) =>
+    public void TryParseStars_OutsideTheQuarterSteps_Rejects(string stars) =>
         Assert.False(WorkRating.TryParseStars(Parse(stars), out _));
 
     [Theory]
     [InlineData(0)]
-    [InlineData(11)]
-    public void Create_OutsideTheScale_Throws(int halfStars) =>
+    [InlineData(21)]
+    public void Create_OutsideTheScale_Throws(int quarterStars) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => WorkRating.Create(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
-            (short)halfStars,
+            (short)quarterStars,
             Now));
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class WorkRatingTests
         Assert.Equal(Now, rating.UpdatedAt);
 
         rating.Change(9, Now.AddMinutes(2));
-        Assert.Equal(9, rating.HalfStars);
+        Assert.Equal(9, rating.QuarterStars);
         Assert.Equal(2, rating.Revision);
         Assert.Equal(Now.AddMinutes(2), rating.UpdatedAt);
     }

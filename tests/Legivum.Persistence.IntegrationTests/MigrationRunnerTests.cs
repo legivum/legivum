@@ -19,7 +19,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 38;
+    private const int ExpectedMigrationCount = 39;
 
     [Fact]
     [Trait("Category", "Integration")]

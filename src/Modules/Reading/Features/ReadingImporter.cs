@@ -77,9 +77,9 @@ internal sealed class ReadingImporter(
             await StageReadingAsync(accountId, book, import.Reading!, now, cancellationToken);
         }
         if (parts.HasFlag(ReadingImportParts.Rating) &&
-            WorkRating.TryParseStars(import.Stars!.Value, out short halfStars))
+            WorkRating.TryParseStars(import.Stars!.Value, out short quarterStars))
         {
-            database.Add(WorkRating.Create(accountId, book.WorkId, halfStars, now));
+            database.Add(WorkRating.Create(accountId, book.WorkId, quarterStars, now));
         }
         if (parts.HasFlag(ReadingImportParts.Notes))
         {

@@ -44,8 +44,6 @@ A newer file therefore adds new books but does not update earlier ones.
 
 ## What the file cannot say
 
-- **Quarter stars.** Legivum keeps half stars, so a quarter goes up to the next half: 3.25
-  becomes 3.5 and 3.75 becomes 4. The preview says so for each such book.
 - **Only the year.** If you gave Goodreads only the year, its file says 1 January. Legivum
   takes 1 January as "only the year is known", also for a book you did finish on
   that day.

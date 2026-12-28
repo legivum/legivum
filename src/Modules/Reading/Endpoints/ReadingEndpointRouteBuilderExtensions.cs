@@ -61,7 +61,7 @@ public static class ReadingEndpointRouteBuilderExtensions
         endpoints.MapPut("/api/v1/work-ratings/{workId:guid}", SetWorkRatingAsync)
             .WithName("setWorkRating")
             .WithSummary("Rate a work")
-            .WithDescription("Sets the account's own rating, from half a star to five stars in halves. A new rating replaces the old one.")
+            .WithDescription("Sets the account's own rating, from a quarter star to five stars in quarters. A new rating replaces the old one.")
             .WithTags("Reading")
             .Produces<WorkRatingResponse>()
             .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")

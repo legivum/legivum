@@ -15,8 +15,8 @@ internal sealed class WorkRatingConfiguration : IEntityTypeConfiguration<WorkRat
                 "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND " +
                 "work_id <> '00000000-0000-0000-0000-000000000000'::uuid");
             table.HasCheckConstraint(
-                "ck_reading_ratings_half_stars",
-                "half_stars BETWEEN 1 AND 10");
+                "ck_reading_ratings_quarter_stars",
+                "quarter_stars BETWEEN 1 AND 20");
             table.HasCheckConstraint("ck_reading_ratings_revision", "revision >= 1");
             table.HasCheckConstraint("ck_reading_ratings_timestamps", "created_at <= updated_at");
         });
@@ -24,7 +24,7 @@ internal sealed class WorkRatingConfiguration : IEntityTypeConfiguration<WorkRat
         builder.Property(value => value.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(value => value.AccountId).HasColumnName("account_id");
         builder.Property(value => value.WorkId).HasColumnName("work_id");
-        builder.Property(value => value.HalfStars).HasColumnName("half_stars");
+        builder.Property(value => value.QuarterStars).HasColumnName("quarter_stars");
         builder.Property(value => value.Revision).HasColumnName("revision")
             .HasDefaultValue(1L).IsConcurrencyToken();
         builder.Property(value => value.CreatedAt).HasColumnName("created_at");

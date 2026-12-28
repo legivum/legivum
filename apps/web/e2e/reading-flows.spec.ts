@@ -288,7 +288,7 @@ test("start a reading, record progress, and keep the attempt in personal history
     page.getByRole("heading", { name: "Finish this reading?" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Confirm" }).click();
-  // The rating is offered where the reader is, and takes half stars.
+  // The rating is offered where the reader is, and takes quarter stars.
   await expect(page.getByText("How many stars for this book?")).toBeVisible();
   const stars = page.getByRole("slider", { name: "Your rating" });
   await expect(stars).toBeFocused();
@@ -296,8 +296,8 @@ test("start a reading, record progress, and keep the attempt in personal history
   const box = await stars.boundingBox();
   if (box === null) throw new Error("The stars have no size.");
   await stars.click({ position: { x: box.width * 0.85, y: box.height / 2 } });
-  await expect.poll(() => rating?.stars).toBe(4.5);
-  await expect(stars).toHaveAttribute("aria-valuetext", "4.5 of 5 stars");
+  await expect.poll(() => rating?.stars).toBe(4.25);
+  await expect(stars).toHaveAttribute("aria-valuetext", "4.25 of 5 stars");
   await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reopen" }).click();

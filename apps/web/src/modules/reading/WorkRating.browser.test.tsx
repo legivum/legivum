@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -194,18 +200,18 @@ afterEach(() => {
 });
 
 describe("rating a book", () => {
-  it("takes the half star under the pointer, replaces it and removes it", async () => {
+  it("takes the quarter star under the pointer, replaces it and removes it", async () => {
     const server = serve();
     const { slider } = await openBook();
     expect(slider).toHaveAttribute("aria-valuetext", "Not rated");
 
-    // The left half of the third star.
+    // The first quarter of the third star.
     await clickAt(slider, 0.45);
     await waitFor(() => {
-      expect(server.rating?.stars).toBe(2.5);
+      expect(server.rating?.stars).toBe(2.25);
     });
     expect(server.csrf).toBe("csrf-token-value");
-    expect(slider).toHaveAttribute("aria-valuetext", "2.5 of 5 stars");
+    expect(slider).toHaveAttribute("aria-valuetext", "2.25 of 5 stars");
 
     await clickAt(slider, 0.99);
     await waitFor(() => {
@@ -219,7 +225,7 @@ describe("rating a book", () => {
       expect(server.rating).toBeNull();
     });
     expect(server.requests).toEqual([
-      "put 2.5 over null",
+      "put 2.25 over null",
       "put 5 over 1",
       "delete 2",
     ]);
@@ -229,27 +235,76 @@ describe("rating a book", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("moves by halves with the keyboard and saves where it stops", async () => {
+  it("moves by quarters with the keyboard and saves where it stops", async () => {
     const server = serve(4);
     const { slider } = await openBook("tr");
     expect(slider).toHaveAttribute("aria-valuetext", "5 üzerinden 4 yıldız");
 
     slider.focus();
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowRight}");
-    expect(slider).toHaveAttribute("aria-valuenow", "3");
+    expect(slider).toHaveAttribute("aria-valuenow", "3.5");
     await waitFor(
       () => {
-        expect(server.requests).toEqual(["put 3 over 1"]);
+        expect(server.requests).toEqual(["put 3.5 over 1"]);
       },
       { timeout: 3_000 },
     );
 
     await userEvent.keyboard("{Home}{ArrowLeft}");
-    expect(slider).toHaveAttribute("aria-valuetext", "5 üzerinden 0,5 yıldız");
+    expect(slider).toHaveAttribute("aria-valuetext", "5 üzerinden 0,25 yıldız");
     // Leaving the control saves at once.
     await userEvent.tab();
     await waitFor(() => {
-      expect(server.requests).toEqual(["put 3 over 1", "put 0.5 over 2"]);
+      expect(server.requests).toEqual(["put 3.5 over 1", "put 0.25 over 2"]);
+    });
+  });
+
+  it("walks by quarters with the buttons and saves once", async () => {
+    const server = serve(3);
+    const { slider } = await openBook();
+    const more = screen.getByRole("button", { name: "A quarter star more" });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    await userEvent.click(more);
+    await userEvent.click(
+      screen.getByRole("button", { name: "A quarter star less" }),
+    );
+    expect(slider).toHaveAttribute("aria-valuetext", "3.5 of 5 stars");
+    await waitFor(
+      () => {
+        expect(server.requests).toEqual(["put 3.5 over 1"]);
+      },
+      { timeout: 3_000 },
+    );
+  });
+
+  it("takes a half for a tap and a quarter for a slide", async () => {
+    const server = serve();
+    const { slider } = await openBook();
+    const box = slider.getBoundingClientRect();
+    const touch = (type: string, share: number) => {
+      fireEvent(
+        slider,
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "touch",
+          clientX: box.left + box.width * share,
+          clientY: box.top + 5,
+        }),
+      );
+    };
+    slider.setPointerCapture = () => undefined;
+    touch("pointerdown", 0.62);
+    touch("pointerup", 0.62);
+    await waitFor(() => {
+      expect(server.rating?.stars).toBe(3.5);
+    });
+    touch("pointerdown", 0.2);
+    touch("pointermove", 0.62);
+    touch("pointerup", 0.62);
+    await waitFor(() => {
+      expect(server.rating?.stars).toBe(3.25);
     });
   });
 
@@ -260,11 +315,11 @@ describe("rating a book", () => {
     await clickAt(slider, 0.35);
     await clickAt(slider, 0.75);
     await waitFor(() => {
-      expect(server.rating?.stars).toBe(4);
+      expect(server.rating?.stars).toBe(3.75);
     });
-    expect(server.requests[0]).toBe("put 1 over null");
-    expect(server.requests.at(-1)).toMatch(/^put 4 over \d$/u);
-    expect(slider).toHaveAttribute("aria-valuenow", "4");
+    expect(server.requests[0]).toBe("put 0.75 over null");
+    expect(server.requests.at(-1)).toMatch(/^put 3.75 over \d$/u);
+    expect(slider).toHaveAttribute("aria-valuenow", "3.75");
   });
 
   it("shows the current rating when it changed elsewhere", async () => {
@@ -310,7 +365,7 @@ describe("rating a book", () => {
     expect(slider).toHaveFocus();
     await clickAt(slider, 0.85);
     await waitFor(() => {
-      expect(server.rating?.stars).toBe(4.5);
+      expect(server.rating?.stars).toBe(4.25);
     });
     expect(screen.getByText("Your rating")).toBeVisible();
   });

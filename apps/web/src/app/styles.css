@@ -1069,7 +1069,8 @@
 
   @media (pointer: coarse) {
     .star-rating {
-      --star-size: 2.75rem;
+      /* The number and its buttons stay beside the stars on a phone. */
+      --star-size: clamp(2rem, 10vw, 2.75rem);
     }
   }
 
@@ -1087,13 +1088,19 @@
   .work-rating__row {
     display: flex;
     min-height: 2.75rem;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem 0.5rem;
     margin-inline-start: -0.125rem;
   }
 
+  .work-rating__fine {
+    display: inline-flex;
+    align-items: center;
+  }
+
   .work-rating__value {
-    min-width: 1.75rem;
+    min-width: 2.25rem;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     text-align: center;

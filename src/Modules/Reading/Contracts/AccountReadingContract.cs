@@ -14,7 +14,7 @@ public sealed record AccountReading(
     // Set when the reader knows only the year; FinishedOn is then null.
     int? FinishedYear,
     ReadingProgressResponse? LatestProgress,
-    // The account's own rating of the book, half a star to five.
+    // The account's own rating of the book, a quarter star to five.
     decimal? Stars);
 
 public sealed record AccountReadingPage(

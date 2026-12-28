@@ -8,10 +8,15 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Icon } from "../../../shared/ui/Icon";
 import { useStarsText } from "../state/useStarsText";
 
 const mostStars = 5;
-const step = 0.5;
+const step = 0.25;
+/** A finger covers more than a quarter, so a plain tap takes a half. */
+const tapStep = 0.5;
+/** From here on a touch slides instead of tapping. */
+const slideFromPixels = 6;
 /** Arrow keys walk through values; only the one they stop at is saved. */
 const keyboardPauseMs = 700;
 
@@ -44,15 +49,16 @@ export function RatingMark({ stars }: Readonly<{ stars: number }>) {
   );
 }
 
-function starsAt(event: PointerEvent<HTMLElement>): number {
+function starsAt(event: PointerEvent<HTMLElement>, size: number): number {
   const box = event.currentTarget.getBoundingClientRect();
   const share = (event.clientX - box.left) / box.width;
-  const halves = Math.ceil(share * mostStars * 2);
-  return Math.min(mostStars * 2, Math.max(1, halves)) / 2;
+  const steps = Math.ceil((share * mostStars) / size) * size;
+  return Math.min(mostStars, Math.max(size, steps));
 }
 
-// Five stars that behave as one slider: a tap or click takes the half under
-// it, a finger can also slide along them, and arrow keys move by a half.
+// Five stars that behave as one slider in quarters: a mouse takes the quarter
+// under it, a finger slides to one or taps a half, arrow keys and the two
+// buttons beside the number move by one.
 export function StarRating({
   ref,
   label,
@@ -70,6 +76,8 @@ export function StarRating({
   // What the pointer or the keyboard is on, before it is chosen.
   const [draft, setDraft] = useState<number | null>(null);
   const pressed = useRef(false);
+  // Where a finger came down, until it slides; null for anything finer.
+  const tappedAt = useRef<number | null>(null);
   const typed = useRef<{ stars: number; timer: number } | null>(null);
   const change = useRef(onChange);
   useEffect(() => {
@@ -96,6 +104,27 @@ export function StarRating({
   );
 
   const shown = draft ?? value ?? 0;
+  const under = (event: PointerEvent<HTMLElement>) => {
+    if (
+      tappedAt.current !== null &&
+      Math.abs(event.clientX - tappedAt.current) >= slideFromPixels
+    )
+      tappedAt.current = null;
+    return starsAt(event, tappedAt.current === null ? step : tapStep);
+  };
+  /** Shows the value and saves it once no other step follows. */
+  const walkTo = (to: number) => {
+    const stars = Math.min(mostStars, Math.max(step, to));
+    if (typed.current !== null) window.clearTimeout(typed.current.timer);
+    typed.current = {
+      stars,
+      timer: window.setTimeout(settle, keyboardPauseMs),
+    };
+    setDraft(stars);
+  };
+  const walkBy = (by: number) => {
+    walkTo((typed.current?.stars ?? value ?? 0) + by);
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const from = typed.current?.stars ?? value ?? 0;
@@ -114,13 +143,7 @@ export function StarRating({
       return;
     }
     event.preventDefault();
-    const stars = Math.min(mostStars, Math.max(step, to));
-    if (typed.current !== null) window.clearTimeout(typed.current.timer);
-    typed.current = {
-      stars,
-      timer: window.setTimeout(settle, keyboardPauseMs),
-    };
-    setDraft(stars);
+    walkTo(to);
   };
 
   return (
@@ -144,19 +167,21 @@ export function StarRating({
           if (typed.current !== null) window.clearTimeout(typed.current.timer);
           typed.current = null;
           pressed.current = true;
+          tappedAt.current =
+            event.pointerType === "touch" ? event.clientX : null;
           event.currentTarget.setPointerCapture(event.pointerId);
-          setDraft(starsAt(event));
+          setDraft(under(event));
         }}
         onPointerMove={(event) => {
           if (typed.current !== null) return;
           if (pressed.current || event.pointerType === "mouse")
-            setDraft(starsAt(event));
+            setDraft(under(event));
         }}
         onPointerUp={(event) => {
           if (!pressed.current) return;
           pressed.current = false;
           setDraft(null);
-          onChange(starsAt(event));
+          onChange(under(event));
         }}
         // The page took the touch over to scroll.
         onPointerCancel={() => {
@@ -173,8 +198,32 @@ export function StarRating({
       </div>
       {/* Follows the finger, which hides the star under it. */}
       {shown === 0 ? null : (
-        <span className="work-rating__value" aria-hidden>
-          {starsText(shown).value}
+        <span className="work-rating__fine">
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm btn--icon"
+            aria-label={t("reading.rating.less")}
+            title={t("reading.rating.less")}
+            onClick={() => {
+              walkBy(-step);
+            }}
+          >
+            <Icon name="minus" size={16} />
+          </button>
+          <span className="work-rating__value" aria-hidden>
+            {starsText(shown).value}
+          </span>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm btn--icon"
+            aria-label={t("reading.rating.more")}
+            title={t("reading.rating.more")}
+            onClick={() => {
+              walkBy(step);
+            }}
+          >
+            <Icon name="plus" size={16} />
+          </button>
         </span>
       )}
     </>

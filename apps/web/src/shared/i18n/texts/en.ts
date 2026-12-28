@@ -451,8 +451,6 @@ const en = {
     noDate: "no date",
     stars_one: "{{stars}} star",
     stars_other: "{{stars}} stars",
-    starsRounded:
-      "Goodreads has {{given}} stars. Legivum keeps half stars, so it becomes {{stars}}.",
     notes: "with notes",
     completes: "Will be completed: {{what}}",
     adds: {
@@ -1476,6 +1474,8 @@ const en = {
       value: "{{value}} of 5 stars",
       none: "Not rated",
       remove: "Remove rating",
+      less: "A quarter star less",
+      more: "A quarter star more",
       conflict: "Your rating changed elsewhere. This is the current one.",
       notFound: "This book is no longer available.",
       error: "The rating could not be saved. Try again.",

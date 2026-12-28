@@ -20,7 +20,7 @@ public sealed record ImportBookRow(
     string? Status = null,
     DateOnly? FinishedOn = null,
     int? FinishedYear = null,
-    // Half a star to five, in halves.
+    // A quarter star to five, in quarters.
     decimal? Stars = null,
     IReadOnlyList<string>? Notes = null,
     IReadOnlyList<string>? Categories = null,

@@ -83,14 +83,6 @@ export function ReviewRow({
       {placing !== "skip" && outcome?.status === "Invalid" ? (
         <p className="t-small m-0">{t("import.invalid")}</p>
       ) : null}
-      {book.stars === null || book.starsInFile === null ? null : (
-        <p className="t-small m-0">
-          {t("import.starsRounded", {
-            given: number(book.starsInFile),
-            stars: number(book.stars),
-          })}
-        </p>
-      )}
       {book.leftOut.map((what) => (
         <p key={what} className="t-small m-0">
           {t(`import.leftOut.${what}`)}

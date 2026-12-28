@@ -35,10 +35,8 @@ export interface ListedBook {
   readonly finishedOn: string | null;
   /** When the file gives no more than the year. */
   readonly finishedYear: number | null;
-  /** Half a star to five, in halves as Legivum keeps them. */
+  /** A quarter star to five, in quarters. */
   readonly stars: number | null;
-  /** What the file says when it had to be rounded. */
-  readonly starsInFile: number | null;
   readonly notes: readonly string[];
   /** The reader's own shelves or tags, without the reading status. */
   readonly shelves: readonly string[];
