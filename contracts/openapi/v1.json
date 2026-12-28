@@ -6127,7 +6127,7 @@
       "put": {
         "tags": ["Reading"],
         "summary": "Rate a work",
-        "description": "Sets the account's own rating, from half a star to five stars in halves. A new rating replaces the old one.",
+        "description": "Sets the account's own rating, from a quarter star to five stars in quarters. A new rating replaces the old one.",
         "operationId": "setWorkRating",
         "parameters": [
           {
@@ -12660,9 +12660,9 @@
         "type": "object",
         "properties": {
           "stars": {
-            "multipleOf": 0.5,
+            "multipleOf": 0.25,
             "maximum": 5,
-            "minimum": 0.5,
+            "minimum": 0.25,
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": ["number", "string"],
             "format": "double"
@@ -13260,9 +13260,9 @@
         "type": "object",
         "properties": {
           "stars": {
-            "multipleOf": 0.5,
+            "multipleOf": 0.25,
             "maximum": 5,
-            "minimum": 0.5,
+            "minimum": 0.25,
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": ["number", "string"],
             "format": "double"

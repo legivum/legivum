@@ -31,7 +31,6 @@ const book = (change: Partial<ListedBook> = {}): ListedBook => ({
   finishedOn: null,
   finishedYear: null,
   stars: null,
-  starsInFile: null,
   notes: [],
   shelves: ["roman", "ödünç"],
   toReadPosition: null,

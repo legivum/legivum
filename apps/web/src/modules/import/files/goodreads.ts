@@ -92,7 +92,6 @@ function readBook(
     finishedOn: hasEnded ? read.day : null,
     finishedYear: hasEnded ? read.year : null,
     stars: rating.stars,
-    starsInFile: rating.rounded,
     notes: [cell("My Review"), cell("Private Notes")]
       .map(plainText)
       .flatMap(inPieces),
@@ -159,20 +158,17 @@ function readBinding(text: string): Edition {
   return print(null);
 }
 
-// Goodreads has quarter stars, Legivum halves: a quarter goes up to the next
-// half. A book without a rating has 0.
+// Both count in quarter stars. A book without a rating has 0.
 function readStars(text: string): {
   readonly stars: number | null;
-  readonly rounded: number | null;
   readonly isUnclear: boolean;
 } {
   // A Turkish spreadsheet writes 3,5.
   const given = Number(text.replace(",", "."));
-  if (given === 0) return { stars: null, rounded: null, isUnclear: false };
-  if (!(given > 0 && given <= 5))
-    return { stars: null, rounded: null, isUnclear: true };
-  const stars = Math.max(Math.round(given * 2) / 2, 0.5);
-  return { stars, rounded: stars === given ? null : given, isUnclear: false };
+  if (given === 0) return { stars: null, isUnclear: false };
+  return given > 0 && given <= 5 && Number.isInteger(given * 4)
+    ? { stars: given, isUnclear: false }
+    : { stars: null, isUnclear: true };
 }
 
 function names(text: string, separator: string): readonly string[] {

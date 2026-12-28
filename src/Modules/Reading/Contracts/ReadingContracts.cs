@@ -82,7 +82,7 @@ public sealed record ReadingListResponse(
     IReadOnlyList<ReadingListItemResponse> Items,
     string? NextCursor);
 
-// The account's own rating of a work: half a star to five stars, in halves.
+// The account's own rating of a work: a quarter star to five stars, in quarters.
 public sealed record WorkRatingResponse(
     decimal Stars,
     long Revision,

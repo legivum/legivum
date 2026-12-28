@@ -458,8 +458,6 @@ const tr: SameTexts<typeof en> = {
     noDate: "tarihi yok",
     stars_one: "{{stars}} yıldız",
     stars_other: "{{stars}} yıldız",
-    starsRounded:
-      "Goodreads'te {{given}} yıldız. Legivum yarım yıldız tuttuğu için {{stars}} oldu.",
     notes: "notu var",
     completes: "Tamamlanacak: {{what}}",
     adds: {
@@ -1475,6 +1473,8 @@ const tr: SameTexts<typeof en> = {
       value: "5 üzerinden {{value}} yıldız",
       none: "Puan verilmedi",
       remove: "Puanı kaldır",
+      less: "Çeyrek yıldız azalt",
+      more: "Çeyrek yıldız artır",
       conflict: "Puanın başka bir yerde değişmiş. Güncel hâli bu.",
       notFound: "Bu kitap artık mevcut değil.",
       error: "Puan kaydedilemedi. Tekrar dene.",

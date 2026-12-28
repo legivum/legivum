@@ -86,7 +86,7 @@ public sealed record BookData(
     string? ReadingStatus,
     [property: Description("Whether the user has finished this book at least once.")]
     bool? HasBeenRead,
-    [property: Description("The user's own rating, half a star to five. Null when not rated.")]
+    [property: Description("The user's own rating, a quarter star to five, in quarters. Null when not rated.")]
     decimal? Stars,
     [property: Description("Where the copy stands in the house.")]
     string? Location,
@@ -112,7 +112,7 @@ public sealed record BookDetailData(
     string? Location,
     [property: Description("The note the user keeps with this copy.")]
     string? Note,
-    [property: Description("The user's own rating, half a star to five. Null when not rated.")]
+    [property: Description("The user's own rating, a quarter star to five, in quarters. Null when not rated.")]
     decimal? Stars,
     [property: Description("Each time the user read this book, the latest first.")]
     IReadOnlyList<ReadingData>? Readings,
@@ -134,7 +134,7 @@ public sealed record ReadingData(
     [property: Description("Set when the user knows only the year the reading ended.")]
     int? FinishedYear,
     ReadingProgressData? Progress,
-    [property: Description("The user's own rating of the book, half a star to five. Null when not rated.")]
+    [property: Description("The user's own rating of the book, a quarter star to five, in quarters. Null when not rated.")]
     decimal? Stars);
 
 public sealed record ReadingProgressData(

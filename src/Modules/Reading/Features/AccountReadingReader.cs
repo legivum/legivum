@@ -208,7 +208,7 @@ internal sealed class AccountReadingReader(
             : await database.Set<WorkRating>()
                 .AsNoTracking()
                 .Where(rating => rating.AccountId == accountId && ids.Contains(rating.WorkId))
-                .ToDictionaryAsync(rating => rating.WorkId, rating => rating.HalfStars / 2m, cancellationToken);
+                .ToDictionaryAsync(rating => rating.WorkId, rating => rating.QuarterStars / 4m, cancellationToken);
     }
 
     public async Task<AccountReadingSummary> SummarizeAsync(

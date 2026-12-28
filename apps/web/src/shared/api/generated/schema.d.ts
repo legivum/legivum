@@ -1116,7 +1116,7 @@ export interface paths {
     get?: never;
     /**
      * Rate a work
-     * @description Sets the account's own rating, from half a star to five stars in halves. A new rating replaces the old one.
+     * @description Sets the account's own rating, from a quarter star to five stars in quarters. A new rating replaces the old one.
      */
     put: operations["setWorkRating"];
     post?: never;

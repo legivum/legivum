@@ -2856,9 +2856,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<short>("HalfStars")
+                    b.Property<short>("QuarterStars")
                         .HasColumnType("smallint")
-                        .HasColumnName("half_stars");
+                        .HasColumnName("quarter_stars");
 
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()
@@ -2884,9 +2884,9 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.ToTable("ratings", "reading", t =>
                         {
-                            t.HasCheckConstraint("ck_reading_ratings_half_stars", "half_stars BETWEEN 1 AND 10");
-
                             t.HasCheckConstraint("ck_reading_ratings_identity", "account_id <> '00000000-0000-0000-0000-000000000000'::uuid AND work_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_reading_ratings_quarter_stars", "quarter_stars BETWEEN 1 AND 20");
 
                             t.HasCheckConstraint("ck_reading_ratings_revision", "revision >= 1");
 

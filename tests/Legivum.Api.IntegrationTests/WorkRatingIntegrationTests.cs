@@ -75,13 +75,13 @@ public sealed class WorkRatingIntegrationTests(
         {
             await AssertRatingAsync(replaced, 4.5m, 2, timeout.Token);
         }
-        Assert.Equal(9, await ReadHalfStarsAsync(session.AccountId, workId, timeout.Token));
+        Assert.Equal(18, await ReadQuarterStarsAsync(session.AccountId, workId, timeout.Token));
 
         foreach (object invalid in new object[]
         {
             new { stars = 0, expectedRevision = 2 },
-            new { stars = 5.5, expectedRevision = 2 },
-            new { stars = 3.25, expectedRevision = 2 },
+            new { stars = 5.25, expectedRevision = 2 },
+            new { stars = 3.3, expectedRevision = 2 },
             new { stars = 3, expectedRevision = 0 },
         })
         {
@@ -137,7 +137,7 @@ public sealed class WorkRatingIntegrationTests(
             Assert.Equal(JsonValueKind.Null, state.GetProperty("rating").ValueKind);
             Assert.True(state.GetProperty("hasCompleted").GetBoolean());
         }
-        Assert.Equal(2, await ReadHalfStarsAsync(otherAccountId, workId, timeout.Token));
+        Assert.Equal(2, await ReadQuarterStarsAsync(otherAccountId, workId, timeout.Token));
 
         // A book in a library this account is not a member of.
         Guid foreignLibraryId = await CreateLibraryAsync(session, timeout.Token);
@@ -256,21 +256,21 @@ public sealed class WorkRatingIntegrationTests(
     private Task InsertRatingAsync(
         Guid accountId,
         Guid workId,
-        short halfStars,
+        short quarterStars,
         CancellationToken cancellationToken) =>
         ExecuteAsync(
             """
             INSERT INTO reading.ratings
-                (id, account_id, work_id, half_stars, revision, created_at, updated_at)
-            VALUES (@id, @account_id, @work_id, @half_stars, 1, NOW(), NOW());
+                (id, account_id, work_id, quarter_stars, revision, created_at, updated_at)
+            VALUES (@id, @account_id, @work_id, @quarter_stars, 1, NOW(), NOW());
             """,
             cancellationToken,
             ("id", Guid.CreateVersion7()),
             ("account_id", accountId),
             ("work_id", workId),
-            ("half_stars", halfStars));
+            ("quarter_stars", quarterStars));
 
-    private async Task<int> ReadHalfStarsAsync(
+    private async Task<int> ReadQuarterStarsAsync(
         Guid accountId,
         Guid workId,
         CancellationToken cancellationToken)
@@ -278,7 +278,7 @@ public sealed class WorkRatingIntegrationTests(
         await using var connection = new NpgsqlConnection(factory.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
-            "SELECT half_stars::int FROM reading.ratings WHERE account_id = @account_id AND work_id = @work_id;",
+            "SELECT quarter_stars::int FROM reading.ratings WHERE account_id = @account_id AND work_id = @work_id;",
             connection);
         command.Parameters.AddWithValue("account_id", accountId);
         command.Parameters.AddWithValue("work_id", workId);

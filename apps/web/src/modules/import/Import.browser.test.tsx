@@ -152,8 +152,7 @@ it("asks, compares, waits for answers and only then adds", async () => {
   await waitFor(() => {
     expect(compared.at(-1)?.[0]?.place).toBe("Archive");
   });
-  expect(screen.getByText(/17 May 2024 · 3,5 yıldız/u)).toBeVisible();
-  expect(screen.getByText(/Goodreads'te 3,25 yıldız.*3,5 oldu/u)).toBeVisible();
+  expect(screen.getByText(/17 May 2024 · 3,25 yıldız/u)).toBeVisible();
   await press("Tutunamayanlar kitabını düzelt");
   const dialog = screen.getByRole("dialog");
   await userEvent.fill(within(dialog).getByLabelText("ISBN"), "123");
@@ -182,7 +181,7 @@ it("asks, compares, waits for answers and only then adds", async () => {
     place: "Archive",
     status: "Finished",
     finishedOn: "2024-05-17",
-    stars: 3.5,
+    stars: 3.25,
     categories: ["roman"],
   });
   expect(rows[2]?.book.title).toBe("Tutunamayanlar 1");

@@ -1,13 +1,13 @@
 namespace Legivum.Modules.Reading.Domain;
 
 /// <summary>
-/// One account's rating of one work, counted in half stars. It is independent
+/// One account's rating of one work, counted in quarter stars. It is independent
 /// of the reading history, so a book can be rated without being marked as read.
 /// </summary>
 internal sealed class WorkRating
 {
-    internal const short MinimumHalfStars = 1;
-    internal const short MaximumHalfStars = 10;
+    internal const short MinimumQuarterStars = 1;
+    internal const short MaximumQuarterStars = 20;
 
     private WorkRating()
     {
@@ -16,7 +16,7 @@ internal sealed class WorkRating
     internal Guid Id { get; private set; }
     internal Guid AccountId { get; private set; }
     internal Guid WorkId { get; private set; }
-    internal short HalfStars { get; private set; }
+    internal short QuarterStars { get; private set; }
     internal long Revision { get; private set; }
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
@@ -24,66 +24,66 @@ internal sealed class WorkRating
     internal static WorkRating Create(
         Guid accountId,
         Guid workId,
-        short halfStars,
+        short quarterStars,
         DateTimeOffset now)
     {
         if (accountId == Guid.Empty || workId == Guid.Empty)
         {
             throw new ArgumentException("Rating identity is invalid.");
         }
-        EnsureHalfStars(halfStars);
+        EnsureQuarterStars(quarterStars);
         EnsureUtc(now);
         return new WorkRating
         {
             Id = Guid.CreateVersion7(),
             AccountId = accountId,
             WorkId = workId,
-            HalfStars = halfStars,
+            QuarterStars = quarterStars,
             Revision = 1,
             CreatedAt = now,
             UpdatedAt = now,
         };
     }
 
-    internal void Change(short halfStars, DateTimeOffset now)
+    internal void Change(short quarterStars, DateTimeOffset now)
     {
-        EnsureHalfStars(halfStars);
+        EnsureQuarterStars(quarterStars);
         EnsureUtc(now);
         ArgumentOutOfRangeException.ThrowIfLessThan(now, UpdatedAt);
-        if (HalfStars == halfStars)
+        if (QuarterStars == quarterStars)
         {
             return;
         }
-        HalfStars = halfStars;
+        QuarterStars = quarterStars;
         Revision = checked(Revision + 1);
         UpdatedAt = now;
     }
 
-    /// <summary>Accepts half a star to five stars in steps of a half.</summary>
-    internal static bool TryParseStars(decimal stars, out short halfStars)
+    /// <summary>Accepts a quarter star to five stars in steps of a quarter.</summary>
+    internal static bool TryParseStars(decimal stars, out short quarterStars)
     {
-        halfStars = 0;
-        // The range comes first: doubling an arbitrary decimal can overflow.
-        if (stars is < 0.5m or > 5m)
+        quarterStars = 0;
+        // The range comes first: multiplying an arbitrary decimal can overflow.
+        if (stars is < 0.25m or > 5m)
         {
             return false;
         }
-        decimal doubled = stars * 2m;
-        if (doubled != decimal.Truncate(doubled))
+        decimal quarters = stars * 4m;
+        if (quarters != decimal.Truncate(quarters))
         {
             return false;
         }
-        halfStars = (short)doubled;
+        quarterStars = (short)quarters;
         return true;
     }
 
-    internal static decimal ToStars(short halfStars) => halfStars / 2m;
+    internal static decimal ToStars(short quarterStars) => quarterStars / 4m;
 
-    private static void EnsureHalfStars(short halfStars)
+    private static void EnsureQuarterStars(short quarterStars)
     {
-        if (halfStars is < MinimumHalfStars or > MaximumHalfStars)
+        if (quarterStars is < MinimumQuarterStars or > MaximumQuarterStars)
         {
-            throw new ArgumentOutOfRangeException(nameof(halfStars));
+            throw new ArgumentOutOfRangeException(nameof(quarterStars));
         }
     }
 

@@ -18,6 +18,9 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class ReadingSchemaTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
+    private const string MigrationBeforeQuarterStars =
+        "20261227101416_EditionSeriesAndHeight";
+
     private const string PreviousMigration = "20260817210749_LocalCatalogMetadataEditing";
 
     [Fact]
@@ -75,18 +78,18 @@ public sealed class ReadingSchemaTests
             ("account_id", accountId),
             ("work_id", workId));
 
-        (string Name, object? Value)[] Rating(int halfStars) =>
+        (string Name, object? Value)[] Rating(int quarterStars) =>
         [
             ("id", Guid.CreateVersion7()),
             ("account_id", accountId),
             ("work_id", workId),
-            ("half_stars", (short)halfStars),
+            ("quarter_stars", (short)quarterStars),
         ];
-        foreach (int outside in new[] { 0, 11 })
+        foreach (int outside in new[] { 0, 21 })
         {
             await AssertConstraintAsync(
                 connectionString,
-                "ck_reading_ratings_half_stars",
+                "ck_reading_ratings_quarter_stars",
                 RatingInsertSql,
                 timeout.Token,
                 Rating(outside));
@@ -218,6 +221,53 @@ public sealed class ReadingSchemaTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task QuarterStars_KeepTheRatingsGivenInHalves()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await using PostgreSqlContainer database = CreateDatabase();
+        await database.StartAsync(timeout.Token);
+        string connectionString = database.GetConnectionString();
+        await using ServiceProvider services = BuildServices(connectionString);
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        IMigrator migrator = scope.ServiceProvider.GetRequiredService<LegivumDbContext>()
+            .Database.GetService<IMigrator>();
+        await migrator.MigrateAsync(MigrationBeforeQuarterStars, timeout.Token);
+        await ExecuteAsync(
+            connectionString,
+            """
+            INSERT INTO reading.ratings
+                (id, account_id, work_id, half_stars, revision, created_at, updated_at)
+            SELECT gen_random_uuid(), @account_id, gen_random_uuid(), halves, halves, NOW(), NOW()
+            FROM generate_series(1, 10) AS halves;
+            """,
+            timeout.Token,
+            ("account_id", Guid.CreateVersion7()));
+
+        await migrator.MigrateAsync(cancellationToken: timeout.Token);
+        // The revision still names the halves: four stars were 8 and are 16 quarters.
+        Assert.Equal(
+            10,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM reading.ratings WHERE quarter_stars = revision * 2;",
+                timeout.Token));
+
+        // Going back keeps what fits and takes a quarter up to the next half.
+        await ExecuteAsync(
+            connectionString,
+            "UPDATE reading.ratings SET quarter_stars = 13 WHERE revision = 7;",
+            timeout.Token);
+        await migrator.MigrateAsync(MigrationBeforeQuarterStars, timeout.Token);
+        Assert.Equal(
+            10,
+            await CountAsync(
+                connectionString,
+                "SELECT count(*) FROM reading.ratings WHERE half_stars = revision;",
+                timeout.Token));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task Migration_FromPreviousPreview_PreservesAttemptsAndProgress()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -312,8 +362,8 @@ public sealed class ReadingSchemaTests
     private const string RatingInsertSql =
         """
         INSERT INTO reading.ratings
-            (id, account_id, work_id, half_stars, revision, created_at, updated_at)
-        VALUES (@id, @account_id, @work_id, @half_stars, 1, NOW(), NOW());
+            (id, account_id, work_id, quarter_stars, revision, created_at, updated_at)
+        VALUES (@id, @account_id, @work_id, @quarter_stars, 1, NOW(), NOW());
         """;
 
     private static PostgreSqlContainer CreateDatabase() =>

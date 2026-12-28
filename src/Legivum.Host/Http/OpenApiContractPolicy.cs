@@ -740,9 +740,9 @@ internal static class OpenApiContractPolicy
                       "Legivum.Modules.Reading.Contracts.WorkRatingResponse") &&
                  propertyName == "Stars")
         {
-            schema.Minimum = "0.5";
+            schema.Minimum = "0.25";
             schema.Maximum = "5";
-            schema.MultipleOf = 0.5m;
+            schema.MultipleOf = 0.25m;
         }
         else if (declaringType is
                      "Legivum.Modules.Reading.Contracts.SetReadingNoteRequest")

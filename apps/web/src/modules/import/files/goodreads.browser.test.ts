@@ -50,7 +50,6 @@ it("reads a line exactly as Goodreads writes it", () => {
       finishedOn: "2020-10-25",
       finishedYear: null,
       stars: 3,
-      starsInFile: null,
       notes: ["Good.\n\nA & B, bold", "mine"],
       shelves: ["horror", "lesbian-space"],
       toReadPosition: null,
@@ -111,22 +110,22 @@ it("never invents a date", () => {
   ).toMatchObject({ status: "Reading", finishedOn: null });
 });
 
-it("keeps half stars and says when it rounds a quarter", () => {
+it("keeps quarter stars as they are", () => {
   const rating = (text: string) => {
     const book = one({ "My Rating": text });
-    return [book?.stars, book?.starsInFile, book?.leftOut];
+    return [book?.stars, book?.leftOut];
   };
-  expect(rating("0")).toEqual([null, null, []]);
-  expect(rating("")).toEqual([null, null, []]);
-  expect(rating("4.0")).toEqual([4, null, []]);
-  expect(rating("3.5")).toEqual([3.5, null, []]);
-  expect(rating("3,5")).toEqual([3.5, null, []]);
-  expect(rating("3.25")).toEqual([3.5, 3.25, []]);
-  expect(rating("3.75")).toEqual([4, 3.75, []]);
-  expect(rating("4.75")).toEqual([5, 4.75, []]);
-  expect(rating("0.25")).toEqual([0.5, 0.25, []]);
-  for (const unclear of ["6", "-1", "çok iyi"])
-    expect(rating(unclear)).toEqual([null, null, ["stars"]]);
+  expect(rating("0")).toEqual([null, []]);
+  expect(rating("")).toEqual([null, []]);
+  expect(rating("4.0")).toEqual([4, []]);
+  expect(rating("3.5")).toEqual([3.5, []]);
+  expect(rating("3,5")).toEqual([3.5, []]);
+  expect(rating("3.25")).toEqual([3.25, []]);
+  expect(rating("3.75")).toEqual([3.75, []]);
+  expect(rating("4.75")).toEqual([4.75, []]);
+  expect(rating("0.25")).toEqual([0.25, []]);
+  for (const unclear of ["6", "-1", "3.3", "çok iyi"])
+    expect(rating(unclear)).toEqual([null, ["stars"]]);
 });
 
 it("knows a book that was set aside, and one without an author", () => {
@@ -158,8 +157,7 @@ it("reads an export as Goodreads makes it at the end of 2026", () => {
     authors: [],
     // The longer number is wrong, the shorter one is not.
     isbn: "0441478123",
-    stars: 4.5,
-    starsInFile: 4.25,
+    stars: 4.25,
     format: "EBook",
     pageCount: null,
     finishedOn: null,
