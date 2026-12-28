@@ -9,8 +9,9 @@ in the [changelog](CHANGELOG.md).
 
 ## Now
 
-- Import of book lists. The [file Goodreads gives you](docs/import.md) comes with the
-  next version; other programs can follow.
+- Let assistants and programs of your own change more, area by area, as you allow it,
+  and open the programming interface to keys. Small devices come next, such as a
+  bookmark that starts a reading session.
 - Make Legivum easy to install, update and restore, and fix what its first
   users run into.
 - Make adding books quicker and more reliable: reading covers and copyright
@@ -25,7 +26,7 @@ in the [changelog](CHANGELOG.md).
 ## Later
 
 - Keep track of books you lend.
-- Connections to other programs and devices.
+- Import from other programs than Goodreads, and a way to undo an import.
 - Profiles that show only what you choose to show.
 
 To suggest something, [open an idea](https://github.com/legivum/legivum/issues/new/choose).
