@@ -40,6 +40,7 @@ import {
   LocalAccessExpiredError,
   LocalStorePausedError,
 } from "./localDataStore";
+import { sha256Hex } from "../shared/platform/sha256";
 
 const FIRST_PAGE_KEY = "first";
 const MAX_KEY_LENGTH = 2_048;
@@ -88,18 +89,17 @@ export async function deleteLocalPartition(name: string): Promise<void> {
   await Dexie.delete(name);
 }
 
-export async function deriveLocalPartitionName(
+export function deriveLocalPartitionName(
   scope: LocalDataScope,
 ): Promise<string> {
-  const canonical = normalizeScope(scope);
-  const source = new TextEncoder().encode(
-    `${canonical.instanceOrigin}\n${canonical.accountId}`,
-  );
-  const digest = await crypto.subtle.digest("SHA-256", source);
-  const suffix = [...new Uint8Array(digest)]
-    .map((value) => value.toString(16).padStart(2, "0"))
-    .join("");
-  return `legivum-offline-${suffix}`;
+  // An invalid scope rejects, like every other failure of the store.
+  return Promise.resolve(scope).then((given) => {
+    const canonical = normalizeScope(given);
+    const digest = sha256Hex(
+      `${canonical.instanceOrigin}\n${canonical.accountId}`,
+    );
+    return `legivum-offline-${digest}`;
+  });
 }
 
 export async function openDexieLocalDataStore(

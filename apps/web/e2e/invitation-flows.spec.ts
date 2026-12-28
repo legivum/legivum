@@ -74,7 +74,7 @@ test("an owner creates and revokes a one-time invitation", async ({ page }) => {
 
   await page.getByRole("button", { name: "Create invitation" }).click();
   await expect(page.getByLabel("Invitation link")).toHaveValue(
-    `http://127.0.0.1:4173/join#${credential}`,
+    `${new URL(page.url()).origin}/join#${credential}`,
   );
   await expect(page.getByText("Can create an account")).toBeVisible();
   expect(createCsrf).toBe("csrf-token-value");

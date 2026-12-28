@@ -13,9 +13,12 @@ import {
 
 describe("intake draft submission identity", () => {
   it("keeps the key for unchanged retries and rotates it for every manual request change", () => {
-    vi.spyOn(crypto, "randomUUID").mockReturnValue(
-      "01989d56-e1db-4d8f-8f38-4f4b5ec04dff",
-    );
+    const nextKey = "01989d56-e1db-4d8f-8f38-4f4b5ec04dff";
+    vi.spyOn(crypto, "getRandomValues").mockImplementation((bytes) => {
+      const digits = nextKey.replaceAll("-", "").match(/../gu) ?? [];
+      (bytes as Uint8Array).set(digits.map((pair) => parseInt(pair, 16)));
+      return bytes;
+    });
     const draft = manualDraft();
     expect(review(draft, {})).toMatchObject({
       idempotencyKey: draft.idempotencyKey,

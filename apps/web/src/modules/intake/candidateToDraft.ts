@@ -1,6 +1,7 @@
 import type { IntakeDraftV1 } from "../../offline";
 
 import { canonicalFormat, compatibleMedium } from "./intakeDrafts";
+import { createRandomId } from "../../shared/platform/randomId";
 
 /** The details every kind of suggestion shares. */
 export interface DraftCandidate {
@@ -88,10 +89,10 @@ export function candidateToDraft(
     locationId: locationForMedium(copyMedium, defaults.locationId),
   } as const;
   const common = {
-    id: crypto.randomUUID(),
+    id: createRandomId(),
     version: 1 as const,
     libraryId,
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: createRandomId(),
     status: "Ready" as const,
     failureKind: null,
     createdAt: now,

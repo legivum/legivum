@@ -14,6 +14,7 @@ import {
   parseLibrarySyncCheckpoint,
   parseSyncLibrary,
 } from "./libraryPullProtocol";
+import { createRandomId } from "../shared/platform/randomId";
 
 /** All mutation methods keep the opaque cursor and its read projection atomic. */
 export class DexieLibrarySync {
@@ -39,8 +40,8 @@ export class DexieLibrarySync {
       if (current === null) return this.resetWithinTransaction(now);
       const checkpoint: LibrarySyncCheckpoint = {
         ...current,
-        revision: crypto.randomUUID(),
-        authorityGeneration: crypto.randomUUID(),
+        revision: createRandomId(),
+        authorityGeneration: createRandomId(),
         highWaterAt: Math.max(current.highWaterAt, now),
       };
       await this.database.librarySync.put(checkpoint);
@@ -140,7 +141,7 @@ export class DexieLibrarySync {
       if (!page.hasMore) await this.dropForeignPictures();
       await this.database.librarySync.put({
         key: "libraries",
-        revision: crypto.randomUUID(),
+        revision: createRandomId(),
         authorityGeneration: current.authorityGeneration,
         cursor: page.nextCursor,
         phase: page.phase,
@@ -251,7 +252,7 @@ export class DexieLibrarySync {
 
   private async resetWithinTransaction(
     now: number,
-    authorityGeneration: string = crypto.randomUUID(),
+    authorityGeneration: string = createRandomId(),
   ): Promise<LibrarySyncCheckpoint> {
     await Promise.all([
       this.database.librarySyncItems.clear(),
@@ -262,7 +263,7 @@ export class DexieLibrarySync {
     ]);
     const checkpoint: LibrarySyncCheckpoint = {
       key: "libraries",
-      revision: crypto.randomUUID(),
+      revision: createRandomId(),
       authorityGeneration,
       cursor: null,
       phase: "Baseline",

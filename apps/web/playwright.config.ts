@@ -63,5 +63,20 @@ export default defineConfig({
       name: "webkit-narrow",
       use: { browserName: "webkit", viewport: narrowViewport },
     },
+    {
+      // The address of a home server without encryption. There the browser takes
+      // away several functions that it offers on 127.0.0.1.
+      name: "chromium-home-network",
+      testMatch:
+        /(?:library|book|book-intake|book-cover|reading|to-read|invitation|export|home-network)-flows/u,
+      use: {
+        browserName: "chromium",
+        viewport: desktopViewport,
+        baseURL: "http://casaos.local:4173",
+        launchOptions: {
+          args: ["--host-resolver-rules=MAP casaos.local 127.0.0.1"],
+        },
+      },
+    },
   ],
 });

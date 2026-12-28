@@ -26,6 +26,7 @@ import {
   type BookCoverMetadata,
   type CornerPhoto,
 } from "../../media";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 type BookCoverEditorProps = Readonly<{
   client: LegivumApiClient;
@@ -137,7 +138,7 @@ function BookCoverEditorSession({
   const operationKey = (kind: ChangeKind): string => {
     const existing = operationKeys.current.get(kind);
     if (existing !== undefined) return existing;
-    const created = crypto.randomUUID();
+    const created = createRandomId();
     operationKeys.current.set(kind, created);
     return created;
   };

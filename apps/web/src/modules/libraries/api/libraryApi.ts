@@ -1,5 +1,6 @@
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import type { components } from "../../../shared/api/generated/schema";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 export type LibraryListItem = components["schemas"]["LibraryListItemResponse"];
 export type BookListItem = components["schemas"]["BookListItemResponse"];
@@ -669,7 +670,7 @@ export async function createLibraryLocation(
         params: {
           path: { libraryId },
           header: {
-            "Idempotency-Key": crypto.randomUUID(),
+            "Idempotency-Key": createRandomId(),
             "X-CSRF-Token": "managed-by-auth-provider",
           },
         },

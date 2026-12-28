@@ -14,6 +14,7 @@ import {
 } from "./bookMetadataValidation";
 import { copyDetailValues, noCopyDetails } from "../copyDetails";
 import { CopyFields } from "./CopyFields";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 type RetryableCreate = Readonly<{ fingerprint: string; key: string }>;
 type Format = "Print" | "EBook" | "Audiobook";
@@ -161,7 +162,7 @@ export function ManualBookForm({
     const key =
       retryable.current?.fingerprint === fingerprint
         ? retryable.current.key
-        : crypto.randomUUID();
+        : createRandomId();
     retryable.current = { fingerprint, key };
     setTitleError(null);
     setDetailsError(null);

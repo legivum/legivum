@@ -12,6 +12,7 @@ import {
   type IntakeSessionDefaults,
 } from "../candidateToDraft";
 import { canonicalFormat, compatibleMedium } from "../intakeDrafts";
+import { createRandomId } from "../../../shared/platform/randomId";
 
 const inputClass = "input mt-1.5";
 
@@ -64,10 +65,10 @@ export function SharedDraftForm({
   const queue = async (item: SharedEditionSearchItem) => {
     const now = currentTimestamp();
     await onSave({
-      id: crypto.randomUUID(),
+      id: createRandomId(),
       version: 1,
       libraryId,
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: createRandomId(),
       source: "SharedCatalog",
       status: "Ready",
       failureKind: null,

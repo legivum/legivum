@@ -9,6 +9,8 @@ export default defineConfig({
   optimizeDeps: {
     include: ["dexie"],
   },
+  // Only for the journeys that open the app as a home server does.
+  preview: { allowedHosts: ["casaos.local"] },
   build: {
     modulePreload: {
       resolveDependencies: (_filename, dependencies) =>

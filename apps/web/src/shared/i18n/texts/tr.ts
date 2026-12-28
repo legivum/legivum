@@ -793,6 +793,7 @@ const tr: SameTexts<typeof en> = {
       linkLabel: "Davet bağlantısı",
       copy: "Bağlantıyı kopyala",
       copied: "Davet bağlantısı kopyalandı.",
+      copyFailed: "Kopyalanamadı. Bağlantıyı seçip kendin kopyala.",
       pendingTitle: "Bekleyen davetler",
       empty: "Bekleyen davet yok.",
       newAccountAllowed: "Hesap oluşturabilir",
