@@ -7,7 +7,10 @@
 #
 # Everything worth keeping is in LEGIVUM_DATA. The connection is not encrypted:
 # this is for a network you trust. For your own domain see docs/install.md.
-name: legivum
+#
+# An installation made with ./legivum is the project "legivum". This one has a name
+# of its own, so that it never takes the place of the other on the same computer.
+name: legivum-home
 
 services:
   app:
