@@ -31,7 +31,7 @@ public sealed class SetupStatusIntegrationTests(
         Assert.False(pending.Headers.Contains("Set-Cookie"));
         using JsonDocument pendingBody = await ReadJsonAsync(pending, timeout.Token);
         Assert.True(pendingBody.RootElement.GetProperty("setupRequired").GetBoolean());
-        AssertOnlySetupRequired(pendingBody);
+        AssertOnlySetupState(pendingBody);
 
         string credential = await factory.IssueSetupCredentialAsync(timeout.Token);
         using HttpResponseMessage completed = await client.PostAsJsonAsync(
@@ -47,19 +47,20 @@ public sealed class SetupStatusIntegrationTests(
         Assert.True(done.Headers.CacheControl?.NoStore);
         using JsonDocument doneBody = await ReadJsonAsync(done, timeout.Token);
         Assert.False(doneBody.RootElement.GetProperty("setupRequired").GetBoolean());
-        AssertOnlySetupRequired(doneBody);
+        AssertOnlySetupState(doneBody);
         string serialized = doneBody.RootElement.GetRawText();
         Assert.DoesNotContain("FirstAdmin", serialized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(credential, serialized, StringComparison.Ordinal);
     }
 
-    private static void AssertOnlySetupRequired(JsonDocument body)
+    private static void AssertOnlySetupState(JsonDocument body)
     {
         JsonElement root = body.RootElement;
         Assert.Equal(JsonValueKind.Object, root.ValueKind);
-        string only = Assert.Single(
+        Assert.Equal(
+            ["setupRequired", "acceptsCode"],
             root.EnumerateObject().Select(property => property.Name));
-        Assert.Equal("setupRequired", only);
+        Assert.False(root.GetProperty("acceptsCode").GetBoolean());
     }
 
     private static async Task<JsonDocument> ReadJsonAsync(

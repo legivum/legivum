@@ -6,6 +6,7 @@ import { AuthPending } from "../components/AuthPending";
 import { AuthScreen } from "../components/AuthScreen";
 import { PendingRevocationNote } from "../components/PendingRevocationNote";
 import { LoginForm } from "../components/LoginForm";
+import { UnencryptedNote } from "../components/UnencryptedNote";
 import { useAuth } from "../auth/authContext";
 import { readAuthorizationReturnUrl } from "../auth/authorizationReturnUrl";
 
@@ -76,6 +77,7 @@ export function LoginRoute() {
       title={t("auth.login.title")}
       subtitle={t("auth.login.subtitle")}
     >
+      <UnencryptedNote />
       {revocationFailed ? null : <PendingRevocationNote />}
       <LoginForm
         pending={pending}
