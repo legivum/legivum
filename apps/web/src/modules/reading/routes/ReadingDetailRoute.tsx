@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
@@ -52,6 +53,7 @@ function AuthenticatedReadingDetail({
   );
   // Counts what the timer did to sessions, so that the reading days follow.
   const [sessionChanges, setSessionChanges] = useState(0);
+  const { decisions } = useServerLayer();
   const ratingRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tabs = ["reading", "history"] as const;
@@ -88,7 +90,7 @@ function AuthenticatedReadingDetail({
 
   useEffect(() => {
     queueMicrotask(() => void load());
-  }, [load]);
+  }, [decisions, load]);
 
   if (state === "loading") return <DetailPending />;
   if (state !== "ready" || reading === null) {
@@ -232,8 +234,8 @@ function AuthenticatedReadingDetail({
             </div>
             <div className="mt-4">
               <ReadingProgressForm
+                client={client}
                 attempt={currentAttempt}
-                readingId={reading.id}
                 valueLabel={t("reading.progress.value")}
                 submitLabel={t("reading.progress.save")}
                 onChanged={load}
@@ -242,16 +244,15 @@ function AuthenticatedReadingDetail({
             <ProgressHistory attempt={currentAttempt} locale={i18n.language} />
           </article>
         )}
-        {hasServer ? (
-          <ReadingSessionTimer
-            client={client}
-            readingId={reading.id}
-            currentAttempt={currentAttempt}
-            onSessionsChanged={() => {
-              setSessionChanges((count) => count + 1);
-            }}
-          />
-        ) : null}
+        <ReadingSessionTimer
+          client={client}
+          readingId={reading.id}
+          currentAttempt={currentAttempt}
+          onSessionsChanged={() => {
+            setSessionChanges((count) => count + 1);
+          }}
+          onProgressSaved={load}
+        />
         {currentAttempt === null ? null : (
           <ReadingLifecycleControls
             client={client}
@@ -269,15 +270,13 @@ function AuthenticatedReadingDetail({
         hidden={activeTab !== "history"}
         className="grid gap-8"
       >
-        {hasServer ? (
-          <ReadingDaysPanel
-            key={reading.id}
-            client={client}
-            readingId={reading.id}
-            locale={i18n.language}
-            refreshKey={sessionChanges}
-          />
-        ) : null}
+        <ReadingDaysPanel
+          key={reading.id}
+          client={client}
+          readingId={reading.id}
+          locale={i18n.language}
+          refreshKey={sessionChanges}
+        />
         <ReadingHistoryPanel
           client={client}
           attempts={reading.attempts}

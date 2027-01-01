@@ -37,6 +37,21 @@ export function optionalText(value: unknown, maximum: number): string | null {
     : value;
 }
 
+export function trimmedText(value: unknown, maximum: number): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") return invalid();
+  const text = value.trim();
+  if (text === "") return null;
+  return text.includes("\0") || lengthOf(text) > maximum ? invalid() : text;
+}
+
+/** A note: lines are kept, blanks around it are not. */
+export const optionalPlainText = (value: unknown, maximum: number) =>
+  trimmedText(
+    typeof value === "string" ? value.replaceAll(/\r\n?/gu, "\n") : value,
+    maximum,
+  );
+
 export function optionalNumber(
   value: unknown,
   minimum: number,
@@ -117,4 +132,44 @@ export function requiredId(value: unknown): string {
 /** The state of a record that somebody looked at before changing it. */
 export function revision(value: unknown): number {
   return optionalNumber(value, 1, Number.MAX_SAFE_INTEGER) ?? invalid();
+}
+
+/** A moment as the clock of the world says it, written one way. */
+export function requiredMoment(value: unknown): string {
+  const moment = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(moment) ? invalid() : new Date(moment).toISOString();
+}
+
+/** The zone must exist and have this offset at that moment. */
+export function timeZoneAt(
+  moment: string,
+  timeZoneId: unknown,
+  utcOffsetMinutes: unknown,
+): { readonly timeZoneId: string; readonly utcOffsetMinutes: number } {
+  const zone = requiredLine(timeZoneId, 100);
+  const offset = optionalNumber(utcOffsetMinutes, -840, 840) ?? invalid();
+  const at = Date.parse(moment);
+  let parts: Record<string, number>;
+  try {
+    parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: zone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+      })
+        .formatToParts(at)
+        .map(({ type, value }) => [type, Number(value)]),
+    );
+  } catch {
+    return invalid();
+  }
+  const { year = 0, month = 1, day = 1, hour = 0, minute = 0 } = parts;
+  const local = Date.UTC(year, month - 1, day, hour, minute);
+  return local - Math.floor(at / 60_000) * 60_000 === offset * 60_000
+    ? { timeZoneId: zone, utcOffsetMinutes: offset }
+    : invalid();
 }

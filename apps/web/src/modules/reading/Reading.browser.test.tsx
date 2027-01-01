@@ -1,3 +1,4 @@
+import Dexie from "dexie";
 import {
   cleanup,
   render,
@@ -86,6 +87,26 @@ async function deleteReadingPartition(): Promise<void> {
       }, 3_000);
     };
   });
+}
+
+/** The kinds of records the layer keeps in this browser. */
+async function savedLayer(): Promise<string[]> {
+  const name = await deriveLocalPartitionName({
+    accountId: readingTestAccountId,
+    instanceOrigin: window.location.origin,
+  });
+  const database = new Dexie(name);
+  try {
+    await database.open();
+    const records = await database
+      .table<{ collection: string }>("layer")
+      .toArray();
+    return records.map(({ collection }) => collection);
+  } catch {
+    return [];
+  } finally {
+    database.close();
+  }
 }
 
 async function renderApplication(initialEntry: string) {
@@ -217,45 +238,50 @@ describe("reading", () => {
     );
   });
 
-  it("keeps offline progress across reload and syncs it on reconnect", async () => {
-    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    let synced = false;
-    const operationIds: string[] = [];
-    const syncedProgress = {
-      id: "0198ba45-4b40-7d87-b299-5099e34e0aff",
-      ordinal: 1,
-      unit: "Page" as const,
-      value: 55,
-      occurredAt: "2026-08-30T12:00:00Z",
-      recordedAt: "2026-08-30T12:00:01Z",
-    };
+  it("keeps progress without a connection across a reload, and sends it once", async () => {
+    let isAway = false;
+    const sent: string[] = [];
+    const answer = (body: object) =>
+      isAway ? HttpResponse.error() : HttpResponse.json(body);
+    const progress = () =>
+      sent.length === 0
+        ? []
+        : [
+            {
+              id: "0198ba45-4b40-7d87-b299-5099e34e0aff",
+              ordinal: 1,
+              unit: "Page",
+              value: 55,
+              occurredAt: "2026-08-30T12:00:00Z",
+              recordedAt: "2026-08-30T12:00:01Z",
+            },
+          ];
     apiWorker.use(
       authenticatedMe(),
+      http.get("/api/v1/readings", () =>
+        answer({ items: [], nextCursor: null }),
+      ),
       http.get("/api/v1/readings/:readingId", () =>
-        HttpResponse.json(
-          synced
-            ? {
-                ...detail,
-                attempts: [
-                  {
-                    ...attempt,
-                    latestProgress: syncedProgress,
-                    progress: [syncedProgress],
-                    revision: 2,
-                  },
-                ],
-              }
-            : detail,
-        ),
+        answer({
+          ...detail,
+          attempts: [
+            {
+              ...attempt,
+              latestProgress: progress()[0] ?? null,
+              progress: progress(),
+              revision: 1 + sent.length,
+            },
+          ],
+        }),
       ),
       http.get("/api/v1/reading-sessions", () =>
-        HttpResponse.json({ active: null, items: [], nextCursor: null }),
+        answer({ active: null, items: [], nextCursor: null }),
       ),
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
         ({ params }) => {
-          operationIds.push(String(params.operationId));
-          synced = true;
+          if (isAway) return HttpResponse.error();
+          sent.push(String(params.operationId));
           return HttpResponse.json({
             outcome: "Applied",
             resultingRevision: 2,
@@ -263,49 +289,42 @@ describe("reading", () => {
         },
       ),
     );
-
     await renderApplication(`/reading/${readingId}`);
-    const progress = await screen.findByLabelText("Progress");
-    await waitFor(() => {
-      expect(progress).toBeEnabled();
+    await userEvent.type(await screen.findByLabelText("Progress"), "55");
+    // The page was kept as it came; from here on nobody answers.
+    await vi.waitFor(async () => {
+      expect(await savedLayer()).toContain("reading");
     });
-    await userEvent.type(progress, "55");
+    isAway = true;
     await userEvent.click(
       screen.getByRole("button", { name: "Save progress" }),
     );
-
-    expect(
-      await screen.findByText(
-        "Saved on this device. Waiting for a connection.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("Saved.")).toBeVisible();
+    expect(await screen.findAllByText("Page 55")).not.toHaveLength(0);
     cleanup();
 
     await renderApplication(`/reading/${readingId}`);
+    expect(await screen.findAllByText("Page 55")).not.toHaveLength(0);
     expect(
       await screen.findByText(
-        "Saved on this device. Waiting for a connection.",
+        "1 change will be sent once the server answers.",
+        undefined,
+        { timeout: 10_000 },
       ),
     ).toBeVisible();
 
-    online.mockReturnValue(true);
+    isAway = false;
     window.dispatchEvent(new Event("online"));
-
     await waitFor(() => {
-      expect(operationIds).toHaveLength(1);
+      expect(screen.queryByText(/will be sent/u)).not.toBeInTheDocument();
     });
-    expect(await screen.findAllByText("Page 55")).not.toHaveLength(0);
-    await waitFor(() => {
-      expect(
-        screen.queryByText("Syncing this progress…"),
-      ).not.toBeInTheDocument();
-    });
-    expect(operationIds[0]).toMatch(
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
     );
-  });
+  }, 20_000);
 
-  it("queues nothing on a device whose data was deleted", async () => {
+  it("keeps nothing on a device whose data was deleted, but still saves", async () => {
     window.localStorage.setItem(
       "legivum.local-data-erased.v1",
       JSON.stringify({
@@ -320,25 +339,34 @@ describe("reading", () => {
         updatedAt: 1,
       }),
     );
+    const saved = vi.fn();
     apiWorker.use(
       authenticatedMe(),
       http.get("/api/v1/readings/:readingId", () => HttpResponse.json(detail)),
       http.get("/api/v1/reading-sessions", () =>
         HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
+      http.put(
+        "/api/v1/sync/operations/:operationId/reading-progress",
+        async ({ request }) => {
+          saved(await request.json());
+          return HttpResponse.json({
+            outcome: "Applied",
+            resultingRevision: 2,
+          });
+        },
+      ),
     );
     await renderApplication(`/reading/${readingId}`);
     expect(
       await screen.findByText(/your data on this device was deleted/i),
     ).toBeVisible();
-    expect(
-      await screen.findByText(
-        "Offline-safe saving is unavailable in this browser right now.",
-      ),
-    ).toBeVisible();
-    expect(
+    await userEvent.type(await screen.findByLabelText("Progress"), "55");
+    await userEvent.click(
       screen.getByRole("button", { name: "Save progress" }),
-    ).toBeDisabled();
+    );
+    expect(await screen.findByText("Saved.")).toBeVisible();
+    expect(saved).toHaveBeenCalledOnce();
     const name = await deriveLocalPartitionName({
       accountId: readingTestAccountId,
       instanceOrigin: window.location.origin,
@@ -348,64 +376,31 @@ describe("reading", () => {
     ).not.toContain(name);
   });
 
-  it("recovers a conflict with a fresh revision and operation ID", async () => {
+  it("shows what was changed elsewhere and keeps the typed page", async () => {
     let revision = 1;
-    let synced = false;
-    const operationIds: string[] = [];
-    const requestBodies: unknown[] = [];
-    const recoveredProgress = {
-      id: "0198ba45-4b40-7d87-b299-5099e34e0afe",
-      ordinal: 1,
-      unit: "Page" as const,
-      value: 60,
-      occurredAt: "2026-08-30T12:00:00Z",
-      recordedAt: "2026-08-30T12:00:01Z",
-    };
+    const asked: unknown[] = [];
     apiWorker.use(
       authenticatedMe(),
+      http.get("/api/v1/readings", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
       http.get("/api/v1/readings/:readingId", () =>
-        HttpResponse.json({
-          ...detail,
-          attempts: [
-            {
-              ...attempt,
-              latestProgress: synced ? recoveredProgress : null,
-              progress: synced ? [recoveredProgress] : [],
-              revision,
-            },
-          ],
-        }),
+        HttpResponse.json({ ...detail, attempts: [{ ...attempt, revision }] }),
       ),
       http.get("/api/v1/reading-sessions", () =>
         HttpResponse.json({ active: null, items: [], nextCursor: null }),
       ),
       http.put(
         "/api/v1/sync/operations/:operationId/reading-progress",
-        async ({ params, request }) => {
-          const body = (await request.json()) as { value?: unknown };
-          // Only this test's update counts: a drain left over from an earlier
-          // test must not take the conflict meant for it.
-          if (body.value !== 60) {
-            return HttpResponse.json({
-              outcome: "Applied",
-              resultingRevision: revision,
-            });
-          }
-          operationIds.push(String(params.operationId));
-          requestBodies.push(body);
-          if (operationIds.length === 1) {
+        async ({ request }) => {
+          asked.push(await request.json());
+          if (revision === 1) {
             revision = 2;
             return HttpResponse.json(
-              {
-                code: "legivum.sync.revision_conflict",
-                status: 409,
-                traceId: "trace-test",
-              },
+              { code: "legivum.sync.revision_conflict", status: 409 },
               { status: 409 },
             );
           }
-          revision = 3;
-          synced = true;
           return HttpResponse.json({
             outcome: "Applied",
             resultingRevision: 3,
@@ -413,42 +408,21 @@ describe("reading", () => {
         },
       ),
     );
-
     await renderApplication(`/reading/${readingId}`);
-    // Progress can be typed once the device's own storage is open.
     const progress = await screen.findByLabelText("Progress");
-    await waitFor(() => {
-      expect(progress).toBeEnabled();
-    });
     await userEvent.type(progress, "60");
-    expect(progress).toHaveValue(60);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Save progress" }),
-    );
-    // The conflict travels through the durable outbox; allow a slow runner.
+    const save = screen.getByRole("button", { name: "Save progress" });
+    await userEvent.click(save);
     expect(
-      await screen.findByText(
-        "This reading changed elsewhere. Your progress is still safe here.",
-        undefined,
-        { timeout: 5_000 },
-      ),
+      await screen.findByText(/This reading was changed elsewhere/u),
     ).toBeVisible();
-
-    await userEvent.click(
-      screen.getByRole("button", {
-        name: "Refresh and try as a new update",
-      }),
-    );
-
-    await waitFor(() => {
-      expect(operationIds).toHaveLength(2);
-    });
-    expect(operationIds[1]).not.toBe(operationIds[0]);
-    expect(requestBodies).toMatchObject([
-      { expectedRevision: "1", value: 60 },
-      { expectedRevision: "2", value: 60 },
+    expect(progress).toHaveValue(60);
+    await userEvent.click(save);
+    expect(await screen.findByText("Saved.")).toBeVisible();
+    expect(asked).toMatchObject([
+      { expectedRevision: 1, value: 60 },
+      { expectedRevision: 2, value: 60 },
     ]);
-    expect(await screen.findAllByText("Page 60")).not.toHaveLength(0);
   });
 
   it("starts from a library book and opens its personal reading history", async () => {
@@ -736,7 +710,7 @@ describe("reading", () => {
     expect(screen.getByText("Compared the opening argument")).toBeVisible();
     await waitFor(() => {
       expect(progressBody).toEqual({
-        expectedRevision: "1",
+        expectedRevision: 1,
         observedAt: endedAt,
         readingAttemptId: attemptId,
         unit: "Page",

@@ -1,15 +1,17 @@
 import { registerPlugin } from "@capacitor/core";
 
-import type { LocalCollection, LocalStore } from "./localStore";
+import type { LocalCollection, LocalStore, RecordStore } from "./localStore";
 
 interface LocalStoragePlugin {
-  load(): Promise<{
+  /** With an account, the records of that account on its server. */
+  load(options?: { account: string }): Promise<{
     records: { collection: LocalCollection; id: string; body: string }[];
   }>;
   commit(options: {
     changes: readonly { collection: string; id: string; body: string | null }[];
     /** Takes every earlier record away in the same step. */
     clear?: boolean;
+    account?: string;
   }): Promise<void>;
   writePicture(options: { name: string; base64: string }): Promise<void>;
   readPicture(options: { name: string }): Promise<{ base64?: string }>;
@@ -37,6 +39,12 @@ export const nativeLocalStore: LocalStore = {
   },
   deletePicture: (name) => LocalStorage.deletePicture({ name }),
 };
+
+/** What the layer keeps for one account on one server. */
+export const nativeAccountStore = (account: string): RecordStore => ({
+  load: async () => (await LocalStorage.load({ account })).records,
+  commit: (changes) => LocalStorage.commit({ changes, account }),
+});
 
 const toBase64 = async (blob: Blob) =>
   bytesToBase64(new Uint8Array(await blob.arrayBuffer()));

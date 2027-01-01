@@ -149,7 +149,6 @@ it("shows only what the phone can do, on every page", async () => {
       /assistants/iu,
       /notes/iu,
       /goal/iu,
-      /timer/iu,
       /from a list/iu,
       /members|invit/iu,
       /export/iu,
@@ -198,6 +197,31 @@ it("starts on the phone and keeps a book that is typed in", async () => {
 
   await open(`/libraries/${library}/books`);
   await screen.findByRole("link", { name: /Çorak Ülke/u });
+  expect(unanswered).not.toHaveBeenCalled();
+  expect(sent).not.toHaveBeenCalled();
+});
+
+it("times a session, and keeps its note", async () => {
+  const { reading } = await keepABook();
+  await open(`/reading/${reading}`);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Start session" }),
+  );
+  await screen.findByRole("timer");
+  await userEvent.click(screen.getByRole("button", { name: "Stop session" }));
+  await userEvent.fill(
+    await screen.findByLabelText("Session note (optional)"),
+    "Metroda",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await expect
+    .poll(async () =>
+      (await phone.store.load()).some(
+        ({ collection, body }) =>
+          collection === "session" && body.includes("Metroda"),
+      ),
+    )
+    .toBe(true);
   expect(unanswered).not.toHaveBeenCalled();
   expect(sent).not.toHaveBeenCalled();
 });

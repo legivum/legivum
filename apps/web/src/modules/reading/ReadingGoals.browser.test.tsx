@@ -9,11 +9,14 @@ import { appRoutes } from "../../app/router";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { authenticatedMe } from "../../test/mocks/identityHandlers";
+import { deletePartitions } from "../../offline/offlineSessionTestSupport";
 
 const thisYear = new Date().getFullYear();
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What the layer kept would be sent in the next test.
+  await deletePartitions();
   window.localStorage.clear();
 });
 

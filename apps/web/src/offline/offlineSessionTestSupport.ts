@@ -3,6 +3,7 @@ import {
   openDexieLocalDataStore,
 } from "./dexieLocalDataStore";
 import type { LocalDataScope } from "./localDataStore";
+import type { StoredChange } from "../local/localData";
 
 export const offlineLibraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
 export const readingOperation = {
@@ -64,12 +65,38 @@ export async function seedPartition(
       },
       at,
     );
-    await store.enqueueReadingProgress(readingOperation);
+    await store.writeLayer([waitingChange(readingOperation)]);
   } finally {
     store.close();
   }
   return deriveLocalPartitionName(scope);
 }
+
+/** A refused change in the layer's queue: it waits for the person. */
+export const waitingChange = ({
+  operationId,
+}: {
+  readonly operationId: string;
+}) => ({
+  collection: "change" as const,
+  id: operationId,
+  body: JSON.stringify({
+    id: operationId,
+    operation: "applySyncReadingProgress",
+    about: [`reading ${readingOperation.readingId}`],
+    title: null,
+    method: "PUT",
+    path: `/sync/operations/${operationId}/reading-progress`,
+    body: {},
+    createdAt: new Date(readingOperation.createdAt).toISOString(),
+    state: "conflict",
+    attempts: 1,
+    nextAttemptAt: new Date(readingOperation.createdAt).toISOString(),
+    refusal: "409 legivum.sync.revision_conflict",
+    before: [],
+    after: [],
+  } satisfies StoredChange),
+});
 
 /** Every stored outbox and draft row, exactly as IndexedDB holds it. */
 export async function readPendingInput(name: string): Promise<string> {
@@ -84,7 +111,7 @@ export async function readPendingInput(name: string): Promise<string> {
   });
   try {
     const rows = await Promise.all(
-      ["readingProgressOutbox", "intakeDrafts"].map(
+      ["layer", "intakeDrafts"].map(
         (table) =>
           new Promise<unknown>((resolve, reject) => {
             const request = database

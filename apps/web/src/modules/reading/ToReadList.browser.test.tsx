@@ -17,6 +17,7 @@ import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { authenticatedMe } from "../../test/mocks/identityHandlers";
 import type { ToReadEntry } from "./api/toReadApi";
+import { deletePartitions } from "../../offline/offlineSessionTestSupport";
 
 const libraryId = "0198ba45-4b40-7d87-b299-5099e34e0a05";
 const uuid = (tail: number) =>
@@ -175,8 +176,10 @@ function dragHandle(title: string): HTMLElement {
   return handle;
 }
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What the layer kept would be sent in the next test.
+  await deletePartitions();
   window.localStorage.clear();
 });
 

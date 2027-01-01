@@ -8,7 +8,6 @@ import { createLegivumApiClient } from "../../shared/api/apiClient";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { ReadingSessionTimer } from "./components/ReadingSessionTimer";
-import { ReadingProgressSyncContext } from "./sync/readingProgressSyncContext";
 
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0a01";
 const startedAt = "2026-12-28T10:00:00Z";
@@ -74,33 +73,21 @@ function sessionServer({ refusesTrash = false } = {}) {
 }
 
 // These readings have no attempt, so nothing is sent through it.
-const no = () => Promise.resolve(false);
-const noProgressSync = {
-  available: false,
-  draining: false,
-  operations: [],
-  appliedVersions: {},
-  enqueue: () => Promise.resolve({ kind: "unavailable" } as const),
-  retry: no,
-  recover: no,
-  remove: no,
-};
 
 async function openTimer() {
   const i18n = await createAppI18n({ storage: { getItem: () => "en" } });
   let changes = 0;
   render(
     <I18nextProvider i18n={i18n}>
-      <ReadingProgressSyncContext value={noProgressSync}>
-        <ReadingSessionTimer
-          client={createLegivumApiClient({ baseUrl: window.location.origin })}
-          readingId={readingId}
-          currentAttempt={null}
-          onSessionsChanged={() => {
-            changes += 1;
-          }}
-        />
-      </ReadingProgressSyncContext>
+      <ReadingSessionTimer
+        client={createLegivumApiClient({ baseUrl: window.location.origin })}
+        readingId={readingId}
+        currentAttempt={null}
+        onProgressSaved={() => Promise.resolve()}
+        onSessionsChanged={() => {
+          changes += 1;
+        }}
+      />
     </I18nextProvider>,
   );
   await press("Start session");

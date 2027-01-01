@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NativeAccessToken } from "../native/nativeAuthBridge";
 
-import {
-  createNativeAuthenticatedApiClient,
-  createNativeAuthenticatedApiFetch,
-} from "./nativeAuthenticatedApiClient";
+import { createNativeAuthenticatedApiFetch } from "./nativeAuthenticatedApiClient";
+import { createLegivumApiClient } from "../../../shared/api/apiClient";
+
+const createNativeAuthenticatedApiClient = (
+  options: Parameters<typeof createNativeAuthenticatedApiFetch>[0],
+) =>
+  createLegivumApiClient({
+    baseUrl: new URL(options.baseUrl).origin,
+    fetch: createNativeAuthenticatedApiFetch(options),
+  });
 
 const origin = "https://books.example";
 const validToken = () =>

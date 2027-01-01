@@ -56,6 +56,7 @@ export function CopyDetailRoute() {
   const location = useLocation();
   const libraryName = readLibraryName(location.state);
   const cameFromList = readCameFromList(location.state);
+  const readingId = readReadingId(location.state);
 
   if (status === "loading") return <CopyPending />;
   if (status === "setup-required") return <Navigate to="/setup" replace />;
@@ -69,6 +70,7 @@ export function CopyDetailRoute() {
       libraryId={libraryId}
       copyId={copyId}
       cameFromList={cameFromList}
+      readingId={readingId}
       {...(libraryName === undefined ? {} : { libraryName })}
     />
   );
@@ -80,12 +82,15 @@ export function AuthenticatedCopyDetail({
   copyId,
   libraryName,
   cameFromList = false,
+  readingId = null,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
   copyId: string;
   /** The page before this one is the library's list. */
   cameFromList?: boolean;
+  /** The reading this page was opened from. */
+  readingId?: string | null;
   libraryName?: string | undefined;
 }>) {
   const { t } = useTranslation();
@@ -211,6 +216,7 @@ export function AuthenticatedCopyDetail({
         onRetry={() => {
           void load();
         }}
+        readingId={readingId}
       />
     );
   }
@@ -568,6 +574,15 @@ function readCameFromList(state: unknown): boolean {
   );
 }
 
+function readReadingId(state: unknown): string | null {
+  return typeof state === "object" &&
+    state !== null &&
+    "readingId" in state &&
+    typeof state.readingId === "string"
+    ? state.readingId
+    : null;
+}
+
 function readLibraryName(state: unknown): string | undefined {
   if (
     typeof state !== "object" ||
@@ -720,9 +735,12 @@ function CopyPending() {
 function CopyStatus({
   title,
   onRetry,
+  readingId = null,
 }: {
   title: string;
   onRetry: (() => void) | null;
+  /** Without a connection the reading can be there although the book is not. */
+  readingId?: string | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -741,6 +759,11 @@ function CopyStatus({
           >
             {t("copy.retry")}
           </button>
+        )}
+        {readingId === null ? null : (
+          <Link to={`/reading/${readingId}`} className="btn btn--ghost mt-3">
+            {t("reading.start.open")}
+          </Link>
         )}
       </div>
     </section>

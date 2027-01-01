@@ -43,6 +43,9 @@ const isOpen = (
 ): attempt is StoredAttempt & { readonly status: "Reading" | "Paused" } =>
   attempt.trashedAt === null &&
   (attempt.status === "Reading" || attempt.status === "Paused");
+/** What a phone may name itself when it has no connection. */
+const givenId = (value: unknown) =>
+  value === null || value === undefined ? undefined : requiredId(value);
 const isEnded = ({ trashedAt, status }: StoredAttempt) =>
   trashedAt === null && (status === "Completed" || status === "Abandoned");
 export const openAttemptOf = (reading: StoredReading | undefined) =>
@@ -88,22 +91,10 @@ export function readingRoutes(
     isProgressTruncated,
   });
 
-  const bookAnswer = (
-    workId: string,
-  ): Schemas["ReadingBookResponse"] | null => {
-    const book = data.bookOfWork(workId);
-    return book === undefined
-      ? null
-      : {
-          libraryId: book.libraryId,
-          copyId: book.id,
-          catalogEntryId: book.edition.catalogEntryId,
-          coverDesign: data.coverOf(book)?.design ?? null,
-        };
-  };
+  const bookAnswer = (workId: string) => data.workOf(workId)?.book ?? null;
 
   const titleOf = ({ workId, title }: StoredReading) =>
-    data.bookOfWork(workId)?.edition.title ?? title;
+    data.workOf(workId)?.title ?? title;
 
   const detail = (reading: StoredReading, status = 200) => {
     const attempts = [...reading.attempts].sort(
@@ -175,25 +166,25 @@ export function readingRoutes(
       body.copyId === null || body.copyId === undefined
         ? null
         : requiredId(body.copyId);
+    const attemptId = givenId(body.attemptId);
+    const repeated = data
+      .all("reading")
+      .find(({ attempts }) => attempts.some(({ id }) => id === attemptId));
+    if (repeated !== undefined) return detail(repeated);
     const given = {
       startedOn: optionalDay(body.startedOn),
       finishedOn: optionalDay(body.finishedOn),
       finishedYear: optionalYear(body.finishedYear),
     };
-    const book =
-      kind === "SharedEdition"
-        ? undefined
-        : data
-            .all("book")
-            .find(({ edition }) => edition.catalogEntryId === target);
-    if (book === undefined || (copyId !== null && copyId !== book.id))
+    const book = kind === "SharedEdition" ? undefined : data.targetOf(target);
+    if (book === undefined || (copyId !== null && copyId !== book.copyId))
       return missing();
     if (
       status === "Reading" &&
       (given.finishedOn !== null || given.finishedYear !== null)
     )
       throw new InvalidRequest();
-    const { workId, editionId, title } = book.edition;
+    const { workId, editionId, title } = book;
     const before = data
       .all("reading")
       .find((reading) => reading.workId === workId);
@@ -203,7 +194,7 @@ export function readingRoutes(
     checkFinish(startedOn, given.finishedOn, given.finishedYear);
     const time = data.time(before?.updatedAt);
     const attempt: StoredAttempt = {
-      id: data.newId(),
+      id: attemptId ?? data.newId(),
       editionId,
       copyId,
       status,
@@ -218,7 +209,7 @@ export function readingRoutes(
       progress: [],
     };
     const reading: StoredReading = {
-      id: before?.id ?? data.newId(),
+      id: before?.id ?? givenId(body.readingId) ?? data.newId(),
       workId,
       title: before?.title ?? title,
       createdAt: before?.createdAt ?? time,
@@ -232,53 +223,63 @@ export function readingRoutes(
     return detail(reading, 201);
   };
 
+  const itemOf = (
+    reading: StoredReading,
+  ): Schemas["ReadingListItemResponse"] => {
+    const open = openAttemptOf(reading);
+    // Of several readings the latest one; an unknown end comes last.
+    const finish =
+      open !== undefined
+        ? undefined
+        : reading.attempts
+            .filter(({ trashedAt }) => trashedAt === null)
+            .map(({ finishedOn, finishedYear }) => ({
+              finishedOn,
+              finishedYear,
+              year: Number(finishedOn?.slice(0, 4) ?? finishedYear ?? 0),
+            }))
+            .sort(
+              (a, b) =>
+                b.year - a.year ||
+                compare(b.finishedOn ?? "", a.finishedOn ?? ""),
+            )[0];
+    return {
+      id: reading.id,
+      workId: reading.workId,
+      title: titleOf(reading),
+      activityAt: reading.updatedAt,
+      currentAttempt: open === undefined ? null : attemptAnswer(open, []),
+      book: bookAnswer(reading.workId),
+      rating: ratingAnswer(data.get("rating", reading.workId)),
+      finishedOn: finish?.finishedOn ?? null,
+      finishedYear: finish?.finishedYear ?? null,
+    };
+  };
+
   const list = (call: Call) => {
     const limit = limitOf(call, 20, 50, "reading.invalid_request");
     const page = pageOf({
       call,
       limit,
       invalidCursor: "reading.invalid_request",
-      items: data.all("reading"),
+      items: [
+        ...data.all("reading").map(itemOf),
+        ...data
+          .all("row")
+          .filter(({ id }) => data.get("reading", id) === undefined)
+          .map(({ item }) => item),
+      ],
       // Open readings first: the first page is where a reader looks for the
       // book they are in.
-      keyOf: (reading) => [
-        openAttemptOf(reading) === undefined ? 0 : 1,
-        reading.updatedAt,
-        reading.id,
+      keyOf: ({ currentAttempt, activityAt, id }) => [
+        currentAttempt === null ? 0 : 1,
+        activityAt,
+        id,
       ],
       descending: true,
     });
     return json({
-      items: page.items.map((reading) => {
-        const open = openAttemptOf(reading);
-        // Of several readings the latest one; an unknown end comes last.
-        const finish =
-          open !== undefined
-            ? undefined
-            : reading.attempts
-                .filter(({ trashedAt }) => trashedAt === null)
-                .map(({ finishedOn, finishedYear }) => ({
-                  finishedOn,
-                  finishedYear,
-                  year: Number(finishedOn?.slice(0, 4) ?? finishedYear ?? 0),
-                }))
-                .sort(
-                  (a, b) =>
-                    b.year - a.year ||
-                    compare(b.finishedOn ?? "", a.finishedOn ?? ""),
-                )[0];
-        return {
-          id: reading.id,
-          workId: reading.workId,
-          title: titleOf(reading),
-          activityAt: reading.updatedAt,
-          currentAttempt: open === undefined ? null : attemptAnswer(open, []),
-          book: bookAnswer(reading.workId),
-          rating: ratingAnswer(data.get("rating", reading.workId)),
-          finishedOn: finish?.finishedOn ?? null,
-          finishedYear: finish?.finishedYear ?? null,
-        };
-      }),
+      items: [...page.items],
       nextCursor: page.nextCursor,
     } satisfies Schemas["ReadingListResponse"]);
   };

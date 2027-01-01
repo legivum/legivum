@@ -1,14 +1,16 @@
 import Dexie, { type Table } from "dexie";
+
+import type { LocalCollection, LocalRecord } from "../local/localStore";
 import type {
   IntakeDraftV1,
   LibrarySyncCheckpoint,
   OfflineBookProjection,
   OfflineCopyState,
   OfflineLibraryProjection,
-  ReadingProgressOutboxOperation,
+  ReadingProgressOutboxIntent,
 } from "./localDataStore";
 
-export const LOCAL_SCHEMA_VERSION = 5;
+export const LOCAL_SCHEMA_VERSION = 6;
 
 export interface StoredSyncedLibrary {
   readonly libraryId: string;
@@ -63,16 +65,15 @@ export class OfflineDatabase extends Dexie {
   readonly libraryPages!: Table<StoredLibraryPage, string>;
   readonly books!: Table<StoredBook, string>;
   readonly bookPages!: Table<StoredBookPage, string>;
-  readonly readingProgressOutbox!: Table<
-    ReadingProgressOutboxOperation,
-    string
-  >;
+  readonly readingProgressOutbox!: Table<ReadingProgressOutboxIntent, string>;
   readonly intakeDrafts!: Table<IntakeDraftV1, [string, string]>;
 
   readonly librarySync!: Table<LibrarySyncCheckpoint, string>;
   readonly librarySyncItems!: Table<StoredSyncedLibrary, string>;
   readonly pictures!: Table<StoredPicture, string>;
   readonly pictureBytes!: Table<StoredPictureBytes, string>;
+  /** The records and the queue of the layer, see docs/one-layer.md. */
+  readonly layer!: Table<LocalRecord, [LocalCollection, string]>;
 
   /** Set once this app closed the database on purpose; it stays closed. */
   retired = false;
@@ -122,8 +123,15 @@ export class OfflineDatabase extends Dexie {
           .table<ScopeMetadata, string>("metadata")
           .update("scope", { schemaVersion: 4 });
       });
-    this.version(LOCAL_SCHEMA_VERSION)
+    this.version(5)
       .stores({ pictures: "key,libraryId,usedAt", pictureBytes: "key" })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table<ScopeMetadata, string>("metadata")
+          .update("scope", { schemaVersion: 5 });
+      });
+    this.version(LOCAL_SCHEMA_VERSION)
+      .stores({ layer: "[collection+id],collection" })
       .upgrade(async (transaction) => {
         await transaction
           .table<ScopeMetadata, string>("metadata")

@@ -9,6 +9,7 @@ import { appRoutes } from "../../app/router";
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { authenticatedMe } from "../../test/mocks/identityHandlers";
+import { deletePartitions } from "../../offline/offlineSessionTestSupport";
 
 const files = vi.hoisted(() => ({
   canShareFile: vi.fn(() => true),
@@ -109,8 +110,10 @@ const sizeOf = async (file: File | undefined) => {
 beforeEach(() => {
   window.localStorage.setItem("legivum.language", "en");
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What the layer kept would be sent in the next test.
+  await deletePartitions();
   vi.clearAllMocks();
   window.localStorage.clear();
 });

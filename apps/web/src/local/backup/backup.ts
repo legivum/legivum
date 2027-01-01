@@ -7,7 +7,8 @@ import { DamagedFile, ZipReader, ZipWriter, type ByteSource } from "./zip";
 // file for each picture. Anything that changes its meaning raises the version,
 // and the app keeps reading the older ones.
 const FORMAT = "legivum-phone-backup";
-const VERSION = 1;
+// 2: sessions of reading.
+const VERSION = 2;
 const LIST = "legivum.json";
 const pictureFile = (name: string) => `pictures/${name}.jpg`;
 
@@ -217,6 +218,7 @@ const COLLECTIONS: readonly LocalCollection[] = [
   "rating",
   "list",
   "wanted",
+  "session",
 ];
 
 /** Each record is there once, and points only to records that are there too. */

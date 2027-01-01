@@ -34,7 +34,12 @@ export async function runScenario(
           .map(([name, item]) => [
             name,
             // Each side writes its cursors its own way.
-            name === "nextCursor" && item !== null ? "more" : plain(item),
+            name === "nextCursor" && item !== null
+              ? "more"
+              : // Between starting and stopping here lies hardly a moment.
+                name === "durationSeconds" && Number(item) < 3 && item !== null
+                ? "a moment"
+                : plain(item),
           ]),
       );
     if (typeof value !== "string") return value;
@@ -193,6 +198,7 @@ export async function runScenario(
 
   await changeBooks({ ask, at, entry, copyId: String(copy.id), key });
   await readBooks({ ask, at, copy, key });
+  await spendTime({ ask, key });
   return answers;
 }
 
@@ -752,4 +758,111 @@ async function readBooks({
   await suggest("translators", "bi");
   await suggest("authors", "a");
   await suggest("colours", "ab");
+}
+
+/** The timer, and sessions written down afterwards. */
+async function spendTime({
+  ask,
+  key,
+}: {
+  readonly ask: Ask;
+  readonly key: (index: number) => string;
+}) {
+  const sessions = "/reading-sessions";
+  const { items: readings } = (await ask(
+    "what there is to read",
+    "GET",
+    "/readings?limit=20",
+  )) as unknown as { items: { id: string }[] };
+  const reading = readings[0]?.id ?? UNKNOWN;
+  const other = readings[1]?.id ?? UNKNOWN;
+  const zone = { timeZoneId: "UTC", utcOffsetMinutes: 0 };
+  const post = (step: string, path: string, body: object) =>
+    ask(step, "POST", `${sessions}${path}`, { body });
+
+  await ask("no session yet", "GET", sessions);
+  await ask(
+    "sessions of no reading",
+    "GET",
+    `${sessions}?readingId=${UNKNOWN}`,
+  );
+  await ask("too many sessions", "GET", `${sessions}?limit=51`);
+  await post("a timer for no reading", "", { readingId: UNKNOWN, ...zone });
+  await post("a timer on the moon", "", {
+    readingId: reading,
+    timeZoneId: "Moon/Crater",
+    utcOffsetMinutes: 0,
+  });
+  await post("a timer with a wrong clock", "", {
+    readingId: reading,
+    timeZoneId: "Europe/Istanbul",
+    utcOffsetMinutes: 120,
+  });
+  const timer = await post("start the timer", "", {
+    readingId: reading,
+    timeZoneId: "Europe/Istanbul",
+    utcOffsetMinutes: 180,
+    note: "  Metroda \r\n ",
+  });
+  await post("start another", "", { readingId: other, ...zone });
+  await ask("the timer runs", "GET", `${sessions}?readingId=${other}`);
+  const run = `/${String(timer.id)}`;
+  await post("trash what runs", `${run}/trash`, { expectedRevision: 1 });
+  await post("stop from an old page", `${run}/stop`, { expectedRevision: 7 });
+  await post("stop with too long a note", `${run}/stop`, {
+    expectedRevision: 1,
+    note: "a".repeat(2001),
+  });
+  await post("stop", `${run}/stop`, { expectedRevision: 1, note: "Bitti" });
+  await post("stop twice", `${run}/stop`, { expectedRevision: 2 });
+  await post("stop nothing", `/${UNKNOWN}/stop`, { expectedRevision: 1 });
+
+  const evening = (hour: number, minute = 0) =>
+    `2026-08-01T${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}:00Z`;
+  const entry = (from: string, to: string, more: object = {}) => ({
+    readingId: reading,
+    startedAt: from,
+    endedAt: to,
+    ...zone,
+    ...more,
+  });
+  const record = (step: string, index: number, body: object) =>
+    post(step, "/completed", { sessionId: key(index), ...body });
+  await record(
+    "an evening",
+    80,
+    entry(evening(17), evening(18), { note: " " }),
+  );
+  await record("the evening again", 80, entry(evening(19), evening(20)));
+  await record("beside it", 81, entry(evening(17, 30), evening(17, 40)));
+  await record(
+    "a day without hours",
+    82,
+    entry(evening(0), evening(1), { timesKnown: false }),
+  );
+  await record("for no book", 83, {
+    ...entry(evening(20), evening(21)),
+    readingId: null,
+  });
+  await record("backwards", 84, entry(evening(20), evening(19)));
+  await record("tomorrow", 84, entry(evening(20), "2999-01-01T00:00:00Z"));
+  await ask("the first page of days", "GET", `${sessions}?limit=2`);
+  await ask("days of one book", "GET", `${sessions}?readingId=${reading}`);
+  const one = `/${key(80)}`;
+  const correct = (step: string, expectedRevision: number, body: object) =>
+    ask(step, "PUT", `${sessions}${one}`, {
+      body: { expectedRevision, ...body },
+    });
+  await correct("another hour", 1, entry(evening(15), evening(16)));
+  await correct("from an old page", 1, entry(evening(15), evening(16)));
+  await correct("of no reading", 2, {
+    ...entry(evening(15), evening(16)),
+    readingId: UNKNOWN,
+  });
+  await post("away with it", `${one}/trash`, { expectedRevision: 2 });
+  await correct("correct what is away", 3, entry(evening(1), evening(2)));
+  await post("away twice", `${one}/trash`, { expectedRevision: 3 });
+  await ask("what is away", "GET", `${sessions}?trashed=true`);
+  await post("bring it back", `${one}/restore`, { expectedRevision: 3 });
+  await post("bring it back twice", `${one}/restore`, { expectedRevision: 4 });
 }

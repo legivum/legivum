@@ -5897,5 +5897,545 @@
     "step": "suggest colours for ab",
     "status": 400,
     "body": "legivum.search.metadata_suggestion_invalid"
+  },
+  {
+    "step": "what there is to read",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": {
+            "copyId": "id 13",
+            "createdAt": "time",
+            "editionId": "id 36",
+            "finishedOn": null,
+            "finishedYear": null,
+            "id": "id 37",
+            "isProgressTruncated": false,
+            "latestProgress": {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            "progress": [],
+            "revision": 9,
+            "startedOn": "2019-05-01",
+            "status": "Paused",
+            "trashedAt": null,
+            "updatedAt": "time"
+          },
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 38",
+          "rating": null,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 49",
+          "rating": null,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": null,
+          "finishedYear": 2010,
+          "id": "id 45",
+          "rating": null,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "no session yet",
+    "status": 200,
+    "body": {
+      "active": null,
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "sessions of no reading",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "too many sessions",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "a timer for no reading",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "a timer on the moon",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "a timer with a wrong clock",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "start the timer",
+    "status": 201,
+    "body": {
+      "durationSeconds": null,
+      "endedAt": null,
+      "id": "id 55",
+      "note": "Metroda",
+      "overlapsAnother": null,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 1,
+      "source": "Web",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "Europe/Istanbul",
+      "utcOffsetMinutes": 180
+    }
+  },
+  {
+    "step": "start another",
+    "status": 200,
+    "body": {
+      "durationSeconds": null,
+      "endedAt": null,
+      "id": "id 55",
+      "note": "Metroda",
+      "overlapsAnother": null,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 1,
+      "source": "Web",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "Europe/Istanbul",
+      "utcOffsetMinutes": 180
+    }
+  },
+  {
+    "step": "the timer runs",
+    "status": 200,
+    "body": {
+      "active": {
+        "durationSeconds": null,
+        "endedAt": null,
+        "id": "id 55",
+        "note": "Metroda",
+        "overlapsAnother": null,
+        "readingId": "id 38",
+        "readingTitle": "zebra",
+        "revision": 1,
+        "source": "Web",
+        "startedAt": "time",
+        "timesKnown": true,
+        "timeZoneId": "Europe/Istanbul",
+        "utcOffsetMinutes": 180
+      },
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "trash what runs",
+    "status": 409,
+    "body": "legivum.reading.session_conflict"
+  },
+  {
+    "step": "stop from an old page",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "stop with too long a note",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "stop",
+    "status": 200,
+    "body": {
+      "durationSeconds": "a moment",
+      "endedAt": "time",
+      "id": "id 55",
+      "note": "Bitti",
+      "overlapsAnother": false,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 2,
+      "source": "Web",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "Europe/Istanbul",
+      "utcOffsetMinutes": 180
+    }
+  },
+  {
+    "step": "stop twice",
+    "status": 409,
+    "body": "legivum.reading.session_conflict"
+  },
+  {
+    "step": "stop nothing",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "an evening",
+    "status": 201,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 56",
+      "note": null,
+      "overlapsAnother": false,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 1,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "the evening again",
+    "status": 200,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 56",
+      "note": null,
+      "overlapsAnother": null,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 1,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "beside it",
+    "status": 201,
+    "body": {
+      "durationSeconds": 600,
+      "endedAt": "time",
+      "id": "id 57",
+      "note": null,
+      "overlapsAnother": true,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 1,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "a day without hours",
+    "status": 201,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 58",
+      "note": null,
+      "overlapsAnother": false,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 1,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": false,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "for no book",
+    "status": 201,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 59",
+      "note": null,
+      "overlapsAnother": false,
+      "readingId": null,
+      "readingTitle": null,
+      "revision": 1,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "backwards",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "tomorrow",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "the first page of days",
+    "status": 200,
+    "body": {
+      "active": null,
+      "items": [
+        {
+          "durationSeconds": "a moment",
+          "endedAt": "time",
+          "id": "id 55",
+          "note": "Bitti",
+          "overlapsAnother": null,
+          "readingId": "id 38",
+          "readingTitle": "zebra",
+          "revision": 2,
+          "source": "Web",
+          "startedAt": "time",
+          "timesKnown": true,
+          "timeZoneId": "Europe/Istanbul",
+          "utcOffsetMinutes": 180
+        },
+        {
+          "durationSeconds": 3600,
+          "endedAt": "time",
+          "id": "id 59",
+          "note": null,
+          "overlapsAnother": null,
+          "readingId": null,
+          "readingTitle": null,
+          "revision": 1,
+          "source": "Manual",
+          "startedAt": "time",
+          "timesKnown": true,
+          "timeZoneId": "UTC",
+          "utcOffsetMinutes": 0
+        }
+      ],
+      "nextCursor": "more"
+    }
+  },
+  {
+    "step": "days of one book",
+    "status": 200,
+    "body": {
+      "active": null,
+      "items": [
+        {
+          "durationSeconds": "a moment",
+          "endedAt": "time",
+          "id": "id 55",
+          "note": "Bitti",
+          "overlapsAnother": null,
+          "readingId": "id 38",
+          "readingTitle": "zebra",
+          "revision": 2,
+          "source": "Web",
+          "startedAt": "time",
+          "timesKnown": true,
+          "timeZoneId": "Europe/Istanbul",
+          "utcOffsetMinutes": 180
+        },
+        {
+          "durationSeconds": 600,
+          "endedAt": "time",
+          "id": "id 57",
+          "note": null,
+          "overlapsAnother": null,
+          "readingId": "id 38",
+          "readingTitle": "zebra",
+          "revision": 1,
+          "source": "Manual",
+          "startedAt": "time",
+          "timesKnown": true,
+          "timeZoneId": "UTC",
+          "utcOffsetMinutes": 0
+        },
+        {
+          "durationSeconds": 3600,
+          "endedAt": "time",
+          "id": "id 56",
+          "note": null,
+          "overlapsAnother": null,
+          "readingId": "id 38",
+          "readingTitle": "zebra",
+          "revision": 1,
+          "source": "Manual",
+          "startedAt": "time",
+          "timesKnown": true,
+          "timeZoneId": "UTC",
+          "utcOffsetMinutes": 0
+        },
+        {
+          "durationSeconds": 3600,
+          "endedAt": "time",
+          "id": "id 58",
+          "note": null,
+          "overlapsAnother": null,
+          "readingId": "id 38",
+          "readingTitle": "zebra",
+          "revision": 1,
+          "source": "Manual",
+          "startedAt": "time",
+          "timesKnown": false,
+          "timeZoneId": "UTC",
+          "utcOffsetMinutes": 0
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "another hour",
+    "status": 200,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 56",
+      "note": null,
+      "overlapsAnother": false,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 2,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "from an old page",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "of no reading",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "away with it",
+    "status": 200,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 56",
+      "note": null,
+      "overlapsAnother": false,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 3,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "correct what is away",
+    "status": 409,
+    "body": "legivum.reading.session_conflict"
+  },
+  {
+    "step": "away twice",
+    "status": 409,
+    "body": "legivum.reading.session_conflict"
+  },
+  {
+    "step": "what is away",
+    "status": 200,
+    "body": {
+      "active": null,
+      "items": [
+        {
+          "durationSeconds": 3600,
+          "endedAt": "time",
+          "id": "id 56",
+          "note": null,
+          "overlapsAnother": null,
+          "readingId": "id 38",
+          "readingTitle": "zebra",
+          "revision": 3,
+          "source": "Manual",
+          "startedAt": "time",
+          "timesKnown": true,
+          "timeZoneId": "UTC",
+          "utcOffsetMinutes": 0
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "bring it back",
+    "status": 200,
+    "body": {
+      "durationSeconds": 3600,
+      "endedAt": "time",
+      "id": "id 56",
+      "note": null,
+      "overlapsAnother": false,
+      "readingId": "id 38",
+      "readingTitle": "zebra",
+      "revision": 4,
+      "source": "Manual",
+      "startedAt": "time",
+      "timesKnown": true,
+      "timeZoneId": "UTC",
+      "utcOffsetMinutes": 0
+    }
+  },
+  {
+    "step": "bring it back twice",
+    "status": 409,
+    "body": "legivum.reading.session_conflict"
   }
 ]

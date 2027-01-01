@@ -18,7 +18,8 @@ import {
 } from "../../modules/identity-access";
 import { keepPicturesFor } from "../../modules/media";
 import { serverOnlyPaths } from "../../modules/phone";
-import { ReadingProgressSyncProvider } from "../../modules/reading";
+import { ServerLayerProvider } from "../../local/layer/ServerLayerProvider";
+import { useServerLayer } from "../../local/layer/serverLayerContext";
 import { OfflineDataProvider, useLocalDataStore } from "../../offline";
 import {
   LanguageMenuItems,
@@ -41,8 +42,10 @@ import {
 } from "../../shared/ui/themePreference";
 import { matchSystemBars } from "../../shared/platform/nativeSystemBars";
 import { isNativeAndroidApp } from "../../shared/platform/runtimePlatform";
+import { Dialog } from "../../shared/ui/Dialog";
 import { ToastProvider } from "../../shared/ui/toast";
 import { useToast } from "../../shared/ui/toastContext";
+import { WaitingChanges } from "./WaitingChanges";
 
 export function AppShell() {
   return (
@@ -88,6 +91,7 @@ function AuthenticatedAppShell() {
     status,
     instanceOrigin,
     apiClient,
+    serverDoor,
     mode,
     sessionVerification,
     confirmLocalData,
@@ -122,7 +126,11 @@ function AuthenticatedAppShell() {
         serverless={mode === "local"}
         onLost={confirmLocalData}
       >
-        <ReadingProgressSyncProvider>
+        <ServerLayerProvider
+          scope={scope}
+          door={serverDoor ?? null}
+          isVerified={sessionVerification === "verified"}
+        >
           <SessionNotices />
           {/* Back returns to the same place; a new page starts at its top. */}
           <ScrollRestoration />
@@ -169,7 +177,14 @@ function AuthenticatedAppShell() {
               </div>
             </header>
 
-            {signedIn ? <SessionBanner /> : null}
+            {signedIn ? (
+              <>
+                <SessionBanner />
+                <WaitingChanges
+                  offline={sessionVerification === "offline-unverified"}
+                />
+              </>
+            ) : null}
 
             <main
               id="main-content"
@@ -190,7 +205,7 @@ function AuthenticatedAppShell() {
               </nav>
             ) : null}
           </div>
-        </ReadingProgressSyncProvider>
+        </ServerLayerProvider>
       </OfflineDataProvider>
     </ToastProvider>
   );
@@ -255,7 +270,7 @@ function SessionNotices() {
 /** States that change what the whole app can do right now. */
 export function SessionBanner() {
   const { t } = useTranslation();
-  const { sessionVerification, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { status, erasure, eraseLocalData } = useLocalDataStore();
   const notify = useToast();
   const [retrying, setRetrying] = useState(false);
@@ -297,14 +312,6 @@ export function SessionBanner() {
         </div>
       </div>
     );
-  if (sessionVerification === "offline-unverified")
-    return (
-      <div className="mx-auto mt-4 w-[min(100%,var(--page-max))] pr-[var(--edge-right)] pl-[var(--edge-left)]">
-        <p className="notice notice--warn" role="status">
-          <span>{t("auth.session.offline")}</span>
-        </p>
-      </div>
-    );
   return null;
 }
 
@@ -315,8 +322,20 @@ export function AccountMenu() {
   const { status: storeStatus, store, eraseLocalData } = useLocalDataStore();
   const notify = useToast();
   const [deletingCount, setDeletingCount] = useState<number | null>(null);
+  const { waiting } = useServerLayer();
+  const [leaving, setLeaving] = useState(false);
   const name = account?.username ?? "";
   const [theme, setTheme] = useState(readThemePreference);
+
+  const leave = () => {
+    setLeaving(false);
+    void signOut().then((result) => {
+      // The session was not confirmed revoked; stay signed in so the user
+      // can retry rather than believe a shared device is signed out.
+      if (result === "error")
+        notify(t("auth.shell.signOutError"), undefined, true);
+    });
+  };
 
   const askToDelete = async () => {
     try {
@@ -392,19 +411,44 @@ export function AccountMenu() {
           <MenuItem
             icon="logout"
             onSelect={() => {
-              void signOut().then((result) => {
-                // The session was not confirmed revoked; stay signed in so the user
-                // can retry rather than believe a shared device is signed out.
-                if (result === "error") {
-                  notify(t("auth.shell.signOutError"), undefined, true);
-                }
-              });
+              if (waiting.length > 0) setLeaving(true);
+              else leave();
             }}
           >
             {t("auth.shell.signOut")}
           </MenuItem>
         )}
       </Menu>
+      {leaving ? (
+        <Dialog
+          title={t("waiting.signOut.title")}
+          onClose={() => {
+            setLeaving(false);
+          }}
+        >
+          <p className="m-0">
+            {t("waiting.signOut.text", { count: waiting.length })}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => {
+                setLeaving(false);
+              }}
+            >
+              {t("waiting.signOut.stay")}
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={leave}
+            >
+              {t("auth.shell.signOut")}
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
       {deletingCount === null ? null : (
         <DeleteLocalDataDialog
           unsyncedCount={deletingCount}

@@ -36,7 +36,9 @@ import {
   LEASE_CHECK_INTERVAL_MS,
   useOfflineRecheck,
 } from "./useOfflineRecheck";
-import { createAuthenticatedApiClient } from "./authenticatedApiClient";
+import { ServerDoor } from "../../../local/layer/serverDoor";
+import { createLegivumApiClient } from "../../../shared/api/apiClient";
+import { createAuthenticatedApiFetch } from "./authenticatedApiClient";
 import { isNativeAndroidApp } from "../../../shared/platform/runtimePlatform";
 import {
   browserLocalStorage,
@@ -191,12 +193,22 @@ function WebAuthProvider({
     [publish],
   );
 
+  const [serverDoor] = useState(() => {
+    const door = new ServerDoor();
+    door.leadTo(
+      createAuthenticatedApiFetch({
+        baseUrl: window.location.origin,
+        getCsrfToken: csrfToken.read,
+        getAuthenticationGeneration: csrfToken.readAuthenticationGeneration,
+        onUnauthorized: csrfToken.reject,
+      }),
+    );
+    return door;
+  });
   const [apiClient] = useState(() =>
-    createAuthenticatedApiClient({
+    createLegivumApiClient({
       baseUrl: window.location.origin,
-      getCsrfToken: csrfToken.read,
-      getAuthenticationGeneration: csrfToken.readAuthenticationGeneration,
-      onUnauthorized: csrfToken.reject,
+      fetch: serverDoor.fetch,
     }),
   );
 
@@ -634,6 +646,7 @@ function WebAuthProvider({
       setupTokenPresent,
       setupCodeAccepted,
       apiClient,
+      serverDoor,
       mode: "web",
       instanceOrigin: window.location.origin,
       retry: bootstrap,
@@ -655,6 +668,7 @@ function WebAuthProvider({
       setupTokenPresent,
       setupCodeAccepted,
       apiClient,
+      serverDoor,
       bootstrap,
       signIn,
       completeSetup,

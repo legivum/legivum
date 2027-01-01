@@ -61,7 +61,7 @@ A change that older apps would misread needs a higher `VERSION` in
 ## Not there yet
 
 - Moving the books to a server.
-- Categories, notes and quotes, goals, the timer, the Goodreads import, tidying names and
+- Categories, notes and quotes, goals, the Goodreads import, tidying names and
   the table files of _Download your data_.
 - Looking up a book on the internet. Today the server asks the catalogues. For the phone
   to do it alone:
