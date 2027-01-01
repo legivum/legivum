@@ -7,12 +7,26 @@ public sealed record LibraryCategoryResponse(
     int BookCount,
     // The code of what the category is in every Legivum, such as "philosophy";
     // null when it means something only here. A newer server may know more codes.
-    string? Subject);
+    string? Subject,
+    // The category it lies under; null at the top.
+    Guid? ParentId = null,
+    // Together with the books of all categories below it, each counted once.
+    int TotalBookCount = 0);
 
 public sealed record LibraryCategoryListResponse(IReadOnlyList<LibraryCategoryResponse> Items);
 
-// Replaces both; without a subject the category is no longer tied to one.
-public sealed record ChangeLibraryCategoryRequest(string Name, string? Subject = null);
+// Replaces both; without a subject the category is no longer tied to one. It
+// stays where it is unless a parent is given: an app that does not know of
+// parents must not move it.
+public sealed record ChangeLibraryCategoryRequest(
+    string Name,
+    string? Subject = null,
+    CategoryParentRequest? Parent = null);
+
+// Without an ID the category goes to the top.
+public sealed record CategoryParentRequest(Guid? Id);
+
+public sealed record CreateLibraryCategoryRequest(string Name, Guid? ParentId = null);
 
 public sealed record BookCategoryResponse(Guid Id, string Name);
 

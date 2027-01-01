@@ -57,6 +57,7 @@ import {
 import { BookCoverEditor } from "../components/BookCoverEditor";
 import { BookMenu } from "../components/BookMenu";
 import { BookMetadataEditor } from "../components/BookMetadataEditor";
+import { indented, inTreeOrder } from "../categoryTree";
 import { CategoryDialog } from "../components/CategoryDialog";
 import { ManualBookForm } from "../components/ManualBookForm";
 import { PrivateBookCover, type BookSide, type KnownPhoto } from "../../media";
@@ -718,9 +719,9 @@ export function AuthenticatedLibraryBooks({
                   }}
                 >
                   <option value="">{t("categories.all")}</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {`${category.name} (${String(category.bookCount)})`}
+                  {inTreeOrder(categories).map((place) => (
+                    <option key={place.category.id} value={place.category.id}>
+                      {`${indented(place)} (${String(place.category.totalBookCount)})`}
                     </option>
                   ))}
                 </select>

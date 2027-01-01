@@ -17,14 +17,18 @@ internal static class BookCategoryEndpoints
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         Describe(endpoints.MapGet(Categories, ListAsync), "listLibraryCategories", "List the categories of a library")
-            .WithDescription("Returns every category with its number of books, by name. Every member may see them.")
+            .WithDescription("Returns every category with its parent and its number of books, by name. Every member may see them.")
             .Produces<LibraryCategoryListResponse>();
+        DescribeChange(endpoints.MapPost(Categories, CreateAsync), "createLibraryCategory", "Create a category")
+            .WithDescription("Without books at first, at the top or under another one. Refused when a category of the library has the name, or below the fourth level.")
+            .Produces<LibraryCategoryResponse>(StatusCodes.Status201Created)
+            .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         DescribeChange(endpoints.MapPut(Categories + "/{categoryId:guid}", ChangeCategoryAsync), "changeLibraryCategory", "Change a category")
-            .WithDescription("Sets its name and the common subject it stands for, if any. Its books stay in it. Refused when another category of the library has the name.")
+            .WithDescription("Sets its name and the common subject it stands for, if any, and with parent the category it lies under. Its books and the categories below it stay in it. Refused when another category of the library has the name, when it would lie under itself, or below the fourth level.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<LibrariesProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
         DescribeChange(endpoints.MapDelete(Categories + "/{categoryId:guid}", RemoveAsync), "removeLibraryCategory", "Remove a category")
-            .WithDescription("Its books stay in the library. Succeeds when there is no such category.")
+            .WithDescription("Its books stay in the library, and the categories below it move one level up. Succeeds when there is no such category.")
             .Produces(StatusCodes.Status204NoContent);
         DescribeChange(endpoints.MapPost(Categories + "/change-books", ChangeBooksAsync), "changeBookCategories", "Change the categories of several books")
             .WithDescription("Gives categories to at most 100 books, or takes them away. Repeating the request changes nothing more.")
@@ -94,6 +98,17 @@ internal static class BookCategoryEndpoints
         RunAsync(context, antiforgery, actorAccessor,
             accountId => service.ChangeForBooksAsync(accountId, libraryId, request, cancellationToken), cancellationToken);
 
+    private static Task<IResult> CreateAsync(
+        Guid libraryId,
+        CreateLibraryCategoryRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        BookCategoryService service,
+        CancellationToken cancellationToken) =>
+        RunAsync(context, antiforgery, actorAccessor,
+            accountId => service.CreateAsync(accountId, libraryId, request, cancellationToken), cancellationToken);
+
     private static Task<IResult> ChangeCategoryAsync(
         Guid libraryId,
         Guid categoryId,
@@ -140,6 +155,7 @@ internal static class BookCategoryEndpoints
         {
             { Library: LibraryCategoryListResponse library } => TypedResults.Ok(library),
             { Book: BookCategoryListResponse book } => TypedResults.Ok(book),
+            { Created: LibraryCategoryResponse created } => TypedResults.Json(created, statusCode: StatusCodes.Status201Created),
             { Status: BookCategoryStatus.Ok } => TypedResults.NoContent(),
             { Status: BookCategoryStatus.Invalid } => Problem(
                 StatusCodes.Status400BadRequest, "The categories are invalid.", "legivum.libraries.categories_invalid"),
@@ -151,6 +167,10 @@ internal static class BookCategoryEndpoints
                 StatusCodes.Status409Conflict, "Another category has this name.", "legivum.libraries.category_name_taken"),
             { Status: BookCategoryStatus.TooMany } => Problem(
                 StatusCodes.Status409Conflict, "A book has at most 10 categories and a library 200.", "legivum.libraries.too_many_categories"),
+            { Status: BookCategoryStatus.UnderItself } => Problem(
+                StatusCodes.Status409Conflict, "A category cannot lie under itself.", "legivum.libraries.category_under_itself"),
+            { Status: BookCategoryStatus.TooDeep } => Problem(
+                StatusCodes.Status409Conflict, "Categories have at most 4 levels.", "legivum.libraries.category_too_deep"),
             _ => throw new InvalidOperationException("The category result is invalid."),
         };
     }

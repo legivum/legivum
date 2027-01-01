@@ -513,13 +513,17 @@ const tr: SameTexts<typeof en> = {
     tiedTo: "Ortak konu: {{subject}}",
     tie: "Ortak konuya bağla: {{subject}}",
     name: "Ad",
+    parent: "Üst kategori",
+    noParent: "Yok, en üstte dursun",
+    parentHint: "Üstteki kategori, altındakilerin kitaplarını da gösterir.",
+    tooDeep: "Kategoriler en çok dört kat olabilir.",
     subject: "Ortak konu",
     noSubject: "Yok, yalnız bu kütüphanede",
     subjectHint:
       "İsteğe bağlı. Kütüphaneler arasında konuya göre kitap bulmaya yarayacak.",
     nameTaken: "Bu kütüphanede bu adla bir kategori zaten var.",
     remove: "Kategoriyi kaldır",
-    removeSure: "Kaldır, kitaplar kalır",
+    removeSure: "Kaldır, kitaplar ve alt kategoriler kalır",
   },
   import: {
     title: "Kitap listesi aktar",

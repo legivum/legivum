@@ -9,6 +9,10 @@ export type LibraryCategory = Readonly<{
    * newer server may name one this app does not know.
    */
   subject: string | null;
+  /** The category it lies under; null at the top. */
+  parentId: string | null;
+  /** With the books of all categories below it, each counted once. */
+  totalBookCount: number;
 }>;
 export type BookCategory = Readonly<{ id: string; name: string }>;
 
@@ -16,7 +20,14 @@ export type BookCategory = Readonly<{ id: string; name: string }>;
 export const MOST_CATEGORIES = 10;
 
 export type CategoryFailure =
-  "name-taken" | "too-many" | "invalid" | "forbidden" | "not-found" | "error";
+  | "name-taken"
+  | "too-deep"
+  | "under-itself"
+  | "too-many"
+  | "invalid"
+  | "forbidden"
+  | "not-found"
+  | "error";
 
 const csrf = { "X-CSRF-Token": "managed-by-auth-provider" } as const;
 
@@ -33,6 +44,8 @@ export async function listLibraryCategories(
       data?.items.map((item) => ({
         ...item,
         bookCount: Number(item.bookCount),
+        parentId: item.parentId ?? null,
+        totalBookCount: Number(item.totalBookCount),
       })) ?? null
     );
   } catch {
@@ -91,16 +104,32 @@ export function giveCategories(
   );
 }
 
+export function createLibraryCategory(
+  client: LegivumApiClient,
+  libraryId: string,
+  name: string,
+  parentId: string | null,
+): Promise<CategoryFailure | null> {
+  return change(() =>
+    client.POST("/api/v1/libraries/{libraryId}/categories", {
+      body: { name, parentId },
+      params: { path: { libraryId }, header: csrf },
+    }),
+  );
+}
+
 export function changeLibraryCategory(
   client: LegivumApiClient,
   libraryId: string,
   categoryId: string,
   name: string,
   subject: string | null,
+  /** Left out, it stays where it is. */
+  parent?: Readonly<{ id: string | null }>,
 ): Promise<CategoryFailure | null> {
   return change(() =>
     client.PUT("/api/v1/libraries/{libraryId}/categories/{categoryId}", {
-      body: { name, subject },
+      body: { name, subject, ...(parent === undefined ? {} : { parent }) },
       params: { path: { libraryId, categoryId }, header: csrf },
     }),
   );
@@ -132,9 +161,11 @@ async function change(
       typeof error === "object" && error !== null && "code" in error
         ? error.code
         : null;
-    return code === "legivum.libraries.category_name_taken"
-      ? "name-taken"
-      : "too-many";
+    if (code === "legivum.libraries.category_name_taken") return "name-taken";
+    if (code === "legivum.libraries.category_too_deep") return "too-deep";
+    if (code === "legivum.libraries.category_under_itself")
+      return "under-itself";
+    return "too-many";
   } catch {
     return "error";
   }

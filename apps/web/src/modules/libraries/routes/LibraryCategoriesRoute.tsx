@@ -10,11 +10,13 @@ import { useToast } from "../../../shared/ui/toastContext";
 import { useAuth } from "../../identity-access";
 import {
   changeLibraryCategory,
+  createLibraryCategory,
   listLibraryCategories,
   removeLibraryCategory,
   type CategoryFailure,
   type LibraryCategory,
 } from "../api/categoryApi";
+import { indented, inTreeOrder, possibleParents } from "../categoryTree";
 import { commonSubjects, subjectLabel, subjectNamed } from "../commonSubjects";
 import {
   mayEditBooks,
@@ -63,7 +65,7 @@ function LibraryCategories({
   const [items, setItems] = useState<
     readonly LibraryCategory[] | "loading" | "error"
   >("loading");
-  const [editing, setEditing] = useState<LibraryCategory | null>(null);
+  const [editing, setEditing] = useState<LibraryCategory | "new" | null>(null);
 
   const load = useCallback(async () => {
     setItems((await listLibraryCategories(client, libraryId)) ?? "error");
@@ -101,6 +103,17 @@ function LibraryCategories({
         ]}
         title={t("categories.title")}
       />
+      {mayEdit && typeof items !== "string" ? (
+        <button
+          type="button"
+          className="btn btn--secondary mb-3"
+          onClick={() => {
+            setEditing("new");
+          }}
+        >
+          {t("categories.new")}
+        </button>
+      ) : null}
       {items === "loading" ? (
         <div role="status" className="pending-state">
           {t("categories.loading")}
@@ -125,7 +138,7 @@ function LibraryCategories({
         <>
           <p className="field__hint mb-3">{t("categories.hint")}</p>
           <ul className="item-list">
-            {items.map((category) => {
+            {inTreeOrder(items).map(({ category, depth }) => {
               const offered =
                 category.subject === null ? subjectNamed(category.name) : null;
               const tiedTo =
@@ -136,6 +149,7 @@ function LibraryCategories({
                 <li
                   key={category.id}
                   className="flex items-center justify-between gap-3 py-3"
+                  style={{ paddingInlineStart: `${String(depth * 1.25)}rem` }}
                 >
                   <div className="min-w-0">
                     <Link
@@ -145,7 +159,9 @@ function LibraryCategories({
                       {category.name}
                     </Link>{" "}
                     <span className="t-caption t-muted whitespace-nowrap">
-                      {t("categories.books", { count: category.bookCount })}
+                      {t("categories.books", {
+                        count: category.totalBookCount,
+                      })}
                     </span>
                     {tiedTo === null ? null : (
                       <p className="t-small t-muted m-0">
@@ -157,7 +173,7 @@ function LibraryCategories({
                     {offered === null || !mayEdit ? null : (
                       <button
                         type="button"
-                        className="btn btn--ghost btn--sm -ms-3 mt-1 text-start whitespace-normal"
+                        className="btn btn--ghost btn--sm -ms-3 mt-1 flex w-fit text-start whitespace-normal"
                         onClick={() => void connect(category, offered)}
                       >
                         {t("categories.tie", {
@@ -190,7 +206,8 @@ function LibraryCategories({
         <CategoryEditor
           client={client}
           libraryId={libraryId}
-          category={editing}
+          categories={typeof items === "string" ? [] : items}
+          category={editing === "new" ? null : editing}
           onClose={() => {
             setEditing(null);
           }}
@@ -207,20 +224,24 @@ function LibraryCategories({
 function CategoryEditor({
   client,
   libraryId,
+  categories,
   category,
   onClose,
   onChanged,
 }: Readonly<{
   client: LegivumApiClient;
   libraryId: string;
-  category: LibraryCategory;
+  categories: readonly LibraryCategory[];
+  /** Null for a new one. */
+  category: LibraryCategory | null;
   onClose: () => void;
   onChanged: () => void;
 }>) {
   const { t, i18n } = useTranslation();
   const language = normalizeLanguage(i18n.resolvedLanguage);
-  const [name, setName] = useState(category.name);
-  const [subject, setSubject] = useState<string>(category.subject ?? "");
+  const [name, setName] = useState(category?.name ?? "");
+  const [parentId, setParentId] = useState(category?.parentId ?? "");
+  const [subject, setSubject] = useState<string>(category?.subject ?? "");
   const [removing, setRemoving] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CategoryFailure | null>(null);
@@ -238,19 +259,26 @@ function CategoryEditor({
     .sort((left, right) => left.label.localeCompare(right.label, language));
 
   return (
-    <Dialog title={category.name} onClose={onClose} closeDisabled={pending}>
+    <Dialog
+      title={category?.name ?? t("categories.new")}
+      onClose={onClose}
+      closeDisabled={pending}
+    >
       <form
         className="stack"
         onSubmit={(event) => {
           event.preventDefault();
           void run(() =>
-            changeLibraryCategory(
-              client,
-              libraryId,
-              category.id,
-              name,
-              subject === "" ? null : subject,
-            ),
+            category === null
+              ? createLibraryCategory(client, libraryId, name, parentId || null)
+              : changeLibraryCategory(
+                  client,
+                  libraryId,
+                  category.id,
+                  name,
+                  subject === "" ? null : subject,
+                  { id: parentId || null },
+                ),
           );
         }}
       >
@@ -271,38 +299,66 @@ function CategoryEditor({
           />
         </div>
         <div className="field">
-          <label className="field__label" htmlFor="category-subject">
-            {t("categories.subject")}
+          <label className="field__label" htmlFor="category-parent">
+            {t("categories.parent")}
           </label>
           <select
-            id="category-subject"
+            id="category-parent"
             className="input"
-            aria-describedby="category-subject-hint"
-            value={subject}
+            aria-describedby="category-parent-hint"
+            value={parentId}
             onChange={(event) => {
-              setSubject(event.target.value);
+              setParentId(event.target.value);
             }}
           >
-            <option value="">{t("categories.noSubject")}</option>
-            {/* One this app does not know stays unless the reader changes it. */}
-            {subject === "" || commonSubjects.has(subject) ? null : (
-              <option value={subject}>{subject}</option>
-            )}
-            {subjects.map(({ code, label }) => (
-              <option key={code} value={code}>
-                {label}
+            <option value="">{t("categories.noParent")}</option>
+            {possibleParents(categories, category?.id ?? null).map((place) => (
+              <option key={place.category.id} value={place.category.id}>
+                {indented(place)}
               </option>
             ))}
           </select>
-          <p id="category-subject-hint" className="field__hint">
-            {t("categories.subjectHint")}
+          <p id="category-parent-hint" className="field__hint">
+            {t("categories.parentHint")}
           </p>
         </div>
+        {category === null ? null : (
+          <div className="field">
+            <label className="field__label" htmlFor="category-subject">
+              {t("categories.subject")}
+            </label>
+            <select
+              id="category-subject"
+              className="input"
+              aria-describedby="category-subject-hint"
+              value={subject}
+              onChange={(event) => {
+                setSubject(event.target.value);
+              }}
+            >
+              <option value="">{t("categories.noSubject")}</option>
+              {/* One this app does not know stays unless the reader changes it. */}
+              {subject === "" || commonSubjects.has(subject) ? null : (
+                <option value={subject}>{subject}</option>
+              )}
+              {subjects.map(({ code, label }) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <p id="category-subject-hint" className="field__hint">
+              {t("categories.subjectHint")}
+            </p>
+          </div>
+        )}
         {failure === null ? null : (
           <p role="alert" className="notice notice--error">
             {failure === "name-taken"
               ? t("categories.nameTaken")
-              : t("categories.saveFailed")}
+              : failure === "too-deep"
+                ? t("categories.tooDeep")
+                : t("categories.saveFailed")}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -313,20 +369,22 @@ function CategoryEditor({
           >
             {pending ? t("categories.saving") : t("categories.save")}
           </button>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            disabled={pending}
-            onClick={() => {
-              if (removing)
-                void run(() =>
-                  removeLibraryCategory(client, libraryId, category.id),
-                );
-              else setRemoving(true);
-            }}
-          >
-            {removing ? t("categories.removeSure") : t("categories.remove")}
-          </button>
+          {category === null ? null : (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              disabled={pending}
+              onClick={() => {
+                if (removing)
+                  void run(() =>
+                    removeLibraryCategory(client, libraryId, category.id),
+                  );
+                else setRemoving(true);
+              }}
+            >
+              {removing ? t("categories.removeSure") : t("categories.remove")}
+            </button>
+          )}
         </div>
       </form>
     </Dialog>

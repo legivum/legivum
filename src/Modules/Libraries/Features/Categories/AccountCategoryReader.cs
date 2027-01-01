@@ -42,32 +42,27 @@ internal sealed class AccountCategoryReader(LegivumDbContext database) : IAccoun
         Guid accountId,
         CancellationToken cancellationToken)
     {
-        var rows = await (
+        List<BookCategory> categories = await (
             from category in database.Set<BookCategory>().AsNoTracking()
             join membership in database.Set<LibraryMembership>().AsNoTracking()
                 on category.LibraryId equals membership.LibraryId
             where membership.AccountId == accountId
             orderby EF.Property<string>(category, BookCategoryConfiguration.SearchName)
-            select new
-            {
-                category.LibraryId,
-                Category = new LibraryCategoryResponse(
-                    category.Id,
-                    category.Name,
-                    database.Set<BookCategoryAssignment>().Count(assignment =>
-                        assignment.CategoryId == category.Id &&
-                        database.Set<Copy>().Any(copy =>
-                            copy.LibraryId == category.LibraryId &&
-                            copy.CatalogEntryId == assignment.CatalogEntryId &&
-                            copy.State == CopyState.Active)),
-                    category.Subject),
-            })
+            select category)
             .ToListAsync(cancellationToken);
-        return rows
-            .GroupBy(row => row.LibraryId)
+        Dictionary<Guid, CategoryBookCount> counts = await CategoryBookCounts.ReadAsync(
+            database,
+            [.. categories.Select(category => category.LibraryId).Distinct()],
+            cancellationToken);
+        return categories
+            .GroupBy(category => category.LibraryId)
             .ToDictionary(
                 group => group.Key,
-                group => (IReadOnlyList<LibraryCategoryResponse>)[.. group.Select(row => row.Category)]);
+                group => (IReadOnlyList<LibraryCategoryResponse>)
+                [
+                    .. group.Select(category =>
+                        BookCategoryService.Describe(category, counts.GetValueOrDefault(category.Id))),
+                ]);
     }
 
     public async Task<IReadOnlySet<Guid>> ListEditableLibrariesAsync(

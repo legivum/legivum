@@ -26,6 +26,8 @@ public interface IAccountCategoryReader
 public static class CategoryPlanLimits
 {
     public const int Books = 200;
+    public const int Places = 200;
+    public const int Levels = 4;
     public const int CategoriesPerBook = 10;
     public const int NameLength = 80;
 
@@ -36,16 +38,23 @@ public static class CategoryPlanLimits
 // All the categories one book is to have afterwards.
 public sealed record PlannedBookCategories(Guid CopyId, IReadOnlyList<string> Categories);
 
+// Where a category is to lie: under another one, or at the top without a parent.
+// A name the library lacks becomes a new category.
+public sealed record PlannedCategoryPlace(string Category, string? Parent);
+
 // Changes the categories of many books in two steps, so that a person can see
 // the whole change before it happens. Whoever may edit the books of the library
 // at the time of the call may do it, and nobody else.
 public interface IAssistantCategoryPlanner
 {
     // Stores the plan and changes no book. A new plan of the same credential
-    // for the same library replaces the one that was not carried out.
+    // for the same library replaces the one that was not carried out. The
+    // library is only needed when no book tells it.
     Task<CategoryPlanAnswer> PrepareAsync(
         AssistantActor actor,
         IReadOnlyList<PlannedBookCategories> books,
+        IReadOnlyList<PlannedCategoryPlace> places,
+        Guid? libraryId,
         CancellationToken cancellationToken);
 
     // Carries out exactly what was prepared, once, or nothing at all.
@@ -55,7 +64,8 @@ public interface IAssistantCategoryPlanner
         CancellationToken cancellationToken);
 
     // Gives the books back what they had before the plan. A book that got other
-    // categories since then keeps them. Any credential of the account may ask.
+    // categories since then keeps them, and so does a category that was moved
+    // or used. Any credential of the account may ask.
     Task<CategoryPlanAnswer> UndoAsync(
         AssistantActor actor,
         Guid planId,
@@ -74,6 +84,11 @@ public enum CategoryPlanOutcome
     Undone,
     NothingToChange,
     BooksInvalid,
+    PlacesInvalid,
+    PlacedTwice,
+    LibraryNotNamed,
+    UnderItself,
+    TooDeep,
     BookNotFound,
     BookTwice,
     SeveralLibraries,
@@ -106,7 +121,9 @@ public sealed record PreparedCategoryPlan(
     // Only the books that change.
     IReadOnlyList<PlannedBookChange> Books,
     int UnchangedBooks,
-    IReadOnlyList<PlannedCategory> Categories);
+    IReadOnlyList<PlannedCategory> Categories,
+    // Only the categories that are new or move.
+    IReadOnlyList<PlannedCategoryMove> Places);
 
 public sealed record PlannedBookChange(
     Guid CopyId,
@@ -117,6 +134,14 @@ public sealed record PlannedBookChange(
 // A category that the plan makes, gives or takes.
 public sealed record PlannedCategory(string Name, bool IsNew, int GivenTo, int TakenFrom);
 
-public sealed record CarriedOutCategoryPlan(Guid PlanId, DateTimeOffset At, int Books);
+public sealed record PlannedCategoryMove(string Name, bool IsNew, string? Before, string? After);
 
-public sealed record UndoneCategoryPlan(int RestoredBooks, int LeftAloneBooks, int RemovedCategories);
+// Categories counts those that were made or moved.
+public sealed record CarriedOutCategoryPlan(Guid PlanId, DateTimeOffset At, int Books, int Categories);
+
+public sealed record UndoneCategoryPlan(
+    int RestoredBooks,
+    int LeftAloneBooks,
+    int RemovedCategories,
+    int MovedBackCategories,
+    int LeftAloneCategories);

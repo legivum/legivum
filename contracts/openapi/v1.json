@@ -2803,7 +2803,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Only books in this category of the library.",
+            "description": "Only books in this category of the library or in one below it.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -3355,7 +3355,7 @@
       "get": {
         "tags": ["Libraries", "Catalog"],
         "summary": "List the categories of a library",
-        "description": "Returns every category with its number of books, by name. Every member may see them.",
+        "description": "Returns every category with its parent and its number of books, by name. Every member may see them.",
         "operationId": "listLibraryCategories",
         "parameters": [
           {
@@ -3405,13 +3405,117 @@
             "cookieAuth": []
           }
         ]
+      },
+      "post": {
+        "tags": ["Libraries", "Catalog"],
+        "summary": "Create a category",
+        "description": "Without books at first, at the top or under another one. Refused when a category of the library has the name, or below the fourth level.",
+        "operationId": "createLibraryCategory",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLibraryCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryCategoryResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrariesProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/libraries/{libraryId}/categories/{categoryId}": {
       "put": {
         "tags": ["Libraries", "Catalog"],
         "summary": "Change a category",
-        "description": "Sets its name and the common subject it stands for, if any. Its books stay in it. Refused when another category of the library has the name.",
+        "description": "Sets its name and the common subject it stands for, if any, and with parent the category it lies under. Its books and the categories below it stay in it. Refused when another category of the library has the name, when it would lie under itself, or below the fourth level.",
         "operationId": "changeLibraryCategory",
         "parameters": [
           {
@@ -3517,7 +3621,7 @@
       "delete": {
         "tags": ["Libraries", "Catalog"],
         "summary": "Remove a category",
-        "description": "Its books stay in the library. Succeeds when there is no such category.",
+        "description": "Its books stay in the library, and the categories below it move one level up. Succeeds when there is no such category.",
         "operationId": "removeLibraryCategory",
         "parameters": [
           {
@@ -10237,6 +10341,16 @@
           }
         }
       },
+      "CategoryParentRequest": {
+        "required": ["id"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          }
+        }
+      },
       "ChangeBookCategoriesRequest": {
         "required": ["catalogEntryIds", "add", "remove"],
         "type": "object",
@@ -10272,6 +10386,16 @@
           },
           "subject": {
             "type": ["null", "string"]
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CategoryParentRequest"
+              }
+            ]
           }
         }
       },
@@ -10675,6 +10799,19 @@
           },
           "secret": {
             "type": "string"
+          }
+        }
+      },
+      "CreateLibraryCategoryRequest": {
+        "required": ["name"],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },
@@ -11472,6 +11609,16 @@
           },
           "subject": {
             "type": ["null", "string"]
+          },
+          "parentId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "totalBookCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32",
+            "default": 0
           }
         }
       },

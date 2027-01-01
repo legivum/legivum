@@ -8,12 +8,20 @@ What changed for people who use or run Legivum, newest version first.
   books with photos, places, readings, stars and the list of books to read, without an
   account or the internet. Save everything into one backup file and bring it back on
   another phone. [How it works](docs/phone-only.md).
+- Put categories under each other, up to four levels, such as Ethics under
+  Philosophy. A category also shows the books of those below it. You make, move and
+  rename them on the page of categories; when you remove one, its books stay and what
+  lay under it moves one level up.
+- An assistant that may change categories can also make and move them, as part of the
+  plan it shows you. It can be undone for 30 days like the rest.
 
 Fixed:
 
 - On Android phones with an older web view (before version 116) reading progress was
   saved on the phone but never reached the server, and menus stayed open. A web view too
   old for the app now says what to update.
+
+The database changes. `./legivum update` makes a backup first.
 
 ## 0.3.0
 
