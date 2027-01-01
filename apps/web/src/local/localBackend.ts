@@ -195,7 +195,8 @@ export class LocalBackend {
     onProgress?: Progress,
   ): Promise<WrittenBackup | null> {
     return this.#inTurn(async () => {
-      const savedAt = this.#data.time();
+      // Never before what is in it, even if the clock was set back.
+      const savedAt = this.#data.time(this.changedAt || undefined);
       try {
         const written = await writeBackup(
           this.#data.store,

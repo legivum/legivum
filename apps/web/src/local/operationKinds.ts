@@ -50,10 +50,6 @@ export const operationKinds = {
   changeLibraryMemberRole: "server",
   removeLibraryMember: "server",
   pullSyncLibraries: "server",
-  // Only for moving the books of a phone; see src/local/move.
-  previewLibraryTakeBack: "server",
-  takeBackLibrary: "server",
-  setReadingTimes: "server",
 
   createLibrary: "library",
   listLibraries: "library",
