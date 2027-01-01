@@ -34,23 +34,31 @@ public sealed class ReadingIntegrationTests(
             csrf,
             timeout.Token);
 
+        // A phone made these IDs while it had no connection.
+        var start = new
+        {
+            targetKind = "LibraryCatalogEntry",
+            targetId = catalogEntryId,
+            copyId,
+            startedOn = "2026-08-01",
+            readingId = Guid.CreateVersion7(),
+            attemptId = Guid.CreateVersion7(),
+        };
         using HttpResponseMessage started = await SendMutationAsync(
-            client,
-            HttpMethod.Post,
-            "/api/v1/readings",
-            new
-            {
-                targetKind = "LibraryCatalogEntry",
-                targetId = catalogEntryId,
-                copyId,
-                startedOn = "2026-08-01",
-            },
-            cookie,
-            csrf,
-            timeout.Token);
+            client, HttpMethod.Post, "/api/v1/readings", start, cookie, csrf, timeout.Token);
         Assert.Equal(HttpStatusCode.Created, started.StatusCode);
         using JsonDocument startedBody = await ReadJsonAsync(started, timeout.Token);
         Guid readingId = startedBody.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(start.readingId, readingId);
+        Assert.Equal(
+            start.attemptId,
+            startedBody.RootElement.GetProperty("attempts")[0].GetProperty("id").GetGuid());
+        using HttpResponseMessage repeated = await SendMutationAsync(
+            client, HttpMethod.Post, "/api/v1/readings", start, cookie, csrf, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+        using JsonDocument repeatedBody = await ReadJsonAsync(repeated, timeout.Token);
+        Assert.Single(repeatedBody.RootElement.GetProperty("attempts").EnumerateArray());
+
         Guid workId = startedBody.RootElement.GetProperty("workId").GetGuid();
         JsonElement firstAttempt = startedBody.RootElement.GetProperty("attempts")[0];
         Guid firstAttemptId = firstAttempt.GetProperty("id").GetGuid();

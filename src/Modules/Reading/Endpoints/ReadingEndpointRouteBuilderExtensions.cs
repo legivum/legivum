@@ -22,6 +22,7 @@ public static class ReadingEndpointRouteBuilderExtensions
             .WithSummary("Start or record a reading attempt")
             .WithDescription("Starts a personal reading independently of copy ownership.")
             .WithTags("Reading")
+            .Produces<ReadingDetailResponse>()
             .Produces<ReadingDetailResponse>(StatusCodes.Status201Created)
             .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
@@ -267,6 +268,7 @@ public static class ReadingEndpointRouteBuilderExtensions
             ReadingResultStatus.Created => Results.Json(
                 result.Detail,
                 statusCode: StatusCodes.Status201Created),
+            ReadingResultStatus.Existing => TypedResults.Ok(result.Detail),
             ReadingResultStatus.Invalid => InvalidProblem(),
             ReadingResultStatus.NotFound => NotFoundProblem(),
             ReadingResultStatus.StateConflict => ConflictProblem("state_conflict"),

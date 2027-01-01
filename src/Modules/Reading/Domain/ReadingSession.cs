@@ -31,17 +31,21 @@ internal sealed class ReadingSession
         DateTimeOffset startedAt,
         string timeZoneId,
         short utcOffsetMinutes,
-        string? note)
+        string? note,
+        DateTimeOffset now,
+        Guid? id = null)
     {
-        if (accountId == Guid.Empty || readingId == Guid.Empty)
+        if (id == Guid.Empty || accountId == Guid.Empty || readingId == Guid.Empty)
         {
             throw new ArgumentException("Reading session identity is invalid.");
         }
+        EnsureUtc(now, nameof(now));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(startedAt, now);
         string canonicalTimeZoneId = CanonicalizeClock(startedAt, timeZoneId, utcOffsetMinutes);
 
         return new ReadingSession
         {
-            Id = Guid.CreateVersion7(),
+            Id = id ?? Guid.CreateVersion7(),
             AccountId = accountId,
             ReadingId = readingId,
             StartedAt = startedAt,
@@ -50,8 +54,8 @@ internal sealed class ReadingSession
             Note = ReadingText.OptionalPlainText(note, 2_000, nameof(note)),
             Source = ReadingSessionSource.Web,
             Revision = 1,
-            CreatedAt = startedAt,
-            UpdatedAt = startedAt,
+            CreatedAt = now,
+            UpdatedAt = now,
         };
     }
 
@@ -203,19 +207,17 @@ internal sealed class ReadingSession
         return canonicalTimeZoneId;
     }
 
-    internal void Stop(DateTimeOffset endedAt, string? note)
+    internal void Stop(DateTimeOffset endedAt, string? note, DateTimeOffset now)
     {
         if (!IsActive)
         {
             throw new InvalidOperationException("The reading session has already stopped.");
         }
-        EnsureUtc(endedAt, nameof(endedAt));
-        ArgumentOutOfRangeException.ThrowIfLessThan(endedAt, StartedAt);
+        EnsurePastInterval(StartedAt, endedAt, now);
 
         EndedAt = endedAt;
         Note = ReadingText.OptionalPlainText(note, 2_000, nameof(note));
-        Revision = checked(Revision + 1);
-        UpdatedAt = endedAt;
+        Touch(now);
     }
 
     private static void EnsureUtc(DateTimeOffset value, string parameterName)

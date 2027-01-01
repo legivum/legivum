@@ -274,9 +274,13 @@ public sealed class ReadingTests
             Now,
             "Europe/Istanbul",
             180,
-            "  First chapter  ");
+            "  First chapter  ",
+            Now);
 
-        session.Stop(Now.AddMinutes(42), "Last paragraph\r\nNeeds review");
+        session.Stop(
+            Now.AddMinutes(42),
+            "Last paragraph\r\nNeeds review",
+            Now.AddMinutes(50));
 
         Assert.Equal(accountId, session.AccountId);
         Assert.Equal(readingId, session.ReadingId);
@@ -296,11 +300,31 @@ public sealed class ReadingTests
             Now,
             "UTC",
             0,
-            null);
-        session.Stop(Now.AddMinutes(1), null);
+            null,
+            Now);
+        session.Stop(Now.AddMinutes(1), null, Now.AddMinutes(1));
 
         Assert.Throws<InvalidOperationException>(() =>
-            session.Stop(Now.AddMinutes(2), null));
+            session.Stop(Now.AddMinutes(2), null, Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void Session_HeardOfLater_KeepsItsOwnTimesButNoneOfTheFuture()
+    {
+        Guid id = Guid.CreateVersion7();
+        ReadingSession session = ReadingSession.Start(
+            Guid.CreateVersion7(), null, Now.AddHours(-3), "UTC", 0, null, Now, id);
+
+        Assert.Equal(id, session.Id);
+        Assert.Equal(Now.AddHours(-3), session.StartedAt);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            session.Stop(Now.AddMinutes(1), null, Now));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            session.Stop(Now.AddHours(-4), null, Now));
+        session.Stop(Now.AddHours(-2), null, Now);
+        Assert.Equal(Now.AddHours(-2), session.EndedAt);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReadingSession.Start(
+            Guid.CreateVersion7(), null, Now.AddMinutes(1), "UTC", 0, null, Now));
     }
 
     [Fact]
@@ -312,7 +336,8 @@ public sealed class ReadingTests
             Now,
             "Europe/Istanbul",
             0,
-            null));
+            null,
+            Now));
     }
 
     [Fact]
@@ -347,8 +372,8 @@ public sealed class ReadingTests
     public void Session_Correct_ReplacesTimesReadingAndNoteButNotTheSource()
     {
         ReadingSession session = ReadingSession.Start(
-            Guid.CreateVersion7(), null, Now.AddHours(-2), "UTC", 0, "typo");
-        session.Stop(Now.AddHours(-1), "typo");
+            Guid.CreateVersion7(), null, Now.AddHours(-2), "UTC", 0, "typo", Now.AddHours(-2));
+        session.Stop(Now.AddHours(-1), "typo", Now.AddHours(-1));
         Guid readingId = Guid.CreateVersion7();
 
         session.Correct(
@@ -398,7 +423,7 @@ public sealed class ReadingTests
     public void Session_StillRunning_CannotBeCorrectedOrTrashed()
     {
         ReadingSession session = ReadingSession.Start(
-            Guid.CreateVersion7(), null, Now, "UTC", 0, null);
+            Guid.CreateVersion7(), null, Now, "UTC", 0, null, Now);
 
         Assert.Throws<InvalidOperationException>(() => session.MoveToTrash(Now));
         Assert.Throws<InvalidOperationException>(() => session.Correct(

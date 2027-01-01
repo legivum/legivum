@@ -2861,6 +2861,10 @@ export interface components {
       finishedOn?: null | string;
       /** Format: int32 */
       finishedYear?: null | number | string;
+      /** Format: uuid */
+      readingId?: null | string;
+      /** Format: uuid */
+      attemptId?: null | string;
     };
     StartReadingSessionRequest: {
       /** Format: uuid */
@@ -2869,11 +2873,17 @@ export interface components {
       /** Format: int16 */
       utcOffsetMinutes: number | string;
       note?: null | string;
+      /** Format: uuid */
+      sessionId?: null | string;
+      /** Format: date-time */
+      startedAt?: null | string;
     };
     StopReadingSessionRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
       note?: null | string;
+      /** Format: date-time */
+      endedAt?: null | string;
     };
     SyncProblemDetails: {
       type?: null | string;
@@ -7264,6 +7274,15 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
       /** @description Created */
       201: {
         headers: {
