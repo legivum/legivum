@@ -107,6 +107,15 @@ public sealed class LibrariesSchemaTests
 
         await AssertConstraintAsync(
             connectionString,
+            "ck_libraries_phone_copy",
+            """
+            UPDATE libraries.libraries
+            SET phone_copy_id = '00000000-0000-0000-0000-000000000000' WHERE id = @library_id;
+            """,
+            timeout.Token,
+            ("library_id", libraryId));
+        await AssertConstraintAsync(
+            connectionString,
             "fk_libraries_accounts_created_by_account_id",
             """
             INSERT INTO libraries.libraries

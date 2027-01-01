@@ -430,6 +430,22 @@ public sealed class ReadingTests
             null, Now, Now, "UTC", 0, null, true, Now));
     }
 
+    [Fact]
+    public void Reading_CopiedFromElsewhere_GetsItsOwnTimesAndCanGoOn()
+    {
+        ReadingRecord reading = CreateReading();
+
+        reading.RestoreTimes(Now.AddDays(-9), Now.AddDays(-3));
+        Assert.Equal(Now.AddDays(-9), reading.CreatedAt);
+        Assert.Equal(Now.AddDays(-3), reading.UpdatedAt);
+        Assert.Throws<ArgumentOutOfRangeException>(() => reading.RestoreTimes(Now, Now.AddDays(-1)));
+        Assert.Throws<ArgumentException>(() => reading.RestoreTimes(
+            Now.ToOffset(TimeSpan.FromHours(3)), Now.AddDays(1)));
+
+        reading.StartAttempt(null, null, null, Now);
+        Assert.Equal(Now, reading.UpdatedAt);
+    }
+
     private static ReadingSession RecordPastSession(
         Guid id,
         DateTimeOffset startedAt,

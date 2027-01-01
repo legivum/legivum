@@ -129,6 +129,25 @@ An import can be undone (`BookImportUndoService`), which depends on two things:
   `BookImportUndoIntegrationTests`. Otherwise the undo fails on the foreign key or, without
   one, takes away a book somebody uses.
 
+## A library copied from a phone
+
+A phone without a server can copy its libraries to one with the ordinary endpoints.
+Three things exist for that:
+
+- `phoneCopyId` marks a library as made by such a copying. It cannot be set later, and
+  nothing else can be taken back.
+- `addedAt` of a book, `writtenAt` of a note and `PUT /readings/{id}/times` keep the
+  original times. Send the times of a reading last: every change moves them. A time in the
+  future counts as now.
+- `POST /libraries/{id}/take-back` (`LibraryTakeBackService`) removes the library again.
+  The client names each record with the revision its copying left it at. What is not named,
+  or stands at another revision, stays with its book.
+
+What the undo of an import needs holds here as well: a table that points to a book or a new
+way to use one must be visible to `CopiedLibraryRemover`, `CopiedReadingRemover` or
+`CopiedToReadReader`, with a case in `LibraryTakeBackUseIntegrationTests`. A record the
+copying can make also belongs in `CopiedLibraryRecords`.
+
 ## Another file format for the import
 
 A reader in `apps/web/src/modules/import/files` turns the file into a `BookList`
