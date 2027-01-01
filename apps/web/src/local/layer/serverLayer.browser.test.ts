@@ -1121,6 +1121,8 @@ for (const [words, ahead] of [
     const phoneNow = () => new Date(Date.now() + passed + ahead);
     const known = await begun({ now: phoneNow });
     known.server.now = () => new Date(Date.now() + passed);
+    // It has just heard the server's time.
+    await known.phone("GET", "/reading-sessions");
     const sessionAt = async () => {
       const list = await jsonOf(
         await known.atServer("GET", "/reading-sessions"),
@@ -1211,3 +1213,80 @@ for (const [words, ahead] of [
     expect(ago).toBeGreaterThanOrEqual(0);
   });
 }
+
+it("starts and stops within a moment on either side of a full second", async () => {
+  const { server, atServer, phone, reading, layer } = await begun();
+  const second = Math.ceil(Date.now() / 1000) * 1000 + 1000;
+  const moments = [980, 995, 998, 999, 1000, 1001, 1500, 1990, 1999];
+  for (const [index, moment] of [...moments, ...moments].entries()) {
+    vi.setSystemTime(second + index * 5_000 + moment);
+    // A phone that is a little fast, as two changes within a moment make it.
+    server.now = () => new Date(Date.now() - (index % 4) * 400);
+    const started = await phone("POST", "/reading-sessions", {
+      body: { readingId: reading.id, ...zone },
+    });
+    expect(started.status).toBe(201);
+    const { id } = await jsonOf(started);
+    const stopped = await phone("POST", `/reading-sessions/${id}/stop`, {
+      body: { expectedRevision: 1 },
+    });
+    expect(stopped.status).toBe(200);
+    await sent(layer);
+  }
+  const { active, items } = await jsonOf(
+    await atServer("GET", "/reading-sessions?limit=50"),
+  );
+  expect(active).toBeNull();
+  expect(items).toHaveLength(moments.length * 2);
+  for (const { startedAt, endedAt } of items) {
+    const length = Date.parse(String(endedAt)) - Date.parse(String(startedAt));
+    expect(length).toBeGreaterThanOrEqual(0);
+    expect(length).toBeLessThan(2_000);
+  }
+});
+
+for (const [words, before, after] of [
+  ["from ten minutes ahead", 10, 0],
+  ["from ten minutes behind", -10, 0],
+  ["to ten minutes ahead", 0, 10],
+  ["to ten minutes behind", 0, -10],
+] as const)
+  for (const way of ["with", "without"] as const)
+    it(`keeps the length when the clock is set ${words} while reading, ${way} a connection`, async () => {
+      let passed = 0;
+      let ahead = before;
+      const time = (more: number) =>
+        new Date(Date.now() + (passed + more) * MINUTE);
+      const { server, atServer, phone, reading, layer } = await begun({
+        now: () => time(ahead),
+      });
+      server.now = () => time(0);
+      // The phone has just heard the server's time.
+      await phone("GET", "/reading-sessions");
+      server.isAway = way === "without";
+      const { id } = await jsonOf(
+        await phone("POST", "/reading-sessions", {
+          body: { readingId: reading.id, ...zone },
+        }),
+      );
+      passed = 30;
+      ahead = after;
+      const stopped = await phone("POST", `/reading-sessions/${id}/stop`, {
+        body: { expectedRevision: 1 },
+      });
+      expect(stopped.status).toBe(200);
+      server.isAway = false;
+      layer.hurry();
+      await sent(layer);
+      const { active, items } = await jsonOf(
+        await atServer("GET", "/reading-sessions"),
+      );
+      expect(active).toBeNull();
+      const { startedAt, endedAt } = items[0] ?? {};
+      expect(
+        (Date.parse(String(endedAt)) - Date.parse(String(startedAt))) / MINUTE,
+      ).toBeCloseTo(30, 1);
+      expect(Date.parse(String(endedAt))).toBeLessThanOrEqual(
+        time(0).getTime(),
+      );
+    });

@@ -119,8 +119,10 @@ began.
 
 The server refuses a start or an end that lies in its future, which a phone with a fast clock
 writes down. So the layer learns from the `Date` header of the answers how far that clock is
-ahead, and moves the times of a timer back by as much before it sends them: start and end
-alike, so that the length stays right. Other times move only when the server refuses them.
+off, and moves the start and the end of a timer by what it was off when each was written down:
+the length stays right, also when somebody sets the clock in between. The header tells whole
+seconds, so two seconds count as nothing; a moment the server then still refuses is sent as
+its present. An end never goes out before the start the server has.
 
 ## Signing out, another account, lost access
 
