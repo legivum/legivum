@@ -1,3 +1,11 @@
+import {
+  restoreBackup,
+  writeBackup,
+  type CheckedBackup,
+  type Progress,
+  type WrittenBackup,
+} from "./backup/backup";
+import type { BackupFile } from "./backup/backupFile";
 import { bookRoutes } from "./books";
 import { coverRoutes } from "./covers";
 import { match, problem, type Route } from "./http";
@@ -74,6 +82,75 @@ export class LocalBackend {
           .all("profile")
           .map(({ id }) => ({ collection: "profile", id, body: null })),
       );
+    });
+  }
+
+  get counts(): { readonly libraries: number; readonly books: number } {
+    return {
+      libraries: this.#data.all("library").length,
+      books: this.#data.all("book").length,
+    };
+  }
+
+  /** Books that no backup file has yet. */
+  get booksSinceBackup(): number {
+    const savedAt = this.profile?.backup?.savedAt ?? "";
+    return this.#data.all("book").filter((book) => book.createdAt > savedAt)
+      .length;
+  }
+
+  /**
+   * Saves everything into one file the reader finds a place for; `null` when
+   * they chose none. Nothing changes while it is written.
+   */
+  backUp(
+    file: BackupFile,
+    nameOf: (savedAt: Date) => string,
+    onProgress?: Progress,
+  ): Promise<WrittenBackup | null> {
+    return this.#inTurn(async () => {
+      const savedAt = this.#data.time();
+      try {
+        const written = await writeBackup(
+          this.#data.store,
+          file,
+          savedAt,
+          onProgress,
+        );
+        if (!(await file.save(nameOf(new Date(savedAt))))) return null;
+        const { profile } = this;
+        if (profile !== null)
+          await this.#data.save([
+            this.#data.put("profile", {
+              ...profile,
+              backup: { savedAt, bookCount: written.books },
+            }),
+          ]);
+        return written;
+      } finally {
+        await file.discard().catch(() => undefined);
+      }
+    });
+  }
+
+  /** Puts a checked backup in the place of everything on this phone. */
+  restore(backup: CheckedBackup, onProgress?: Progress): Promise<void> {
+    return this.#inTurn(async () => {
+      const { savedAt, books } = backup.summary;
+      // The file is itself a backup of what it brings.
+      const records = backup.records.map((record) =>
+        record.collection === "profile"
+          ? {
+              ...record,
+              body: JSON.stringify({
+                ...(JSON.parse(record.body) as LocalProfile),
+                backup: { savedAt, bookCount: books },
+              }),
+            }
+          : record,
+      );
+      await restoreBackup(this.#data.store, { ...backup, records }, onProgress);
+      await this.#data.load();
     });
   }
 

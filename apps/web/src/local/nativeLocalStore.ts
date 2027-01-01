@@ -8,6 +8,8 @@ interface LocalStoragePlugin {
   }>;
   commit(options: {
     changes: readonly { collection: string; id: string; body: string | null }[];
+    /** Takes every earlier record away in the same step. */
+    clear?: boolean;
   }): Promise<void>;
   writePicture(options: { name: string; base64: string }): Promise<void>;
   readPicture(options: { name: string }): Promise<{ base64?: string }>;
@@ -20,6 +22,8 @@ const LocalStorage = registerPlugin<LocalStoragePlugin>("LocalStorage");
 export const nativeLocalStore: LocalStore = {
   load: async () => (await LocalStorage.load()).records,
   commit: (changes) => LocalStorage.commit({ changes }),
+  replaceAll: (records) =>
+    LocalStorage.commit({ changes: records, clear: true }),
   writePicture: async (name, picture) => {
     await LocalStorage.writePicture({ name, base64: await toBase64(picture) });
   },
@@ -27,15 +31,20 @@ export const nativeLocalStore: LocalStore = {
     const { base64 } = await LocalStorage.readPicture({ name });
     return base64 === undefined
       ? null
-      : new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], {
+      : new Blob([base64ToBytes(base64)], {
           type: "image/jpeg",
         });
   },
   deletePicture: (name) => LocalStorage.deletePicture({ name }),
 };
 
-async function toBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+const toBase64 = async (blob: Blob) =>
+  bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
+
+export const base64ToBytes = (base64: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+
+export function bytesToBase64(bytes: Uint8Array): string {
   let text = "";
   for (let at = 0; at < bytes.length; at += 0x8000)
     text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));

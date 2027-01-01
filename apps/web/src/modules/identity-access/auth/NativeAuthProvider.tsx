@@ -77,12 +77,15 @@ const recordsOf = (origin: string) =>
 export function NativeAuthProvider({
   children,
   startOnPhone,
+  restoreOnPhone,
   now = Date.now,
   checkLimitMs,
 }: {
   children: ReactNode;
   /** Begins without a server; absent where that is not offered. */
   startOnPhone?: () => Promise<void>;
+  /** Begins with the books of a backup file. */
+  restoreOnPhone?: ReactNode;
   now?: () => number;
   checkLimitMs?: number;
 }) {
@@ -433,6 +436,7 @@ export function NativeAuthProvider({
     content = (
       <NativeInstanceScreen
         configureInstance={configureInstance}
+        restoreOnPhone={restoreOnPhone}
         {...(startOnPhone === undefined ? {} : { startOnPhone })}
       />
     );
@@ -452,7 +456,9 @@ export function NativeAuthProvider({
 function NativeInstanceScreen({
   configureInstance,
   startOnPhone,
+  restoreOnPhone,
 }: {
+  restoreOnPhone: ReactNode;
   startOnPhone?: () => Promise<void>;
   configureInstance: (
     instanceUrl: string,
@@ -504,6 +510,7 @@ function NativeInstanceScreen({
             {t("auth.place.server")}
           </button>
           <p className="field__hint">{t("auth.place.serverHint")}</p>
+          {restoreOnPhone}
         </div>
       </AuthScreen>
     );

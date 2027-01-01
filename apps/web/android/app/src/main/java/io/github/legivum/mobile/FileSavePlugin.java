@@ -17,6 +17,7 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -41,8 +42,11 @@ public class FileSavePlugin extends Plugin {
     public void save(PluginCall call) {
         String name = call.getString("name");
         String mimeType = call.getString("mimeType");
-        byte[] content = content(call);
-        if (name == null || name.isEmpty() || mimeType == null || content == null) {
+        // The finished backup is a file already, and may be too large for memory.
+        boolean isBackup = Boolean.TRUE.equals(call.getBoolean("backup", false));
+        byte[] content = isBackup ? null : content(call);
+        if (name == null || name.isEmpty() || mimeType == null
+            || (isBackup ? !BackupFilePlugin.file(getContext()).isFile() : content == null)) {
             call.reject("The file is incomplete.", "INVALID_FILE");
             return;
         }
@@ -68,7 +72,8 @@ public class FileSavePlugin extends Plugin {
             call.resolve(answer(false));
             return;
         }
-        if (content == null) {
+        boolean isBackup = Boolean.TRUE.equals(call.getBoolean("backup", false));
+        if (isBackup ? !BackupFilePlugin.file(getContext()).isFile() : content == null) {
             // Android ended the app while its file picker was open.
             call.reject("The file is gone.", "FILE_LOST");
             return;
@@ -79,7 +84,13 @@ public class FileSavePlugin extends Plugin {
                 if (file == null) {
                     throw new IOException("The file could not be opened.");
                 }
-                file.write(content);
+                if (isBackup) {
+                    try (FileInputStream backup = new FileInputStream(BackupFilePlugin.file(getContext()))) {
+                        BackupFilePlugin.copy(backup, file);
+                    }
+                } else {
+                    file.write(content);
+                }
             } catch (IOException | SecurityException exception) {
                 call.reject("The file could not be written.", "WRITE_FAILED");
                 return;

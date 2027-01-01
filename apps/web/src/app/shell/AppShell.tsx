@@ -334,9 +334,14 @@ export function AccountMenu() {
         buttonClassName="btn btn--ghost btn--icon"
       >
         {mode === "local" ? (
-          <MenuLink to="/with-a-server" icon="users">
-            {t("phone.server.title")}
-          </MenuLink>
+          <>
+            <MenuLink to="/backup" icon="archive">
+              {t("phone.backup.title")}
+            </MenuLink>
+            <MenuLink to="/with-a-server" icon="users">
+              {t("phone.server.title")}
+            </MenuLink>
+          </>
         ) : (
           <>
             <MenuLabel>

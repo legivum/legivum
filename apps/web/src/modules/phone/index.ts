@@ -1,2 +1,6 @@
+export { BackupReminder } from "./components/BackupReminder";
+export { RestoreBackup } from "./components/RestoreBackup";
 export { serverOnlyPaths } from "./serverOnlyPaths";
-export { WithServerRoute } from "./routes/WithServerRoute";
+
+// Only needed on a phone without a server, so only loaded there.
+export const loadPhoneRoutes = () => import("./routes/phoneRoutes");

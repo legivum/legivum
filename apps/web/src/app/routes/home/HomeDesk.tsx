@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { HomeRoute, useAuth } from "../../../modules/identity-access";
 import { LibraryShortcuts } from "../../../modules/libraries";
+import { BackupReminder } from "../../../modules/phone";
 import { ContinueReading, ReadingGoals } from "../../../modules/reading";
 
 export function AppHome() {
@@ -23,6 +24,8 @@ function HomeDesk() {
             : t("home.greeting", { username: account?.username ?? "" })}
         </h1>
       </header>
+
+      <BackupReminder />
 
       <section className="section mt-2" aria-labelledby="continue-title">
         <div className="section__head">

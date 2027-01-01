@@ -364,6 +364,58 @@ const en = {
       "The application could not open this page. Return home and try again.",
   },
   phone: {
+    books_one: "{{count}} book",
+    books_other: "{{count}} books",
+    pictures_one: "{{count}} photo",
+    pictures_other: "{{count}} photos",
+    reminder: {
+      text_one:
+        "{{count}} book is on this phone only. Save a backup, in case the phone is lost.",
+      text_other:
+        "{{count}} books are on this phone only. Save a backup, in case the phone is lost.",
+      open: "Save a backup",
+    },
+    backup: {
+      title: "Backup",
+      subtitle:
+        "Your books are kept on this phone only. If it is lost or the app is removed, a backup file brings everything back.",
+      save: "Save a backup",
+      what: "One file with your books, photos, readings, ratings and list. Keep it somewhere other than this phone, for example in a cloud folder or on a computer. Anybody who opens the file can read it.",
+      never: "No backup yet.",
+      last_one: "Last backup: {{date}}. {{count}} book added since.",
+      last_other: "Last backup: {{date}}. {{count}} books added since.",
+      working: "Writing the file and checking it. Keep the app open.",
+      saved: "The backup was saved: {{books}}.",
+      savedWithout_one:
+        "The backup was saved, but without {{count}} photo that could not be read.",
+      savedWithout_other:
+        "The backup was saved, but without {{count}} photos that could not be read.",
+      failed:
+        "The backup could not be saved. Your books are unchanged; check the free space and try again.",
+    },
+    restore: {
+      heading: "Bring back a backup",
+      what: "The file is checked completely first, and you see what is in it before anything changes.",
+      choose: "Choose a backup file",
+      checking: "Checking the file…",
+      restoring: "Bringing your books back. Keep the app open.",
+      title: "Bring back this backup?",
+      found: "Saved on {{date}}: {{books}} and {{pictures}}.",
+      replaces:
+        "It takes the place of everything on this phone now ({{books}}). Books and readings added after the backup are gone afterwards.",
+      cancel: "Cancel",
+      confirm: "Bring the books back",
+      confirmReplace: "Replace everything",
+      failed: {
+        damaged:
+          "This file is damaged or is not a Legivum backup. Nothing was changed.",
+        newer:
+          "This backup was made by a newer Legivum. Update the app, then try again. Nothing was changed.",
+        unread: "The file could not be read. Nothing was changed.",
+        unchanged:
+          "The books could not be brought back, perhaps for lack of space. What was on the phone is still there.",
+      },
+    },
     server: {
       title: "What a server adds",
       subtitle:

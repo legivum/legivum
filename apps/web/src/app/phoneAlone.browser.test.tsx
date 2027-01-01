@@ -5,6 +5,10 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import {
+  createMemoryBackupFile,
+  type BackupFile,
+} from "../local/backup/backupFile";
 import { LocalBackend } from "../local/localBackend";
 import {
   createMemoryDisk,
@@ -18,6 +22,17 @@ import { appRoutes } from "./router";
 // The app on a phone that has no server and no network.
 const phone = vi.hoisted(() => ({
   store: null as unknown as LocalStore,
+  file: null as unknown as BackupFile,
+}));
+vi.mock("../local/backup/nativeBackupFile", () => ({
+  nativeBackupFile: {
+    begin: () => phone.file.begin(),
+    append: (bytes) => phone.file.append(bytes),
+    open: () => phone.file.open(),
+    save: (name) => phone.file.save(name),
+    pick: () => phone.file.pick(),
+    discard: () => phone.file.discard(),
+  } satisfies BackupFile,
 }));
 vi.mock("../shared/platform/runtimePlatform", async (original) => ({
   ...(await original<object>()),
@@ -30,6 +45,7 @@ vi.mock("../local/nativeLocalStore", () => ({
   nativeLocalStore: {
     load: () => phone.store.load(),
     commit: (changes) => phone.store.commit(changes),
+    replaceAll: (records) => phone.store.replaceAll(records),
     writePicture: (name, picture) => phone.store.writePicture(name, picture),
     readPicture: (name) => phone.store.readPicture(name),
     deletePicture: (name) => phone.store.deletePicture(name),
@@ -119,6 +135,7 @@ it("shows only what the phone can do, on every page", async () => {
     [`/reading/${kept.reading}`, "Işık Bahçesi"],
     ["/search", "Find a book"],
     ["/with-a-server", "What a server adds"],
+    ["/backup", "Backup"],
   ] as const) {
     await open(path);
     await screen.findByRole("heading", { level: 1, name: heading });
@@ -199,4 +216,77 @@ it("keeps reading progress at once, without a network", async () => {
       ),
     )
     .toBe(true);
+});
+
+it("saves a backup and begins with it on another phone", async () => {
+  await keepABook();
+  const { file, saved } = createMemoryBackupFile();
+  phone.file = file;
+  await open("/backup");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Save a backup" }),
+  );
+  await screen.findByText("The backup was saved: 1 book.");
+  await screen.findByText(/^Last backup: .* 0 books added since\.$/u);
+  cleanup();
+
+  const [[name, bytes] = ["", undefined]] = saved;
+  expect(name).toMatch(/^legivum-backup-\d{4}-\d\d-\d\d\.zip$/u);
+  phone.file = createMemoryBackupFile(bytes).file;
+  phone.store = createMemoryStore(createMemoryDisk());
+  await open("/");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Choose a backup file" }),
+  );
+  await screen.findByText(/: 1 book and 0 photos\.$/u);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Bring the books back" }),
+  );
+  await screen.findByRole("heading", { name: "Hello" });
+  await screen.findByRole("link", { name: /Ev/u });
+});
+
+it("says what a backup would replace, and refuses a damaged one", async () => {
+  await keepABook();
+  const before = await phone.store.load();
+  const { file, saved } = createMemoryBackupFile();
+  const backend = await LocalBackend.open(phone.store);
+  await backend.backUp(file, () => "good");
+  const good = saved.get("good") ?? new Uint8Array(0);
+
+  phone.file = createMemoryBackupFile(good.slice(0, good.length - 9)).file;
+  await open("/backup");
+  const choose = await screen.findByRole("button", {
+    name: "Choose a backup file",
+  });
+  await userEvent.click(choose);
+  await screen.findByText(/This file is damaged/u);
+
+  phone.file = createMemoryBackupFile(good).file;
+  await userEvent.click(choose);
+  await screen.findByText(/takes the place of everything .*\(1 book\)/u);
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect((await phone.store.load()).length).toBe(before.length);
+});
+
+it("reminds of a backup once many books have none", async () => {
+  const { library } = await keepABook();
+  const backend = await LocalBackend.open(phone.store);
+  await open("/");
+  await screen.findByRole("heading", { name: "Hello" });
+  expect(screen.queryByRole("link", { name: "Save a backup" })).toBeNull();
+  cleanup();
+  for (let index = 0; index < 19; index += 1)
+    await backend.fetch(`https://localhost/api/v1/libraries/${library}/books`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: `Kitap ${index.toString()}`,
+        format: "Print",
+        copyMedium: "Physical",
+        hideFromPublic: false,
+      }),
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+  await open("/");
+  await screen.findByText(/^20 books are on this phone only/u);
 });

@@ -27,6 +27,8 @@ export interface LocalStore {
   load(): Promise<readonly LocalRecord[]>;
   /** All of the changes or none; they are on the disk when this resolves. */
   commit(changes: readonly LocalChange[]): Promise<void>;
+  /** These records in the place of all there were; again all or none. */
+  replaceAll(records: readonly LocalRecord[]): Promise<void>;
   /** Pictures never change: another picture has another name. */
   writePicture(name: string, picture: Blob): Promise<void>;
   readPicture(name: string): Promise<Blob | null>;
@@ -52,6 +54,11 @@ export function createMemoryStore(disk: MemoryDisk): LocalStore {
       for (const change of changes)
         if (change.body === null) disk.records.delete(key(change));
         else disk.records.set(key(change), { ...change, body: change.body });
+      return Promise.resolve();
+    },
+    replaceAll: (records) => {
+      disk.records.clear();
+      for (const record of records) disk.records.set(key(record), record);
       return Promise.resolve();
     },
     writePicture: (name, picture) => {

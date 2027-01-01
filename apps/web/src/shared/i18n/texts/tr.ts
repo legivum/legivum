@@ -371,6 +371,59 @@ const tr: SameTexts<typeof en> = {
       "Uygulama bu sayfayı açamadı. Ana sayfaya dönüp tekrar deneyin.",
   },
   phone: {
+    books_one: "{{count}} kitap",
+    books_other: "{{count}} kitap",
+    pictures_one: "{{count}} fotoğraf",
+    pictures_other: "{{count}} fotoğraf",
+    reminder: {
+      text_one:
+        "{{count}} kitap yalnız bu telefonda. Telefon kaybolursa diye bir yedek kaydet.",
+      text_other:
+        "{{count}} kitap yalnız bu telefonda. Telefon kaybolursa diye bir yedek kaydet.",
+      open: "Yedek kaydet",
+    },
+    backup: {
+      title: "Yedek",
+      subtitle:
+        "Kitapların yalnız bu telefonda duruyor. Telefon kaybolursa ya da uygulama silinirse yedek dosyası her şeyi geri getirir.",
+      save: "Yedek kaydet",
+      what: "Kitapların, fotoğrafların, okumaların, puanların ve listen tek dosyada. Onu bu telefondan başka bir yerde sakla: bulut klasörün ya da bilgisayarın olabilir. Dosyayı açan herkes içindekileri okuyabilir.",
+      never: "Henüz yedek yok.",
+      last_one: "Son yedek: {{date}}. O günden beri {{count}} kitap eklendi.",
+      last_other: "Son yedek: {{date}}. O günden beri {{count}} kitap eklendi.",
+      working: "Dosya yazılıyor ve denetleniyor. Uygulamayı açık tut.",
+      saved: "Yedek kaydedildi: {{books}}.",
+      savedWithout_one:
+        "Yedek kaydedildi, ama okunamayan {{count}} fotoğraf içinde yok.",
+      savedWithout_other:
+        "Yedek kaydedildi, ama okunamayan {{count}} fotoğraf içinde yok.",
+      failed:
+        "Yedek kaydedilemedi. Kitapların olduğu gibi duruyor; boş yere bakıp yeniden dene.",
+    },
+    restore: {
+      heading: "Yedeği geri getir",
+      what: "Dosya önce baştan sona denetlenir. Bir şey değişmeden önce içinde ne olduğunu görürsün.",
+      choose: "Yedek dosyası seç",
+      checking: "Dosya denetleniyor…",
+      restoring: "Kitapların geri geliyor. Uygulamayı açık tut.",
+      title: "Bu yedek geri gelsin mi?",
+      found:
+        "Kaydedildiği gün: {{date}}. İçinde {{books}} ve {{pictures}} var.",
+      replaces:
+        "Şu an telefonda olan her şeyin ({{books}}) yerine geçer. Yedekten sonra eklenen kitaplar ve okumalar gider.",
+      cancel: "Vazgeç",
+      confirm: "Kitapları geri getir",
+      confirmReplace: "Hepsini değiştir",
+      failed: {
+        damaged:
+          "Bu dosya bozuk ya da bir Legivum yedeği değil. Hiçbir şey değişmedi.",
+        newer:
+          "Bu yedek daha yeni bir Legivum ile yapılmış. Uygulamayı güncelleyip yeniden dene. Hiçbir şey değişmedi.",
+        unread: "Dosya okunamadı. Hiçbir şey değişmedi.",
+        unchanged:
+          "Kitaplar geri getirilemedi, belki yer yoktur. Telefondakiler olduğu gibi duruyor.",
+      },
+    },
     server: {
       title: "Sunucu ne kazandırır?",
       subtitle:

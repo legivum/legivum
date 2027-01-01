@@ -9,6 +9,7 @@ import {
 import { LocalBackend } from "../../../local/localBackend";
 import { LocalBackendContext } from "../../../local/localBackendContext";
 import { nativeLocalStore } from "../../../local/nativeLocalStore";
+import { RestoreBackup } from "../../phone";
 import { createLegivumApiClient } from "../../../shared/api/apiClient";
 import { AuthPending } from "../components/AuthPending";
 import { AuthContext, type AuthContextValue } from "./authContext";
@@ -49,7 +50,19 @@ export function PhoneAuthProvider({ children }: { children: ReactNode }) {
     return <LocalAuthProvider backend={backend}>{children}</LocalAuthProvider>;
   return (
     <NativeAuthProvider
-      {...(backend === "failed" ? {} : { startOnPhone: start })}
+      {...(backend === "failed"
+        ? {}
+        : {
+            startOnPhone: start,
+            restoreOnPhone: (
+              <RestoreBackup
+                backend={backend}
+                onRestored={() => {
+                  setStarted(true);
+                }}
+              />
+            ),
+          })}
     >
       {children}
     </NativeAuthProvider>

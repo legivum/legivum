@@ -71,6 +71,10 @@ public class LocalStoragePlugin extends Plugin {
             SQLiteDatabase open = database();
             open.beginTransaction();
             try {
+                // A restored backup takes the place of everything at once.
+                if (Boolean.TRUE.equals(call.getBoolean("clear", false))) {
+                    open.delete("records", null, null);
+                }
                 for (int index = 0; index < changes.length(); index++) {
                     apply(open, changes.getJSONObject(index));
                 }
