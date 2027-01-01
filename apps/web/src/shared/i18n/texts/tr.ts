@@ -212,11 +212,12 @@ const tr: SameTexts<typeof en> = {
     loading: "Oturumun denetleniyor…",
     place: {
       title: "Kitapların nerede dursun?",
-      subtitle: "Sonradan değiştirebilirsin; kitapların kaybolmaz.",
+      subtitle:
+        "Telefonda hemen başlayabilirsin. İstersen kitaplarını bir sunucuya kopyalamak sonraki bir sürümle gelecek.",
       phone: "Bu telefonda",
       phoneHint: "Hesap gerekmez, internet olmadan da çalışır.",
       server: "Kendi sunucumda",
-      serverHint: "Birlikte kullanmak ve asistanlar için.",
+      serverHint: "Zaten çalışan bir Legivum sunucun varsa.",
       failed: "Telefonda yer açılamadı. Yeniden dene.",
     },
     instance: {
@@ -368,6 +369,50 @@ const tr: SameTexts<typeof en> = {
     unexpectedTitle: "Bir şeyler ters gitti.",
     unexpectedDescription:
       "Uygulama bu sayfayı açamadı. Ana sayfaya dönüp tekrar deneyin.",
+  },
+  phone: {
+    server: {
+      title: "Sunucu ne kazandırır?",
+      subtitle:
+        "Kitapların yalnız bu telefonda ve buradaki her şey internet olmadan çalışır. Kendi sunucun şunları ekler:",
+      gains: {
+        details: {
+          title: "Kitap bilgileri kendiliğinden gelir",
+          text: "Barkoddan, kapak fotoğrafından ya da adından; Goodreads listeni de aktarabilirsin.",
+        },
+        together: {
+          title: "Ortak kütüphane",
+          text: "Ailen ve arkadaşların aynı rafı görür, herkesin okuması kendine kalır.",
+        },
+        devices: {
+          title: "Birden çok cihaz",
+          text: "Aynı kitaplar ikinci bir telefonda ve bilgisayarın tarayıcısında.",
+        },
+        organize: {
+          title: "Kategoriler ve düzgün adlar",
+          text: "Kitapları kategorilere ayır, bir yazarın adını her yerde birden düzelt.",
+        },
+        notes: {
+          title: "Notlar, hedefler ve okuma sayacı",
+          text: "Alıntılar ve düşünceler, yıllık hedef, ne kadar okuduğun.",
+        },
+        assistants: {
+          title: "Asistanlar",
+          text: "Rafını bir asistana sor; neye izin vereceğini sen seçersin.",
+        },
+      },
+      move: {
+        title: "Sunucuya taşınmak",
+        later:
+          "Bu telefondaki kitaplar henüz bir sunucuya taşınamıyor. Sonraki bir sürüm onları kopyalayacak ve her sayıyı karşılaştırmadan hiçbir şeyi değiştirmeyecek.",
+        empty:
+          "Bu telefonda henüz bir şey yok; istersen şimdi bir sunucu seçebilirsin.",
+        choose: "Kendi sunucumu kullan",
+      },
+      install: "Sunucu nasıl kurulur:",
+      leaveFailed: "Olmadı. Yeniden dene.",
+      back: "Kitaplarıma dön",
+    },
   },
   home: {
     greeting: "Merhaba {{username}}",
@@ -987,6 +1032,7 @@ const tr: SameTexts<typeof en> = {
     emptyOfflineDescription: "Bağlantı gelince kitap ekleyebilirsin.",
     first: {
       photo: "Kapağın fotoğrafını çek",
+      photoHintAlone: "Legivum başlığı okur. Fotoğrafın kapak olur.",
       photoHint: "Legivum başlığı okur ve kitabı bulur. Fotoğrafın kapak olur.",
       list: "Goodreads listeni getir",
       listHint: "Kitapların puanları, tarihleri ve notlarıyla gelir.",
@@ -1233,6 +1279,7 @@ const tr: SameTexts<typeof en> = {
     methods: {
       label: "Ekleme yolu",
       find: "Fotoğraf / ad",
+      findAlone: "Fotoğraf ya da elle",
       isbn: "Barkod / ISBN",
       manual: "Elle",
       shared: "Katalog",
@@ -1241,6 +1288,8 @@ const tr: SameTexts<typeof en> = {
       title: "Kapağın fotoğrafını çek",
       description:
         "Legivum başlığı okur, kitabı bulur ve bilgilerini doldurur. Çektiğin fotoğraf kapak olur.",
+      descriptionAlone:
+        "Legivum başlığı fotoğraftan okur, fotoğraf kapak olur. Kalanını sen yazarsın.",
       photograph: "Kapağın fotoğrafını çek",
       again: "Yeniden çek",
       words: "Ya da kitap adını veya yazarı yaz",
@@ -1338,6 +1387,10 @@ const tr: SameTexts<typeof en> = {
       createCancel: "Vazgeç",
     },
     isbn: {
+      titleAlone: "ISBN tara ya da yaz",
+      descriptionAlone:
+        "Numara kitapla birlikte saklanır, kalanını sen yazarsın. Bilgileri internetten bulmak için sunucu gerekir.",
+      searchAlone: "Devam et",
       title: "ISBN ile bul",
       description:
         "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra yapılandırılmış katalog kaynaklarında arayacağız.",

@@ -13,7 +13,7 @@ import { BookCover } from "../../../shared/ui/BookCover";
 import { Menu, MenuItem } from "../../../shared/ui/Menu";
 import { Breadcrumbs } from "../../../shared/ui/PageHeader";
 import { useToast } from "../../../shared/ui/toastContext";
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import {
   BookNotes,
   StartReadingActions,
@@ -90,6 +90,7 @@ export function AuthenticatedCopyDetail({
 }>) {
   const { t } = useTranslation();
   const notify = useToast();
+  const hasServer = useHasServer();
   const summary = useLibrarySummary(client, libraryId, libraryName);
   const [editingCopy, setEditingCopy] = useState(false);
   const [editor, setEditor] = useState<"cover" | "details" | null>(null);
@@ -367,19 +368,21 @@ export function AuthenticatedCopyDetail({
               title={copy.title}
             />
           )}
-          <BookCategories
-            key={copy.catalogEntryId}
-            client={client}
-            libraryId={libraryId}
-            catalogEntryId={copy.catalogEntryId}
-            title={copy.title}
-            canEdit={copy.canEdit}
-          />
+          {hasServer ? (
+            <BookCategories
+              key={copy.catalogEntryId}
+              client={client}
+              libraryId={libraryId}
+              catalogEntryId={copy.catalogEntryId}
+              title={copy.title}
+              canEdit={copy.canEdit}
+            />
+          ) : null}
           <EditionFacts copy={copy} metadata={metadata} />
         </div>
       </div>
 
-      {metadata === null ? null : (
+      {metadata === null || !hasServer ? null : (
         <BookNotes
           key={metadata.workId}
           client={client}

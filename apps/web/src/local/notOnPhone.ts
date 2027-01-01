@@ -21,6 +21,16 @@ export function routesWithoutContent(data: LocalData): readonly Route[] {
       path: "/libraries/:library/catalog-entries/:entry/categories",
       answer: () => json({ items: [] }),
     },
+    // No catalogue can be asked; the reader describes the book instead.
+    {
+      method: "GET",
+      path: "/intake/isbn/:isbn",
+      answer: () =>
+        json({
+          status: "NotFound",
+          candidate: null,
+        } satisfies Schemas["IsbnIntakeLookupResponse"]),
+    },
     {
       method: "GET",
       path: "/works/:work/reading-notes",

@@ -38,6 +38,8 @@ type LookupState =
 type IsbnDraftFormProps = Readonly<{
   client: LegivumApiClient;
   disabled: boolean;
+  /** There are catalogues to ask; without them the number goes on to the form. */
+  canLookUp?: boolean;
   drafts: readonly IntakeDraftV1[];
   defaults?: IntakeSessionDefaults;
   libraryId: string;
@@ -58,6 +60,7 @@ function ScopedIsbnDraftForm({
   drafts,
   defaults = defaultIntakeSessionDefaults,
   libraryId,
+  canLookUp = true,
   onCoverEntry,
   onManualEntry,
   onSave,
@@ -101,6 +104,12 @@ function ScopedIsbnDraftForm({
     const canonical = canonicalizeIsbn(value);
     if (canonical === null) {
       setState({ kind: "invalid" });
+      return;
+    }
+    if (!canLookUp) {
+      // Nobody can be asked: the number goes on to the form for the rest.
+      setIsbn("");
+      onManualEntry?.(canonical);
       return;
     }
     const generation = scopeGeneration.current;
@@ -165,6 +174,12 @@ function ScopedIsbnDraftForm({
 
   const queueCameraDetection = (detectedIsbn: string) => {
     if (detectedIsbn === lastDetected.current) return;
+    if (!canLookUp) {
+      lastDetected.current = detectedIsbn;
+      setCameraOpen(false);
+      void search(detectedIsbn);
+      return;
+    }
     const result = cameraDetectionQueue.enqueue(
       detectedIsbn,
       processCameraDetection,
@@ -201,9 +216,15 @@ function ScopedIsbnDraftForm({
 
   return (
     <section className="panel">
-      <h2 className="t-h3 mb-3">{t("intake.isbn.title")}</h2>
+      <h2 className="t-h3 mb-3">
+        {t(canLookUp ? "intake.isbn.title" : "intake.isbn.titleAlone")}
+      </h2>
       <p className="mt-2 text-sm leading-6 text-muted">
-        {t("intake.isbn.description")}
+        {t(
+          canLookUp
+            ? "intake.isbn.description"
+            : "intake.isbn.descriptionAlone",
+        )}
       </p>
       <form
         role="search"
@@ -275,7 +296,7 @@ function ScopedIsbnDraftForm({
         >
           {state.kind === "loading"
             ? t("intake.isbn.searching")
-            : t("intake.isbn.search")}
+            : t(canLookUp ? "intake.isbn.search" : "intake.isbn.searchAlone")}
         </button>
       </form>
       <div aria-live="polite" aria-atomic="true" className="mt-4">

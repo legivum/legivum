@@ -226,10 +226,7 @@
           "workId": "id 6"
         },
         {
-          "authors": [
-            "Bir Yazar",
-            "Öteki Yazar"
-          ],
+          "authors": ["Bir Yazar", "Öteki Yazar"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": null,
@@ -252,9 +249,7 @@
           "state": "Active",
           "subtitle": null,
           "title": "Işık Bahçesi",
-          "translators": [
-            "Bir Çevirmen"
-          ],
+          "translators": ["Bir Çevirmen"],
           "workId": "id 7"
         }
       ],
@@ -294,10 +289,7 @@
           "workId": "id 6"
         },
         {
-          "authors": [
-            "Bir Yazar",
-            "Öteki Yazar"
-          ],
+          "authors": ["Bir Yazar", "Öteki Yazar"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": null,
@@ -320,9 +312,7 @@
           "state": "Active",
           "subtitle": null,
           "title": "Işık Bahçesi",
-          "translators": [
-            "Bir Çevirmen"
-          ],
+          "translators": ["Bir Çevirmen"],
           "workId": "id 7"
         }
       ],
@@ -343,10 +333,7 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": [
-        "Bir Yazar",
-        "Öteki Yazar"
-      ],
+      "authors": ["Bir Yazar", "Öteki Yazar"],
       "binding": "Paperback",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -354,10 +341,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Bir Yazar",
-          "Öteki Yazar"
-        ],
+        "authors": ["Bir Yazar", "Öteki Yazar"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -379,9 +363,7 @@
         "subtitle": null,
         "title": "Işık Bahçesi",
         "titleLanguage": null,
-        "translators": [
-          "Bir Çevirmen"
-        ],
+        "translators": ["Bir Çevirmen"],
         "workId": "id 7"
       },
       "format": "Print",
@@ -396,9 +378,7 @@
       "state": "Active",
       "subtitle": null,
       "title": "Işık Bahçesi",
-      "translators": [
-        "Bir Çevirmen"
-      ],
+      "translators": ["Bir Çevirmen"],
       "updatedAt": "time"
     }
   },
@@ -406,10 +386,7 @@
     "step": "its edition",
     "status": 200,
     "body": {
-      "authors": [
-        "Bir Yazar",
-        "Öteki Yazar"
-      ],
+      "authors": ["Bir Yazar", "Öteki Yazar"],
       "catalogEntryId": "id 2",
       "durationSeconds": null,
       "editionId": "id 8",
@@ -431,9 +408,7 @@
       "subtitle": null,
       "title": "Işık Bahçesi",
       "titleLanguage": null,
-      "translators": [
-        "Bir Çevirmen"
-      ],
+      "translators": ["Bir Çevirmen"],
       "workId": "id 7"
     }
   },
@@ -477,9 +452,7 @@
     "step": "edit the book",
     "status": 200,
     "body": {
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "catalogEntryId": "id 2",
       "durationSeconds": null,
       "editionId": "id 8",
@@ -549,9 +522,7 @@
     "step": "nothing changed, still a revision",
     "status": 200,
     "body": {
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "catalogEntryId": "id 2",
       "durationSeconds": null,
       "editionId": "id 8",
@@ -703,9 +674,7 @@
     "body": {
       "acquiredOn": "2020-02-29",
       "acquisitionSource": "Sahaf",
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": "HardcoverWithJacket",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -713,9 +682,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -772,9 +739,7 @@
     "body": {
       "acquiredOn": "2020-02-29",
       "acquisitionSource": "Sahaf",
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": "HardcoverWithJacket",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -782,9 +747,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -836,9 +799,7 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": "HardcoverWithJacket",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -846,9 +807,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -895,9 +854,7 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -905,9 +862,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -979,9 +934,7 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -989,9 +942,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -1053,9 +1004,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": null,
@@ -1091,9 +1040,7 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -1101,9 +1048,7 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -1185,9 +1130,7 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": [
-        "Ülkü Öztürk"
-      ],
+      "authors": ["Ülkü Öztürk"],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -1195,9 +1138,7 @@
       "coverDesign": "band:12",
       "createdAt": "time",
       "edition": {
-        "authors": [
-          "Ülkü Öztürk"
-        ],
+        "authors": ["Ülkü Öztürk"],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -1379,10 +1320,7 @@
           "workId": "id 26"
         },
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -1472,9 +1410,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -1501,9 +1437,7 @@
           "workId": "id 30"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -1530,9 +1464,7 @@
           "workId": "id 31"
         },
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -1595,9 +1527,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -1633,10 +1563,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -1717,9 +1644,7 @@
           "workId": "id 28"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -1755,9 +1680,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -1811,9 +1734,7 @@
           "workId": "id 6"
         },
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -1876,9 +1797,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -1914,9 +1833,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -1943,9 +1860,7 @@
           "workId": "id 30"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -1972,9 +1887,7 @@
           "workId": "id 31"
         },
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -2001,10 +1914,7 @@
           "workId": "id 32"
         },
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2040,9 +1950,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2195,9 +2103,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -2251,9 +2157,7 @@
           "workId": "id 28"
         },
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2280,10 +2184,7 @@
           "workId": "id 7"
         },
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2346,9 +2247,7 @@
           "workId": "id 29"
         },
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -2438,9 +2337,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -2503,9 +2400,7 @@
           "workId": "id 28"
         },
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2532,9 +2427,7 @@
           "workId": "id 7"
         },
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -2561,10 +2454,7 @@
           "workId": "id 32"
         },
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2627,9 +2517,7 @@
           "workId": "id 29"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -2656,9 +2544,7 @@
           "workId": "id 31"
         },
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -2784,9 +2670,7 @@
           "workId": "id 29"
         },
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2813,9 +2697,7 @@
           "workId": "id 7"
         },
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -2842,10 +2724,7 @@
           "workId": "id 30"
         },
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2908,9 +2787,7 @@
           "workId": "id 28"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -3000,9 +2877,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -3058,10 +2933,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -3142,9 +3014,7 @@
           "workId": "id 28"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -3171,9 +3041,7 @@
           "workId": "id 31"
         },
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -3227,9 +3095,7 @@
           "workId": "id 6"
         },
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -3283,9 +3149,7 @@
           "workId": "id 26"
         },
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -3416,9 +3280,7 @@
         "book": null,
         "id": "id 34",
         "match": {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "catalogEntryId": "id 14",
           "copyId": "id 15",
           "libraryId": "id 1",
@@ -3506,9 +3368,7 @@
           "book": null,
           "id": "id 34",
           "match": {
-            "authors": [
-              "Zeynep Ak"
-            ],
+            "authors": ["Zeynep Ak"],
             "catalogEntryId": "id 14",
             "copyId": "id 15",
             "libraryId": "id 1",
@@ -5376,9 +5236,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "catalogEntryId": "id 2",
           "copyId": "id 3",
           "copyState": "Active",
@@ -5412,9 +5270,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "catalogEntryId": "id 16",
           "copyId": "id 17",
           "copyState": "Active",
@@ -5438,9 +5294,7 @@
           "workId": "id 30"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "catalogEntryId": "id 14",
           "copyId": "id 15",
           "copyState": "Active",
@@ -5474,9 +5328,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "catalogEntryId": "id 2",
           "copyId": "id 3",
           "copyState": "Active",
@@ -5510,9 +5362,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "catalogEntryId": "id 2",
           "copyId": "id 3",
           "copyState": "Active",
@@ -5546,10 +5396,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "catalogEntryId": "id 22",
           "copyId": "id 23",
           "copyState": "Active",
@@ -5573,9 +5420,7 @@
           "workId": "id 27"
         },
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "catalogEntryId": "id 12",
           "copyId": "id 13",
           "copyState": "Active",
@@ -5609,9 +5454,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "catalogEntryId": "id 2",
           "copyId": "id 3",
           "copyState": "Active",
@@ -5677,10 +5520,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "catalogEntryId": "id 22",
           "copyId": "id 23",
           "copyState": "Active",
@@ -5762,10 +5602,7 @@
     "body": {
       "items": [
         {
-          "authors": [
-            "İnci Öz",
-            "Ali Çelik"
-          ],
+          "authors": ["İnci Öz", "Ali Çelik"],
           "catalogEntryId": "id 22",
           "copyId": "id 23",
           "copyState": "Active",
@@ -5789,9 +5626,7 @@
           "workId": "id 27"
         },
         {
-          "authors": [
-            "Zeynep Ak"
-          ],
+          "authors": ["Zeynep Ak"],
           "catalogEntryId": "id 14",
           "copyId": "id 15",
           "copyState": "Active",
@@ -5897,9 +5732,7 @@
           "workId": "id 29"
         },
         {
-          "authors": [
-            "Ak"
-          ],
+          "authors": ["Ak"],
           "catalogEntryId": "id 16",
           "copyId": "id 17",
           "copyState": "Active",
@@ -5923,9 +5756,7 @@
           "workId": "id 30"
         },
         {
-          "authors": [
-            "Ali Çelik"
-          ],
+          "authors": ["Ali Çelik"],
           "catalogEntryId": "id 12",
           "copyId": "id 13",
           "copyState": "Active",
@@ -5973,9 +5804,7 @@
           "workId": "id 6"
         },
         {
-          "authors": [
-            "Ülkü Öztürk"
-          ],
+          "authors": ["Ülkü Öztürk"],
           "catalogEntryId": "id 2",
           "copyId": "id 3",
           "copyState": "Active",
@@ -6035,27 +5864,21 @@
     "step": "suggest authors for al",
     "status": 200,
     "body": {
-      "items": [
-        "Ali Çelik"
-      ]
+      "items": ["Ali Çelik"]
     }
   },
   {
     "step": "suggest authors for ul",
     "status": 200,
     "body": {
-      "items": [
-        "Ülkü Öztürk"
-      ]
+      "items": ["Ülkü Öztürk"]
     }
   },
   {
     "step": "suggest publishers for ci",
     "status": 200,
     "body": {
-      "items": [
-        "Çınar"
-      ]
+      "items": ["Çınar"]
     }
   },
   {

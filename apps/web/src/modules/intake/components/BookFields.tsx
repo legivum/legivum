@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { useHasServer } from "../../identity-access";
 import { CopyFields } from "../../libraries";
 import {
   compatibleMedium,
@@ -37,6 +38,7 @@ export function BookFields({
   onChange: (change: Partial<IntakeReviewFields>) => void;
 }>) {
   const { t } = useTranslation();
+  const hasServer = useHasServer();
   const options = mediumOptions(fields.format);
   return (
     <>
@@ -316,18 +318,20 @@ export function BookFields({
           onChange={onChange}
         />
       </div>
-      <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-semibold">
-        <input
-          type="checkbox"
-          checked={fields.hideFromPublic}
-          disabled={disabled}
-          onChange={(event) => {
-            onChange({ hideFromPublic: event.target.checked });
-          }}
-          className="size-4 accent-brand"
-        />
-        {t("intake.queue.private")}
-      </label>
+      {hasServer ? (
+        <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={fields.hideFromPublic}
+            disabled={disabled}
+            onChange={(event) => {
+              onChange({ hideFromPublic: event.target.checked });
+            }}
+            className="size-4 accent-brand"
+          />
+          {t("intake.queue.private")}
+        </label>
+      ) : null}
     </>
   );
 }

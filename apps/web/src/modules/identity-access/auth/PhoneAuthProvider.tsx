@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { LocalBackend } from "../../../local/localBackend";
+import { LocalBackendContext } from "../../../local/localBackendContext";
 import { nativeLocalStore } from "../../../local/nativeLocalStore";
 import { createLegivumApiClient } from "../../../shared/api/apiClient";
 import { AuthPending } from "../components/AuthPending";
@@ -97,5 +98,9 @@ function LocalAuthProvider({
       confirmLocalData: () => Promise.resolve("reopen" as const),
     };
   }, [backend]);
-  return <AuthContext value={value}>{children}</AuthContext>;
+  return (
+    <LocalBackendContext value={backend}>
+      <AuthContext value={value}>{children}</AuthContext>
+    </LocalBackendContext>
+  );
 }

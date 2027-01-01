@@ -14,7 +14,7 @@ import {
 } from "../../../offline/localDataStore";
 import { drainReadingProgressOutbox } from "../../../offline/readingProgressOutboxDrain";
 import { createUuidV7 } from "../../../offline/uuidV7";
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import { getReading } from "../api/readingApi";
 import { createReadingProgressSyncTransport } from "../api/readingProgressSyncTransport";
 import {
@@ -32,6 +32,12 @@ export function ReadingProgressSyncProvider({
   readonly children: ReactNode;
 }) {
   const { apiClient, status: authStatus } = useAuth();
+  // Without a server nothing has to be reached, so nothing waits for it.
+  const hasServer = useHasServer();
+  const canSend = useCallback(
+    () => !hasServer || navigator.onLine,
+    [hasServer],
+  );
   const { status: localStatus, store, serverMutations } = useLocalDataStore();
   const [operations, setOperations] = useState<
     readonly ReadingProgressOutboxOperation[]
@@ -67,7 +73,7 @@ export function ReadingProgressSyncProvider({
       store === null ||
       !available ||
       serverMutations === "blocked" ||
-      !navigator.onLine ||
+      !canSend() ||
       drainingRef.current
     ) {
       return;
@@ -108,6 +114,7 @@ export function ReadingProgressSyncProvider({
   }, [
     announceChange,
     available,
+    canSend,
     refresh,
     serverMutations,
     store,
@@ -154,7 +161,7 @@ export function ReadingProgressSyncProvider({
   }, [available, drain, refresh, store]);
 
   useEffect(() => {
-    if (!available || !navigator.onLine) return;
+    if (!available || !canSend()) return;
     const nextAttemptAt = operations
       .filter(
         (operation) =>
@@ -176,7 +183,7 @@ export function ReadingProgressSyncProvider({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [available, drain, operations]);
+  }, [available, canSend, drain, operations]);
 
   const enqueue = useCallback(
     async (

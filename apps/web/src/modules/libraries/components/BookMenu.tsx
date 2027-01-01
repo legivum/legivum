@@ -9,6 +9,7 @@ import {
   type ToReadIndex,
 } from "../../reading";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { useHasServer } from "../../identity-access";
 import {
   Menu,
   MenuItem,
@@ -52,6 +53,7 @@ export function BookMenu({
 }>) {
   const { t } = useTranslation();
   const notify = useToast();
+  const hasServer = useHasServer();
   const startReading = useStartReading(client);
   const { findFinished } = useToReadActions(client);
   const openId = openReadingId(readingState);
@@ -166,7 +168,7 @@ export function BookMenu({
       <MenuItem icon="image" onSelect={onEditCover}>
         {t("books.cover.manage")}
       </MenuItem>
-      {book.canEditMetadata ? (
+      {hasServer && book.canEditMetadata ? (
         <MenuItem icon="tag" onSelect={onCategorize}>
           {t("categories.title")}
         </MenuItem>

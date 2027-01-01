@@ -90,6 +90,14 @@ export function useAuth(): AuthContextValue {
   return value;
 }
 
+/**
+ * Whether there is a server behind the app. Without one the app leaves out what
+ * only a server can do; see `serverOnlyPaths` in the phone module.
+ */
+export function useHasServer(): boolean {
+  return useContext(AuthContext)?.mode !== "local";
+}
+
 export function useAuthenticatedApiClient(): LegivumApiClient {
   return useAuth().apiClient;
 }

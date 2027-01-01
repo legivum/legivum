@@ -60,6 +60,23 @@ export class LocalBackend {
     return profile;
   }
 
+  /** Nothing was made yet, so the choice of this phone can be taken back. */
+  get isEmpty(): boolean {
+    return this.#data.all("library").length === 0;
+  }
+
+  /** Back to the first question, while there is nothing to lose. */
+  leave(): Promise<void> {
+    return this.#inTurn(async () => {
+      if (!this.isEmpty) throw new Error("There are books on this phone.");
+      await this.#data.save(
+        this.#data
+          .all("profile")
+          .map(({ id }) => ({ collection: "profile", id, body: null })),
+      );
+    });
+  }
+
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     request.signal.throwIfAborted();

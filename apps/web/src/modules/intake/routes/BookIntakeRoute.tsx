@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useParams } from "react-router";
 
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import { useLibrarySummary } from "../../libraries";
 import {
   LocalStorePausedError,
@@ -34,6 +34,8 @@ const noDrafts: readonly IntakeDraftV1[] = [];
 
 type Method = "find" | "isbn" | "manual" | "shared";
 const methods: readonly Method[] = ["find", "isbn", "manual", "shared"];
+// Nothing can be looked up, so the first form is already the one to type in.
+const methodsAlone: readonly Method[] = ["find", "isbn"];
 const methodIcons: Record<Method, IconName> = {
   find: "camera",
   isbn: "scan",
@@ -88,6 +90,7 @@ function AuthenticatedBookIntake({
   libraryName?: string | undefined;
 }>) {
   const { t } = useTranslation();
+  const hasServer = useHasServer();
   const summary = useLibrarySummary(client, libraryId, libraryName);
   const [method, setMethod] = useState<Method>(() =>
     window.location.hash === "#isbn" ? "isbn" : "find",
@@ -268,7 +271,7 @@ function AuthenticatedBookIntake({
             role="tablist"
             aria-label={t("intake.methods.label")}
           >
-            {methods.map((value) => (
+            {(hasServer ? methods : methodsAlone).map((value) => (
               <button
                 key={value}
                 id={`intake-tab-${value}`}
@@ -281,7 +284,9 @@ function AuthenticatedBookIntake({
                 }}
               >
                 <Icon name={methodIcons[value]} size={18} />
-                {t(`intake.methods.${value}`)}
+                {value === "find" && !hasServer
+                  ? t("intake.methods.findAlone")
+                  : t(`intake.methods.${value}`)}
               </button>
             ))}
           </div>
@@ -298,6 +303,7 @@ function AuthenticatedBookIntake({
               defaults={defaults}
               disabled={store === null}
               canAdd={serverMutations !== "blocked"}
+              canLookUp={hasServer}
               libraryId={libraryId}
               locations={locations}
               onSave={saveWithPhotos}
@@ -314,6 +320,7 @@ function AuthenticatedBookIntake({
               client={client}
               defaults={defaults}
               disabled={store === null}
+              canLookUp={hasServer}
               drafts={drafts}
               libraryId={libraryId}
               onManualEntry={(isbn) => {
@@ -391,30 +398,34 @@ function AuthenticatedBookIntake({
                   <option value="Digital">{t("books.media.digital")}</option>
                 </select>
               </div>
-              <div className="field">
-                <label
-                  className="field__label"
-                  htmlFor="intake-default-visibility"
-                >
-                  {t("intake.defaults.visibility")}
-                </label>
-                <select
-                  id="intake-default-visibility"
-                  value={defaults.hideFromPublic ? "Private" : "Public"}
-                  onChange={(event) => {
-                    setDefaults((current) => ({
-                      ...current,
-                      hideFromPublic: event.target.value === "Private",
-                    }));
-                  }}
-                  className="input"
-                >
-                  <option value="Public">{t("intake.defaults.public")}</option>
-                  <option value="Private">
-                    {t("intake.defaults.private")}
-                  </option>
-                </select>
-              </div>
+              {hasServer ? (
+                <div className="field">
+                  <label
+                    className="field__label"
+                    htmlFor="intake-default-visibility"
+                  >
+                    {t("intake.defaults.visibility")}
+                  </label>
+                  <select
+                    id="intake-default-visibility"
+                    value={defaults.hideFromPublic ? "Private" : "Public"}
+                    onChange={(event) => {
+                      setDefaults((current) => ({
+                        ...current,
+                        hideFromPublic: event.target.value === "Private",
+                      }));
+                    }}
+                    className="input"
+                  >
+                    <option value="Public">
+                      {t("intake.defaults.public")}
+                    </option>
+                    <option value="Private">
+                      {t("intake.defaults.private")}
+                    </option>
+                  </select>
+                </div>
+              ) : null}
             </div>
             <LocationPicker
               idPrefix="intake-default"

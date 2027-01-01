@@ -495,7 +495,7 @@ function NativeInstanceScreen({
           <p className="field__hint">{t("auth.place.phoneHint")}</p>
           <button
             type="button"
-            className="btn btn--block"
+            className="btn btn--secondary btn--block"
             disabled={pending}
             onClick={() => {
               setWithServer(true);

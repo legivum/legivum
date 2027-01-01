@@ -145,6 +145,13 @@ export const appRoutes = [
         }),
       },
       {
+        path: "with-a-server",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await import("../modules/phone")).WithServerRoute,
+        }),
+      },
+      {
         path: "search",
         Component: SearchRoute,
       },

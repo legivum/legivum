@@ -203,11 +203,12 @@ const en = {
     loading: "Checking your session…",
     place: {
       title: "Where should your books live?",
-      subtitle: "You can change this later and keep your books.",
+      subtitle:
+        "On the phone you can start now. A later version will copy your books to a server if you want one.",
       phone: "On this phone",
       phoneHint: "No account needed. Works without the internet.",
       server: "On my own server",
-      serverHint: "For sharing a library and for assistants.",
+      serverHint: "For a server that is already running.",
       failed: "The phone could not make room. Try again.",
     },
     instance: {
@@ -361,6 +362,50 @@ const en = {
     unexpectedTitle: "Something went wrong.",
     unexpectedDescription:
       "The application could not open this page. Return home and try again.",
+  },
+  phone: {
+    server: {
+      title: "What a server adds",
+      subtitle:
+        "Your books are on this phone only, and everything here works without the internet. A server of your own adds this:",
+      gains: {
+        details: {
+          title: "Book details filled in",
+          text: "From a barcode, a cover photo or a title, and whole lists from Goodreads.",
+        },
+        together: {
+          title: "A library you share",
+          text: "Family and friends see the same shelf, each with their own reading.",
+        },
+        devices: {
+          title: "More than one device",
+          text: "The same books on a second phone and in the browser of a computer.",
+        },
+        organize: {
+          title: "Categories and tidy names",
+          text: "Sort books into categories and correct an author everywhere at once.",
+        },
+        notes: {
+          title: "Notes, goals and the timer",
+          text: "Quotes and thoughts, a goal for the year, and how long you read.",
+        },
+        assistants: {
+          title: "Assistants",
+          text: "Ask an assistant about your shelf, with the permissions you choose.",
+        },
+      },
+      move: {
+        title: "Moving to a server",
+        later:
+          "Books on this phone cannot be moved to a server yet. A later version will copy them and compare every count before it changes anything.",
+        empty:
+          "There is nothing on this phone yet, so you can still choose a server.",
+        choose: "Use my own server",
+      },
+      install: "How to set up a server:",
+      leaveFailed: "That did not work. Try again.",
+      back: "Back to my books",
+    },
   },
   home: {
     greeting: "Hello, {{username}}",
@@ -985,6 +1030,7 @@ const en = {
     emptyOfflineDescription: "You can add books when you are back online.",
     first: {
       photo: "Photograph the cover",
+      photoHintAlone: "Legivum reads the title. Your photo becomes the cover.",
       photoHint:
         "Legivum reads the title and finds the book. Your photo becomes its cover.",
       list: "Bring your Goodreads list",
@@ -1234,6 +1280,7 @@ const en = {
     methods: {
       label: "How to add",
       find: "Photo or name",
+      findAlone: "Photo or typing",
       isbn: "Barcode or ISBN",
       manual: "Type it",
       shared: "Catalog",
@@ -1242,6 +1289,8 @@ const en = {
       title: "Photograph the cover",
       description:
         "Legivum reads the title, finds the book and fills in its details. Your photo becomes the cover.",
+      descriptionAlone:
+        "Legivum reads the title from your photo, and the photo becomes the cover. You type the rest.",
       photograph: "Photograph the cover",
       again: "Take another photo",
       words: "Or type the title or author",
@@ -1340,6 +1389,10 @@ const en = {
     },
     isbn: {
       title: "Look up an ISBN",
+      titleAlone: "Scan or type an ISBN",
+      descriptionAlone:
+        "The number is kept with the book and you type the rest. Looking up the details needs a server.",
+      searchAlone: "Continue",
       description:
         "Type or paste the ISBN. We will check your shared catalog first, then configured catalog sources.",
       label: "ISBN",
