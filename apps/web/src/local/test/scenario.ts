@@ -192,6 +192,7 @@ export async function runScenario(
   );
 
   await changeBooks({ ask, at, entry, copyId: String(copy.id), key });
+  await readBooks({ ask, at, copy, key });
   return answers;
 }
 
@@ -404,4 +405,351 @@ async function changeBooks({
   await ask("an unknown state", "GET", `${at}/books?state=Lost`);
   await ask("too many at once", "GET", `${at}/books?limit=51`);
   await ask("a made-up cursor", "GET", `${at}/books?sort=Title&cursor=abc`);
+}
+
+/** Reading, ratings, the list of books to read, and searching. */
+async function readBooks({
+  ask,
+  at,
+  copy,
+  key,
+}: {
+  readonly ask: Ask;
+  readonly at: string;
+  readonly copy: Record<string, unknown>;
+  readonly key: (index: number) => string;
+}) {
+  const { items: shelf } = (await ask(
+    "the shelf to read from",
+    "GET",
+    `${at}/books?limit=50&sort=Title`,
+  )) as unknown as {
+    items: {
+      id: string;
+      title: string;
+      workId: string;
+      catalogEntryId: string;
+    }[];
+  };
+  const bookCalled = (title: string) => {
+    const book = shelf.find((item) => item.title === title);
+    if (book === undefined) throw new Error(`There is no ${title}.`);
+    return book;
+  };
+  const zebra = bookCalled("zebra");
+  const tree = bookCalled("Ağaç");
+  const quote = bookCalled("'Alıntı'");
+  const garden = shelf.find((item) => item.id === copy.id) ?? zebra;
+  const targetOf = (book: typeof zebra) => ({
+    targetKind: "LibraryCatalogEntry",
+    targetId: book.catalogEntryId,
+  });
+
+  const wants = (step: string, index: number, body: object) =>
+    ask(step, "POST", "/to-read/entries", { body, key: key(index) });
+  await ask("nothing to read yet", "GET", "/to-read");
+  const first = await wants("want to read a book", 60, {
+    ...targetOf(zebra),
+    note: " Yazın \r\n okunacak ",
+  });
+  await wants("want it again", 60, {
+    ...targetOf(zebra),
+    note: "Yazın \n okunacak",
+  });
+  await wants("same key, other book", 60, targetOf(tree));
+  await wants("want it with another key", 61, targetOf(zebra));
+  const typed = await wants("want a book by its name", 62, {
+    title: " AGAC ",
+    author: "zeynep",
+  });
+  await wants("want a book without a name", 63, { title: " " });
+  await wants("want both ways at once", 64, {
+    ...targetOf(tree),
+    title: "Ağaç",
+  });
+  await wants("want an unknown book", 65, {
+    targetKind: "LibraryCatalogEntry",
+    targetId: UNKNOWN,
+  });
+  const third = await wants("want a third", 66, targetOf(quote));
+  const idOf = (change: Record<string, unknown>) =>
+    (change.entry as { id: string } | undefined)?.id ?? UNKNOWN;
+  const on = (change: Record<string, unknown>) =>
+    `/to-read/entries/${idOf(change)}`;
+  await ask("the list", "GET", "/to-read");
+  await ask("move the third to the top", "PUT", `${on(third)}/position`, {
+    body: { expectedListRevision: 4, afterEntryId: null },
+  });
+  await ask("the same move again", "PUT", `${on(third)}/position`, {
+    body: { expectedListRevision: 4, afterEntryId: null },
+  });
+  await ask("a move from an old page", "PUT", `${on(first)}/position`, {
+    body: { expectedListRevision: 4, afterEntryId: null },
+  });
+  await ask("behind itself", "PUT", `${on(first)}/position`, {
+    body: { expectedListRevision: 5, afterEntryId: idOf(first) },
+  });
+  await ask("change the note", "PUT", `${on(first)}/note`, {
+    body: { expectedRevision: 1, note: "Kışın" },
+  });
+  await ask("the same note again", "PUT", `${on(first)}/note`, {
+    body: { expectedRevision: 1, note: "Kışın" },
+  });
+  await ask("a note from an old page", "PUT", `${on(first)}/note`, {
+    body: { expectedRevision: 1, note: "Baharda" },
+  });
+  await ask("a note that is too long", "PUT", `${on(first)}/note`, {
+    body: { expectedRevision: 2, note: "a".repeat(501) },
+  });
+  await ask("that is not the book", "POST", `${on(typed)}/decline-match`, {
+    body: { workId: tree.workId },
+  });
+  await ask("it is the book after all", "PUT", `${on(typed)}/book`, {
+    body: { expectedRevision: 2, ...targetOf(tree) },
+  });
+  await ask("connected twice", "PUT", `${on(typed)}/book`, {
+    body: { expectedRevision: 3, ...targetOf(tree) },
+  });
+  await ask("connected to another", "PUT", `${on(typed)}/book`, {
+    body: { expectedRevision: 3, ...targetOf(garden) },
+  });
+  await ask("take one off", "POST", `${on(first)}/remove`, {
+    body: { expectedRevision: 2 },
+  });
+  await ask("take it off twice", "POST", `${on(first)}/remove`, {
+    body: { expectedRevision: 2 },
+  });
+  await ask("a note on what is gone", "PUT", `${on(first)}/note`, {
+    body: { expectedRevision: 3, note: "?" },
+  });
+  await ask("put it back", "POST", `${on(first)}/restore`);
+  await ask("an unknown entry", "POST", `/to-read/entries/${UNKNOWN}/restore`);
+  await ask("the list after all that", "GET", "/to-read");
+
+  const start = (step: string, body: object) =>
+    ask(step, "POST", "/readings", { body });
+  const attemptOf = (reading: Record<string, unknown>) => {
+    const [attempt] = (reading.attempts ?? []) as { id: string }[];
+    return `/reading-attempts/${attempt?.id ?? UNKNOWN}`;
+  };
+  const stateOf = (step: string, book: typeof zebra) =>
+    ask(step, "GET", `/reading-states?workIds=${book.workId}`);
+  await ask("nothing read yet", "GET", "/readings?limit=20");
+  await stateOf("no state yet", zebra);
+  await ask("states of nothing", "GET", "/reading-states?workIds=");
+  const reading = await start("start a book", {
+    ...targetOf(zebra),
+    copyId: zebra.id,
+  });
+  await start("start it twice", targetOf(zebra));
+  await start("start with an end", {
+    ...targetOf(tree),
+    finishedYear: 2020,
+  });
+  await start("start with another copy", {
+    ...targetOf(tree),
+    copyId: zebra.id,
+  });
+  await start("start tomorrow", {
+    ...targetOf(tree),
+    startedOn: "2999-01-01",
+  });
+  await start("start an unknown book", {
+    targetKind: "LibraryCatalogEntry",
+    targetId: UNKNOWN,
+  });
+  await start("start from the shared catalogue", {
+    targetKind: "SharedEdition",
+    targetId: UNKNOWN,
+  });
+  await ask("the list knows it is being read", "GET", "/to-read");
+  const attempt = attemptOf(reading);
+  const progress = (step: string, expectedRevision: number, body: object) =>
+    ask(step, "POST", `${attempt}/progress`, {
+      body: { expectedRevision, ...body },
+    });
+  await progress("page 12", 1, { unit: "Page", value: 12 });
+  await progress("page 12 from an old page", 1, { unit: "Page", value: 12 });
+  await progress("half of it", 2, {
+    unit: "Percent",
+    value: 50.125,
+    occurredAt: "2026-06-01T10:00:00Z",
+  });
+  await progress("at the hour of a town", 3, {
+    unit: "Page",
+    value: 60,
+    occurredAt: "2026-06-01T10:00:00+03:00",
+  });
+  await progress("half a page", 3, { unit: "Page", value: 1.5 });
+  await progress("more than all", 3, { unit: "Percent", value: 101 });
+  await progress("in a unit nobody knows", 3, { unit: "Chapter", value: 1 });
+  await progress("in the future", 3, {
+    unit: "Page",
+    value: 20,
+    occurredAt: "2999-01-01T00:00:00Z",
+  });
+  const sync = (step: string, index: number, body: object) =>
+    ask(step, "PUT", `/sync/operations/${key(index)}/reading-progress`, {
+      body: {
+        readingAttemptId: attempt.split("/").at(-1),
+        unit: "Page",
+        value: 40,
+        observedAt: null,
+        ...body,
+      },
+    });
+  await sync("progress that waited", 70, { expectedRevision: 3 });
+  await sync("the same once more", 70, { expectedRevision: 3 });
+  await sync("same number, other page", 70, { expectedRevision: 3, value: 41 });
+  await sync("progress that waited too long", 71, { expectedRevision: 3 });
+  await sync("progress of no reading", 72, {
+    expectedRevision: 1,
+    readingAttemptId: UNKNOWN,
+  });
+  await sync("progress below nothing", 73, { expectedRevision: 4, value: -1 });
+  const status = (
+    step: string,
+    expectedRevision: number,
+    value: string,
+    finishedOn?: string,
+    of = attempt,
+  ) =>
+    ask(step, "PUT", `${of}/status`, {
+      body: {
+        expectedRevision,
+        status: value,
+        ...(finishedOn === undefined ? {} : { finishedOn }),
+      },
+    });
+  await status("pause", 4, "Paused");
+  await status("pause twice", 5, "Paused");
+  await ask("what is being read", "GET", "/readings?limit=20");
+  await stateOf("a paused book", zebra);
+  await status("finished before it began", 5, "Completed", "1999-01-01");
+  await status("finish", 5, "Completed");
+  await status("finish twice", 6, "Completed");
+  await ask("the list let it go", "GET", "/to-read");
+  await ask("but remembers it", "GET", "/to-read/works");
+  await stateOf("a finished book", zebra);
+  const one = `/readings/${String(reading.id)}`;
+  await ask("the page of the reading", "GET", one);
+  await ask("an unknown reading", "GET", `/readings/${UNKNOWN}`);
+  const correct = (step: string, expectedRevision: number, body: object) =>
+    ask(step, "POST", `${attempt}/history`, {
+      body: {
+        expectedRevision,
+        status: "Completed",
+        startedOn: null,
+        finishedOn: null,
+        ...body,
+      },
+    });
+  await correct("only the year is known", 6, { finishedYear: 2019 });
+  await correct("a day and a year", 7, {
+    finishedOn: "2019-05-05",
+    finishedYear: 2019,
+  });
+  await correct("before books had years", 7, { finishedYear: 1899 });
+  await correct("back to reading this way", 7, { status: "Reading" });
+  await correct("given up instead", 7, {
+    status: "Abandoned",
+    startedOn: "2019-05-01",
+    finishedOn: "2019-05-05",
+  });
+  const mutate = (
+    step: string,
+    what: string,
+    expectedRevision: number,
+    of = attempt,
+  ) => ask(step, "POST", `${of}/${what}`, { body: { expectedRevision } });
+  const again = await start("read it again", targetOf(zebra));
+  await mutate("reopen beside an open one", "reopen", 8);
+  await mutate("away with the new one", "trash", 1, attemptOf(again));
+  await mutate("away with it twice", "trash", 2, attemptOf(again));
+  await mutate("reopen the old one", "reopen", 8);
+  await mutate("the new one back beside it", "restore", 2, attemptOf(again));
+  await mutate("reopen what is open", "reopen", 9);
+  await ask("the reading after all that", "GET", one);
+  await start("read long ago", {
+    ...targetOf(tree),
+    status: "Completed",
+    finishedYear: 2010,
+  });
+  await start("read some day", { ...targetOf(tree), status: "Completed" });
+  await start("read in two thousand", {
+    ...targetOf(quote),
+    status: "Completed",
+    startedOn: "2000-01-01",
+    finishedOn: "2000-02-01",
+  });
+  const readings = await ask(
+    "all readings, first page",
+    "GET",
+    "/readings?limit=2",
+  );
+  await ask(
+    "all readings, second page",
+    "GET",
+    `/readings?limit=2&cursor=${encodeURIComponent(String(readings.nextCursor))}`,
+  );
+
+  const rate = (step: string, book: string, body: object) =>
+    ask(step, "PUT", `/work-ratings/${book}`, { body });
+  await rate("four and three quarters", zebra.workId, { stars: 4.75 });
+  await rate("the same rating again", zebra.workId, { stars: 4.75 });
+  await rate("another without having looked", zebra.workId, { stars: 5 });
+  await rate("another", zebra.workId, { stars: 0.25, expectedRevision: 1 });
+  await rate("a third of a star", zebra.workId, {
+    stars: 0.33,
+    expectedRevision: 2,
+  });
+  await rate("no star", zebra.workId, { stars: 0, expectedRevision: 2 });
+  await rate("six stars", zebra.workId, { stars: 6, expectedRevision: 2 });
+  await rate("an unknown work", UNKNOWN, { stars: 3 });
+  await rate("a book that was never read", garden.workId, { stars: 3.5 });
+  await stateOf("rated but not read", garden);
+  await ask("the rated reading", "GET", one);
+  const unrate = (step: string, book: string, revision: number) =>
+    ask(
+      step,
+      "DELETE",
+      `/work-ratings/${book}?expectedRevision=${revision.toString()}`,
+    );
+  await unrate("take a rating away from an old page", zebra.workId, 1);
+  await unrate("take it away", zebra.workId, 2);
+  await unrate("take it away twice", zebra.workId, 2);
+
+  const search = (step: string, query: string) =>
+    ask(step, "GET", `/search/books?${query}`);
+  const find = (words: string, more = "") =>
+    search(`find ${words}${more}`, `query=${encodeURIComponent(words)}${more}`);
+  await find("IŞIK");
+  await find("agac");
+  await find("Öztürk, ülkü");
+  await find("garden light");
+  await find("celik ali", "&sort=title");
+  await find("0306406152");
+  await find("9780306406157");
+  await find("ışık zebra");
+  await find("%_");
+  await find("a");
+  await search("every book by title", "sort=title&limit=3");
+  await search("finished books", "readingStatus=Completed");
+  await search("not begun or paused", "readingStatus=NotStarted,Paused");
+  await search("a made-up status", "readingStatus=Lost");
+  await search("in the archive", "state=Archived");
+  await search("in an unknown place", `locationId=${UNKNOWN}`);
+  await search("no library", "libraryId=abc");
+  const suggest = (kind: string, query: string) =>
+    ask(
+      `suggest ${kind} for ${query}`,
+      "GET",
+      `/search/metadata-suggestions?kind=${kind}&query=${encodeURIComponent(query)}`,
+    );
+  await suggest("authors", "al");
+  await suggest("authors", "ul");
+  await suggest("publishers", "ci");
+  await suggest("translators", "bi");
+  await suggest("authors", "a");
+  await suggest("colours", "ab");
 }

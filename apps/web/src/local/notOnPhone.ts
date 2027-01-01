@@ -7,19 +7,7 @@ import type { LocalData, Schemas } from "./localData";
  * an empty answer; the screens that are about it are not shown.
  */
 export function routesWithoutContent(data: LocalData): readonly Route[] {
-  const nothingRead: Route[] = [
-    ["/readings", { items: [], nextCursor: null }],
-    ["/reading-states", { items: [] }],
-    ["/search/metadata-suggestions", { items: [] }],
-    ["/to-read", { revision: 0, items: [] }],
-    ["/to-read/works", { works: [], recentlyFinished: [] }],
-  ].map(([path, body]) => ({
-    method: "GET",
-    path: path as string,
-    answer: () => json(body),
-  }));
   return [
-    ...nothingRead,
     {
       method: "GET",
       path: "/libraries/:library/categories",

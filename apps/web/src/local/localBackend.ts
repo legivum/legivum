@@ -6,7 +6,10 @@ import { LocalData, type LocalProfile } from "./localData";
 import type { LocalStore } from "./localStore";
 import { routesWithoutContent } from "./notOnPhone";
 import { placeRoutes } from "./places";
+import { readingRoutes } from "./reading";
 import { InvalidRequest } from "./rules";
+import { searchRoutes } from "./searching";
+import { createToRead } from "./toRead";
 
 const ROOT = "/api/v1";
 
@@ -22,11 +25,15 @@ export class LocalBackend {
 
   private constructor(data: LocalData) {
     this.#data = data;
+    const toRead = createToRead(data);
     this.#routes = [
       ...libraryRoutes(data),
       ...bookRoutes(data),
       ...placeRoutes(data),
       ...coverRoutes(data),
+      ...readingRoutes(data, toRead.onFinished),
+      ...toRead.routes,
+      ...searchRoutes(data),
       ...routesWithoutContent(data),
     ];
   }

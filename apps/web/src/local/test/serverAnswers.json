@@ -226,7 +226,10 @@
           "workId": "id 6"
         },
         {
-          "authors": ["Bir Yazar", "Öteki Yazar"],
+          "authors": [
+            "Bir Yazar",
+            "Öteki Yazar"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": null,
@@ -249,7 +252,9 @@
           "state": "Active",
           "subtitle": null,
           "title": "Işık Bahçesi",
-          "translators": ["Bir Çevirmen"],
+          "translators": [
+            "Bir Çevirmen"
+          ],
           "workId": "id 7"
         }
       ],
@@ -289,7 +294,10 @@
           "workId": "id 6"
         },
         {
-          "authors": ["Bir Yazar", "Öteki Yazar"],
+          "authors": [
+            "Bir Yazar",
+            "Öteki Yazar"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": null,
@@ -312,7 +320,9 @@
           "state": "Active",
           "subtitle": null,
           "title": "Işık Bahçesi",
-          "translators": ["Bir Çevirmen"],
+          "translators": [
+            "Bir Çevirmen"
+          ],
           "workId": "id 7"
         }
       ],
@@ -333,7 +343,10 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": ["Bir Yazar", "Öteki Yazar"],
+      "authors": [
+        "Bir Yazar",
+        "Öteki Yazar"
+      ],
       "binding": "Paperback",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -341,7 +354,10 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Bir Yazar", "Öteki Yazar"],
+        "authors": [
+          "Bir Yazar",
+          "Öteki Yazar"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -363,7 +379,9 @@
         "subtitle": null,
         "title": "Işık Bahçesi",
         "titleLanguage": null,
-        "translators": ["Bir Çevirmen"],
+        "translators": [
+          "Bir Çevirmen"
+        ],
         "workId": "id 7"
       },
       "format": "Print",
@@ -378,7 +396,9 @@
       "state": "Active",
       "subtitle": null,
       "title": "Işık Bahçesi",
-      "translators": ["Bir Çevirmen"],
+      "translators": [
+        "Bir Çevirmen"
+      ],
       "updatedAt": "time"
     }
   },
@@ -386,7 +406,10 @@
     "step": "its edition",
     "status": 200,
     "body": {
-      "authors": ["Bir Yazar", "Öteki Yazar"],
+      "authors": [
+        "Bir Yazar",
+        "Öteki Yazar"
+      ],
       "catalogEntryId": "id 2",
       "durationSeconds": null,
       "editionId": "id 8",
@@ -408,7 +431,9 @@
       "subtitle": null,
       "title": "Işık Bahçesi",
       "titleLanguage": null,
-      "translators": ["Bir Çevirmen"],
+      "translators": [
+        "Bir Çevirmen"
+      ],
       "workId": "id 7"
     }
   },
@@ -452,7 +477,9 @@
     "step": "edit the book",
     "status": 200,
     "body": {
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "catalogEntryId": "id 2",
       "durationSeconds": null,
       "editionId": "id 8",
@@ -522,7 +549,9 @@
     "step": "nothing changed, still a revision",
     "status": 200,
     "body": {
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "catalogEntryId": "id 2",
       "durationSeconds": null,
       "editionId": "id 8",
@@ -674,7 +703,9 @@
     "body": {
       "acquiredOn": "2020-02-29",
       "acquisitionSource": "Sahaf",
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": "HardcoverWithJacket",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -682,7 +713,9 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -739,7 +772,9 @@
     "body": {
       "acquiredOn": "2020-02-29",
       "acquisitionSource": "Sahaf",
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": "HardcoverWithJacket",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -747,7 +782,9 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -799,7 +836,9 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": "HardcoverWithJacket",
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -807,7 +846,9 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -854,7 +895,9 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -862,7 +905,9 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -934,7 +979,9 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -942,7 +989,9 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -1004,7 +1053,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": null,
@@ -1040,7 +1091,9 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -1048,7 +1101,9 @@
       "coverDesign": null,
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -1130,7 +1185,9 @@
     "body": {
       "acquiredOn": null,
       "acquisitionSource": null,
-      "authors": ["Ülkü Öztürk"],
+      "authors": [
+        "Ülkü Öztürk"
+      ],
       "binding": null,
       "canEdit": true,
       "catalogEntryId": "id 2",
@@ -1138,7 +1195,9 @@
       "coverDesign": "band:12",
       "createdAt": "time",
       "edition": {
-        "authors": ["Ülkü Öztürk"],
+        "authors": [
+          "Ülkü Öztürk"
+        ],
         "catalogEntryId": "id 2",
         "durationSeconds": null,
         "editionId": "id 8",
@@ -1320,7 +1379,10 @@
           "workId": "id 26"
         },
         {
-          "authors": ["İnci Öz", "Ali Çelik"],
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -1410,7 +1472,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ak"],
+          "authors": [
+            "Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -1437,7 +1501,9 @@
           "workId": "id 30"
         },
         {
-          "authors": ["Zeynep Ak"],
+          "authors": [
+            "Zeynep Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -1464,7 +1530,9 @@
           "workId": "id 31"
         },
         {
-          "authors": ["Ali Çelik"],
+          "authors": [
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -1527,7 +1595,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -1563,7 +1633,10 @@
     "body": {
       "items": [
         {
-          "authors": ["İnci Öz", "Ali Çelik"],
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -1644,7 +1717,9 @@
           "workId": "id 28"
         },
         {
-          "authors": ["Zeynep Ak"],
+          "authors": [
+            "Zeynep Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -1680,7 +1755,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ak"],
+          "authors": [
+            "Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -1734,7 +1811,9 @@
           "workId": "id 6"
         },
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -1797,7 +1876,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ali Çelik"],
+          "authors": [
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -1833,7 +1914,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ak"],
+          "authors": [
+            "Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -1860,7 +1943,9 @@
           "workId": "id 30"
         },
         {
-          "authors": ["Zeynep Ak"],
+          "authors": [
+            "Zeynep Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -1887,7 +1972,9 @@
           "workId": "id 31"
         },
         {
-          "authors": ["Ali Çelik"],
+          "authors": [
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -1914,7 +2001,10 @@
           "workId": "id 32"
         },
         {
-          "authors": ["İnci Öz", "Ali Çelik"],
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -1950,7 +2040,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2103,7 +2195,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Zeynep Ak"],
+          "authors": [
+            "Zeynep Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -2157,7 +2251,9 @@
           "workId": "id 28"
         },
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2184,7 +2280,10 @@
           "workId": "id 7"
         },
         {
-          "authors": ["İnci Öz", "Ali Çelik"],
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2247,7 +2346,9 @@
           "workId": "id 29"
         },
         {
-          "authors": ["Ak"],
+          "authors": [
+            "Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -2337,7 +2438,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ali Çelik"],
+          "authors": [
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -2400,7 +2503,9 @@
           "workId": "id 28"
         },
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2427,7 +2532,9 @@
           "workId": "id 7"
         },
         {
-          "authors": ["Ali Çelik"],
+          "authors": [
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -2454,7 +2561,10 @@
           "workId": "id 32"
         },
         {
-          "authors": ["İnci Öz", "Ali Çelik"],
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2517,7 +2627,9 @@
           "workId": "id 29"
         },
         {
-          "authors": ["Zeynep Ak"],
+          "authors": [
+            "Zeynep Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -2544,7 +2656,9 @@
           "workId": "id 31"
         },
         {
-          "authors": ["Ak"],
+          "authors": [
+            "Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -2670,7 +2784,9 @@
           "workId": "id 29"
         },
         {
-          "authors": ["Ülkü Öztürk"],
+          "authors": [
+            "Ülkü Öztürk"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 2",
           "coverDesign": "band:12",
@@ -2697,7 +2813,9 @@
           "workId": "id 7"
         },
         {
-          "authors": ["Ak"],
+          "authors": [
+            "Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 16",
           "coverDesign": null,
@@ -2724,7 +2842,10 @@
           "workId": "id 30"
         },
         {
-          "authors": ["İnci Öz", "Ali Çelik"],
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 22",
           "coverDesign": null,
@@ -2787,7 +2908,9 @@
           "workId": "id 28"
         },
         {
-          "authors": ["Zeynep Ak"],
+          "authors": [
+            "Zeynep Ak"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 14",
           "coverDesign": null,
@@ -2877,7 +3000,9 @@
     "body": {
       "items": [
         {
-          "authors": ["Ali Çelik"],
+          "authors": [
+            "Ali Çelik"
+          ],
           "canEditMetadata": true,
           "catalogEntryId": "id 12",
           "coverDesign": null,
@@ -2926,5 +3051,3028 @@
     "step": "a made-up cursor",
     "status": 400,
     "body": "legivum.libraries.book_cursor_invalid"
+  },
+  {
+    "step": "the shelf to read from",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 22",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 23",
+          "isbn": null,
+          "medium": "Physical",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "'Alıntı'",
+          "translators": [],
+          "workId": "id 27"
+        },
+        {
+          "authors": [],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 18",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 19",
+          "isbn": null,
+          "medium": "Physical",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Ada",
+          "translators": [],
+          "workId": "id 29"
+        },
+        {
+          "authors": [],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 20",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 21",
+          "isbn": null,
+          "medium": "Physical",
+          "pageCount": null,
+          "publicationYear": 2001,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Ada",
+          "translators": [],
+          "workId": "id 28"
+        },
+        {
+          "authors": [
+            "Zeynep Ak"
+          ],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 14",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 15",
+          "isbn": null,
+          "medium": "Physical",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Ağaç",
+          "translators": [],
+          "workId": "id 31"
+        },
+        {
+          "authors": [
+            "Ak"
+          ],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 16",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 17",
+          "isbn": null,
+          "medium": "Physical",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Agac 2",
+          "translators": [],
+          "workId": "id 30"
+        },
+        {
+          "authors": [],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 4",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "EBook",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 5",
+          "isbn": null,
+          "medium": "Digital",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Çorak Ülke",
+          "translators": [],
+          "workId": "id 6"
+        },
+        {
+          "authors": [
+            "Ülkü Öztürk"
+          ],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 2",
+          "coverDesign": "band:12",
+          "coverRevision": 4,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": 195,
+          "hideFromPublic": true,
+          "id": "id 3",
+          "isbn": "0306406152",
+          "medium": "Physical",
+          "pageCount": 333,
+          "publicationYear": 2001,
+          "revision": 6,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": 0.667,
+          "state": "Active",
+          "subtitle": "Bir deneme",
+          "title": "Işık Bahçesi, gözden geçirilmiş",
+          "translators": [],
+          "workId": "id 7"
+        },
+        {
+          "authors": [],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 24",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": 3600,
+          "format": "Audiobook",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 25",
+          "isbn": null,
+          "medium": "Digital",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Sesli",
+          "translators": [],
+          "workId": "id 26"
+        },
+        {
+          "authors": [
+            "Ali Çelik"
+          ],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 12",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 13",
+          "isbn": null,
+          "medium": "Physical",
+          "pageCount": null,
+          "publicationYear": 1950,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "zebra",
+          "translators": [],
+          "workId": "id 32"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "nothing to read yet",
+    "status": 200,
+    "body": {
+      "items": [],
+      "revision": 0
+    }
+  },
+  {
+    "step": "want to read a book",
+    "status": 201,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Yazın \n okunacak",
+        "reading": null,
+        "revision": 1,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 2
+    }
+  },
+  {
+    "step": "want it again",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Yazın \n okunacak",
+        "reading": null,
+        "revision": 1,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 2
+    }
+  },
+  {
+    "step": "same key, other book",
+    "status": 409,
+    "body": "legivum.planning.idempotency_conflict"
+  },
+  {
+    "step": "want it with another key",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Yazın \n okunacak",
+        "reading": null,
+        "revision": 1,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 2
+    }
+  },
+  {
+    "step": "want a book by its name",
+    "status": 201,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "zeynep",
+        "book": null,
+        "id": "id 34",
+        "match": {
+          "authors": [
+            "Zeynep Ak"
+          ],
+          "catalogEntryId": "id 14",
+          "copyId": "id 15",
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "title": "Ağaç",
+          "workId": "id 31"
+        },
+        "note": null,
+        "reading": null,
+        "revision": 1,
+        "title": "AGAC",
+        "workId": null
+      },
+      "listRevision": 3
+    }
+  },
+  {
+    "step": "want a book without a name",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "want both ways at once",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "want an unknown book",
+    "status": 404,
+    "body": "legivum.planning.not_found"
+  },
+  {
+    "step": "want a third",
+    "status": 201,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "İnci Öz, Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 22",
+          "copyId": "id 23",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 35",
+        "match": null,
+        "note": null,
+        "reading": null,
+        "revision": 1,
+        "title": "'Alıntı'",
+        "workId": "id 27"
+      },
+      "listRevision": 4
+    }
+  },
+  {
+    "step": "the list",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "addedAt": "time",
+          "author": "Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 33",
+          "match": null,
+          "note": "Yazın \n okunacak",
+          "reading": null,
+          "revision": 1,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "addedAt": "time",
+          "author": "zeynep",
+          "book": null,
+          "id": "id 34",
+          "match": {
+            "authors": [
+              "Zeynep Ak"
+            ],
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "libraryId": "id 1",
+            "libraryName": "Ev",
+            "title": "Ağaç",
+            "workId": "id 31"
+          },
+          "note": null,
+          "reading": null,
+          "revision": 1,
+          "title": "AGAC",
+          "workId": null
+        },
+        {
+          "addedAt": "time",
+          "author": "İnci Öz, Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 35",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 1,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        }
+      ],
+      "revision": 4
+    }
+  },
+  {
+    "step": "move the third to the top",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "İnci Öz, Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 22",
+          "copyId": "id 23",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 35",
+        "match": null,
+        "note": null,
+        "reading": null,
+        "revision": 1,
+        "title": "'Alıntı'",
+        "workId": "id 27"
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "the same move again",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "İnci Öz, Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 22",
+          "copyId": "id 23",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 35",
+        "match": null,
+        "note": null,
+        "reading": null,
+        "revision": 1,
+        "title": "'Alıntı'",
+        "workId": "id 27"
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "a move from an old page",
+    "status": 409,
+    "body": "legivum.planning.revision_conflict"
+  },
+  {
+    "step": "behind itself",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "change the note",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Kışın",
+        "reading": null,
+        "revision": 2,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "the same note again",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Kışın",
+        "reading": null,
+        "revision": 2,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "a note from an old page",
+    "status": 409,
+    "body": "legivum.planning.revision_conflict"
+  },
+  {
+    "step": "a note that is too long",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "that is not the book",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "zeynep",
+        "book": null,
+        "id": "id 34",
+        "match": null,
+        "note": null,
+        "reading": null,
+        "revision": 2,
+        "title": "AGAC",
+        "workId": null
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "it is the book after all",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Zeynep Ak",
+        "book": {
+          "catalogEntryId": "id 14",
+          "copyId": "id 15",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 34",
+        "match": null,
+        "note": null,
+        "reading": null,
+        "revision": 3,
+        "title": "Ağaç",
+        "workId": "id 31"
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "connected twice",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Zeynep Ak",
+        "book": {
+          "catalogEntryId": "id 14",
+          "copyId": "id 15",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 34",
+        "match": null,
+        "note": null,
+        "reading": null,
+        "revision": 3,
+        "title": "Ağaç",
+        "workId": "id 31"
+      },
+      "listRevision": 5
+    }
+  },
+  {
+    "step": "connected to another",
+    "status": 409,
+    "body": "legivum.planning.state_conflict"
+  },
+  {
+    "step": "take one off",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Kışın",
+        "reading": null,
+        "revision": 3,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 6
+    }
+  },
+  {
+    "step": "take it off twice",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Kışın",
+        "reading": null,
+        "revision": 3,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 6
+    }
+  },
+  {
+    "step": "a note on what is gone",
+    "status": 404,
+    "body": "legivum.planning.not_found"
+  },
+  {
+    "step": "put it back",
+    "status": 200,
+    "body": {
+      "entry": {
+        "addedAt": "time",
+        "author": "Ali Çelik",
+        "book": {
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "coverDesign": null,
+          "coverRevision": 0,
+          "hasCover": false,
+          "libraryId": "id 1"
+        },
+        "id": "id 33",
+        "match": null,
+        "note": "Kışın",
+        "reading": null,
+        "revision": 4,
+        "title": "zebra",
+        "workId": "id 32"
+      },
+      "listRevision": 7
+    }
+  },
+  {
+    "step": "an unknown entry",
+    "status": 404,
+    "body": "legivum.planning.not_found"
+  },
+  {
+    "step": "the list after all that",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "addedAt": "time",
+          "author": "İnci Öz, Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 35",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 1,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        },
+        {
+          "addedAt": "time",
+          "author": "Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 33",
+          "match": null,
+          "note": "Kışın",
+          "reading": null,
+          "revision": 4,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "addedAt": "time",
+          "author": "Zeynep Ak",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 34",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 3,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "revision": 7
+    }
+  },
+  {
+    "step": "nothing read yet",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "no state yet",
+    "status": 200,
+    "body": {
+      "items": []
+    }
+  },
+  {
+    "step": "states of nothing",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "start a book",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": "id 13",
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 37",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 1,
+          "startedOn": "today",
+          "status": "Reading",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 12",
+        "copyId": "id 13",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 38",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "zebra",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "start it twice",
+    "status": 409,
+    "body": "legivum.reading.state_conflict"
+  },
+  {
+    "step": "start with an end",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "start with another copy",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "start tomorrow",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "start an unknown book",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "start from the shared catalogue",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "the list knows it is being read",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "addedAt": "time",
+          "author": "İnci Öz, Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 35",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 1,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        },
+        {
+          "addedAt": "time",
+          "author": "Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 33",
+          "match": null,
+          "note": "Kışın",
+          "reading": {
+            "readingId": "id 38",
+            "status": "Reading"
+          },
+          "revision": 4,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "addedAt": "time",
+          "author": "Zeynep Ak",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 34",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 3,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "revision": 7
+    }
+  },
+  {
+    "step": "page 12",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 39",
+        "occurredAt": "time",
+        "ordinal": 1,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 12
+      },
+      "progress": [
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 2,
+      "startedOn": "today",
+      "status": "Reading",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "page 12 from an old page",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "half of it",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 40",
+        "occurredAt": "time",
+        "ordinal": 2,
+        "recordedAt": "time",
+        "unit": "Percent",
+        "value": 50.125
+      },
+      "progress": [
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 3,
+      "startedOn": "today",
+      "status": "Reading",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "at the hour of a town",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "half a page",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "more than all",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "in a unit nobody knows",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "in the future",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "progress that waited",
+    "status": 200,
+    "body": {
+      "outcome": "Applied",
+      "resultingRevision": 4
+    }
+  },
+  {
+    "step": "the same once more",
+    "status": 200,
+    "body": {
+      "outcome": "Applied",
+      "resultingRevision": 4
+    }
+  },
+  {
+    "step": "same number, other page",
+    "status": 409,
+    "body": "legivum.sync.operation_id_reused"
+  },
+  {
+    "step": "progress that waited too long",
+    "status": 409,
+    "body": "legivum.sync.revision_conflict"
+  },
+  {
+    "step": "progress of no reading",
+    "status": 404,
+    "body": "legivum.sync.not_found"
+  },
+  {
+    "step": "progress below nothing",
+    "status": 400,
+    "body": "legivum.sync.invalid_request"
+  },
+  {
+    "step": "pause",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 41",
+        "occurredAt": "time",
+        "ordinal": 3,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 40
+      },
+      "progress": [
+        {
+          "id": "id 41",
+          "occurredAt": "time",
+          "ordinal": 3,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 40
+        },
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 5,
+      "startedOn": "today",
+      "status": "Paused",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "pause twice",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 41",
+        "occurredAt": "time",
+        "ordinal": 3,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 40
+      },
+      "progress": [
+        {
+          "id": "id 41",
+          "occurredAt": "time",
+          "ordinal": 3,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 40
+        },
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 5,
+      "startedOn": "today",
+      "status": "Paused",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "what is being read",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": {
+            "copyId": "id 13",
+            "createdAt": "time",
+            "editionId": "id 36",
+            "finishedOn": null,
+            "finishedYear": null,
+            "id": "id 37",
+            "isProgressTruncated": false,
+            "latestProgress": {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            "progress": [],
+            "revision": 5,
+            "startedOn": "today",
+            "status": "Paused",
+            "trashedAt": null,
+            "updatedAt": "time"
+          },
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 38",
+          "rating": null,
+          "title": "zebra",
+          "workId": "id 32"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "a paused book",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "currentStatus": "Paused",
+          "hasCompleted": false,
+          "rating": null,
+          "readingId": "id 38",
+          "workId": "id 32"
+        }
+      ]
+    }
+  },
+  {
+    "step": "finished before it began",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "finish",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": "today",
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 41",
+        "occurredAt": "time",
+        "ordinal": 3,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 40
+      },
+      "progress": [
+        {
+          "id": "id 41",
+          "occurredAt": "time",
+          "ordinal": 3,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 40
+        },
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 6,
+      "startedOn": "today",
+      "status": "Completed",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "finish twice",
+    "status": 409,
+    "body": "legivum.reading.state_conflict"
+  },
+  {
+    "step": "the list let it go",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "addedAt": "time",
+          "author": "İnci Öz, Ali Çelik",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 35",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 1,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        },
+        {
+          "addedAt": "time",
+          "author": "Zeynep Ak",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "coverRevision": 0,
+            "hasCover": false,
+            "libraryId": "id 1"
+          },
+          "id": "id 34",
+          "match": null,
+          "note": null,
+          "reading": null,
+          "revision": 3,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "revision": 8
+    }
+  },
+  {
+    "step": "but remembers it",
+    "status": 200,
+    "body": {
+      "recentlyFinished": [
+        {
+          "attemptId": "id 37",
+          "entryId": "id 33",
+          "title": "zebra"
+        }
+      ],
+      "works": [
+        {
+          "entryId": "id 35",
+          "entryRevision": 1,
+          "workId": "id 27"
+        },
+        {
+          "entryId": "id 34",
+          "entryRevision": 3,
+          "workId": "id 31"
+        }
+      ]
+    }
+  },
+  {
+    "step": "a finished book",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "currentStatus": null,
+          "hasCompleted": true,
+          "rating": null,
+          "readingId": "id 38",
+          "workId": "id 32"
+        }
+      ]
+    }
+  },
+  {
+    "step": "the page of the reading",
+    "status": 200,
+    "body": {
+      "attempts": [
+        {
+          "copyId": "id 13",
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": "today",
+          "finishedYear": null,
+          "id": "id 37",
+          "isProgressTruncated": false,
+          "latestProgress": {
+            "id": "id 41",
+            "occurredAt": "time",
+            "ordinal": 3,
+            "recordedAt": "time",
+            "unit": "Page",
+            "value": 40
+          },
+          "progress": [
+            {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            {
+              "id": "id 40",
+              "occurredAt": "time",
+              "ordinal": 2,
+              "recordedAt": "time",
+              "unit": "Percent",
+              "value": 50.125
+            },
+            {
+              "id": "id 39",
+              "occurredAt": "time",
+              "ordinal": 1,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 12
+            }
+          ],
+          "revision": 6,
+          "startedOn": "today",
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 12",
+        "copyId": "id 13",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 38",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "zebra",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "an unknown reading",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "only the year is known",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": 2019,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 41",
+        "occurredAt": "time",
+        "ordinal": 3,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 40
+      },
+      "progress": [
+        {
+          "id": "id 41",
+          "occurredAt": "time",
+          "ordinal": 3,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 40
+        },
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 7,
+      "startedOn": null,
+      "status": "Completed",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "a day and a year",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "before books had years",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "back to reading this way",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "given up instead",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": "2019-05-05",
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 41",
+        "occurredAt": "time",
+        "ordinal": 3,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 40
+      },
+      "progress": [
+        {
+          "id": "id 41",
+          "occurredAt": "time",
+          "ordinal": 3,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 40
+        },
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 8,
+      "startedOn": "2019-05-01",
+      "status": "Abandoned",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "read it again",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 42",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 1,
+          "startedOn": "today",
+          "status": "Reading",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": "id 13",
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": "2019-05-05",
+          "finishedYear": null,
+          "id": "id 37",
+          "isProgressTruncated": false,
+          "latestProgress": {
+            "id": "id 41",
+            "occurredAt": "time",
+            "ordinal": 3,
+            "recordedAt": "time",
+            "unit": "Page",
+            "value": 40
+          },
+          "progress": [
+            {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            {
+              "id": "id 40",
+              "occurredAt": "time",
+              "ordinal": 2,
+              "recordedAt": "time",
+              "unit": "Percent",
+              "value": 50.125
+            },
+            {
+              "id": "id 39",
+              "occurredAt": "time",
+              "ordinal": 1,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 12
+            }
+          ],
+          "revision": 8,
+          "startedOn": "2019-05-01",
+          "status": "Abandoned",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 12",
+        "copyId": "id 13",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 38",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "zebra",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "reopen beside an open one",
+    "status": 409,
+    "body": "legivum.reading.state_conflict"
+  },
+  {
+    "step": "away with the new one",
+    "status": 200,
+    "body": {
+      "copyId": null,
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": null,
+      "id": "id 42",
+      "isProgressTruncated": false,
+      "latestProgress": null,
+      "progress": [],
+      "revision": 2,
+      "startedOn": "today",
+      "status": "Reading",
+      "trashedAt": "time",
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "away with it twice",
+    "status": 409,
+    "body": "legivum.reading.state_conflict"
+  },
+  {
+    "step": "reopen the old one",
+    "status": 200,
+    "body": {
+      "copyId": "id 13",
+      "createdAt": "time",
+      "editionId": "id 36",
+      "finishedOn": null,
+      "finishedYear": null,
+      "id": "id 37",
+      "isProgressTruncated": false,
+      "latestProgress": {
+        "id": "id 41",
+        "occurredAt": "time",
+        "ordinal": 3,
+        "recordedAt": "time",
+        "unit": "Page",
+        "value": 40
+      },
+      "progress": [
+        {
+          "id": "id 41",
+          "occurredAt": "time",
+          "ordinal": 3,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 40
+        },
+        {
+          "id": "id 40",
+          "occurredAt": "time",
+          "ordinal": 2,
+          "recordedAt": "time",
+          "unit": "Percent",
+          "value": 50.125
+        },
+        {
+          "id": "id 39",
+          "occurredAt": "time",
+          "ordinal": 1,
+          "recordedAt": "time",
+          "unit": "Page",
+          "value": 12
+        }
+      ],
+      "revision": 9,
+      "startedOn": "2019-05-01",
+      "status": "Paused",
+      "trashedAt": null,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "the new one back beside it",
+    "status": 409,
+    "body": "legivum.reading.state_conflict"
+  },
+  {
+    "step": "reopen what is open",
+    "status": 409,
+    "body": "legivum.reading.state_conflict"
+  },
+  {
+    "step": "the reading after all that",
+    "status": 200,
+    "body": {
+      "attempts": [
+        {
+          "copyId": "id 13",
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 37",
+          "isProgressTruncated": false,
+          "latestProgress": {
+            "id": "id 41",
+            "occurredAt": "time",
+            "ordinal": 3,
+            "recordedAt": "time",
+            "unit": "Page",
+            "value": 40
+          },
+          "progress": [
+            {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            {
+              "id": "id 40",
+              "occurredAt": "time",
+              "ordinal": 2,
+              "recordedAt": "time",
+              "unit": "Percent",
+              "value": 50.125
+            },
+            {
+              "id": "id 39",
+              "occurredAt": "time",
+              "ordinal": 1,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 12
+            }
+          ],
+          "revision": 9,
+          "startedOn": "2019-05-01",
+          "status": "Paused",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 42",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "today",
+          "status": "Reading",
+          "trashedAt": "time",
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 12",
+        "copyId": "id 13",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 38",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "zebra",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "read long ago",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 43",
+          "finishedOn": null,
+          "finishedYear": 2010,
+          "id": "id 44",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 14",
+        "copyId": "id 15",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 45",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "Ağaç",
+      "updatedAt": "time",
+      "workId": "id 31"
+    }
+  },
+  {
+    "step": "read some day",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 43",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 46",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 43",
+          "finishedOn": null,
+          "finishedYear": 2010,
+          "id": "id 44",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 14",
+        "copyId": "id 15",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 45",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "Ağaç",
+      "updatedAt": "time",
+      "workId": "id 31"
+    }
+  },
+  {
+    "step": "read in two thousand",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 48",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "2000-01-01",
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 22",
+        "copyId": "id 23",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 49",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "'Alıntı'",
+      "updatedAt": "time",
+      "workId": "id 27"
+    }
+  },
+  {
+    "step": "all readings, first page",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": {
+            "copyId": "id 13",
+            "createdAt": "time",
+            "editionId": "id 36",
+            "finishedOn": null,
+            "finishedYear": null,
+            "id": "id 37",
+            "isProgressTruncated": false,
+            "latestProgress": {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            "progress": [],
+            "revision": 9,
+            "startedOn": "2019-05-01",
+            "status": "Paused",
+            "trashedAt": null,
+            "updatedAt": "time"
+          },
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 38",
+          "rating": null,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 49",
+          "rating": null,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        }
+      ],
+      "nextCursor": "more"
+    }
+  },
+  {
+    "step": "all readings, second page",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": null,
+          "finishedYear": 2010,
+          "id": "id 45",
+          "rating": null,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "four and three quarters",
+    "status": 200,
+    "body": {
+      "revision": 1,
+      "stars": 4.75,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "the same rating again",
+    "status": 200,
+    "body": {
+      "revision": 1,
+      "stars": 4.75,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "another without having looked",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "another",
+    "status": 200,
+    "body": {
+      "revision": 2,
+      "stars": 0.25,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "a third of a star",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "no star",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "six stars",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "an unknown work",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "a book that was never read",
+    "status": 200,
+    "body": {
+      "revision": 1,
+      "stars": 3.5,
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "rated but not read",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "currentStatus": null,
+          "hasCompleted": false,
+          "rating": {
+            "revision": 1,
+            "stars": 3.5,
+            "updatedAt": "time"
+          },
+          "readingId": null,
+          "workId": "id 7"
+        }
+      ]
+    }
+  },
+  {
+    "step": "the rated reading",
+    "status": 200,
+    "body": {
+      "attempts": [
+        {
+          "copyId": "id 13",
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 37",
+          "isProgressTruncated": false,
+          "latestProgress": {
+            "id": "id 41",
+            "occurredAt": "time",
+            "ordinal": 3,
+            "recordedAt": "time",
+            "unit": "Page",
+            "value": 40
+          },
+          "progress": [
+            {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            {
+              "id": "id 40",
+              "occurredAt": "time",
+              "ordinal": 2,
+              "recordedAt": "time",
+              "unit": "Percent",
+              "value": 50.125
+            },
+            {
+              "id": "id 39",
+              "occurredAt": "time",
+              "ordinal": 1,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 12
+            }
+          ],
+          "revision": 9,
+          "startedOn": "2019-05-01",
+          "status": "Paused",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 36",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 42",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "today",
+          "status": "Reading",
+          "trashedAt": "time",
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 12",
+        "copyId": "id 13",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 38",
+      "isHistoryTruncated": false,
+      "rating": {
+        "revision": 2,
+        "stars": 0.25,
+        "updatedAt": "time"
+      },
+      "title": "zebra",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "take a rating away from an old page",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "take it away",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "step": "take it away twice",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "step": "find IŞIK",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "Ülkü Öztürk"
+          ],
+          "catalogEntryId": "id 2",
+          "copyId": "id 3",
+          "copyState": "Active",
+          "coverDesign": "band:12",
+          "createdAt": "time",
+          "editionId": "id 8",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": true,
+          "isbn": "0306406152",
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": "id 10",
+          "locationName": "Üst raf",
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": "Bir deneme",
+          "title": "Işık Bahçesi, gözden geçirilmiş",
+          "translators": [],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 1
+    }
+  },
+  {
+    "step": "find agac",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "Ak"
+          ],
+          "catalogEntryId": "id 16",
+          "copyId": "id 17",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 50",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Agac 2",
+          "translators": [],
+          "workId": "id 30"
+        },
+        {
+          "authors": [
+            "Zeynep Ak"
+          ],
+          "catalogEntryId": "id 14",
+          "copyId": "id 15",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 43",
+          "format": "Print",
+          "hasCompleted": true,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 45",
+          "readingStatus": "Completed",
+          "subtitle": null,
+          "title": "Ağaç",
+          "translators": [],
+          "workId": "id 31"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 2
+    }
+  },
+  {
+    "step": "find Öztürk, ülkü",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "Ülkü Öztürk"
+          ],
+          "catalogEntryId": "id 2",
+          "copyId": "id 3",
+          "copyState": "Active",
+          "coverDesign": "band:12",
+          "createdAt": "time",
+          "editionId": "id 8",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": true,
+          "isbn": "0306406152",
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": "id 10",
+          "locationName": "Üst raf",
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": "Bir deneme",
+          "title": "Işık Bahçesi, gözden geçirilmiş",
+          "translators": [],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 1
+    }
+  },
+  {
+    "step": "find garden light",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "Ülkü Öztürk"
+          ],
+          "catalogEntryId": "id 2",
+          "copyId": "id 3",
+          "copyState": "Active",
+          "coverDesign": "band:12",
+          "createdAt": "time",
+          "editionId": "id 8",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": true,
+          "isbn": "0306406152",
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": "id 10",
+          "locationName": "Üst raf",
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": "Bir deneme",
+          "title": "Işık Bahçesi, gözden geçirilmiş",
+          "translators": [],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 1
+    }
+  },
+  {
+    "step": "find celik ali&sort=title",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
+          "catalogEntryId": "id 22",
+          "copyId": "id 23",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "format": "Print",
+          "hasCompleted": true,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 49",
+          "readingStatus": "Completed",
+          "subtitle": null,
+          "title": "'Alıntı'",
+          "translators": [],
+          "workId": "id 27"
+        },
+        {
+          "authors": [
+            "Ali Çelik"
+          ],
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 36",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 38",
+          "readingStatus": "Paused",
+          "subtitle": null,
+          "title": "zebra",
+          "translators": [],
+          "workId": "id 32"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 2
+    }
+  },
+  {
+    "step": "find 0306406152",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "Ülkü Öztürk"
+          ],
+          "catalogEntryId": "id 2",
+          "copyId": "id 3",
+          "copyState": "Active",
+          "coverDesign": "band:12",
+          "createdAt": "time",
+          "editionId": "id 8",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": true,
+          "isbn": "0306406152",
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": "id 10",
+          "locationName": "Üst raf",
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": "Bir deneme",
+          "title": "Işık Bahçesi, gözden geçirilmiş",
+          "translators": [],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 1
+    }
+  },
+  {
+    "step": "find 9780306406157",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null,
+      "totalCount": 0
+    }
+  },
+  {
+    "step": "find ışık zebra",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null,
+      "totalCount": 0
+    }
+  },
+  {
+    "step": "find %_",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null,
+      "totalCount": 0
+    }
+  },
+  {
+    "step": "find a",
+    "status": 400,
+    "body": "legivum.search.query_invalid"
+  },
+  {
+    "step": "every book by title",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
+          "catalogEntryId": "id 22",
+          "copyId": "id 23",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "format": "Print",
+          "hasCompleted": true,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 49",
+          "readingStatus": "Completed",
+          "subtitle": null,
+          "title": "'Alıntı'",
+          "translators": [],
+          "workId": "id 27"
+        },
+        {
+          "authors": [],
+          "catalogEntryId": "id 18",
+          "copyId": "id 19",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 51",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Ada",
+          "translators": [],
+          "workId": "id 29"
+        },
+        {
+          "authors": [],
+          "catalogEntryId": "id 20",
+          "copyId": "id 21",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 52",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Ada",
+          "translators": [],
+          "workId": "id 28"
+        }
+      ],
+      "nextCursor": "more",
+      "totalCount": 9
+    }
+  },
+  {
+    "step": "finished books",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [
+            "İnci Öz",
+            "Ali Çelik"
+          ],
+          "catalogEntryId": "id 22",
+          "copyId": "id 23",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "format": "Print",
+          "hasCompleted": true,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 49",
+          "readingStatus": "Completed",
+          "subtitle": null,
+          "title": "'Alıntı'",
+          "translators": [],
+          "workId": "id 27"
+        },
+        {
+          "authors": [
+            "Zeynep Ak"
+          ],
+          "catalogEntryId": "id 14",
+          "copyId": "id 15",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 43",
+          "format": "Print",
+          "hasCompleted": true,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 45",
+          "readingStatus": "Completed",
+          "subtitle": null,
+          "title": "Ağaç",
+          "translators": [],
+          "workId": "id 31"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 2
+    }
+  },
+  {
+    "step": "not begun or paused",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [],
+          "catalogEntryId": "id 24",
+          "copyId": "id 25",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 53",
+          "format": "Audiobook",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Digital",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Sesli",
+          "translators": [],
+          "workId": "id 26"
+        },
+        {
+          "authors": [],
+          "catalogEntryId": "id 20",
+          "copyId": "id 21",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 52",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Ada",
+          "translators": [],
+          "workId": "id 28"
+        },
+        {
+          "authors": [],
+          "catalogEntryId": "id 18",
+          "copyId": "id 19",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 51",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Ada",
+          "translators": [],
+          "workId": "id 29"
+        },
+        {
+          "authors": [
+            "Ak"
+          ],
+          "catalogEntryId": "id 16",
+          "copyId": "id 17",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 50",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Agac 2",
+          "translators": [],
+          "workId": "id 30"
+        },
+        {
+          "authors": [
+            "Ali Çelik"
+          ],
+          "catalogEntryId": "id 12",
+          "copyId": "id 13",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 36",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Physical",
+          "readingId": "id 38",
+          "readingStatus": "Paused",
+          "subtitle": null,
+          "title": "zebra",
+          "translators": [],
+          "workId": "id 32"
+        },
+        {
+          "authors": [],
+          "catalogEntryId": "id 4",
+          "copyId": "id 5",
+          "copyState": "Active",
+          "coverDesign": null,
+          "createdAt": "time",
+          "editionId": "id 54",
+          "format": "EBook",
+          "hasCompleted": false,
+          "hideFromPublic": false,
+          "isbn": null,
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": null,
+          "locationName": null,
+          "medium": "Digital",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": null,
+          "title": "Çorak Ülke",
+          "translators": [],
+          "workId": "id 6"
+        },
+        {
+          "authors": [
+            "Ülkü Öztürk"
+          ],
+          "catalogEntryId": "id 2",
+          "copyId": "id 3",
+          "copyState": "Active",
+          "coverDesign": "band:12",
+          "createdAt": "time",
+          "editionId": "id 8",
+          "format": "Print",
+          "hasCompleted": false,
+          "hideFromPublic": true,
+          "isbn": "0306406152",
+          "libraryId": "id 1",
+          "libraryName": "Ev",
+          "locationId": "id 10",
+          "locationName": "Üst raf",
+          "medium": "Physical",
+          "readingId": null,
+          "readingStatus": null,
+          "subtitle": "Bir deneme",
+          "title": "Işık Bahçesi, gözden geçirilmiş",
+          "translators": [],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null,
+      "totalCount": 7
+    }
+  },
+  {
+    "step": "a made-up status",
+    "status": 400,
+    "body": "legivum.search.filter_invalid"
+  },
+  {
+    "step": "in the archive",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null,
+      "totalCount": 0
+    }
+  },
+  {
+    "step": "in an unknown place",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null,
+      "totalCount": 0
+    }
+  },
+  {
+    "step": "no library",
+    "status": 400,
+    "body": "legivum.http.status_400"
+  },
+  {
+    "step": "suggest authors for al",
+    "status": 200,
+    "body": {
+      "items": [
+        "Ali Çelik"
+      ]
+    }
+  },
+  {
+    "step": "suggest authors for ul",
+    "status": 200,
+    "body": {
+      "items": [
+        "Ülkü Öztürk"
+      ]
+    }
+  },
+  {
+    "step": "suggest publishers for ci",
+    "status": 200,
+    "body": {
+      "items": [
+        "Çınar"
+      ]
+    }
+  },
+  {
+    "step": "suggest translators for bi",
+    "status": 200,
+    "body": {
+      "items": []
+    }
+  },
+  {
+    "step": "suggest authors for a",
+    "status": 400,
+    "body": "legivum.search.metadata_suggestion_invalid"
+  },
+  {
+    "step": "suggest colours for ab",
+    "status": 400,
+    "body": "legivum.search.metadata_suggestion_invalid"
   }
 ]
