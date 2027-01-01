@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslation } from "react-i18next";
 
 import { LocalBackend } from "../../../local/localBackend";
 import { LocalBackendContext } from "../../../local/localBackendContext";
@@ -23,6 +24,7 @@ const RestoreBackup = lazy(async () => ({
 
 /** Chooses between the books on this phone and those of a server. */
 export function PhoneAuthProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [backend, setBackend] = useState<LocalBackend | "opening" | "failed">(
     "opening",
   );
@@ -68,6 +70,7 @@ export function PhoneAuthProvider({ children }: { children: ReactNode }) {
                     setStarted(true);
                   }}
                 />
+                <p className="field__hint">{t("auth.place.restoreHint")}</p>
               </Suspense>
             ),
           })}
