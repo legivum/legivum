@@ -44,6 +44,8 @@ public sealed partial class BookCoverIntegrationTests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             AssertPrivateHeaders(response);
             Assert.Equal("https://localhost", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+            // The app reads the server's time, to mend what a fast clock wrote down.
+            Assert.Equal("Date,Location", Assert.Single(response.Headers.GetValues("Access-Control-Expose-Headers")));
             Assert.False(response.Headers.Contains("Set-Cookie"));
             Assert.Equal("image/jpeg", response.Content.Headers.ContentType?.MediaType);
             byte[] bytes = await response.Content.ReadAsByteArrayAsync(timeout.Token);
