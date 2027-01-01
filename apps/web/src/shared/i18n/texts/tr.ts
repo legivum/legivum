@@ -472,8 +472,8 @@ const tr: SameTexts<typeof en> = {
           text: "Kitapları kategorilere ayır, bir yazarın adını her yerde birden düzelt.",
         },
         notes: {
-          title: "Notlar, hedefler ve okuma sayacı",
-          text: "Alıntılar ve düşünceler, yıllık hedef, ne kadar okuduğun.",
+          title: "Notlar ve hedefler",
+          text: "Alıntılar, düşünceler ve yıllık hedef.",
         },
         assistants: {
           title: "Asistanlar",
@@ -491,6 +491,53 @@ const tr: SameTexts<typeof en> = {
       install: "Sunucu nasıl kurulur:",
       leaveFailed: "Olmadı. Yeniden dene.",
       back: "Kitaplarıma dön",
+    },
+  },
+  waiting: {
+    later_one: "{{count}} değişiklik sunucu cevap verince gönderilecek.",
+    later_other: "{{count}} değişiklik sunucu cevap verince gönderilecek.",
+    offline_one:
+      "Çevrimdışısın. {{count}} değişiklik bağlantı gelince gönderilecek.",
+    offline_other:
+      "Çevrimdışısın. {{count}} değişiklik bağlantı gelince gönderilecek.",
+    refused_one: "{{count}} değişiklik gönderilemedi.",
+    refused_other: "{{count}} değişiklik gönderilemedi.",
+    look: "Göster",
+    title: "Henüz sunucuda olmayanlar",
+    explain:
+      "Bu arada başka bir cihazda ya da tarayıcıda burası değişmiş. Hangisi geçerli olsun?",
+    places:
+      "Sen “{{mine}}” yazdın. Bu arada başka bir cihazda ya da tarayıcıda “{{theirs}}” yazılmış. Hangisi geçerli olsun?",
+    followers_one: "Sonraki {{count}} değişiklik buna bağlı.",
+    followers_other: "Sonraki {{count}} değişiklik buna bağlı.",
+    keep: "Benimki kalsın",
+    discard: "Benimkinden vazgeç",
+    failed:
+      "Olmadı. Bağlantına bak; kitap ya da okuma artık yoksa değişiklikten vazgeç.",
+    held: "Başka bir cihazda da sayaç çalışıyor. Buradaki, durdurunca ayrı bir seans olarak gönderilir.",
+    what: {
+      startReading: "Kitaba başladın",
+      changeReadingStatus: "Okumanın durumunu değiştirdin",
+      correctReadingHistory: "Bir okumayı düzelttin",
+      reopenReadingAttempt: "Bir okumayı yeniden açtın",
+      trashReadingAttempt: "Bir okumayı sildin",
+      restoreReadingAttempt: "Bir okumayı geri getirdin",
+      applySyncReadingProgress: "Kaldığın yeri yazdın",
+      startReadingSession: "Sayacı başlattın",
+      stopReadingSession: "Sayacı durdurdun",
+      recordReadingSession: "Bir seans ekledin",
+      correctReadingSession: "Bir seansı değiştirdin",
+      trashReadingSession: "Bir seansı sildin",
+      restoreReadingSession: "Bir seansı geri getirdin",
+      other: "Başka bir değişiklik",
+    },
+    signOut: {
+      title: "Gönderilmemiş değişiklikler var",
+      text_one:
+        "{{count}} değişiklik bu cihazda kalır ve burada yeniden giriş yapınca gönderilir.",
+      text_other:
+        "{{count}} değişiklik bu cihazda kalır ve burada yeniden giriş yapınca gönderilir.",
+      stay: "Çıkma",
     },
   },
   home: {
@@ -1871,31 +1918,11 @@ const tr: SameTexts<typeof en> = {
       unit: "Birim",
       save: "İlerlemeyi kaydet",
       saved: "Kaydedildi.",
+      overtaken:
+        "Bu okuma başka yerde değişmiş. Güncel hâline bak, sonra yeniden kaydet.",
       notSaved: "Kaydedilemedi. Okumayı yeniden açıp tekrar dene.",
       invalid: "Geçerli bir ilerleme değeri gir.",
       current: "Güncel ilerleme",
-      sync: {
-        queued: "Bu cihaza kaydedildi ve eşitleme sırasına alındı.",
-        alreadyPending:
-          "Bu okuma için zaten eşitlenmeyi bekleyen bir güncelleme var.",
-        full: "Çevrimdışı kuyruk dolu. Önce mevcut bir kaydı çöz.",
-        unavailable:
-          "Güvenli çevrimdışı kayıt şu anda bu tarayıcıda kullanılamıyor.",
-        pending: "Bu cihaza kaydedildi. Bağlantı bekleniyor.",
-        syncing: "Bu ilerleme eşitleniyor…",
-        retryable:
-          "Eşitleme geçici olarak başarısız oldu. Otomatik olarak yeniden denenecek.",
-        conflict:
-          "Bu okuma başka bir yerde değişti. İlerleme değerin burada güvende.",
-        rejected: "Sunucu bu ilerlemeyi kabul edemedi. Değerin burada güvende.",
-        intervention: "Bu ilerlemenin eşitlenmesi için ilgilenmen gerekiyor.",
-        retry: "Şimdi yeniden dene",
-        recover: "Yenile ve yeni güncelleme olarak dene",
-        remove: "Kayıtlı güncellemeyi kaldır",
-        requeued: "İlerleme yeniden sıraya alındı.",
-        removed: "Kayıt kaldırıldı ve değer forma geri getirildi.",
-        actionError: "Kayıtlı güncelleme değiştirilemedi. Tekrar dene.",
-      },
     },
     actions: {
       pause: "Duraklat",

@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  createAuthenticatedApiClient,
-  createAuthenticatedApiFetch,
-} from "./authenticatedApiClient";
+import { createAuthenticatedApiFetch } from "./authenticatedApiClient";
+import { createLegivumApiClient } from "../../../shared/api/apiClient";
+
+const createAuthenticatedApiClient = (
+  options: Parameters<typeof createAuthenticatedApiFetch>[0],
+) =>
+  createLegivumApiClient({
+    baseUrl: new URL(options.baseUrl).origin,
+    fetch: createAuthenticatedApiFetch(options),
+  });
 
 const origin = "https://legivum.example";
 

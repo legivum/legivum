@@ -17,6 +17,7 @@ import { placeRoutes } from "./places";
 import { readingRoutes } from "./reading";
 import { InvalidRequest } from "./rules";
 import { searchRoutes } from "./searching";
+import { sessionRoutes } from "./sessions";
 import { createToRead } from "./toRead";
 
 const ROOT = "/api/v1";
@@ -40,6 +41,7 @@ export class LocalBackend {
       ...placeRoutes(data),
       ...coverRoutes(data),
       ...readingRoutes(data, toRead.onFinished),
+      ...sessionRoutes(data),
       ...toRead.routes,
       ...searchRoutes(data),
       ...routesWithoutContent(data),

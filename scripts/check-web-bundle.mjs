@@ -33,9 +33,12 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // in each language, of which a reader fetches one; nothing of it is in the entry.
 // The app on a phone without a server has a budget of its own; with what everybody
 // gets of it (its texts, the reminder, menus for web views without popovers) the
-// total measures 375.1 KiB. Allow a bounded 2 KiB increase in total while
-// preserving the per-asset and native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 377;
+// total measures 375.1 KiB. Answering from the phone when the server does not, and
+// sending changes later, brings it to 390.3 KiB: 13 KiB of rules and the queue, in
+// chunks that are fetched after the first screen, and the words for it. Allow a
+// bounded 2 KiB increase in total while preserving the per-asset and native-only
+// gates below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 392;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

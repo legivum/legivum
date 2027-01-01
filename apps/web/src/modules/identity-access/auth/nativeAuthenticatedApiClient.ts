@@ -1,11 +1,7 @@
-import {
-  createLegivumApiClient,
-  type LegivumApiClient,
-} from "../../../shared/api/apiClient";
 import type { NativeAccessToken } from "../native/nativeAuthBridge";
 import { gatewayStatus, UNREADABLE_CREDENTIALS } from "./nativeSessionCheck";
 
-export type NativeAuthenticatedApiClientOptions = Readonly<{
+export type NativeAuthenticatedApiFetchOptions = Readonly<{
   baseUrl: string;
   getAccessToken: () => Promise<NativeAccessToken>;
   /** The session the request belongs to. */
@@ -15,32 +11,13 @@ export type NativeAuthenticatedApiClientOptions = Readonly<{
   fetch?: typeof globalThis.fetch;
 }>;
 
-export function createNativeAuthenticatedApiClient({
-  baseUrl,
-  getAccessToken,
-  getSessionGeneration,
-  onUnauthorized,
-  fetch = globalThis.fetch,
-}: NativeAuthenticatedApiClientOptions): LegivumApiClient {
-  return createLegivumApiClient({
-    baseUrl: new URL(baseUrl).origin,
-    fetch: createNativeAuthenticatedApiFetch({
-      baseUrl,
-      getAccessToken,
-      getSessionGeneration,
-      onUnauthorized,
-      fetch,
-    }),
-  });
-}
-
 export function createNativeAuthenticatedApiFetch({
   baseUrl,
   getAccessToken,
   getSessionGeneration,
   onUnauthorized,
   fetch = globalThis.fetch,
-}: NativeAuthenticatedApiClientOptions): typeof globalThis.fetch {
+}: NativeAuthenticatedApiFetchOptions): typeof globalThis.fetch {
   const origin = new URL(baseUrl).origin;
   const bearerFetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
@@ -90,13 +67,9 @@ export function createNativeAuthenticatedApiFetch({
 // connection. The app learns of a missing server in two more ways.
 const serverAway = () => new TypeError("The server did not answer.");
 
-/** A client for the time before the server has confirmed the session. */
-export function createUnreachableApiClient(baseUrl: string): LegivumApiClient {
-  return createLegivumApiClient({
-    baseUrl: new URL(baseUrl).origin,
-    fetch: () => Promise.reject(serverAway()),
-  });
-}
+/** For the time before the server has confirmed the session. */
+export const unreachableFetch: typeof globalThis.fetch = () =>
+  Promise.reject(serverAway());
 
 function rejectAsUnreachable(error: unknown): never {
   const { code, message } = error as { code?: unknown; message?: unknown };

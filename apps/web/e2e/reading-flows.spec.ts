@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 
+import type { Route } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 import { breadcrumb, openBookActions } from "./ui";
 
@@ -257,32 +259,35 @@ test("start a reading, record progress, and keep the attempt in personal history
   await page.getByRole("tab", { name: "Reading" }).click();
   expect(sessionCsrf).toBe("csrf-token-value");
 
+  // Chromium lets the mocked server answer although the browser is offline.
+  const noServer = (route: Route) => route.abort("internetdisconnected");
   await context.setOffline(true);
+  await page.route("**/api/v1/**", noServer);
   await page.getByLabel("Progress", { exact: true }).fill("42");
   await page.getByRole("button", { name: "Save progress" }).click();
   const currentProgressCard = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: "Current progress" }),
   });
-  await expect(
-    currentProgressCard.getByText(
-      "Saved on this device. Waiting for a connection.",
-    ),
-  ).toBeVisible();
+  const pageOnCard = currentProgressCard
+    .getByText("Page 42", { exact: true })
+    .first();
+  const waiting = page.getByText(
+    "1 change will be sent once the server answers.",
+  );
+  await expect(pageOnCard).toBeVisible();
+  await expect(waiting).toBeVisible({ timeout: 15_000 });
+  expect(latestProgress).toBeNull();
 
+  await page.unroute("**/api/v1/**", noServer);
   await context.setOffline(false);
   await expect
     .poll(() => mutationCsrf, { timeout: 15_000 })
     .toBe("csrf-token-value");
   await expect.poll(() => latestProgress?.value).toBe(42);
+  await expect(waiting).toBeHidden();
   await page.reload();
-  await expect(
-    currentProgressCard.getByText(
-      "Saved on this device. Waiting for a connection.",
-    ),
-  ).not.toBeVisible();
-  await expect(
-    currentProgressCard.getByText("Page 42", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(pageOnCard).toBeVisible();
+  await expect(waiting).toBeHidden();
 
   await page.getByText("Finish or abandon reading").click();
   await page.getByRole("button", { name: "Complete" }).click();

@@ -1,3 +1,5 @@
+import type { ReadingProgressUnit } from "../../../offline/localDataStore";
+import { createUuidV7 } from "../../../offline/uuidV7";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import type { components } from "../../../shared/api/generated/schema";
 
@@ -284,6 +286,38 @@ async function mutateAttempt(
     return mutationFailure(response.status);
   } catch {
     return { kind: "error" };
+  }
+}
+
+/**
+ * Notes how far somebody is. The request has a number, so that repeating it
+ * after a lost answer writes nothing twice.
+ */
+export async function saveReadingProgress(
+  client: LegivumApiClient,
+  progress: Readonly<{
+    readingAttemptId: string;
+    expectedRevision: number | string;
+    unit: ReadingProgressUnit;
+    value: number;
+    observedAt: string | null;
+  }>,
+): Promise<"saved" | "overtaken" | "not-saved"> {
+  try {
+    const { data, response } = await client.PUT(
+      "/api/v1/sync/operations/{operationId}/reading-progress",
+      {
+        body: progress,
+        params: {
+          header: { "X-CSRF-Token": "managed-by-auth-provider" },
+          path: { operationId: createUuidV7() },
+        },
+      },
+    );
+    if (data !== undefined) return "saved";
+    return response.status === 409 ? "overtaken" : "not-saved";
+  } catch {
+    return "not-saved";
   }
 }
 

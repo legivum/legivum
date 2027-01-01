@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
@@ -59,6 +65,16 @@ async function chooseFromAccountMenu(name: string) {
   await userEvent.click(screen.getByRole("menuitem", { name }));
 }
 
+/** The seeded change has not been sent, and the app says so first. */
+async function signOutAnyway() {
+  const dialog = await screen.findByRole("dialog", {
+    name: "Some changes are not sent yet",
+  });
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Sign out" }),
+  );
+}
+
 /** Counts library pulls; the feed itself stays unreachable. */
 function countPulls() {
   const seen = { pulls: 0 };
@@ -99,6 +115,7 @@ describe("an offline launch", () => {
 
     // Signing out offline needs no request at all.
     await chooseFromAccountMenu("Sign out");
+    await signOutAnyway();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /signed out on this device/i,
     );
@@ -185,6 +202,7 @@ describe("a confirmed session", () => {
       expect(cursors.length).toBeGreaterThan(0);
     });
     await chooseFromAccountMenu("Sign out");
+    await signOutAnyway();
     await userEvent.fill(
       await screen.findByLabelText("Username"),
       "FirstAdmin",

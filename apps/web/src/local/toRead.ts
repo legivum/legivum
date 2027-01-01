@@ -8,7 +8,13 @@ import type {
 } from "./localData";
 import type { LocalChange } from "./localStore";
 import { openAttemptOf } from "./reading";
-import { InvalidRequest, oneOf, requiredId } from "./rules";
+import {
+  InvalidRequest,
+  oneOf,
+  optionalPlainText,
+  requiredId,
+  trimmedText,
+} from "./rules";
 import { foldText } from "./searchKey";
 
 const MAXIMUM_TITLE = 500;
@@ -22,27 +28,11 @@ const UNDO_MILLISECONDS = 30 * 24 * 60 * 60 * 1000;
 const missing = () => problem(404, "planning.not_found");
 const conflict = (kind: string) => problem(409, `planning.${kind}`);
 
-function text(value: unknown, maximum: number): string | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== "string") throw new InvalidRequest();
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  if (trimmed.includes("\0") || Array.from(trimmed).length > maximum)
-    throw new InvalidRequest();
-  return trimmed;
-}
-
 function line(value: unknown, maximum: number): string | null {
-  const known = text(value, maximum);
+  const known = trimmedText(value, maximum);
   if (known !== null && /[\r\n]/u.test(known)) throw new InvalidRequest();
   return known;
 }
-
-const noteOf = (value: unknown) =>
-  text(
-    typeof value === "string" ? value.replaceAll(/\r\n?/gu, "\n") : value,
-    MAXIMUM_NOTE,
-  );
 
 /** The authors as one line: as many whole names as fit. */
 function joinAuthors(authors: readonly string[]): string | null {
@@ -273,7 +263,7 @@ export function createToRead(data: LocalData): {
 
   const add = async (call: Call) => {
     const body = await bodyOf<Schemas["AddToReadEntryRequest"]>(call);
-    const note = noteOf(body.note);
+    const note = optionalPlainText(body.note, MAXIMUM_NOTE);
     const byName =
       (body.targetKind ?? null) === null && (body.targetId ?? null) === null;
     if (
@@ -325,7 +315,7 @@ export function createToRead(data: LocalData): {
     const body = await bodyOf<Schemas["ChangeToReadNoteRequest"]>(call);
     const entry = data.get("wanted", call.path.entry);
     if (entry?.takenOffAt !== null) return missing();
-    const note = noteOf(body.note);
+    const note = optionalPlainText(body.note, MAXIMUM_NOTE);
     if (note === entry.note) return answerChange(entry.id);
     if (entry.revision !== Number(body.expectedRevision))
       return conflict("revision_conflict");

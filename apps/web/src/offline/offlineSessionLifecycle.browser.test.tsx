@@ -20,6 +20,7 @@ import {
   readPendingInput,
   readingOperation,
   seedPartition,
+  waitingChange,
 } from "./offlineSessionTestSupport";
 import {
   startPartitionSession,
@@ -309,14 +310,8 @@ describe("an offline session", () => {
     const writes = [
       () => store.putIntakeDraft({ ...draft, updatedAt: 2 }),
       () => store.removeIntakeDraft(draft.libraryId, draft.id),
-      () => store.enqueueReadingProgress(secondOperation),
-      () => store.retryReadingProgress(readingOperation.operationId, at),
-      () =>
-        store.replaceTerminalReadingProgress(
-          readingOperation.operationId,
-          secondOperation,
-        ),
-      () => store.removeTerminalReadingProgress(readingOperation.operationId),
+      () => store.writeLayer([waitingChange(secondOperation)]),
+      () => store.forgetReadingProgress(readingOperation.operationId),
     ];
     for (const write of writes)
       await expect(write()).rejects.toBeInstanceOf(LocalAccessExpiredError);
@@ -329,9 +324,9 @@ describe("an offline session", () => {
     const tab = openTab({ verified: false, now: () => at });
     await becomes(tab, "ready");
     const store = tab.store();
-    const queued = store.enqueueReadingProgress(secondOperation);
+    const queued = store.writeLayer([waitingChange(secondOperation)]);
     tab.session.setVerified(true);
-    expect(await queued).toMatchObject({ kind: "enqueued" });
+    await queued;
     await waitFor(() => {
       expect(tab.fetch).toHaveBeenCalled();
     });
@@ -382,7 +377,7 @@ describe("deleting local data", () => {
     expect(await readPendingInput(nameB)).toBe(beforeB);
     // Neither a late write, nor another open, nor a wake-up recreates it.
     await expect(
-      (async () => oldStore.enqueueReadingProgress(secondOperation))(),
+      (async () => oldStore.writeLayer([waitingChange(secondOperation)]))(),
     ).rejects.toThrow();
     const reloaded = openTab();
     await becomes(reloaded, "erased");
@@ -411,7 +406,7 @@ describe("deleting local data", () => {
     await becomes(tab, "ready");
     await becomes(other, "ready");
     // Both tabs continue where they were.
-    await other.store().enqueueReadingProgress(secondOperation);
+    await other.store().writeLayer([waitingChange(secondOperation)]);
     expect(await tab.store().countUnsyncedInput()).toBe(3);
   });
 
@@ -433,7 +428,7 @@ describe("deleting local data", () => {
     const erasing = tab.session.erase(1);
     await becomes(other, "opening");
     for (const write of [
-      () => otherStore.enqueueReadingProgress(secondOperation),
+      () => otherStore.writeLayer([waitingChange(secondOperation)]),
       () => otherStore.putIntakeDraft(draft),
       () => store.putIntakeDraft(draft),
     ])
@@ -656,7 +651,7 @@ describe("a store the browser closed", () => {
       expect(tab.kind()).toBe("ready");
       expect(tab.store()).not.toBe(store);
     });
-    await tab.store().enqueueReadingProgress(secondOperation);
+    await tab.store().writeLayer([waitingChange(secondOperation)]);
     expect(await tab.store().countUnsyncedInput()).toBe(2);
   });
 

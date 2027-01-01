@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
   correctReadingSession,
+  saveReadingProgress,
   type ProgressUnit,
   type ReadingAttempt,
   type ReadingSession,
 } from "../api/readingApi";
 import { durationText } from "../state/durationText";
 import { progressValueIsValid } from "../state/progressValue";
-import { useReadingProgressSync } from "../sync/readingProgressSyncContext";
 
 export type EndedSession = ReadingSession & { readonly endedAt: string };
 
@@ -43,7 +43,6 @@ export function StoppedSessionCard({
 }>) {
   const { t } = useTranslation();
   const id = useId();
-  const sync = useReadingProgressSync();
   const latest = position ?? attempt?.latestProgress ?? null;
   const [unit, setUnit] = useState<ProgressUnit>(latest?.unit ?? "Page");
   const [value, setValue] = useState(
@@ -52,12 +51,6 @@ export function StoppedSessionCard({
   const [note, setNote] = useState(session.note ?? "");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  // One update of a reading waits at a time; the form above shows its state.
-  const isWaiting = sync.operations.some(
-    (operation) => operation.readingAttemptId === attempt?.id,
-  );
-  const mayMove = attempt !== null && sync.available && !isWaiting;
-
   const saveNote = async (): Promise<string | null> => {
     const text = note.trim() === "" ? null : note;
     if ((text ?? "").trim() === (session.note ?? "").trim()) return null;
@@ -88,7 +81,7 @@ export function StoppedSessionCard({
     event.preventDefault();
     const entered = { unit, value: Number(value) };
     const moved =
-      mayMove &&
+      attempt !== null &&
       value.trim() !== "" &&
       (entered.unit !== latest?.unit || entered.value !== Number(latest.value));
     if (moved && !progressValueIsValid(entered.unit, entered.value)) {
@@ -100,21 +93,20 @@ export function StoppedSessionCard({
     // The note first: if it fails, saving again repeats nothing.
     let problem = await saveNote();
     if (problem === null && moved) {
-      const outcome = await sync.enqueue({
+      const outcome = await saveReadingProgress(client, {
+        readingAttemptId: attempt.id,
         expectedRevision: attempt.revision,
         observedAt: session.endedAt,
-        readingAttemptId: attempt.id,
-        readingId: session.readingId ?? "",
         ...entered,
       });
       problem =
-        outcome.kind === "enqueued"
+        outcome === "saved"
           ? null
-          : outcome.kind === "already-unresolved"
-            ? t("reading.progress.sync.alreadyPending")
-            : outcome.kind === "full"
-              ? t("reading.progress.sync.full")
-              : t("reading.progress.sync.unavailable");
+          : t(
+              outcome === "overtaken"
+                ? "reading.progress.overtaken"
+                : "reading.progress.notSaved",
+            );
     }
     setPending(false);
     if (problem === null) onDone(moved ? entered : position);
@@ -133,7 +125,7 @@ export function StoppedSessionCard({
         })}
       </p>
       {attempt === null ? null : (
-        <fieldset disabled={pending || !mayMove} className="contents">
+        <fieldset disabled={pending} className="contents">
           <div className="field">
             <label htmlFor={`${id}-value`} className="field__label">
               {t("reading.session.position")}
@@ -165,13 +157,6 @@ export function StoppedSessionCard({
                 <option value="Seconds">{t("reading.units.seconds")}</option>
               </select>
             </div>
-            {mayMove ? null : (
-              <p className="field__hint">
-                {isWaiting
-                  ? t("reading.progress.sync.alreadyPending")
-                  : t("reading.progress.sync.unavailable")}
-              </p>
-            )}
           </div>
         </fieldset>
       )}

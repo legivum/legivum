@@ -464,8 +464,8 @@ const en = {
           text: "Sort books into categories and correct an author everywhere at once.",
         },
         notes: {
-          title: "Notes, goals and the timer",
-          text: "Quotes and thoughts, a goal for the year, and how long you read.",
+          title: "Notes and goals",
+          text: "Quotes and thoughts, and a goal for the year.",
         },
         assistants: {
           title: "Assistants",
@@ -483,6 +483,53 @@ const en = {
       install: "How to set up a server:",
       leaveFailed: "That did not work. Try again.",
       back: "Back to my books",
+    },
+  },
+  waiting: {
+    later_one: "{{count}} change will be sent once the server answers.",
+    later_other: "{{count}} changes will be sent once the server answers.",
+    offline_one:
+      "You are offline. {{count}} change will be sent once you are connected.",
+    offline_other:
+      "You are offline. {{count}} changes will be sent once you are connected.",
+    refused_one: "{{count}} change could not be sent.",
+    refused_other: "{{count}} changes could not be sent.",
+    look: "Show",
+    title: "Not on the server yet",
+    explain:
+      "Something else was changed here meanwhile, on another device or in a browser. Which one counts?",
+    places:
+      "You noted “{{mine}}”. Meanwhile “{{theirs}}” was noted on another device or in a browser. Which one counts?",
+    followers_one: "{{count}} later change depends on it.",
+    followers_other: "{{count}} later changes depend on it.",
+    keep: "Keep mine",
+    discard: "Discard mine",
+    failed:
+      "That was not possible. Check your connection; if the book or reading is gone, discard the change.",
+    held: "A timer also runs on another device. This one is sent as its own session when you stop it.",
+    what: {
+      startReading: "Started a book",
+      changeReadingStatus: "Changed how the reading stands",
+      correctReadingHistory: "Corrected a reading",
+      reopenReadingAttempt: "Reopened a reading",
+      trashReadingAttempt: "Deleted a reading",
+      restoreReadingAttempt: "Brought a reading back",
+      applySyncReadingProgress: "Noted the page",
+      startReadingSession: "Started the timer",
+      stopReadingSession: "Stopped the timer",
+      recordReadingSession: "Added a session",
+      correctReadingSession: "Changed a session",
+      trashReadingSession: "Deleted a session",
+      restoreReadingSession: "Brought a session back",
+      other: "Another change",
+    },
+    signOut: {
+      title: "Some changes are not sent yet",
+      text_one:
+        "{{count}} change stays on this device and is sent when you sign in here again.",
+      text_other:
+        "{{count}} changes stay on this device and are sent when you sign in here again.",
+      stay: "Stay signed in",
     },
   },
   home: {
@@ -1875,30 +1922,11 @@ const en = {
       unit: "Unit",
       save: "Save progress",
       saved: "Saved.",
+      overtaken:
+        "This reading was changed elsewhere. Look at it as it is now, then save again.",
       notSaved: "That could not be saved. Open the reading again and retry.",
       invalid: "Enter a valid progress value.",
       current: "Current progress",
-      sync: {
-        queued: "Saved on this device and queued for sync.",
-        alreadyPending: "This reading already has an update waiting for sync.",
-        full: "The offline queue is full. Resolve an existing item first.",
-        unavailable:
-          "Offline-safe saving is unavailable in this browser right now.",
-        pending: "Saved on this device. Waiting for a connection.",
-        syncing: "Syncing this progress…",
-        retryable: "Sync failed temporarily. It will retry automatically.",
-        conflict:
-          "This reading changed elsewhere. Your progress is still safe here.",
-        rejected:
-          "The server could not accept this progress. Your value is still safe here.",
-        intervention: "This progress needs your attention before it can sync.",
-        retry: "Retry now",
-        recover: "Refresh and try as a new update",
-        remove: "Remove saved update",
-        requeued: "The progress was queued again.",
-        removed: "The saved update was removed and restored to the form.",
-        actionError: "The saved update could not be changed. Try again.",
-      },
     },
     actions: {
       pause: "Pause",

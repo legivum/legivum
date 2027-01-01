@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ServerDoor } from "../../../local/layer/serverDoor";
 import { createLegivumApiClient } from "../../../shared/api/apiClient";
 import {
   browserLocalStorage,
@@ -27,8 +28,8 @@ import {
   type SessionVerification,
 } from "./authContext";
 import {
-  createNativeAuthenticatedApiClient,
-  createUnreachableApiClient,
+  createNativeAuthenticatedApiFetch,
+  unreachableFetch,
 } from "./nativeAuthenticatedApiClient";
 import { checkNativeSession } from "./nativeSessionCheck";
 import { useOfflineRecheck } from "./useOfflineRecheck";
@@ -121,22 +122,26 @@ export function NativeAuthProvider({
   // waiting for an address that may be out of reach. A new client then makes
   // them load again.
   const offlineOnly = state.verification === "offline-unverified";
-  const apiClient = useMemo(
-    () =>
-      instanceOrigin === null
-        ? unavailableClient
-        : offlineOnly
-          ? createUnreachableApiClient(instanceOrigin)
-          : createNativeAuthenticatedApiClient({
-              baseUrl: instanceOrigin,
-              getAccessToken: () => NativeAuth.getAccessToken(),
-              getSessionGeneration: generation.read,
-              onUnauthorized: (asked) => {
-                generation.reject(asked, instanceOrigin);
-              },
-            }),
-    [generation, instanceOrigin, offlineOnly],
-  );
+  const [serverDoor] = useState(() => new ServerDoor());
+  const apiClient = useMemo(() => {
+    if (instanceOrigin === null) return unavailableClient;
+    serverDoor.leadTo(
+      offlineOnly
+        ? unreachableFetch
+        : createNativeAuthenticatedApiFetch({
+            baseUrl: instanceOrigin,
+            getAccessToken: () => NativeAuth.getAccessToken(),
+            getSessionGeneration: generation.read,
+            onUnauthorized: (asked) => {
+              generation.reject(asked, instanceOrigin);
+            },
+          }),
+    );
+    return createLegivumApiClient({
+      baseUrl: new URL(instanceOrigin).origin,
+      fetch: serverDoor.fetch,
+    });
+  }, [generation, instanceOrigin, offlineOnly, serverDoor]);
   useEffect(() => {
     generation.listenForRejection(closeRejected);
   }, [closeRejected, generation]);
@@ -390,6 +395,7 @@ export function NativeAuthProvider({
       setupTokenPresent: false,
       setupCodeAccepted: false,
       apiClient,
+      serverDoor,
       mode: "native" as const,
       instanceOrigin: state.instanceOrigin,
       retry: () => {
@@ -417,6 +423,7 @@ export function NativeAuthProvider({
     }),
     [
       apiClient,
+      serverDoor,
       configureInstance,
       confirmLocalData,
       disconnectInstance,

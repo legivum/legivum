@@ -95,6 +95,37 @@ it("takes the place of other books, and leaves none of their photos", async () =
   expect(reopened.counts).toEqual(backend.counts);
 });
 
+it("still reads a file from before there were sessions", async () => {
+  const { backend } = await fullPhone();
+  const zip = await ZipReader.open(sourceOf((await savedFile(backend)).bytes));
+  const list = JSON.parse(
+    new TextDecoder().decode(await zip.read("legivum.json")),
+  ) as {
+    version: number;
+    records: { collection: string }[];
+    counts: Record<string, number>;
+  };
+  expect(list.counts.session).toBeGreaterThan(3);
+  list.version = 1;
+  list.records = list.records.filter((r) => r.collection !== "session");
+  delete list.counts.session;
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  const writer = new ZipWriter((part) => {
+    parts.push(part);
+    return Promise.resolve();
+  });
+  for (const name of zip.names)
+    await writer.add(
+      name,
+      name === "legivum.json"
+        ? new TextEncoder().encode(JSON.stringify(list))
+        : await zip.read(name),
+    );
+  await writer.finish();
+  const old = new Uint8Array(await new Blob(parts).arrayBuffer());
+  expect((await checkBackup(sourceOf(old))).summary.books).toBe(9);
+});
+
 it("refuses a file with any damage, and a later version", async () => {
   const { backend } = await fullPhone();
   const { bytes } = await savedFile(backend);
@@ -142,7 +173,7 @@ it("refuses a file with any damage, and a later version", async () => {
   await expect(
     checkBackup(
       sourceOf(
-        await rewritten((list) => list.replace('"version":1', '"version":2')),
+        await rewritten((list) => list.replace('"version":2', '"version":3')),
       ),
     ),
   ).rejects.toBeInstanceOf(NewerBackup);

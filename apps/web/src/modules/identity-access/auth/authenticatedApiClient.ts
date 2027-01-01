@@ -1,11 +1,6 @@
-import {
-  createLegivumApiClient,
-  type LegivumApiClient,
-} from "../../../shared/api/apiClient";
-
 const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 
-export type AuthenticatedApiClientOptions = Readonly<{
+export type AuthenticatedApiFetchOptions = Readonly<{
   baseUrl: string;
   getCsrfToken: () => string | null;
   getAuthenticationGeneration: () => number;
@@ -13,33 +8,13 @@ export type AuthenticatedApiClientOptions = Readonly<{
   fetch?: typeof globalThis.fetch;
 }>;
 
-export function createAuthenticatedApiClient({
-  baseUrl,
-  getCsrfToken,
-  getAuthenticationGeneration,
-  onUnauthorized,
-  fetch = globalThis.fetch,
-}: AuthenticatedApiClientOptions): LegivumApiClient {
-  const guardedFetch = createAuthenticatedApiFetch({
-    baseUrl,
-    getCsrfToken,
-    getAuthenticationGeneration,
-    onUnauthorized,
-    fetch,
-  });
-  return createLegivumApiClient({
-    baseUrl: new URL(baseUrl).origin,
-    fetch: guardedFetch,
-  });
-}
-
 export function createAuthenticatedApiFetch({
   baseUrl,
   getCsrfToken,
   getAuthenticationGeneration,
   onUnauthorized,
   fetch = globalThis.fetch,
-}: AuthenticatedApiClientOptions): typeof globalThis.fetch {
+}: AuthenticatedApiFetchOptions): typeof globalThis.fetch {
   const origin = new URL(baseUrl).origin;
 
   const guardedFetch: typeof globalThis.fetch = async (input, init) => {

@@ -25,11 +25,13 @@ export function ReadingSessionTimer({
   readingId,
   currentAttempt,
   onSessionsChanged,
+  onProgressSaved,
 }: Readonly<{
   client: LegivumApiClient;
   readingId: string;
   currentAttempt: ReadingAttempt | null;
   onSessionsChanged: () => void;
+  onProgressSaved: () => Promise<void>;
 }>) {
   const { t, i18n } = useTranslation();
   const [active, setActive] = useState<ReadingSession | null>(null);
@@ -249,6 +251,7 @@ export function ReadingSessionTimer({
               onDone={(saved) => {
                 setPosition(saved);
                 setCardIsOpen(false);
+                if (saved !== null) void onProgressSaved();
               }}
             />
           ) : (

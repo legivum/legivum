@@ -7,6 +7,7 @@ import type {
   LibraryPullPage,
   LocalDataStore,
 } from "./localDataStore";
+import { waitingChange } from "./offlineSessionTestSupport";
 
 const accountId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de6";
 const libraryId = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
@@ -171,7 +172,7 @@ describe("durable library pull application", () => {
       expect(
         (await raw<{ schemaVersion: number }>(name, "metadata"))[0]
           ?.schemaVersion,
-      ).toBe(5);
+      ).toBe(6);
     },
   );
 
@@ -216,9 +217,9 @@ describe("durable library pull application", () => {
 
   it("resets only server cache and refuses a response captured before that reset", async () => {
     const { store, name } = await open();
-    await store.enqueueReadingProgress(operation);
+    await store.writeLayer([waitingChange(operation)]);
     await store.putIntakeDraft(draft);
-    const beforeOperations = await raw(name, "readingProgressOutbox");
+    const beforeOperations = await raw(name, "layer");
     const beforeDrafts = await raw(name, "intakeDrafts");
     const checkpoint = await store.initializeLibrarySync(now);
     await store.resetLibrarySync(checkpoint.revision, now);
@@ -226,7 +227,7 @@ describe("durable library pull application", () => {
       await store.applyLibraryPullPage(checkpoint.revision, page(), now),
     ).toBe(false);
     expect(await raw(name, "librarySyncItems")).toEqual([]);
-    expect(await raw(name, "readingProgressOutbox")).toEqual(beforeOperations);
+    expect(await raw(name, "layer")).toEqual(beforeOperations);
     expect(await raw(name, "intakeDrafts")).toEqual(beforeDrafts);
   });
 
@@ -477,7 +478,7 @@ describe("durable library pull application", () => {
 
   it("fails closed on a malformed durable checkpoint without wiping personal writes", async () => {
     const { store, name } = await open();
-    await store.enqueueReadingProgress(operation);
+    await store.writeLayer([waitingChange(operation)]);
     await store.putIntakeDraft(draft);
     const originalDrafts = await raw(name, "intakeDrafts");
     await store.initializeLibrarySync(now);
@@ -489,7 +490,7 @@ describe("durable library pull application", () => {
     db.close();
     await expect(store.initializeLibrarySync(now)).rejects.toThrow();
     await expect(store.readLibraryPage(null, now)).rejects.toThrow();
-    expect(await raw(name, "readingProgressOutbox")).toEqual([operation]);
+    expect(await raw(name, "layer")).toEqual([waitingChange(operation)]);
     expect(await raw(name, "intakeDrafts")).toEqual(originalDrafts);
   });
 
@@ -610,13 +611,13 @@ describe("durable library pull application", () => {
 
   it("starts an authenticated session without discarding committed progress or personal writes", async () => {
     const { store, name } = await open();
-    await store.enqueueReadingProgress(operation);
+    await store.writeLayer([waitingChange(operation)]);
     await store.putIntakeDraft(draft);
     await store.initializeLibrarySync(now);
     await apply(store, page());
     await apply(store, caughtUp());
     const previous = await store.readLibrarySyncCheckpoint();
-    const operations = await raw(name, "readingProgressOutbox");
+    const operations = await raw(name, "layer");
     const drafts = await raw(name, "intakeDrafts");
     const started = await store.beginLibrarySyncSession(now);
     expect(started.revision).not.toBe(previous?.revision);
@@ -626,7 +627,7 @@ describe("durable library pull application", () => {
       previous?.offlineAccessExpiresAt,
     );
     expect((await store.readLibraryPage(null, now))?.items).toEqual([library]);
-    expect(await raw(name, "readingProgressOutbox")).toEqual(operations);
+    expect(await raw(name, "layer")).toEqual(operations);
     expect(await raw(name, "intakeDrafts")).toEqual(drafts);
   });
 });

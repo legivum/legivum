@@ -1,3 +1,4 @@
+import type { LocalChange, LocalRecord } from "../local/localStore";
 import type { components } from "../shared/api/generated/schema";
 
 export const LOCAL_PAGE_LIMIT = 100;
@@ -7,8 +8,6 @@ export const LOCAL_BOOK_PAGE_LIMIT = 500;
 export const LOCAL_BOOK_LIST_LIMIT = 10_000;
 /** Photos beyond this make room, those not looked at for longest first. */
 export const LOCAL_PICTURE_BYTES_LIMIT = 200 * 1024 * 1024;
-export const LOCAL_READING_PROGRESS_OUTBOX_LIMIT = 10_000;
-export const LOCAL_READING_PROGRESS_DRAIN_LIMIT = 20;
 export const LOCAL_INTAKE_DRAFT_LIMIT = 500;
 
 export type OfflineCopyState = "Active" | "Archived";
@@ -197,53 +196,6 @@ export interface ReadingProgressOutboxIntent {
   readonly createdAt: number;
 }
 
-export type ReadingProgressOutboxState =
-  "Pending" | "Retryable" | "Conflict" | "Rejected" | "InterventionRequired";
-
-export interface ReadingProgressOutboxOperation extends Omit<
-  ReadingProgressOutboxIntent,
-  "expectedRevision"
-> {
-  readonly expectedRevision: string;
-  readonly state: ReadingProgressOutboxState;
-  readonly attemptCount: number;
-  readonly nextAttemptAt: number;
-  readonly failureCode: string | null;
-  readonly leaseOwner: string | null;
-  readonly leaseExpiresAt: number;
-}
-
-export type EnqueueReadingProgressOutcome =
-  | {
-      readonly kind: "enqueued";
-      readonly operation: ReadingProgressOutboxOperation;
-    }
-  | {
-      readonly kind: "already-unresolved";
-      readonly operation: ReadingProgressOutboxOperation;
-    }
-  | { readonly kind: "full" };
-
-export interface ClaimReadingProgressOptions {
-  readonly workerId: string;
-  readonly now: number;
-  readonly leaseDurationMs: number;
-  readonly limit: number;
-}
-
-export interface ReadingProgressFailure {
-  readonly state: Exclude<ReadingProgressOutboxState, "Pending">;
-  readonly failureCode: string;
-  readonly nextAttemptAt: number;
-}
-
-export type ReplaceTerminalReadingProgressOutcome =
-  | {
-      readonly kind: "replaced";
-      readonly operation: ReadingProgressOutboxOperation;
-    }
-  | { readonly kind: "unavailable" };
-
 /**
  * `lease`: outbox and intake writes also need a valid offline access lease.
  * `closing` pauses those writes until `resume` restores the previous mode.
@@ -265,6 +217,10 @@ export interface LocalDataStore {
   readOfflineAccess(now: number): Promise<boolean>;
   /** Reading progress and ready drafts that the server does not have yet. */
   countUnsyncedInput(): Promise<number>;
+  /** What the layer between the screens and the server keeps. */
+  readLayer(): Promise<readonly LocalRecord[]>;
+  /** All of the changes or none. */
+  writeLayer(changes: readonly LocalChange[]): Promise<void>;
   setWriteGate(mode: LocalWriteGate): void;
   initializeLibrarySync(now: number): Promise<LibrarySyncCheckpoint>;
   beginLibrarySyncSession(now: number): Promise<LibrarySyncCheckpoint>;
@@ -325,30 +281,9 @@ export interface LocalDataStore {
   listIntakeDrafts(libraryId: string): Promise<readonly IntakeDraftV1[]>;
   putIntakeDraft(draft: IntakeDraftV1): Promise<void>;
   removeIntakeDraft(libraryId: string, draftId: string): Promise<boolean>;
-  enqueueReadingProgress(
-    intent: ReadingProgressOutboxIntent,
-  ): Promise<EnqueueReadingProgressOutcome>;
-  claimDueReadingProgress(
-    options: ClaimReadingProgressOptions,
-  ): Promise<readonly ReadingProgressOutboxOperation[]>;
-  completeReadingProgress(
-    operationId: string,
-    leaseOwner: string,
-  ): Promise<boolean>;
-  recordReadingProgressFailure(
-    operationId: string,
-    leaseOwner: string,
-    failure: ReadingProgressFailure,
-  ): Promise<boolean>;
-  listReadingProgressOutbox(
-    readingAttemptId?: string,
-  ): Promise<readonly ReadingProgressOutboxOperation[]>;
-  retryReadingProgress(operationId: string, now: number): Promise<boolean>;
-  removeTerminalReadingProgress(operationId: string): Promise<boolean>;
-  replaceTerminalReadingProgress(
-    operationId: string,
-    replacement: ReadingProgressOutboxIntent,
-  ): Promise<ReplaceTerminalReadingProgressOutcome>;
+  /** Progress that waits since before the layer; it is taken over from here. */
+  listReadingProgressOutbox(): Promise<readonly ReadingProgressOutboxIntent[]>;
+  forgetReadingProgress(operationId: string): Promise<void>;
   clear(): Promise<void>;
   close(): void;
   deletePartition(): Promise<void>;

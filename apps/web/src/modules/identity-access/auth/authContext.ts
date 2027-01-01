@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { ServerDoor } from "../../../local/layer/serverDoor";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 
 export type AuthStatus =
@@ -40,6 +41,8 @@ export interface AuthContextValue {
   /** The server wrote a setup code that can be typed instead of a link. */
   readonly setupCodeAccepted: boolean;
   readonly apiClient: LegivumApiClient;
+  /** Where the layer for working without a connection stands; not without a server. */
+  readonly serverDoor?: ServerDoor;
   /** `local`: everything is on this phone; there is no server. */
   readonly mode: "web" | "native" | "local";
   readonly instanceOrigin: string | null;

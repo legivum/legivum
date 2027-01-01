@@ -23,6 +23,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -34,19 +36,31 @@ import java.util.regex.Pattern;
 public class LocalStoragePlugin extends Plugin {
     private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}");
 
-    private SQLiteDatabase database;
+    // The phone's own books, and what an account on a server left here. Each has
+    // a file of its own, so that no account can meet the records of another.
+    private static final String OWN = "legivum.db";
+    private static final Pattern ACCOUNT = Pattern.compile("[0-9a-f]{64}");
 
-    private synchronized SQLiteDatabase database() {
-        if (database == null) {
-            database = new Records(getContext()).getWritableDatabase();
+    private final Map<String, SQLiteDatabase> databases = new HashMap<>();
+
+    private synchronized SQLiteDatabase database(PluginCall call) {
+        String account = call.getString("account");
+        if (account != null && !ACCOUNT.matcher(account).matches()) {
+            throw new IllegalArgumentException("The account is not valid.");
         }
-        return database;
+        String file = account == null ? OWN : "account-" + account + ".db";
+        SQLiteDatabase open = databases.get(file);
+        if (open == null) {
+            open = new Records(getContext(), file).getWritableDatabase();
+            databases.put(file, open);
+        }
+        return open;
     }
 
     @PluginMethod
     public void load(PluginCall call) {
         JSArray records = new JSArray();
-        try (Cursor row = database().rawQuery("SELECT collection, id, body FROM records", null)) {
+        try (Cursor row = database(call).rawQuery("SELECT collection, id, body FROM records", null)) {
             while (row.moveToNext()) {
                 records.put(new JSObject()
                     .put("collection", row.getString(0))
@@ -68,7 +82,7 @@ public class LocalStoragePlugin extends Plugin {
             return;
         }
         try {
-            SQLiteDatabase open = database();
+            SQLiteDatabase open = database(call);
             open.beginTransaction();
             try {
                 // A restored backup takes the place of everything at once.
@@ -162,8 +176,8 @@ public class LocalStoragePlugin extends Plugin {
     }
 
     private static final class Records extends SQLiteOpenHelper {
-        Records(Context context) {
-            super(context, "legivum.db", null, 1);
+        Records(Context context, String file) {
+            super(context, file, null, 1);
         }
 
         @Override

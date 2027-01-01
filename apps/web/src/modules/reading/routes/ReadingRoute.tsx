@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
@@ -30,6 +31,7 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   const [state, setState] = useState<LoadState>("loading");
   const [loadingMore, setLoadingMore] = useState(false);
   const requestVersion = useRef(0);
+  const { decisions } = useServerLayer();
 
   const load = useCallback(
     async (cursor?: string, quiet = false) => {
@@ -53,11 +55,11 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   );
 
   useEffect(() => {
-    queueMicrotask(() => void load());
+    queueMicrotask(() => void load(undefined, decisions > 0));
     return () => {
       requestVersion.current += 1;
     };
-  }, [load]);
+  }, [decisions, load]);
 
   const current = items.filter((item) => item.currentAttempt !== null);
   const history = items.filter((item) => item.currentAttempt === null);

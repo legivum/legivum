@@ -115,7 +115,7 @@ async function personalWrites(store: LocalDataStore, name: string) {
   await db.open();
   for (const [index, state] of states.entries()) {
     const operationId = createUuidV7(now + index);
-    await store.enqueueReadingProgress({
+    await db.table("readingProgressOutbox").add({
       operationId,
       readingId: `reading_${index.toString()}`,
       readingAttemptId: `attempt_${index.toString()}`,
@@ -124,8 +124,8 @@ async function personalWrites(store: LocalDataStore, name: string) {
       value: index,
       observedAt: null,
       createdAt: now,
+      state,
     });
-    await db.table("readingProgressOutbox").update(operationId, { state });
   }
   for (const status of ["Ready", "Added"] as const) {
     const draft: IntakeDraftV1 = {

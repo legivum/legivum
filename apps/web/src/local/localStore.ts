@@ -9,7 +9,13 @@ export type LocalCollection =
   | "reading"
   | "rating"
   | "list"
-  | "wanted";
+  | "wanted"
+  | "session"
+  // Only on a phone or in a browser that has a server.
+  | "work"
+  | "row"
+  | "sync"
+  | "change";
 
 export interface LocalRecord {
   readonly collection: LocalCollection;
@@ -22,11 +28,14 @@ export type LocalChange = Omit<LocalRecord, "body"> & {
   readonly body: string | null;
 };
 
-export interface LocalStore {
+export interface RecordStore {
   /** Everything but the pictures. */
   load(): Promise<readonly LocalRecord[]>;
   /** All of the changes or none; they are on the disk when this resolves. */
   commit(changes: readonly LocalChange[]): Promise<void>;
+}
+
+export interface LocalStore extends RecordStore {
   /** These records in the place of all there were; again all or none. */
   replaceAll(records: readonly LocalRecord[]): Promise<void>;
   /** Pictures never change: another picture has another name. */

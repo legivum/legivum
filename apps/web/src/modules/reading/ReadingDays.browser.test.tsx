@@ -16,6 +16,7 @@ import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { authenticatedMe } from "../../test/mocks/identityHandlers";
 import type { ReadingSession } from "./api/readingApi";
+import { deletePartitions } from "../../offline/offlineSessionTestSupport";
 
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0c01";
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -52,8 +53,10 @@ const dayBefore: ReadingSession = {
   note: null,
 };
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What the layer kept would be sent in the next test.
+  await deletePartitions();
   window.localStorage.clear();
 });
 
@@ -126,7 +129,7 @@ describe("reading days", () => {
     expect(screen.getByText("23:50 – 00:20 (ertesi gün)")).toBeVisible();
   });
 
-  it("adds a past session from a duration and mentions an overlap", async () => {
+  it("adds a past session from a duration, also when the answer is lost", async () => {
     const bodies: Record<string, unknown>[] = [];
     await openDays([]);
     apiWorker.use(
@@ -177,20 +180,17 @@ describe("reading days", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Save session" }),
     );
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "Check your connection",
-    );
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Save session" }),
-    );
-
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(screen.getByText("On the train")).toBeVisible();
-    expect(screen.getByText(/shares time with another one/u)).toBeVisible();
-    // The retry is the same session, not a second one.
-    expect(bodies).toHaveLength(2);
+    // The answer was lost: it is sent again by itself, as the same session.
+    await waitFor(
+      () => {
+        expect(bodies).toHaveLength(2);
+      },
+      { timeout: 5_000 },
+    );
     expect(bodies[1]).toEqual(bodies[0]);
     const start = new Date("2026-08-02T21:00");
     expect(bodies[1]).toMatchObject({
@@ -217,7 +217,7 @@ describe("reading days", () => {
             endedAt: body.endedAt,
             timeZoneId: body.timeZoneId,
             timesKnown: false,
-            overlapsAnother: false,
+            overlapsAnother: true,
           },
           { status: 201 },
         );
@@ -232,6 +232,7 @@ describe("reading days", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save session" }));
 
     expect(await screen.findByText("Time not given")).toBeVisible();
+    expect(screen.getByText(/shares time with another one/u)).toBeVisible();
     expect(screen.getByText("30 min")).toBeVisible();
     expect(
       screen.getByRole("heading", { name: "Sunday, August 2, 2026" }),

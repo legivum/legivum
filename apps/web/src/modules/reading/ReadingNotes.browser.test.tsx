@@ -16,6 +16,7 @@ import { createAppI18n } from "../../shared/i18n/i18n";
 import { apiWorker } from "../../test/mocks/apiWorker";
 import { authenticatedMe } from "../../test/mocks/identityHandlers";
 import type { ReadingNote } from "./api/readingNoteApi";
+import { deletePartitions } from "../../offline/offlineSessionTestSupport";
 
 const workId = "0198ba45-4b40-7d87-b299-5099e34e0b06";
 const readingId = "0198ba45-4b40-7d87-b299-5099e34e0b01";
@@ -156,8 +157,10 @@ const texts = () =>
 beforeEach(() => {
   window.localStorage.setItem("legivum.language", "en");
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What the layer kept would be sent in the next test.
+  await deletePartitions();
   window.localStorage.clear();
 });
 

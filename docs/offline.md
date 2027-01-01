@@ -35,12 +35,19 @@ pages keeps at most 500 pages, evicting the oldest first. Search looks through
 the saved lists by title, subtitle, contributor and ISBN, and can be narrowed to
 a library or to archived books. Reading states, locations and categories are not saved. A missing or expired saved copy uses the existing offline empty
 state. See [library sync](library-sync.md) for durable cursor resume, retries,
-clock checks and self-hosted lease settings. Reading-progress changes have a durable, account-partitioned
-outbox and can be queued for later delivery. Book-intake review drafts are also
-stored locally until submitted. These are not a general offline write API:
-creating or editing libraries and books, the page of a single book, the reading
-journal, reading notes and the to-read list still require the server; adding a reviewed book
-requires a connection.
+clock checks and self-hosted lease settings.
+
+Readings also work without a connection: progress, their status, the timer and its
+sessions. Legivum keeps the readings that are not finished, with everything about them,
+and the list of the others. A change is made on the device first and sent when the server
+answers; the app says how many wait and shows them. If the same was changed elsewhere
+meanwhile, it asks which one counts. See [one layer](one-layer.md) for how this works.
+
+![Reading without a connection: what waits, the running timer, the question about two pages, and the kept page](images/one-layer.webp)
+
+Book-intake review drafts are also stored locally until submitted. Creating or editing
+libraries and books, the page of a single book, ratings, reading notes, goals and the
+to-read list still require the server; adding a reviewed book requires a connection.
 
 Each local database is partitioned by normalized instance origin and account
 ID. Credentials, CSRF values, passwords, invitation links, and setup tokens are
@@ -73,7 +80,7 @@ connection. The app starts from the saved copy only when all of these hold:
   back.
 
 A banner then says that you are looking at the saved copy. You can read it and
-save reading progress and book drafts; nothing is sent until the server has
+go on reading, with the timer too, and save book drafts; nothing is sent until the server has
 confirmed the session again, which the app keeps trying. If the server answers
 that the session is no longer valid, the app closes it and keeps the saved
 copy. When the lease ends, the app closes the copy too.
@@ -110,13 +117,12 @@ browser: that also removes the session cookie.
 On a shared device, choose **Delete my data on this device** in the account
 menu and then sign out. Do it in this order: the action is available only while
 you are signed in. It deletes the saved libraries, books and drafts of your
-account in that browser, and tells you first how many changes the server has
+account on that device, and tells you first how many changes the server has
 not received. Your data on the server is not affected.
 
 Without a connection, deleting also closes the app on that device until the
 connection is back. Otherwise you stay signed in, but the app does not download
-the copy again and cannot save reading progress or drafts until you sign in
-again. If another Legivum tab still uses the data, deletion finishes when that
+the copy again and cannot keep changes or drafts until you sign in again. If another Legivum tab still uses the data, deletion finishes when that
 tab closes; the banner says so until then.
 
 Clearing browser site data removes the saved partitions of every account.
@@ -134,6 +140,6 @@ Clearing browser site data removes the saved partitions of every account.
 Offline data remains browser-managed cache, not a backup. The browser may evict
 it, private-browsing modes may discard it, and clearing site data removes it.
 Native SQLite feed application, incremental book-catalog pull, and broader conflict-aware
-mutation sync belong to later milestones. A library cache resync preserves
-pending reading-progress writes and intake drafts, including their operation
+mutation sync for books belong to later milestones. A library cache resync preserves
+waiting changes to readings and intake drafts, including their operation
 and idempotency IDs.

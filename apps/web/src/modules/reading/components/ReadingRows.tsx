@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
@@ -75,6 +76,7 @@ function ReadingRow({
                   ? readingPath
                   : `/libraries/${book.libraryId}/copies/${book.copyId}`
               }
+              state={{ readingId: item.id }}
             >
               {item.title}
             </Link>
@@ -144,6 +146,7 @@ export function ContinueReading({
   client,
 }: Readonly<{ client: LegivumApiClient }>) {
   const { t } = useTranslation();
+  const { decisions } = useServerLayer();
   const [items, setItems] = useState<readonly ReadingListItem[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -167,7 +170,7 @@ export function ContinueReading({
       active = false;
       window.removeEventListener("online", load);
     };
-  }, [client]);
+  }, [client, decisions]);
 
   if (failed) {
     return <p className="status-text">{t("reading.error.description")}</p>;
