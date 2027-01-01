@@ -23,6 +23,11 @@ import { appRoutes } from "./router";
 const phone = vi.hoisted(() => ({
   store: null as unknown as LocalStore,
   file: null as unknown as BackupFile,
+  askOutside: vi.fn(),
+}));
+vi.mock("@capacitor/core", async (original) => ({
+  ...(await original<object>()),
+  CapacitorHttp: { get: phone.askOutside },
 }));
 vi.mock("../local/backup/nativeBackupFile", () => ({
   nativeBackupFile: {
@@ -63,6 +68,8 @@ const unanswered = vi.fn();
 
 beforeEach(() => {
   phone.store = createMemoryStore(createMemoryDisk());
+  phone.askOutside.mockReset();
+  window.localStorage.removeItem("legivum.bookLookups");
   sent.mockReset();
   unanswered.mockReset();
   vi.spyOn(console, "warn").mockImplementation(unanswered);
@@ -159,6 +166,126 @@ it("shows only what the phone can do, on every page", async () => {
     cleanup();
   }
   expect(unanswered).not.toHaveBeenCalled();
+  expect(sent).not.toHaveBeenCalled();
+  expect(phone.askOutside).not.toHaveBeenCalled();
+});
+
+const openLibraryKnows = (docs: readonly object[]) => {
+  phone.askOutside.mockResolvedValue({
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+    data: { docs },
+  });
+};
+
+it("asks Open Library only after a yes, and says where a book comes from", async () => {
+  const { library } = await keepABook();
+  await open(`/libraries/${library}/intake`);
+  await screen.findByRole("heading", {
+    name: "Look books up on the internet?",
+  });
+  // Nothing was agreed to, so a number goes on to the form.
+  await userEvent.click(screen.getByRole("tab", { name: "Barcode or ISBN" }));
+  await userEvent.fill(
+    screen.getByRole("textbox", { name: "ISBN" }),
+    "9789753638029",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByRole("textbox", { name: "Title" });
+  expect(phone.askOutside).not.toHaveBeenCalled();
+  cleanup();
+
+  openLibraryKnows([
+    {
+      title: "Kürk Mantolu Madonna",
+      author_name: ["Sabahattin Ali"],
+      editions: {
+        docs: [{ title: "Kürk Mantolu Madonna", isbn: ["9789753638029"] }],
+      },
+    },
+  ]);
+  await open(`/libraries/${library}/intake`);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Look books up" }),
+  );
+  expect(
+    screen.queryByRole("heading", { name: "Look books up on the internet?" }),
+  ).toBeNull();
+  await userEvent.fill(
+    screen.getByRole("searchbox", { name: /title or author/u }),
+    "kurk mantolu madonna",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  const source = await screen.findByRole("link", { name: "Open Library" });
+  expect(source.getAttribute("href")).toBe(
+    "https://openlibrary.org/isbn/9789753638029",
+  );
+  expect(phone.askOutside).toHaveBeenCalledTimes(1);
+  const [asked] = phone.askOutside.mock.calls[0] as [
+    { readonly url: string; readonly headers: Record<string, string> },
+  ];
+  expect(asked.url).toMatch(/^https:\/\/openlibrary\.org\/search\.json\?q=/u);
+  expect(asked.headers["User-Agent"]).toContain("Legivum");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await screen.findByText(/“Kürk Mantolu Madonna” was added/u);
+  cleanup();
+
+  // The yes is kept, and can be taken back.
+  await open(`/libraries/${library}/intake`);
+  await userEvent.click(
+    await screen.findByRole("checkbox", {
+      name: "Look books up at Open Library",
+    }),
+  );
+  await screen.findByRole("textbox", { name: "Title" });
+  expect(phone.askOutside).toHaveBeenCalledTimes(1);
+  expect(sent).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["nothing is found", /Open Library has no such book/u],
+  ["there is no connection", /Open Library could not be reached/u],
+])("goes on by hand with what was typed when %s", async (when, message) => {
+  window.localStorage.setItem("legivum.bookLookups", "on");
+  if (when === "nothing is found") openLibraryKnows([]);
+  else phone.askOutside.mockRejectedValue(new Error("Unable to resolve host"));
+  const { library } = await keepABook();
+  await open(`/libraries/${library}/intake`);
+  await userEvent.fill(
+    await screen.findByRole("searchbox", { name: /title or author/u }),
+    "Puslu",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByText(message);
+  await userEvent.click(
+    screen.getByRole("button", { name: "It isn't listed: type the details" }),
+  );
+  await expect
+    .poll(
+      () =>
+        screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value,
+    )
+    .toBe("Puslu");
+  await userEvent.click(screen.getByRole("button", { name: "Add book" }));
+  await screen.findByText(/“Puslu” was added/u);
+  cleanup();
+
+  // The same for a number that was scanned or typed.
+  await open(`/libraries/${library}/intake`);
+  await userEvent.click(
+    await screen.findByRole("tab", { name: "Barcode or ISBN" }),
+  );
+  await userEvent.fill(
+    screen.getByRole("textbox", { name: "ISBN" }),
+    "9789754700114",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Find book" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Continue with this ISBN" }),
+  );
+  await expect
+    .poll(() => screen.getAllByDisplayValue("9789754700114").length)
+    .toBeGreaterThan(0);
   expect(sent).not.toHaveBeenCalled();
 });
 

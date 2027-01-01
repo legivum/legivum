@@ -1,6 +1,6 @@
 import { json, type Route } from "./http";
 import { libraryMissing } from "./libraries";
-import type { LocalData, Schemas } from "./localData";
+import type { LocalData } from "./localData";
 
 /**
  * What only a server keeps so far. The screens that ask for it in passing get
@@ -20,16 +20,6 @@ export function routesWithoutContent(data: LocalData): readonly Route[] {
       method: "GET",
       path: "/libraries/:library/catalog-entries/:entry/categories",
       answer: () => json({ items: [] }),
-    },
-    // No catalogue can be asked; the reader describes the book instead.
-    {
-      method: "GET",
-      path: "/intake/isbn/:isbn",
-      answer: () =>
-        json({
-          status: "NotFound",
-          candidate: null,
-        } satisfies Schemas["IsbnIntakeLookupResponse"]),
     },
   ];
 }

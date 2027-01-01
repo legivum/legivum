@@ -12,7 +12,9 @@ import {
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon, type IconName } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
+import { useLookupChoice } from "../../../local/internet/lookupChoice";
 import { DraftReviewCard } from "../components/DraftReviewCard";
+import { LookupChoice } from "../components/LookupChoice";
 import { ManualDraftForm } from "../components/ManualDraftForm";
 import { IsbnDraftForm } from "../components/IsbnDraftForm";
 import { SharedDraftForm } from "../components/SharedDraftForm";
@@ -34,8 +36,6 @@ const noDrafts: readonly IntakeDraftV1[] = [];
 
 type Method = "find" | "isbn" | "manual" | "shared";
 const methods: readonly Method[] = ["find", "isbn", "manual", "shared"];
-// Nothing can be looked up, so the first form is already the one to type in.
-const methodsAlone: readonly Method[] = ["find", "isbn"];
 const methodIcons: Record<Method, IconName> = {
   find: "camera",
   isbn: "scan",
@@ -91,6 +91,9 @@ function AuthenticatedBookIntake({
 }>) {
   const { t } = useTranslation();
   const hasServer = useHasServer();
+  const lookups = useLookupChoice();
+  // Without a server the phone asks by itself, once its owner agreed.
+  const canLookUp = hasServer || lookups === "on";
   const summary = useLibrarySummary(client, libraryId, libraryName);
   const [method, setMethod] = useState<Method>(() =>
     window.location.hash === "#isbn" ? "isbn" : "find",
@@ -231,6 +234,13 @@ function AuthenticatedBookIntake({
     setBatchPending(false);
   };
 
+  const shownMethods = methods.filter((value) => {
+    // The catalogue that the libraries of one server share.
+    if (value === "shared") return hasServer;
+    // When nothing is looked up, the first form is already the one to type in.
+    // What was typed in this one before stays in reach.
+    return value !== "manual" || canLookUp || method === "manual";
+  });
   const libraryLabel = summary.name ?? t("books.title");
   const showMethod = (next: Method) => {
     setMethod(next);
@@ -266,12 +276,15 @@ function AuthenticatedBookIntake({
 
       <div className="intake">
         <div className="intake__entry">
+          {hasServer || lookups !== "undecided" ? null : (
+            <LookupChoice choice={lookups} />
+          )}
           <div
             className="segmented mb-4"
             role="tablist"
             aria-label={t("intake.methods.label")}
           >
-            {(hasServer ? methods : methodsAlone).map((value) => (
+            {shownMethods.map((value) => (
               <button
                 key={value}
                 id={`intake-tab-${value}`}
@@ -284,7 +297,7 @@ function AuthenticatedBookIntake({
                 }}
               >
                 <Icon name={methodIcons[value]} size={18} />
-                {value === "find" && !hasServer
+                {value === "find" && !canLookUp
                   ? t("intake.methods.findAlone")
                   : t(`intake.methods.${value}`)}
               </button>
@@ -303,7 +316,7 @@ function AuthenticatedBookIntake({
               defaults={defaults}
               disabled={store === null}
               canAdd={serverMutations !== "blocked"}
-              canLookUp={hasServer}
+              canLookUp={canLookUp}
               libraryId={libraryId}
               locations={locations}
               onSave={saveWithPhotos}
@@ -320,7 +333,7 @@ function AuthenticatedBookIntake({
               client={client}
               defaults={defaults}
               disabled={store === null}
-              canLookUp={hasServer}
+              canLookUp={canLookUp}
               drafts={drafts}
               libraryId={libraryId}
               onManualEntry={(isbn) => {
@@ -442,6 +455,9 @@ function AuthenticatedBookIntake({
               }}
             />
           </section>
+          {hasServer || lookups === "undecided" ? null : (
+            <LookupChoice choice={lookups} />
+          )}
         </div>
 
         <section className="intake__queue" aria-labelledby="intake-queue-title">

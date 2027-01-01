@@ -21,17 +21,18 @@ server:
 
 The server has the last word. No change is dropped silently.
 
-## Three kinds of operations
+## Four kinds of operations
 
 Every operation of the API has exactly one kind in `apps/web/src/local/operationKinds.ts`.
 An operation that is missing there does not compile, and a test compares the list with the
 contract.
 
-| Kind     | What                                                                                              | On the phone                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| personal | readings, timer, ratings, notes, the list of books to read, goals                                 | answers and queues                                                                                          |
-| library  | books, copies, places, covers, categories: other members see them too                             | alone: answers. With a server: after 0.4; rights and conflicts are then checked again when a change is sent |
-| server   | members, invitations, assistants, sign-in, the shared catalogue, lookups, later everything social | never in the layer, never queued, hidden without a server                                                   |
+| Kind     | What                                                                                     | On the phone                                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| personal | readings, timer, ratings, notes, the list of books to read, goals                        | answers and queues                                                                                                                 |
+| library  | books, copies, places, covers, categories: other members see them too                    | alone: answers. With a server: after 0.4; rights and conflicts are then checked again when a change is sent                        |
+| internet | looking a book up by its ISBN or by words                                                | with a server: the server asks, it has more sources. Alone: the phone asks an outside catalogue, if its owner agreed. Never queued |
+| server   | members, invitations, assistants, sign-in, the shared catalogue, later everything social | never in the layer, never queued, hidden without a server                                                                          |
 
 A server operation may point to a personal record. A personal record never depends on one,
 so it stays whole when the server goes away.

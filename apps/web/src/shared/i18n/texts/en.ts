@@ -445,11 +445,11 @@ const en = {
     server: {
       title: "What a server adds",
       subtitle:
-        "Your books are on this phone only, and everything here works without the internet. A server of your own adds this:",
+        "Your books are on this phone only. Everything works without the internet, except looking a book up. A server of your own adds this:",
       gains: {
         details: {
-          title: "Book details filled in",
-          text: "From a barcode, a cover photo or a title, and whole lists from Goodreads.",
+          title: "More books found",
+          text: "The phone asks only Open Library. A server also asks library catalogues, which know far more Turkish books, and takes in whole lists from Goodreads.",
         },
         together: {
           title: "A library you share",
@@ -1559,6 +1559,22 @@ const en = {
         pick: "Choose a photo",
       },
     },
+    lookup: {
+      question: "Look books up on the internet?",
+      sent: "To fill in a book's details, Legivum asks Open Library (openlibrary.org), a free catalogue of the Internet Archive. It sends the ISBN, or the words of the title and author you type or that are read from your photo, and that Legivum is asking. Photos, your name and your other books stay on the phone. Like any website, Open Library sees the internet address you come from.",
+      limits:
+        "Turkish books are often missing there. Those you can still type in yourself.",
+      yes: "Look books up",
+      no: "No, I'll type the details",
+      switch: "Look books up at Open Library",
+      isbn: "Scan, type or paste the ISBN. Legivum asks Open Library for the details.",
+      notFound:
+        "Open Library has no such book; Turkish books are often missing there. Correct the words and search again, or type the details. What was read stays.",
+      isbnNotFound:
+        "Open Library does not know this ISBN; Turkish books are often missing there. Photograph the book or type its details; the number is kept.",
+      unavailable:
+        "Open Library could not be reached. Check your connection and try again, or type the details yourself. What you have entered stays.",
+    },
     loading: "Opening intake queue…",
     storageError:
       "The local intake queue is unavailable. Reload before entering more books.",
@@ -1588,7 +1604,7 @@ const en = {
       title: "Look up an ISBN",
       titleAlone: "Scan or type an ISBN",
       descriptionAlone:
-        "The number is kept with the book and you type the rest. Looking up the details needs a server.",
+        "The number is kept with the book and you type the rest. Looking books up is switched off.",
       searchAlone: "Continue",
       description:
         "Type or paste the ISBN. We will check your shared catalog first, then configured catalog sources.",

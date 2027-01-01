@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
+import { useHasServer } from "../../identity-access";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { CopyFields, copyDetailFields, seriesText } from "../../libraries";
@@ -22,7 +23,7 @@ import {
   type IntakeReviewFields,
 } from "../intakeDrafts";
 import type { LibraryLocationsState } from "../locations/useLibraryLocations";
-import { lookupIsbn, sameIsbn } from "../isbnLookupApi";
+import { lookupIsbn, sameIsbn, sourceName } from "../isbnLookupApi";
 import {
   addFoundBook,
   foundBookToDraft,
@@ -115,8 +116,15 @@ export function FindBookForm({
     "idle",
   );
   const [text, setText] = useState("");
+  const alone = !useHasServer();
   const [describing, setDescribing] = useState(!canLookUp);
   const [typed, setTyped] = useState<Partial<IntakeReviewFields>>({});
+  // Lookups were just switched on or off; what was typed stays in sight.
+  const [couldLookUp, setCouldLookUp] = useState(canLookUp);
+  if (couldLookUp !== canLookUp) {
+    setCouldLookUp(canLookUp);
+    setDescribing(!canLookUp || Object.keys(typed).length > 0);
+  }
   const [state, setState] = useState<SearchState>({ kind: "idle" });
   const [showAll, setShowAll] = useState(false);
   const [addingIndex, setAddingIndex] = useState<number | null>(null);
@@ -368,6 +376,10 @@ export function FindBookForm({
     candidate: withPageDetails(withBarcode(record, barcode), page),
   }));
 
+  const unanswered =
+    state.kind === "not-found" ||
+    state.kind === "unavailable" ||
+    state.kind === "network";
   const busy = state.kind === "reading" || state.kind === "searching";
   const adding = addingIndex !== null;
 
@@ -387,7 +399,11 @@ export function FindBookForm({
     (!busy && state.kind !== "idle") ? (
       <button
         type="button"
-        className="link self-start"
+        className={
+          alone && unanswered
+            ? "btn btn--secondary self-start"
+            : "link self-start"
+        }
         disabled={disabled || adding}
         onClick={describe}
       >
@@ -520,7 +536,15 @@ export function FindBookForm({
             role="status"
             className={busy ? "status-text m-0" : "notice notice--warn"}
           >
-            <span>{t(`intake.find.state.${state.kind}`)}</span>
+            <span>
+              {alone && unanswered
+                ? t(
+                    state.kind === "not-found"
+                      ? "intake.lookup.notFound"
+                      : "intake.lookup.unavailable",
+                  )
+                : t(`intake.find.state.${state.kind}`)}
+            </span>
           </p>
         )}
         {result === null ? null : <AddResultNotice result={result} />}
@@ -782,9 +806,20 @@ function FoundBook({
         </p>
         <p className="item-row__meta m-0">{details.join(" · ")}</p>
         <p className="item-row__meta m-0">
-          {record.sharedEditionId === null
-            ? record.provider
-            : t("intake.isbn.localCatalog")}
+          {record.sharedEditionId !== null ? (
+            t("intake.isbn.localCatalog")
+          ) : record.provider === "OpenLibrary" && record.sourceUrl !== null ? (
+            <a
+              href={record.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="link"
+            >
+              {sourceName(record.provider)}
+            </a>
+          ) : (
+            sourceName(record.provider)
+          )}
         </p>
       </div>
       <div className="flex flex-none flex-col items-stretch gap-1">

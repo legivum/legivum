@@ -453,11 +453,11 @@ const tr: SameTexts<typeof en> = {
     server: {
       title: "Sunucu ne kazandırır?",
       subtitle:
-        "Kitapların yalnız bu telefonda ve buradaki her şey internet olmadan çalışır. Kendi sunucun şunları ekler:",
+        "Kitapların yalnız bu telefonda. Kitap bilgisi aramak dışında her şey internet olmadan çalışır. Kendi sunucun şunları ekler:",
       gains: {
         details: {
-          title: "Kitap bilgileri kendiliğinden gelir",
-          text: "Barkoddan, kapak fotoğrafından ya da adından; Goodreads listeni de aktarabilirsin.",
+          title: "Daha çok kitap bulunur",
+          text: "Telefon yalnız Open Library'ye sorar. Sunucu, Türkçe kitapları çok daha iyi bilen kütüphane kataloglarına da sorar ve Goodreads listeni aktarır.",
         },
         together: {
           title: "Ortak kütüphane",
@@ -1558,6 +1558,22 @@ const tr: SameTexts<typeof en> = {
         pick: "Fotoğraf seç",
       },
     },
+    lookup: {
+      question: "Kitap bilgileri internetten aransın mı?",
+      sent: "Kitabın bilgilerini doldurmak için Legivum, Internet Archive'ın ücretsiz kataloğu Open Library'ye (openlibrary.org) sorar. Oraya ISBN ya da yazdığın veya fotoğraftan okunan kitap ve yazar adı gider, bir de soranın Legivum olduğu. Fotoğrafların, adın ve öbür kitapların telefonda kalır. Her site gibi Open Library de bağlandığın internet adresini görür.",
+      limits:
+        "Türkçe kitaplar orada sık sık eksiktir. Onları yine elle yazabilirsin.",
+      yes: "İnternetten ara",
+      no: "Hayır, elle yazarım",
+      switch: "Kitapları Open Library'de ara",
+      isbn: "ISBN'i tara, yaz ya da yapıştır. Legivum bilgileri Open Library'ye sorar.",
+      notFound:
+        "Open Library'de böyle bir kitap yok; Türkçe kitaplar orada sık sık eksiktir. Kelimeleri düzeltip yeniden ara ya da bilgileri elle gir. Okunanlar kaybolmaz.",
+      isbnNotFound:
+        "Open Library bu ISBN'i bilmiyor; Türkçe kitaplar orada sık sık eksiktir. Kitabın fotoğrafını çek ya da bilgileri elle gir; numara korunur.",
+      unavailable:
+        "Open Library'ye ulaşılamadı. Bağlantını kontrol edip yeniden dene ya da bilgileri elle gir. Girdiklerin kaybolmaz.",
+    },
     loading: "Giriş kuyruğu açılıyor…",
     storageError:
       "Yerel giriş kuyruğu kullanılamıyor. Daha fazla kitap girmeden önce sayfayı yenile.",
@@ -1587,7 +1603,7 @@ const tr: SameTexts<typeof en> = {
     isbn: {
       titleAlone: "ISBN tara ya da yaz",
       descriptionAlone:
-        "Numara kitapla birlikte saklanır, kalanını sen yazarsın. Bilgileri internetten bulmak için sunucu gerekir.",
+        "Numara kitapla birlikte saklanır, kalanını sen yazarsın. İnternetten arama kapalı.",
       searchAlone: "Devam et",
       title: "ISBN ile bul",
       description:
