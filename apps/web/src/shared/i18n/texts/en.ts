@@ -201,6 +201,15 @@ const en = {
   },
   auth: {
     loading: "Checking your session…",
+    place: {
+      title: "Where should your books live?",
+      subtitle: "You can change this later and keep your books.",
+      phone: "On this phone",
+      phoneHint: "No account needed. Works without the internet.",
+      server: "On my own server",
+      serverHint: "For sharing a library and for assistants.",
+      failed: "The phone could not make room. Try again.",
+    },
     instance: {
       title: "Connect your Legivum",
       subtitle: "Enter the address of the Legivum server you want to use.",
@@ -355,6 +364,7 @@ const en = {
   },
   home: {
     greeting: "Hello, {{username}}",
+    greetingAlone: "Hello",
     continueTitle: "Continue reading",
     continueEmptyTitle: "Nothing in progress",
     continueEmpty: "Pick a book from one of your libraries to start.",

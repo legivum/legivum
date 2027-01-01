@@ -55,8 +55,8 @@ import {
 const TRANSITION_TIMEOUT_MS = 20_000;
 
 const NativeAuthProvider = lazy(async () => {
-  const module = await import("./NativeAuthProvider");
-  return { default: module.NativeAuthProvider };
+  const module = await import("./PhoneAuthProvider");
+  return { default: module.PhoneAuthProvider };
 });
 
 interface AuthState {

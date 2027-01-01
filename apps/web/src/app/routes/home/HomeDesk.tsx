@@ -13,12 +13,14 @@ export function AppHome() {
 // each library.
 function HomeDesk() {
   const { t } = useTranslation();
-  const { account, apiClient } = useAuth();
+  const { account, apiClient, mode } = useAuth();
   return (
     <section className="page page--medium">
       <header className="page-head">
         <h1 className="t-title">
-          {t("home.greeting", { username: account?.username ?? "" })}
+          {mode === "local"
+            ? t("home.greetingAlone")
+            : t("home.greeting", { username: account?.username ?? "" })}
         </h1>
       </header>
 
@@ -34,7 +36,7 @@ function HomeDesk() {
         <ContinueReading client={apiClient} />
       </section>
 
-      <ReadingGoals client={apiClient} />
+      {mode === "local" ? null : <ReadingGoals client={apiClient} />}
 
       <section className="section" aria-labelledby="libraries-title">
         <div className="section__head">

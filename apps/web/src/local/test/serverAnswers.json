@@ -1,0 +1,451 @@
+[
+  {
+    "step": "no library yet",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "create a library",
+    "status": 201,
+    "body": {
+      "createdAt": "time",
+      "description": null,
+      "id": "id 1",
+      "isVisibleOnProfile": false,
+      "name": "Ev",
+      "role": "Owner"
+    }
+  },
+  {
+    "step": "create it again",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "description": null,
+      "id": "id 1",
+      "isVisibleOnProfile": false,
+      "name": "Ev",
+      "role": "Owner"
+    }
+  },
+  {
+    "step": "same key, other name",
+    "status": 409,
+    "body": null
+  },
+  {
+    "step": "a name of spaces",
+    "status": 400,
+    "body": null
+  },
+  {
+    "step": "add a book",
+    "status": 201,
+    "body": {
+      "catalogEntryId": "id 2",
+      "createdAt": "time",
+      "format": "Print",
+      "hideFromPublic": false,
+      "id": "id 3",
+      "libraryId": "id 1",
+      "medium": "Physical",
+      "state": "Active"
+    }
+  },
+  {
+    "step": "add it again",
+    "status": 200,
+    "body": {
+      "catalogEntryId": "id 2",
+      "createdAt": "time",
+      "format": "Print",
+      "hideFromPublic": false,
+      "id": "id 3",
+      "libraryId": "id 1",
+      "medium": "Physical",
+      "state": "Active"
+    }
+  },
+  {
+    "step": "same key, other book",
+    "status": 409,
+    "body": null
+  },
+  {
+    "step": "a wrong ISBN",
+    "status": 400,
+    "body": null
+  },
+  {
+    "step": "a book without a title",
+    "status": 400,
+    "body": null
+  },
+  {
+    "step": "an e-book on paper",
+    "status": 400,
+    "body": null
+  },
+  {
+    "step": "a small second book",
+    "status": 201,
+    "body": {
+      "catalogEntryId": "id 4",
+      "createdAt": "time",
+      "format": "EBook",
+      "hideFromPublic": false,
+      "id": "id 5",
+      "libraryId": "id 1",
+      "medium": "Digital",
+      "state": "Active"
+    }
+  },
+  {
+    "step": "no cover yet",
+    "status": 200,
+    "body": {
+      "canEdit": true,
+      "design": null,
+      "height": null,
+      "present": false,
+      "revision": 0,
+      "spinePresent": false,
+      "width": null
+    }
+  },
+  {
+    "step": "no picture yet",
+    "status": 404,
+    "body": null
+  },
+  {
+    "step": "give a cover",
+    "status": 200,
+    "body": {
+      "design": null,
+      "present": true,
+      "revision": 1,
+      "spinePresent": false
+    }
+  },
+  {
+    "step": "give it again",
+    "status": 200,
+    "body": {
+      "design": null,
+      "present": true,
+      "revision": 1,
+      "spinePresent": false
+    }
+  },
+  {
+    "step": "an old revision",
+    "status": 409,
+    "body": null
+  },
+  {
+    "step": "give a spine",
+    "status": 200,
+    "body": {
+      "design": null,
+      "present": true,
+      "revision": 2,
+      "spinePresent": true
+    }
+  },
+  {
+    "step": "the cover",
+    "status": 200,
+    "body": {
+      "canEdit": true,
+      "design": null,
+      "height": 60,
+      "present": true,
+      "revision": 2,
+      "spinePresent": true,
+      "width": 40
+    }
+  },
+  {
+    "step": "its picture",
+    "status": 200,
+    "body": "image/jpeg"
+  },
+  {
+    "step": "the spine",
+    "status": 200,
+    "body": "image/jpeg"
+  },
+  {
+    "step": "the library with its count",
+    "status": 200,
+    "body": {
+      "activeBookCount": 2,
+      "createdAt": "time",
+      "description": null,
+      "id": "id 1",
+      "isVisibleOnProfile": false,
+      "joinedAt": "time",
+      "name": "Ev",
+      "role": "Owner"
+    }
+  },
+  {
+    "step": "the books, newest first",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 4",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "EBook",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 5",
+          "isbn": null,
+          "medium": "Digital",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Çorak Ülke",
+          "translators": [],
+          "workId": "id 6"
+        },
+        {
+          "authors": ["Bir Yazar", "Öteki Yazar"],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 2",
+          "coverDesign": null,
+          "coverRevision": 2,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": true,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 3",
+          "isbn": "9780306406157",
+          "medium": "Physical",
+          "pageCount": 321,
+          "publicationYear": 1999,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": 0.667,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Işık Bahçesi",
+          "translators": ["Bir Çevirmen"],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "the books by title",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "authors": [],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 4",
+          "coverDesign": null,
+          "coverRevision": null,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "EBook",
+          "hasCover": false,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 5",
+          "isbn": null,
+          "medium": "Digital",
+          "pageCount": null,
+          "publicationYear": null,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": null,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Çorak Ülke",
+          "translators": [],
+          "workId": "id 6"
+        },
+        {
+          "authors": ["Bir Yazar", "Öteki Yazar"],
+          "canEditMetadata": true,
+          "catalogEntryId": "id 2",
+          "coverDesign": null,
+          "coverRevision": 2,
+          "createdAt": "time",
+          "durationSeconds": null,
+          "format": "Print",
+          "hasCover": true,
+          "heightMillimetres": null,
+          "hideFromPublic": false,
+          "id": "id 3",
+          "isbn": "9780306406157",
+          "medium": "Physical",
+          "pageCount": 321,
+          "publicationYear": 1999,
+          "revision": 1,
+          "scope": "Library",
+          "sharedEditionId": null,
+          "spineAspect": 0.667,
+          "state": "Active",
+          "subtitle": null,
+          "title": "Işık Bahçesi",
+          "translators": ["Bir Çevirmen"],
+          "workId": "id 7"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "the archive",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "the page of the book",
+    "status": 200,
+    "body": {
+      "acquiredOn": null,
+      "acquisitionSource": null,
+      "authors": ["Bir Yazar", "Öteki Yazar"],
+      "binding": "Paperback",
+      "canEdit": true,
+      "catalogEntryId": "id 2",
+      "condition": null,
+      "coverDesign": null,
+      "createdAt": "time",
+      "edition": {
+        "authors": ["Bir Yazar", "Öteki Yazar"],
+        "catalogEntryId": "id 2",
+        "durationSeconds": null,
+        "editionId": "id 8",
+        "editionLanguage": null,
+        "editionNumber": null,
+        "editionStatement": null,
+        "format": "Print",
+        "heightMillimetres": null,
+        "isbn": "9780306406157",
+        "originalTitle": null,
+        "originalTitleLanguage": null,
+        "pageCount": 321,
+        "publicationPlace": null,
+        "publicationYear": 1999,
+        "publisher": "Deneme Yayınları",
+        "revision": 1,
+        "seriesNumber": "2",
+        "seriesTitle": "Bahçeler",
+        "subtitle": null,
+        "title": "Işık Bahçesi",
+        "titleLanguage": null,
+        "translators": ["Bir Çevirmen"],
+        "workId": "id 7"
+      },
+      "format": "Print",
+      "hideFromPublic": false,
+      "id": "id 3",
+      "isbn": "9780306406157",
+      "libraryId": "id 1",
+      "location": null,
+      "medium": "Physical",
+      "note": "Kapağı yıpranmış",
+      "revision": 1,
+      "state": "Active",
+      "subtitle": null,
+      "title": "Işık Bahçesi",
+      "translators": ["Bir Çevirmen"],
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "its edition",
+    "status": 200,
+    "body": {
+      "authors": ["Bir Yazar", "Öteki Yazar"],
+      "catalogEntryId": "id 2",
+      "durationSeconds": null,
+      "editionId": "id 8",
+      "editionLanguage": null,
+      "editionNumber": null,
+      "editionStatement": null,
+      "format": "Print",
+      "heightMillimetres": null,
+      "isbn": "9780306406157",
+      "originalTitle": null,
+      "originalTitleLanguage": null,
+      "pageCount": 321,
+      "publicationPlace": null,
+      "publicationYear": 1999,
+      "publisher": "Deneme Yayınları",
+      "revision": 1,
+      "seriesNumber": "2",
+      "seriesTitle": "Bahçeler",
+      "subtitle": null,
+      "title": "Işık Bahçesi",
+      "titleLanguage": null,
+      "translators": ["Bir Çevirmen"],
+      "workId": "id 7"
+    }
+  },
+  {
+    "step": "the places",
+    "status": 200,
+    "body": {
+      "isTruncated": false,
+      "items": []
+    }
+  },
+  {
+    "step": "take the cover away",
+    "status": 200,
+    "body": {
+      "design": null,
+      "present": false,
+      "revision": 3,
+      "spinePresent": true
+    }
+  },
+  {
+    "step": "the cover is gone",
+    "status": 200,
+    "body": {
+      "canEdit": true,
+      "design": null,
+      "height": null,
+      "present": false,
+      "revision": 3,
+      "spinePresent": true,
+      "width": null
+    }
+  },
+  {
+    "step": "another library",
+    "status": 404,
+    "body": null
+  }
+]

@@ -40,7 +40,8 @@ export interface AuthContextValue {
   /** The server wrote a setup code that can be typed instead of a link. */
   readonly setupCodeAccepted: boolean;
   readonly apiClient: LegivumApiClient;
-  readonly mode: "web" | "native";
+  /** `local`: everything is on this phone; there is no server. */
+  readonly mode: "web" | "native" | "local";
   readonly instanceOrigin: string | null;
   readonly retry: () => void;
   readonly signIn: (

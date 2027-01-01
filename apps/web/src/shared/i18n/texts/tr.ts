@@ -210,6 +210,15 @@ const tr: SameTexts<typeof en> = {
   },
   auth: {
     loading: "Oturumun denetleniyor…",
+    place: {
+      title: "Kitapların nerede dursun?",
+      subtitle: "Sonradan değiştirebilirsin; kitapların kaybolmaz.",
+      phone: "Bu telefonda",
+      phoneHint: "Hesap gerekmez, internet olmadan da çalışır.",
+      server: "Kendi sunucumda",
+      serverHint: "Birlikte kullanmak ve asistanlar için.",
+      failed: "Telefonda yer açılamadı. Yeniden dene.",
+    },
     instance: {
       title: "Legivum'una bağlan",
       subtitle: "Kullanmak istediğin Legivum sunucusunun adresini gir.",
@@ -362,6 +371,7 @@ const tr: SameTexts<typeof en> = {
   },
   home: {
     greeting: "Merhaba {{username}}",
+    greetingAlone: "Merhaba",
     continueTitle: "Okumaya devam",
     continueEmptyTitle: "Şu an okuduğun bir kitap yok",
     continueEmpty: "Başlamak için kütüphanelerinden bir kitap seç.",

@@ -76,10 +76,13 @@ const recordsOf = (origin: string) =>
 
 export function NativeAuthProvider({
   children,
+  startOnPhone,
   now = Date.now,
   checkLimitMs,
 }: {
   children: ReactNode;
+  /** Begins without a server; absent where that is not offered. */
+  startOnPhone?: () => Promise<void>;
   now?: () => number;
   checkLimitMs?: number;
 }) {
@@ -427,7 +430,12 @@ export function NativeAuthProvider({
 
   let content = children;
   if (state.status === "instance-required") {
-    content = <NativeInstanceScreen configureInstance={configureInstance} />;
+    content = (
+      <NativeInstanceScreen
+        configureInstance={configureInstance}
+        {...(startOnPhone === undefined ? {} : { startOnPhone })}
+      />
+    );
   } else if (state.status === "unauthenticated") {
     content = (
       <NativeLoginScreen
@@ -443,7 +451,9 @@ export function NativeAuthProvider({
 
 function NativeInstanceScreen({
   configureInstance,
+  startOnPhone,
 }: {
+  startOnPhone?: () => Promise<void>;
   configureInstance: (
     instanceUrl: string,
     allowInsecureHttp?: boolean,
@@ -454,6 +464,49 @@ function NativeInstanceScreen({
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [allowInsecureHttp, setAllowInsecureHttp] = useState(false);
+  const [withServer, setWithServer] = useState(startOnPhone === undefined);
+  const [startFailed, setStartFailed] = useState(false);
+
+  if (!withServer && startOnPhone !== undefined)
+    return (
+      <AuthScreen
+        title={t("auth.place.title")}
+        subtitle={t("auth.place.subtitle")}
+      >
+        <div className="stack">
+          {startFailed ? (
+            <AuthMessage>{t("auth.place.failed")}</AuthMessage>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            disabled={pending}
+            onClick={() => {
+              setPending(true);
+              setStartFailed(false);
+              startOnPhone().catch(() => {
+                setStartFailed(true);
+                setPending(false);
+              });
+            }}
+          >
+            {t("auth.place.phone")}
+          </button>
+          <p className="field__hint">{t("auth.place.phoneHint")}</p>
+          <button
+            type="button"
+            className="btn btn--block"
+            disabled={pending}
+            onClick={() => {
+              setWithServer(true);
+            }}
+          >
+            {t("auth.place.server")}
+          </button>
+          <p className="field__hint">{t("auth.place.serverHint")}</p>
+        </div>
+      </AuthScreen>
+    );
 
   return (
     <AuthScreen

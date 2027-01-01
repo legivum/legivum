@@ -84,6 +84,7 @@ function AuthenticatedAppShell() {
     status,
     instanceOrigin,
     apiClient,
+    mode,
     sessionVerification,
     confirmLocalData,
   } = useAuth();
@@ -113,7 +114,7 @@ function AuthenticatedAppShell() {
       <OfflineDataProvider
         scope={scope}
         client={apiClient}
-        pullEnabled={sessionVerification === "verified"}
+        pullEnabled={sessionVerification === "verified" && mode !== "local"}
         onLost={confirmLocalData}
       >
         <ReadingProgressSyncProvider>
@@ -349,7 +350,7 @@ export function AccountMenu() {
             </span>
           </MenuItem>
         ))}
-        <MenuSeparator />
+        {mode === "local" ? null : <MenuSeparator />}
         {mode === "web" ? (
           <MenuItem
             danger
@@ -359,20 +360,22 @@ export function AccountMenu() {
             <span className="ps-7">{t("auth.deleteData.action")}</span>
           </MenuItem>
         ) : null}
-        <MenuItem
-          icon="logout"
-          onSelect={() => {
-            void signOut().then((result) => {
-              // The session was not confirmed revoked; stay signed in so the user
-              // can retry rather than believe a shared device is signed out.
-              if (result === "error") {
-                notify(t("auth.shell.signOutError"), undefined, true);
-              }
-            });
-          }}
-        >
-          {t("auth.shell.signOut")}
-        </MenuItem>
+        {mode === "local" ? null : (
+          <MenuItem
+            icon="logout"
+            onSelect={() => {
+              void signOut().then((result) => {
+                // The session was not confirmed revoked; stay signed in so the user
+                // can retry rather than believe a shared device is signed out.
+                if (result === "error") {
+                  notify(t("auth.shell.signOutError"), undefined, true);
+                }
+              });
+            }}
+          >
+            {t("auth.shell.signOut")}
+          </MenuItem>
+        )}
       </Menu>
       {deletingCount === null ? null : (
         <DeleteLocalDataDialog
