@@ -45,6 +45,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "application/problem+json");
         endpoints.MapGet("/api/v1/libraries", ListLibrariesAsync)
             .WithName("listLibraries")
+            .OpenToAccessKeys(AccessPermissions.BooksRead)
             .WithSummary("List accessible libraries")
             .WithDescription(
                 "Returns only libraries for which the current account has a membership.")

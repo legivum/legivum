@@ -19,6 +19,10 @@ internal sealed class AssistantReadings(
 {
     private const string UnknownTimeZone = "UTC";
 
+    // Longer than anybody reads: a book left open, or a wrong clock.
+    private static readonly TimeSpan LongestTimedSession = TimeSpan.FromHours(24);
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(2);
+
     public async Task<AssistantReadingOutcome> StartAsync(
         AssistantActor actor,
         AssistantBook book,
@@ -169,16 +173,11 @@ internal sealed class AssistantReadings(
             }
             readingId = open.ReadingId;
         }
-        string timeZoneId = await database.Set<ReadingSession>()
-            .AsNoTracking()
-            .Where(session => session.AccountId == actor.AccountId)
-            .OrderByDescending(session => session.CreatedAt)
-            .Select(session => session.TimeZoneId)
-            .FirstOrDefaultAsync(cancellationToken) ?? UnknownTimeZone;
+        string timeZoneId = await ReadTimeZoneAsync(actor.AccountId, cancellationToken);
         ReadingSessionResult result = await RecordedAsync(actor, AssistantDataChange.SessionStarted, () =>
             sessions.StartAsync(
                 actor.AccountId,
-                new StartReadingSessionRequest(readingId, timeZoneId, OffsetNow(timeZoneId)),
+                new StartReadingSessionRequest(readingId, timeZoneId, OffsetAt(timeZoneId, timeProvider.GetUtcNow())),
                 cancellationToken));
         return result.Status switch
         {
@@ -191,22 +190,78 @@ internal sealed class AssistantReadings(
 
     public async Task<AssistantSessionAnswer> StopSessionAsync(
         AssistantActor actor,
+        Guid? sessionId,
+        DateTimeOffset? endedAt,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        if (await ReadRunningSessionAsync(actor.AccountId, cancellationToken) is not { } running)
+        ReadingSessionResponse? running = await ReadRunningSessionAsync(actor.AccountId, cancellationToken);
+        if (running is null || (sessionId is not null && running.Id != sessionId))
         {
-            return new(AssistantReadingOutcome.NotOpen);
+            return sessionId is Guid ended &&
+                await sessions.ReadByIdAsync(actor.AccountId, ended, cancellationToken) is { } stopped
+                    ? new(AssistantReadingOutcome.Unchanged, stopped)
+                    : new(AssistantReadingOutcome.NotOpen);
+        }
+        if (!TryReadPast(endedAt ?? timeProvider.GetUtcNow(), out DateTimeOffset end) || end < running.StartedAt)
+        {
+            return new(AssistantReadingOutcome.Invalid);
         }
         ReadingSessionResult result = await RecordedAsync(actor, AssistantDataChange.SessionStopped, () =>
             sessions.StopAsync(
                 actor.AccountId,
                 running.Id,
                 new StopReadingSessionRequest(running.Revision, running.Note),
-                cancellationToken));
+                cancellationToken,
+                end));
         return result.Status == ReadingSessionResultStatus.Updated
             ? new(AssistantReadingOutcome.Done, result.Session)
             : new(AssistantReadingOutcome.Outdated);
+    }
+
+    public async Task<AssistantSessionAnswer> RecordSessionAsync(
+        AssistantActor actor,
+        Guid sessionId,
+        AssistantBook? book,
+        DateTimeOffset startedAt,
+        DateTimeOffset endedAt,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        DateTimeOffset start = startedAt.ToUniversalTime();
+        if (!TryReadPast(endedAt, out DateTimeOffset end) || start > end || end - start > LongestTimedSession)
+        {
+            return new(AssistantReadingOutcome.Invalid);
+        }
+        Guid? readingId = null;
+        if (book is not null)
+        {
+            // The book may have been finished in the app in the meantime.
+            readingId = await FindReadingAsync(actor.AccountId, book, cancellationToken);
+            if (readingId is null)
+            {
+                return new(AssistantReadingOutcome.NotOpen);
+            }
+        }
+        string timeZoneId = await ReadTimeZoneAsync(actor.AccountId, cancellationToken);
+        ReadingSessionResult result = await RecordedAsync(actor, AssistantDataChange.SessionRecorded, () =>
+            sessions.RecordAsync(
+                actor.AccountId,
+                new RecordReadingSessionRequest(
+                    sessionId,
+                    readingId,
+                    start,
+                    end,
+                    timeZoneId,
+                    OffsetAt(timeZoneId, start)),
+                cancellationToken));
+        return result.Status switch
+        {
+            ReadingSessionResultStatus.Created => new(AssistantReadingOutcome.Done, result.Session),
+            ReadingSessionResultStatus.Existing => new(AssistantReadingOutcome.Unchanged, result.Session),
+            ReadingSessionResultStatus.Invalid => new(AssistantReadingOutcome.Invalid),
+            _ => new(AssistantReadingOutcome.Outdated),
+        };
     }
 
     public async Task<AssistantNoteAnswer> AddNoteAsync(
@@ -324,9 +379,36 @@ internal sealed class AssistantReadings(
             cancellationToken))?.WorkId;
     }
 
-    private short OffsetNow(string timeZoneId) =>
+    private async Task<Guid?> FindReadingAsync(
+        Guid accountId,
+        AssistantBook book,
+        CancellationToken cancellationToken) =>
+        await FindWorkAsync(book, cancellationToken) is Guid workId
+            ? await Attempts(accountId, workId)
+                .OrderByDescending(attempt => attempt.CreatedAt)
+                .Select(attempt => (Guid?)attempt.ReadingId)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+    private async Task<string> ReadTimeZoneAsync(Guid accountId, CancellationToken cancellationToken) =>
+        await database.Set<ReadingSession>()
+            .AsNoTracking()
+            .Where(session => session.AccountId == accountId)
+            .OrderByDescending(session => session.CreatedAt)
+            .Select(session => session.TimeZoneId)
+            .FirstOrDefaultAsync(cancellationToken) ?? UnknownTimeZone;
+
+    // A device's clock may run a little ahead; its "now" is then the server's.
+    private bool TryReadPast(DateTimeOffset moment, out DateTimeOffset past)
+    {
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        past = moment > now ? now : moment.ToUniversalTime();
+        return moment <= now + ClockTolerance;
+    }
+
+    private static short OffsetAt(string timeZoneId, DateTimeOffset moment) =>
         TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out TimeZoneInfo? zone)
-            ? (short)zone.GetUtcOffset(timeProvider.GetUtcNow()).TotalMinutes
+            ? (short)zone.GetUtcOffset(moment).TotalMinutes
             : (short)0;
 
     private static string? Canonical(string? words) => string.IsNullOrWhiteSpace(words) ? null : words.Trim();

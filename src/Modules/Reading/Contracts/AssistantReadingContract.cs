@@ -84,8 +84,23 @@ public interface IAssistantReadings
         AssistantBook? book,
         CancellationToken cancellationToken);
 
+    // Without an ID the one that runs. With one, only that session: a late
+    // request cannot stop a session begun since, and a repeated one finds it
+    // stopped already. A device that was offline says when it ended.
     Task<AssistantSessionAnswer> StopSessionAsync(
         AssistantActor actor,
+        Guid? sessionId,
+        DateTimeOffset? endedAt,
+        CancellationToken cancellationToken);
+
+    // A session a device timed while it was offline. The device makes the ID, so
+    // handing it in twice records it once.
+    Task<AssistantSessionAnswer> RecordSessionAsync(
+        AssistantActor actor,
+        Guid sessionId,
+        AssistantBook? book,
+        DateTimeOffset startedAt,
+        DateTimeOffset endedAt,
         CancellationToken cancellationToken);
 
     Task<AssistantNoteAnswer> AddNoteAsync(

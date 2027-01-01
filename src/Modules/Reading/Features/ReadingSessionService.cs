@@ -131,14 +131,15 @@ internal sealed class ReadingSessionService(
         Guid accountId,
         Guid sessionId,
         StopReadingSessionRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DateTimeOffset? endedAt = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         return ChangeAsync(
             accountId,
             sessionId,
             request.ExpectedRevision,
-            session => session.Stop(timeProvider.GetUtcNow(), request.Note),
+            session => session.Stop(endedAt ?? timeProvider.GetUtcNow(), request.Note),
             cancellationToken);
     }
 
@@ -338,7 +339,7 @@ internal sealed class ReadingSessionService(
         return row is null ? null : (await DescribeAsync(accountId, [row], cancellationToken))[0];
     }
 
-    private async Task<ReadingSessionResponse?> ReadByIdAsync(
+    internal async Task<ReadingSessionResponse?> ReadByIdAsync(
         Guid accountId,
         Guid sessionId,
         CancellationToken cancellationToken)
