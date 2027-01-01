@@ -4,6 +4,8 @@ The Android app asks at its first start where the books should live. **On this p
 needs no account, no server and no internet. This page says how that works, for people
 who change the code and for those who want to know what happens to their books.
 
+![Six screens in Turkish: choosing the phone, adding a book, reading progress, the backup page, bringing a backup back, and what a server adds](images/phone-only.webp)
+
 ## Where the books are
 
 In the app's own folder: a small database with one record for each thing (a library, a
