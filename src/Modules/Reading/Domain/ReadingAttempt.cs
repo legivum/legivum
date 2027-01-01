@@ -36,7 +36,8 @@ internal sealed class ReadingAttempt
         Guid? editionId,
         Guid? copyId,
         DateOnly? startedOn,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? id = null)
     {
         if (readingId == Guid.Empty || editionId == Guid.Empty || copyId == Guid.Empty)
         {
@@ -50,7 +51,7 @@ internal sealed class ReadingAttempt
 
         return new ReadingAttempt
         {
-            Id = Guid.CreateVersion7(),
+            Id = id ?? Guid.CreateVersion7(),
             ReadingId = readingId,
             EditionId = editionId,
             CopyId = copyId,

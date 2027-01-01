@@ -36,6 +36,15 @@ internal sealed class ReadingService(
             return ReadingResult.Invalid;
         }
 
+        // The same start once more: what it began is there already.
+        if (request.AttemptId is Guid known &&
+            await FindOwnedAttemptAsync(accountId, known, cancellationToken) is OwnedAttempt repeated)
+        {
+            return ReadingResult.Existing(
+                await ReadDetailAsync(accountId, repeated.Reading.Id, cancellationToken)
+                ?? throw new InvalidOperationException("The repeated reading could not be read."));
+        }
+
         CatalogReadingTarget? target = await catalogTargets.ReadAsync(query!, cancellationToken);
         if (target is null ||
             !await CanAccessTargetAsync(accountId, request, target, cancellationToken))
@@ -53,14 +62,18 @@ internal sealed class ReadingService(
                 candidate.WorkId == target.WorkId,
                 cancellationToken);
         DateTimeOffset now = timeProvider.GetUtcNow();
-        reading ??= ReadingRecord.Create(accountId, target.WorkId, target.Title, now);
-        if (database.Entry(reading).State == EntityState.Detached)
-        {
-            database.Add(reading);
-        }
-
         try
         {
+            if (reading is null)
+            {
+                reading = ReadingRecord.Create(
+                    accountId,
+                    target.WorkId,
+                    target.Title,
+                    now,
+                    request.ReadingId);
+                database.Add(reading);
+            }
             if (status == ReadingAttemptStatus.Reading &&
                 (request.FinishedOn is not null || request.FinishedYear is not null))
             {
@@ -74,12 +87,14 @@ internal sealed class ReadingService(
                     request.StartedOn,
                     request.FinishedOn,
                     request.FinishedYear,
-                    now)
+                    now,
+                    request.AttemptId)
                 : reading.StartAttempt(
                     target.EditionId,
                     request.CopyId,
                     request.StartedOn,
-                    now);
+                    now,
+                    request.AttemptId);
             await SaveAttemptAsync(reading, attempt, wasCompleted: false, now, cancellationToken);
         }
         catch (ArgumentException)
@@ -1037,6 +1052,7 @@ internal sealed record ReadingResult(
     internal static ReadingResult RevisionConflict { get; } = new(ReadingResultStatus.RevisionConflict);
     internal static ReadingResult StateConflict { get; } = new(ReadingResultStatus.StateConflict);
     internal static ReadingResult Created(ReadingDetailResponse detail) => new(ReadingResultStatus.Created, detail);
+    internal static ReadingResult Existing(ReadingDetailResponse detail) => new(ReadingResultStatus.Existing, detail);
     internal static ReadingResult Found(ReadingDetailResponse detail) => new(ReadingResultStatus.Found, detail);
     internal static ReadingResult Updated(ReadingAttemptResponse attempt) => new(ReadingResultStatus.Updated, Attempt: attempt);
     internal static ReadingResult Listed(ReadingListResponse list) => new(ReadingResultStatus.Listed, List: list);
@@ -1047,6 +1063,7 @@ internal sealed record ReadingResult(
 internal enum ReadingResultStatus
 {
     Created,
+    Existing,
     Found,
     Listed,
     Updated,

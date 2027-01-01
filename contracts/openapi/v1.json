@@ -6217,6 +6217,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingDetailResponse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -13419,6 +13429,14 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["null", "integer", "string"],
             "format": "int32"
+          },
+          "readingId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "attemptId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },
@@ -13445,6 +13463,14 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "sessionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
           }
         }
       },
@@ -13460,6 +13486,10 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "endedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
           }
         }
       },
