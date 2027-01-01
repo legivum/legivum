@@ -1,3 +1,4 @@
+import { anySignal } from "../shared/platform/anySignal";
 import type { LegivumApiClient } from "../shared/api/apiClient";
 import type { LibraryPullPage, LocalDataStore } from "./localDataStore";
 import {
@@ -135,7 +136,7 @@ export async function drainLibraryPull({
       if (checkpoint === null) return result("storage-error");
       const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
       const requestSignal =
-        signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+        signal === undefined ? timeout : anySignal([signal, timeout]);
       requests += 1;
       let outcome: LibraryPullOutcome;
       try {

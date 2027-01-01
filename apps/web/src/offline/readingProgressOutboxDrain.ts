@@ -1,3 +1,4 @@
+import { anySignal } from "../shared/platform/anySignal";
 import {
   LOCAL_READING_PROGRESS_DRAIN_LIMIT,
   type LocalDataStore,
@@ -90,7 +91,7 @@ export async function drainReadingProgressOutbox({
       const requestSignal =
         signal === undefined
           ? timeoutSignal
-          : AbortSignal.any([signal, timeoutSignal]);
+          : anySignal([signal, timeoutSignal]);
       outcome = await transport(operation, requestSignal);
     } catch {
       if (signalIsAborted(signal)) break;
