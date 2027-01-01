@@ -411,6 +411,90 @@ public sealed class AssistantCategoryIntegrationTests(AssistantTestInstance inst
         await ErrorAsync(goals, "get_reading_goal", new() { ["year"] = 12 });
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Plan_PutsCategoriesUnderEachOther_AndCanBeUndone()
+    {
+        Guid library = await CreateLibraryAsync("Tree");
+        Guid[] books = await AddBooksAsync(library, 2);
+        await using McpClient client = await ConnectAsync(instance.Owner, ChangeCategories);
+        await GiveAsync(client, (books[0], ["Ethics"]), (books[1], ["Novel"]));
+
+        // Categories alone, then together with a book.
+        await ErrorAsync(client, Prepare, Places(null, ("Ethics", "Philosophy")));
+        await ErrorAsync(client, Prepare, Places(library, ("Ethics", "Ethics")));
+        await ErrorAsync(client, Prepare, Places(library, ("Ethics", "Novel"), ("Novel", "Ethics")));
+        await ErrorAsync(client, Prepare, Places(library, ("Ethics", "Novel"), ("ethics", null)));
+        await ErrorAsync(client, Prepare, Places(library, ("B", "A"), ("C", "B"), ("D", "C"), ("E", "D")));
+        await ErrorAsync(client, Prepare, Places(library, ("Ethics", null)));
+        await ErrorAsync(client, Prepare, Places(Guid.NewGuid(), ("Ethics", "Philosophy")));
+        Dictionary<string, object?> arguments = Places(library, ("Ethics", "Philosophy"), ("Antiquity", "philosophy"));
+        arguments["books"] = Arguments((books[1], ["Antiquity"]))["books"];
+        JsonElement plan = await CallAsync(client, Prepare, arguments);
+        Assert.Equal(
+            ["Antiquity (new): - > Philosophy", "Ethics: - > Philosophy", "Philosophy (new): - > -"],
+            plan.GetProperty("places").EnumerateArray().Select(place =>
+                place.GetProperty("category").GetString() +
+                (place.GetProperty("isNew").GetBoolean() ? " (new)" : string.Empty) +
+                $": {place.GetProperty("parentBefore").GetString() ?? "-"} > {place.GetProperty("parentAfter").GetString() ?? "-"}"));
+        Assert.Equal(["Ethics: 1/1", "Novel: 1/1"], await TreeAsync(client, library));
+
+        JsonElement done = await CallAsync(client, Commit, new() { ["confirmationToken"] = Token(plan) });
+        Assert.Equal(3, done.GetProperty("changedCategoryCount").GetInt32());
+        Assert.Equal(
+            ["Antiquity < Philosophy: 1/1", "Ethics < Philosophy: 1/1", "Novel: 0/0", "Philosophy: 0/2"],
+            await TreeAsync(client, library));
+        JsonElement below = await CallAsync(
+            client, "search_books", new() { ["category"] = "philosophy", ["libraryId"] = library });
+        Assert.Equal(2, below.GetProperty("totalCount").GetInt32());
+
+        // Undone: the new ones go, the lowest first; the old one goes back up.
+        JsonElement undone = await CallAsync(client, Undo, new() { ["planId"] = done.GetProperty("planId").GetGuid() });
+        Assert.Equal(1, undone.GetProperty("movedBackCategoryCount").GetInt32());
+        Assert.Equal(2, undone.GetProperty("removedCategoryCount").GetInt32());
+        Assert.Equal(0, undone.GetProperty("leftAloneCategoryCount").GetInt32());
+        Assert.Equal(["Ethics: 1/1", "Novel: 1/1"], await TreeAsync(client, library));
+
+        // Two that change places, there and back. A plan made before is void.
+        await CommitAsync(client, Places(library, ("Novel", "Ethics")));
+        JsonElement stale = await CallAsync(client, Prepare, Places(library, ("Novel", "Philosophy")));
+        string swap = await CommitAsync(client, Places(library, ("Ethics", "Novel"), ("Novel", null)));
+        Assert.Equal(["Ethics < Novel: 1/1", "Novel: 1/2"], await TreeAsync(client, library));
+        await ErrorAsync(client, Commit, new() { ["confirmationToken"] = Token(stale) });
+        await CallAsync(client, Undo, new() { ["planId"] = swap });
+        Assert.Equal(["Ethics: 1/2", "Novel < Ethics: 1/1"], await TreeAsync(client, library));
+
+        // A category that is used since then stays, and so does the one above it.
+        string used = await CommitAsync(client, Places(library, ("Stoa", "School")));
+        await GiveAsync(client, (books[0], ["Stoa"]));
+        await ErrorAsync(client, Undo, new() { ["planId"] = used });
+        Assert.Contains("Stoa < School: 1/1", await TreeAsync(client, library));
+    }
+
+    private static Dictionary<string, object?> Places(
+        Guid? library, params (string Category, string? Parent)[] places) => new()
+        {
+            ["libraryId"] = library,
+            ["places"] = places.Select(place => new { category = place.Category, parent = place.Parent }).ToArray(),
+        };
+
+    private static async Task<string> CommitAsync(McpClient client, Dictionary<string, object?> arguments) =>
+        (await CallAsync(client, Commit, new()
+        {
+            ["confirmationToken"] = Token(await CallAsync(client, Prepare, arguments)),
+        })).GetProperty("planId").GetString()!;
+
+    private static async Task<string[]> TreeAsync(McpClient client, Guid library) =>
+    [
+        .. (await CallAsync(client, "get_library_overview", [])).GetProperty("libraries").EnumerateArray()
+            .Single(item => item.GetProperty("libraryId").GetGuid() == library)
+            .GetProperty("categories").EnumerateArray()
+            .Select(category =>
+                category.GetProperty("name").GetString() +
+                (category.GetProperty("parent").GetString() is { } parent ? $" < {parent}" : string.Empty) +
+                $": {category.GetProperty("bookCount").GetInt32()}/{category.GetProperty("totalBookCount").GetInt32()}"),
+    ];
+
     private Task SetGuestRoleAsync(string role) => instance.ExecuteSqlAsync(
         "UPDATE libraries.library_memberships SET role = @role WHERE account_id = @id",
         ("role", role),

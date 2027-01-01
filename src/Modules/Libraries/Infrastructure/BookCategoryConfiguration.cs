@@ -17,6 +17,7 @@ internal sealed class BookCategoryConfiguration : IEntityTypeConfiguration<BookC
                 "ck_categories_name",
                 "char_length(name) BETWEEN 1 AND 80 AND name = btrim(name) AND name !~ '[[:cntrl:]]'");
             table.HasCheckConstraint("ck_categories_subject", "subject IS NULL OR subject ~ '^[a-z]+(-[a-z]+)*$'");
+            table.HasCheckConstraint("ck_categories_parent", "parent_id <> id");
             table.HasCheckConstraint("ck_categories_timestamps", "created_at <= updated_at");
         });
         builder.HasKey(value => value.Id).HasName("pk_categories");
@@ -29,12 +30,22 @@ internal sealed class BookCategoryConfiguration : IEntityTypeConfiguration<BookC
         builder.Property<string>(SearchName).HasColumnName("search_name")
             .HasMaxLength(BookCategory.MaximumNameLength)
             .HasComputedColumnSql(SearchKey.Sql("name"), stored: true);
+        builder.Property(value => value.ParentId).HasColumnName("parent_id");
         builder.Property(value => value.CreatedAt).HasColumnName("created_at");
         builder.Property(value => value.UpdatedAt).HasColumnName("updated_at");
         builder.HasOne<Library>().WithMany()
             .HasForeignKey(value => value.LibraryId)
             .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("fk_categories_libraries_library_id");
+        // Both belong to the same library. Checked at the end of a statement, so
+        // that a library can go with all its categories at once.
+        builder.HasOne<BookCategory>().WithMany()
+            .HasForeignKey(value => new { value.ParentId, value.LibraryId })
+            .HasPrincipalKey(value => new { value.Id, value.LibraryId })
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("fk_categories_categories_parent_library");
+        builder.HasIndex(value => new { value.ParentId, value.LibraryId })
+            .HasDatabaseName("ix_categories_parent_library");
         builder.HasIndex(nameof(BookCategory.LibraryId), SearchName)
             .IsUnique()
             .HasDatabaseName("ux_categories_library_search_name");

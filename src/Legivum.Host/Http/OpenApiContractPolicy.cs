@@ -74,6 +74,7 @@ internal static class OpenApiContractPolicy
                 "renameLibraryAuthors" or
                 "listLibraryCategories" or
                 "getBookCategories" or
+                "createLibraryCategory" or
                 "changeLibraryCategory" or
                 "removeLibraryCategory" or
                 "changeBookCategories" or
@@ -178,6 +179,7 @@ internal static class OpenApiContractPolicy
                 "addLibraryBook" or
                 "renameLibraryPublishers" or
                 "renameLibraryAuthors" or
+                "createLibraryCategory" or
                 "changeLibraryCategory" or
                 "removeLibraryCategory" or
                 "changeBookCategories" or
@@ -310,7 +312,7 @@ internal static class OpenApiContractPolicy
                     "Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last.";
                 SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year", "Series");
                 GetParameter(operation, "category").Description =
-                    "Only books in this category of the library.";
+                    "Only books in this category of the library or in one below it.";
             }
 
             if (operation.OperationId is "exportLibraryBooks" or "exportReadings")

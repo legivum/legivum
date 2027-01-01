@@ -31,9 +31,10 @@ internal sealed class ListLibraryBooksService(
             .Where(copy => copy.LibraryId == libraryId && copy.State == copyState);
         if (categoryId is not null)
         {
+            Guid[] categoryIds = await ReadWithDescendantsAsync(libraryId, categoryId.Value, cancellationToken);
             copies = copies.Where(copy => database.Set<BookCategoryAssignment>().Any(assignment =>
                 assignment.LibraryId == libraryId &&
-                assignment.CategoryId == categoryId &&
+                categoryIds.Contains(assignment.CategoryId) &&
                 assignment.CatalogEntryId == copy.CatalogEntryId));
         }
         if (cursor is { } position)
@@ -91,6 +92,19 @@ internal sealed class ListLibraryBooksService(
             await ToResponseAsync(libraryId, page.Role, rows, nextCursor, cancellationToken));
     }
 
+    // The books of a category are also those of the categories below it.
+    private async Task<Guid[]> ReadWithDescendantsAsync(
+        Guid libraryId,
+        Guid categoryId,
+        CancellationToken cancellationToken) =>
+        [
+            .. new CategoryTree(await database.Set<BookCategory>()
+                .AsNoTracking()
+                .Where(category => category.LibraryId == libraryId)
+                .ToListAsync(cancellationToken))
+                .WithDescendants(categoryId),
+        ];
+
     /// <summary>
     /// One page in another order than newest first. The position is the last
     /// copy shown: its keys are read again, so the cursor stays small and works
@@ -134,9 +148,11 @@ internal sealed class ListLibraryBooksService(
                 {
                     Value = (object?)afterCopyId ?? DBNull.Value,
                 },
-                new NpgsqlParameter("category_id", NpgsqlDbType.Uuid)
+                new NpgsqlParameter("category_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
                 {
-                    Value = (object?)categoryId ?? DBNull.Value,
+                    Value = categoryId is Guid category
+                        ? await ReadWithDescendantsAsync(libraryId, category, cancellationToken)
+                        : DBNull.Value,
                 },
                 new NpgsqlParameter("take", limit + 1))
             .ToListAsync(cancellationToken);
@@ -306,12 +322,12 @@ internal static class LibraryBookOrder
             JOIN catalog.editions edition
               ON edition.id = binding.edition_id AND edition.scope_key = binding.edition_scope_key
             WHERE copy.library_id = @library_id
-              AND (@category_id IS NULL OR EXISTS (
+              AND (@category_ids IS NULL OR EXISTS (
                   SELECT 1
                   FROM libraries.book_categories assignment
                   WHERE assignment.library_id = copy.library_id
                     AND assignment.catalog_entry_id = copy.catalog_entry_id
-                    AND assignment.category_id = @category_id))
+                    AND assignment.category_id = ANY(@category_ids)))
         )
         SELECT id AS "Value"
         FROM keyed

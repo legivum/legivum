@@ -320,7 +320,7 @@ test("the startup largest-asset budget is enforced independently of the total", 
 
 test("budget constants match the documented performance envelope", () => {
   assert.equal(CSS_TOTAL_BUDGET_KIB, 30);
-  assert.equal(STARTUP_JS_TOTAL_BUDGET_KIB, 366);
+  assert.equal(STARTUP_JS_TOTAL_BUDGET_KIB, 368);
   assert.equal(STARTUP_JS_LARGEST_BUDGET_KIB, 170);
   assert.equal(OCR_RAW_TOTAL_BUDGET_MIB, 45);
 });

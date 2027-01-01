@@ -785,11 +785,15 @@ export interface paths {
     };
     /**
      * List the categories of a library
-     * @description Returns every category with its number of books, by name. Every member may see them.
+     * @description Returns every category with its parent and its number of books, by name. Every member may see them.
      */
     get: operations["listLibraryCategories"];
     put?: never;
-    post?: never;
+    /**
+     * Create a category
+     * @description Without books at first, at the top or under another one. Refused when a category of the library has the name, or below the fourth level.
+     */
+    post: operations["createLibraryCategory"];
     delete?: never;
     options?: never;
     head?: never;
@@ -806,13 +810,13 @@ export interface paths {
     get?: never;
     /**
      * Change a category
-     * @description Sets its name and the common subject it stands for, if any. Its books stay in it. Refused when another category of the library has the name.
+     * @description Sets its name and the common subject it stands for, if any, and with parent the category it lies under. Its books and the categories below it stay in it. Refused when another category of the library has the name, when it would lie under itself, or below the fourth level.
      */
     put: operations["changeLibraryCategory"];
     post?: never;
     /**
      * Remove a category
-     * @description Its books stay in the library. Succeeds when there is no such category.
+     * @description Its books stay in the library, and the categories below it move one level up. Succeeds when there is no such category.
      */
     delete: operations["removeLibraryCategory"];
     options?: never;
@@ -2040,6 +2044,10 @@ export interface components {
       /** Format: uuid */
       sharedWorkId: string;
     };
+    CategoryParentRequest: {
+      /** Format: uuid */
+      id: null | string;
+    };
     ChangeBookCategoriesRequest: {
       catalogEntryIds: string[];
       add: string[];
@@ -2048,6 +2056,7 @@ export interface components {
     ChangeLibraryCategoryRequest: {
       name: string;
       subject?: null | string;
+      parent?: null | components["schemas"]["CategoryParentRequest"];
     };
     ChangeLibraryMemberRoleRequest: {
       /** @enum {string} */
@@ -2178,6 +2187,11 @@ export interface components {
     CreatedAccessKeyResponse: {
       key: components["schemas"]["AccessKeyResponse"];
       secret: string;
+    };
+    CreateLibraryCategoryRequest: {
+      name: string;
+      /** Format: uuid */
+      parentId?: null | string;
     };
     CreateLibraryInvitationRequest: {
       /** @enum {string} */
@@ -2417,6 +2431,13 @@ export interface components {
       /** Format: int32 */
       bookCount: number | string;
       subject: null | string;
+      /** Format: uuid */
+      parentId?: null | string;
+      /**
+       * Format: int32
+       * @default 0
+       */
+      totalBookCount: number | string;
     };
     LibraryInvitationListItemResponse: {
       /** Format: uuid */
@@ -4927,7 +4948,7 @@ export interface operations {
         state?: "Active" | "Archived";
         /** @description Newest first by default; Year is newest first too, Author goes by surname. Books without the value come last. */
         sort?: "Newest" | "Title" | "Author" | "Publisher" | "Year" | "Series";
-        /** @description Only books in this category of the library. */
+        /** @description Only books in this category of the library or in one below it. */
         category?: string;
       };
       header?: never;
@@ -5438,6 +5459,80 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+    };
+  };
+  createLibraryCategory: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateLibraryCategoryRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryCategoryResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["LibrariesProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };

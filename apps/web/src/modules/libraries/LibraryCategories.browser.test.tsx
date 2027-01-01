@@ -22,6 +22,7 @@ interface Category {
   id: string;
   name: string;
   subject: string | null;
+  parentId?: string | null;
   books: Set<string>;
 }
 
@@ -41,14 +42,25 @@ async function open(path: string, titles: string[], categories: Category[]) {
         });
     }
   };
+  const isBelow = (category: Category | undefined, id: string): boolean =>
+    category !== undefined &&
+    (category.id === id ||
+      isBelow(
+        categories.find((other) => other.id === category.parentId),
+        id,
+      ));
   apiWorker.use(
     authenticatedMe(),
     http.get(`${base}/books`, ({ request }) => {
       const wanted = new URL(request.url).searchParams.get("category");
-      const inIt = categories.find((category) => category.id === wanted)?.books;
+      const inIt = new Set(
+        categories
+          .filter((category) => wanted !== null && isBelow(category, wanted))
+          .flatMap((category) => [...category.books]),
+      );
       return HttpResponse.json({
         items: titles.flatMap((title, index) =>
-          wanted !== null && inIt?.has(entry(index)) !== true
+          wanted !== null && !inIt.has(entry(index))
             ? []
             : [
                 {
@@ -86,7 +98,13 @@ async function open(path: string, titles: string[], categories: Category[]) {
       HttpResponse.json({
         items: categories.map(({ books, ...category }) => ({
           ...category,
+          parentId: category.parentId ?? null,
           bookCount: books.size,
+          totalBookCount: new Set(
+            categories
+              .filter((other) => isBelow(other, category.id))
+              .flatMap((other) => [...other.books]),
+          ).size,
         })),
       }),
     ),
@@ -119,6 +137,7 @@ async function open(path: string, titles: string[], categories: Category[]) {
       const body = (await request.json()) as {
         name: string;
         subject: string | null;
+        parent?: { id: string | null };
       };
       if (
         categories.some(
@@ -130,8 +149,30 @@ async function open(path: string, titles: string[], categories: Category[]) {
           { status: 409 },
         );
       const category = categories.find(({ id }) => id === params.id);
-      Object.assign(category ?? {}, body);
+      const { parent, ...own } = body;
+      Object.assign(
+        category ?? {},
+        own,
+        parent === undefined ? {} : { parentId: parent.id },
+      );
       return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${base}/categories`, async ({ request }) => {
+      const body = (await request.json()) as {
+        name: string;
+        parentId: string | null;
+      };
+      const made = {
+        ...body,
+        id: `category-${body.name}`,
+        subject: null,
+        books: new Set<string>(),
+      };
+      categories.push(made);
+      return HttpResponse.json(
+        { ...made, books: undefined, bookCount: 0, totalBookCount: 0 },
+        { status: 201 },
+      );
     }),
     http.delete(`${base}/categories/:id`, ({ params }) => {
       categories.splice(
@@ -264,11 +305,68 @@ describe("categories in a library", () => {
     );
     expect(categories).toHaveLength(2);
     await userEvent.click(
-      screen.getByRole("button", { name: "Remove it; the books stay" }),
+      screen.getByRole("button", {
+        name: "Remove it, keep books and subcategories",
+      }),
     );
     await expect
       .poll(() => screen.queryByRole("button", { name: "Change Ours" }))
       .toBeNull();
     expect(categories.map(({ name: left }) => left)).toEqual(["Philosophy"]);
+  });
+
+  it("are made and put under each other, and show the books below", async () => {
+    const categories = await open(
+      "categories",
+      [],
+      [category("Ethics", 0), category("Novels", 1)],
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "New category" }),
+    );
+    await userEvent.fill(screen.getByLabelText("Name"), "Philosophy");
+    expect(screen.queryByLabelText("Common subject")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change Ethics" }),
+    );
+    const parent = screen.getByLabelText("Lies under");
+    expect(
+      [...parent.querySelectorAll("option")].map((option) => option.text),
+    ).toEqual(["Nothing, keep it at the top", "Novels", "Philosophy"]);
+    await userEvent.selectOptions(parent, "Philosophy");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() =>
+        screen
+          .getAllByRole("listitem")
+          .filter((item) => item.querySelector("button"))
+          .map((item) => item.querySelector("a")?.textContent),
+      )
+      .toEqual(["Novels", "Philosophy", "Ethics"]);
+    expect(categories.find(({ name }) => name === "Ethics")?.parentId).toBe(
+      "category-Philosophy",
+    );
+  });
+
+  it("let a category show the books of those below it", async () => {
+    await open(
+      "books",
+      ["The Republic", "Emma"],
+      [
+        category("Philosophy"),
+        { ...category("Ethics", 0), parentId: "category-Philosophy" },
+        category("Novels", 1),
+      ],
+    );
+    const filter = await screen.findByLabelText("Category");
+    await userEvent.selectOptions(filter, "Philosophy (1)");
+    await expect
+      .poll(() => screen.queryByRole("heading", { name: "Emma" }))
+      .toBeNull();
+    expect(
+      await screen.findByRole("heading", { name: "The Republic" }),
+    ).toBeVisible();
   });
 });

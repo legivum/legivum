@@ -397,13 +397,17 @@ const en = {
     tiedTo: "Common subject: {{subject}}",
     tie: "Tie to the common subject {{subject}}",
     name: "Name",
+    parent: "Lies under",
+    noParent: "Nothing, keep it at the top",
+    parentHint: "A category also shows the books of those below it.",
+    tooDeep: "Categories can have at most four levels.",
     subject: "Common subject",
     noSubject: "None, only in this library",
     subjectHint:
       "Optional. It will help to find books by subject across libraries.",
     nameTaken: "This library already has a category with this name.",
     remove: "Remove category",
-    removeSure: "Remove it; the books stay",
+    removeSure: "Remove it, keep books and subcategories",
   },
   import: {
     title: "Import a book list",

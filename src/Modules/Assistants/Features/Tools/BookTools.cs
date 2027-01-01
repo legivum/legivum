@@ -39,7 +39,7 @@ internal sealed class BookTools(
         [Description("Only books of this library; IDs come from get_library_overview.")]
         Guid? libraryId = null,
         [MaxLength(CategoryPlanLimits.NameLength)]
-        [Description("Only books in the category of this name; the names come from get_library_overview.")]
+        [Description("Only books in the category of this name or in one below it; the names come from get_library_overview.")]
         string? category = null,
         [Description("True for only the books that are in no category yet.")]
         bool withoutCategory = false,
@@ -291,8 +291,7 @@ internal sealed class BookTools(
                 editable?.Contains(library.Id),
                 sorted is null
                     ? null
-                    : [.. (sorted.GetValueOrDefault(library.Id) ?? [])
-                        .Select(item => new CategoryData(item.Name, item.BookCount))]))],
+                    : ToData(sorted.GetValueOrDefault(library.Id) ?? [])))],
             libraries.Items.Sum(library => library.ActiveBookCount ?? 0),
             withoutCategory,
             counts,
@@ -303,6 +302,19 @@ internal sealed class BookTools(
             $"{ToolResults.Count(data.BookCount, "book", "books")} in " +
                 $"{ToolResults.Count(data.Libraries.Count, "library", "libraries")}.",
             data);
+    }
+
+    private static CategoryData[] ToData(IReadOnlyList<LibraryCategoryResponse> library)
+    {
+        Dictionary<Guid, string> names = library.ToDictionary(item => item.Id, item => item.Name);
+        return
+        [
+            .. library.Select(item => new CategoryData(
+                item.Name,
+                item.BookCount,
+                item.ParentId is Guid parentId ? names.GetValueOrDefault(parentId) : null,
+                item.TotalBookCount)),
+        ];
     }
 
     private async Task<bool> HasCategoryAsync(string name, CancellationToken cancellationToken)

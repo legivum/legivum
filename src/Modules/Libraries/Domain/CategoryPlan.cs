@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Legivum.Modules.Libraries.Domain;
 
@@ -42,7 +43,7 @@ internal sealed class CategoryPlan
             accountId == Guid.Empty ||
             credentialId == Guid.Empty ||
             tokenHash.Length != TokenHashBytes ||
-            content.Books.Count == 0 ||
+            content.ChangeCount == 0 ||
             now.Offset != TimeSpan.Zero ||
             expiresAt <= now)
         {
@@ -88,10 +89,24 @@ internal sealed class CategoryPlan
 /// <summary>Every category the plan names, and its books before and after by those IDs.</summary>
 internal sealed record CategoryPlanContent(
     IReadOnlyList<CategoryPlanCategory> Categories,
-    IReadOnlyList<CategoryPlanBook> Books);
+    IReadOnlyList<CategoryPlanBook> Books)
+{
+    // Absent in the plans of 0.3, which moved nothing.
+    public IReadOnlyList<CategoryPlanMove> Moves { get; init; } = [];
+
+    // Made and moved ones; a new one under another counts once.
+    [JsonIgnore]
+    internal int CategoryCount => Categories.Count(category => category.IsNew) +
+        Moves.Count(move => !Categories.Any(category => category.Id == move.CategoryId && category.IsNew));
+
+    [JsonIgnore]
+    internal int ChangeCount => Books.Count + CategoryCount;
+}
 
 // A new category has its ID before it exists.
 internal sealed record CategoryPlanCategory(Guid Id, string Name, bool IsNew);
+
+internal sealed record CategoryPlanMove(Guid CategoryId, Guid? Before, Guid? After);
 
 internal sealed record CategoryPlanBook(
     Guid CatalogEntryId,

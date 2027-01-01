@@ -22,22 +22,87 @@ internal sealed class BookCategoryService(
         {
             return new(BookCategoryStatus.NotFound);
         }
-        var categories = await database.Set<BookCategory>()
+        List<BookCategory> categories = await database.Set<BookCategory>()
             .AsNoTracking()
             .Where(category => category.LibraryId == libraryId)
             .OrderBy(category => EF.Property<string>(category, BookCategoryConfiguration.SearchName))
-            .Select(category => new LibraryCategoryResponse(
-                category.Id,
-                category.Name,
-                database.Set<BookCategoryAssignment>().Count(assignment =>
-                    assignment.CategoryId == category.Id &&
-                    database.Set<Copy>().Any(copy =>
-                        copy.LibraryId == libraryId &&
-                        copy.CatalogEntryId == assignment.CatalogEntryId &&
-                        copy.State == CopyState.Active)),
-                category.Subject))
             .ToListAsync(cancellationToken);
-        return new(BookCategoryStatus.Ok, Library: new LibraryCategoryListResponse(categories));
+        Dictionary<Guid, CategoryBookCount> counts =
+            await CategoryBookCounts.ReadAsync(database, [libraryId], cancellationToken);
+        return new(BookCategoryStatus.Ok, Library: new LibraryCategoryListResponse(
+            [.. categories.Select(category => Describe(category, counts.GetValueOrDefault(category.Id)))]));
+    }
+
+    internal static LibraryCategoryResponse Describe(BookCategory category, CategoryBookCount? count) =>
+        new(category.Id, category.Name, count?.Own ?? 0, category.Subject, category.ParentId, count?.Total ?? 0);
+
+    internal async Task<BookCategoryResult> CreateAsync(
+        Guid accountId,
+        Guid libraryId,
+        CreateLibraryCategoryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        BookCategoryStatus access = await CheckEditAsync(accountId, libraryId, cancellationToken);
+        if (access != BookCategoryStatus.Ok)
+        {
+            return new(access);
+        }
+        if (!TryCanonicalize(request.Name, out string name))
+        {
+            return new(BookCategoryStatus.Invalid);
+        }
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await LockAsync(libraryId, cancellationToken);
+        List<BookCategory> categories = await LoadAsync(libraryId, cancellationToken);
+        if (IsTaken(categories, name))
+        {
+            return new(BookCategoryStatus.NameTaken);
+        }
+        if (categories.Count >= BookCategory.MaximumPerLibrary)
+        {
+            return new(BookCategoryStatus.TooMany);
+        }
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        BookCategory category = BookCategory.Create(libraryId, name, now);
+        if (TryPlace(categories, category, request.ParentId, now) is var placed and not BookCategoryStatus.Ok)
+        {
+            return new(placed);
+        }
+        database.Add(category);
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(BookCategoryStatus.Ok, Created: Describe(category, null));
+    }
+
+    private static bool IsTaken(List<BookCategory> categories, string name, BookCategory? except = null)
+    {
+        string key = SearchKey.Fold(name);
+        return categories.Exists(other => other != except && SearchKey.Fold(other.Name) == key);
+    }
+
+    private static BookCategoryStatus TryPlace(
+        List<BookCategory> categories,
+        BookCategory category,
+        Guid? parentId,
+        DateTimeOffset now)
+    {
+        var tree = new CategoryTree(categories);
+        if (parentId is Guid parent && !tree.Contains(parent))
+        {
+            return BookCategoryStatus.NotFound;
+        }
+        tree.Place(category.Id, parentId);
+        switch (tree.Check())
+        {
+            case CategoryTreeFault.None:
+                category.PutUnder(parentId, now);
+                return BookCategoryStatus.Ok;
+            case CategoryTreeFault.TooDeep:
+                return BookCategoryStatus.TooDeep;
+            default:
+                return BookCategoryStatus.UnderItself;
+        }
     }
 
     internal async Task<BookCategoryResult> ReadBookAsync(
@@ -119,18 +184,24 @@ internal sealed class BookCategoryService(
         {
             return new(BookCategoryStatus.NotFound);
         }
-        string key = SearchKey.Fold(name);
-        if (categories.Exists(other => other != category && SearchKey.Fold(other.Name) == key))
+        if (IsTaken(categories, name, category))
         {
             return new(BookCategoryStatus.NameTaken);
         }
-        category.Change(name, request.Subject, timeProvider.GetUtcNow());
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        if (request.Parent is { } parent &&
+            TryPlace(categories, category, parent.Id, now) is var placed and not BookCategoryStatus.Ok)
+        {
+            return new(placed);
+        }
+        category.Change(name, request.Subject, now);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(BookCategoryStatus.Ok);
     }
 
-    // The books stay; they only lose the category.
+    // The books stay; they only lose the category. What lay under it moves one
+    // level up.
     internal async Task<BookCategoryResult> RemoveAsync(
         Guid accountId,
         Guid libraryId,
@@ -138,12 +209,26 @@ internal sealed class BookCategoryService(
         CancellationToken cancellationToken)
     {
         BookCategoryStatus access = await CheckEditAsync(accountId, libraryId, cancellationToken);
-        if (access == BookCategoryStatus.Ok)
+        if (access != BookCategoryStatus.Ok)
         {
+            return new(access);
+        }
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await LockAsync(libraryId, cancellationToken);
+        List<BookCategory> categories = await LoadAsync(libraryId, cancellationToken);
+        if (categories.Find(candidate => candidate.Id == categoryId) is { } category)
+        {
+            DateTimeOffset now = timeProvider.GetUtcNow();
+            foreach (BookCategory child in categories.Where(candidate => candidate.ParentId == categoryId))
+            {
+                child.PutUnder(category.ParentId, now);
+            }
+            await database.SaveChangesAsync(cancellationToken);
             await database.Set<BookCategory>()
-                .Where(category => category.LibraryId == libraryId && category.Id == categoryId)
+                .Where(candidate => candidate.LibraryId == libraryId && candidate.Id == categoryId)
                 .ExecuteDeleteAsync(cancellationToken);
         }
+        await transaction.CommitAsync(cancellationToken);
         return new(access);
     }
 
@@ -358,7 +443,8 @@ internal sealed class BookCategoryService(
 internal sealed record BookCategoryResult(
     BookCategoryStatus Status,
     LibraryCategoryListResponse? Library = null,
-    BookCategoryListResponse? Book = null);
+    BookCategoryListResponse? Book = null,
+    LibraryCategoryResponse? Created = null);
 
 internal enum BookCategoryStatus
 {
@@ -368,4 +454,6 @@ internal enum BookCategoryStatus
     Forbidden,
     NameTaken,
     TooMany,
+    UnderItself,
+    TooDeep,
 }

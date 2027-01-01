@@ -185,7 +185,14 @@ public sealed record LibraryData(
     [property: Description("The library's categories by name. All its members see and share them.")]
     IReadOnlyList<CategoryData>? Categories);
 
-public sealed record CategoryData(string Name, int BookCount);
+public sealed record CategoryData(
+    string Name,
+    [property: Description("Books in exactly this category.")]
+    int BookCount,
+    [property: Description("The category it lies under. Null at the top.")]
+    string? Parent,
+    [property: Description("Books in it and in all categories below it, each counted once.")]
+    int TotalBookCount);
 
 public sealed record ReadingGoalData(
     int Year,
@@ -219,6 +226,12 @@ public sealed record BookCategoriesInput(
     [property: Description("All categories the book is to have afterwards, at most 10. Name the ones it keeps too; an empty list takes all away.")]
     IReadOnlyList<string> Categories);
 
+public sealed record CategoryPlaceInput(
+    [property: Description("Name of the category. One the library does not have is made, also without books.")]
+    string Category,
+    [property: Description("Name of the category it is to lie under, made too if it is missing. Null puts it at the top.")]
+    string? Parent);
+
 public sealed record CategoryPlanData(
     [property: Description("Pass this to commit_category_changes, only after the user agreed. It works once.")]
     string ConfirmationToken,
@@ -231,7 +244,17 @@ public sealed record CategoryPlanData(
     [property: Description("Names the library does not have yet. The plan makes them.")]
     IReadOnlyList<string> NewCategories,
     IReadOnlyList<PlannedCategoryData> Categories,
-    IReadOnlyList<PlannedBookData> Books);
+    IReadOnlyList<PlannedBookData> Books,
+    [property: Description("The categories that are new or move. Show these to the user as well.")]
+    IReadOnlyList<PlannedPlaceData> Places);
+
+public sealed record PlannedPlaceData(
+    string Category,
+    bool IsNew,
+    [property: Description("The category it lies under now. Null at the top and for a new one.")]
+    string? ParentBefore,
+    [property: Description("The category it lies under afterwards. Null at the top.")]
+    string? ParentAfter);
 
 public sealed record PlannedCategoryData(
     string Name,
@@ -250,6 +273,8 @@ public sealed record CategoryCommitData(
     [property: Description("Pass this to undo_category_changes to go back.")]
     Guid PlanId,
     int ChangedBookCount,
+    [property: Description("Categories that were made or moved.")]
+    int ChangedCategoryCount,
     [property: Description("Until when it can be undone.")]
     DateTimeOffset UndoUntil);
 
@@ -259,7 +284,11 @@ public sealed record CategoryUndoData(
     [property: Description("Books that were changed in the meantime and stay as they are.")]
     int LeftAloneBookCount,
     [property: Description("Categories the plan had made that are gone again.")]
-    int RemovedCategoryCount);
+    int RemovedCategoryCount,
+    [property: Description("Categories that lie where they did before.")]
+    int MovedBackCategoryCount,
+    [property: Description("Categories the plan made or moved that are used or changed since and stay as they are.")]
+    int LeftAloneCategoryCount);
 
 public sealed record ReadingCountsData(
     [property: Description("Books in the libraries that the user has not started.")]

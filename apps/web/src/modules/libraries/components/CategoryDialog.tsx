@@ -11,9 +11,10 @@ import {
   setBookCategories,
   type CategoryFailure,
 } from "../api/categoryApi";
+import { inTreeOrder } from "../categoryTree";
 import { lettersOf } from "../nameGroups";
 
-type Choice = Readonly<{ name: string; chosen: boolean }>;
+type Choice = Readonly<{ name: string; chosen: boolean; depth: number }>;
 
 // The categories of one book, or categories to give to several. A name typed
 // here that the library does not have yet becomes a new category.
@@ -30,7 +31,7 @@ export function CategoryDialog({
   onClose: () => void;
   onSaved: () => void;
 }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = useId();
   const only = books.length === 1 ? books[0] : undefined;
   const onlyId = only?.catalogEntryId;
@@ -52,10 +53,13 @@ export function CategoryDialog({
       setChoices(
         all === null || own === null
           ? "error"
-          : all.map(({ id: categoryId, name }) => ({
-              name,
-              chosen: ownIds.has(categoryId),
-            })),
+          : inTreeOrder(all).map(
+              ({ category: { id: categoryId, name }, depth }) => ({
+                name,
+                depth,
+                chosen: ownIds.has(categoryId),
+              }),
+            ),
       );
     });
     return () => {
@@ -75,9 +79,8 @@ export function CategoryDialog({
       ? known.map((choice) =>
           lettersOf(choice.name) === key ? { ...choice, chosen: true } : choice,
         )
-      : [...known, { name, chosen: true }].sort((left, right) =>
-          left.name.localeCompare(right.name, i18n.language),
-        );
+      : // A new one lies at the top; first, where the reader sees it at once.
+        [{ name, chosen: true, depth: 0 }, ...known];
   };
 
   const save = async () => {
@@ -173,7 +176,12 @@ export function CategoryDialog({
               <ul className="item-list">
                 {known.map((choice) => (
                   <li key={choice.name}>
-                    <label className="item-row">
+                    <label
+                      className="item-row"
+                      style={{
+                        paddingInlineStart: `${String(choice.depth * 1.25)}rem`,
+                      }}
+                    >
                       <input
                         type="checkbox"
                         checked={choice.chosen}
