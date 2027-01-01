@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
@@ -33,6 +34,7 @@ export function ReadingNotesRoute() {
 
 function AllNotes({ client }: Readonly<{ client: LegivumApiClient }>) {
   const { t } = useTranslation();
+  const { decisions } = useServerLayer();
   const [params, setParams] = useSearchParams();
   const query = params.get("q")?.trim() ?? "";
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -71,7 +73,7 @@ function AllNotes({ client }: Readonly<{ client: LegivumApiClient }>) {
     return () => {
       requestVersion.current += 1;
     };
-  }, [load]);
+  }, [decisions, load]);
 
   const search = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();

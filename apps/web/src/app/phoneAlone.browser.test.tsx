@@ -133,6 +133,7 @@ it("shows only what the phone can do, on every page", async () => {
     [`${shelf}/copies/${kept.book}`, "Işık Bahçesi"],
     ["/reading", "Reading"],
     [`/reading/${kept.reading}`, "Işık Bahçesi"],
+    ["/reading/notes", "My notes"],
     ["/search", "Find a book"],
     ["/with-a-server", "What a server adds"],
     ["/backup", "Backup"],
@@ -147,8 +148,6 @@ it("shows only what the phone can do, on every page", async () => {
       /categor/iu,
       /catalog/iu,
       /assistants/iu,
-      /notes/iu,
-      /goal/iu,
       /from a list/iu,
       /members|invit/iu,
       /export/iu,
@@ -166,7 +165,6 @@ it("shows only what the phone can do, on every page", async () => {
 it.each([
   "/assistants",
   "/export",
-  "/reading/notes",
   "/libraries/01989d56-e1db-7d8f-8f38-4f4b5ec04de7/invitations",
   // With it the list of earlier imports and how to undo them.
   "/libraries/01989d56-e1db-7d8f-8f38-4f4b5ec04de7/import",
@@ -222,6 +220,35 @@ it("times a session, and keeps its note", async () => {
       ),
     )
     .toBe(true);
+  expect(unanswered).not.toHaveBeenCalled();
+  expect(sent).not.toHaveBeenCalled();
+});
+
+it("keeps a note and a goal, and finds the note again", async () => {
+  const { reading } = await keepABook();
+  await open(`/reading/${reading}`);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Add a note" }),
+  );
+  await userEvent.fill(
+    await screen.findByRole("textbox", { name: /Your thoughts/u }),
+    "Işık güzel",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Save the note" }));
+  await screen.findByText("Işık güzel");
+  cleanup();
+
+  await open("/reading/notes?q=isik");
+  await screen.findByText("Işık güzel");
+  cleanup();
+
+  await open("/reading");
+  await userEvent.click(
+    await screen.findByRole("button", { name: /Set a goal for/u }),
+  );
+  await userEvent.fill(await screen.findByRole("spinbutton"), "12");
+  await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
+  await screen.findByText(/0 of 12 books/u);
   expect(unanswered).not.toHaveBeenCalled();
   expect(sent).not.toHaveBeenCalled();
 });

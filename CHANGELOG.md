@@ -5,13 +5,14 @@ What changed for people who use or run Legivum, newest version first.
 ## Not released yet
 
 - Use the Android app without a server: at the first start choose **On this phone**. Add
-  books with photos, places, readings, stars and the list of books to read, without an
-  account or the internet. Save everything into one backup file and bring it back on
+  books with photos, places, readings, stars, notes, a yearly goal and the list of books
+  to read, without an account or the internet. Save everything into one backup file and bring it back on
   another phone. [How it works](docs/phone-only.md).
 - Read without a connection, also when your library is on a server: start the timer,
   stop it, note the page and change a reading's status in the metro. The changes stay on
   the phone, even when the app is closed, and are sent when the server answers again. If
   the same was changed elsewhere meanwhile, Legivum shows both and asks which one counts.
+  Ratings, notes, the list of books to read and the yearly goal work the same way.
   Without a server the timer and the reading days work on the phone too.
   [How it works](docs/offline.md).
 - Put categories under each other, up to four levels, such as Ethics under

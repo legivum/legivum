@@ -5,7 +5,7 @@ const OPENING = 3_000;
 
 /** What the layer has to do with; nothing else waits for it. */
 const KEPT =
-  /^\/api\/v1\/(?:readings|reading-attempts|reading-sessions|sync\/operations)(?:\/|$)/u;
+  /^\/api\/v1\/(?:readings|reading-(?:attempts|sessions|notes|goals|states)|works\/[^/]+\/reading-notes|work-ratings|to-read|sync\/operations)(?:\/|$)/u;
 const isKept = (url: string) => KEPT.test(new URL(url).pathname);
 
 /**

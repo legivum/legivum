@@ -369,6 +369,14 @@ it("begins a book it does not know at the server while a change waits", async ()
   expect(started.status).toBe(201);
 });
 
+it("answers when only a tunnel says that the server is away", async () => {
+  const { phone, layer, reading } = await begun();
+  layer.connect(() => Promise.resolve(new Response("away", { status: 530 })));
+  expect((await phone("GET", `/readings/${reading.id}`)).status).toBe(200);
+  // What it never heard of it does not make up.
+  expect((await phone("GET", `/readings/${createUuidV7()}`)).status).toBe(530);
+});
+
 it("waits longer after each failure and starts at once when told", async () => {
   const { server, phone, attempt, layer } = await begun();
   server.isAway = true;
@@ -823,6 +831,265 @@ it("shows what waits also to whoever asked before the records were open", async 
   expect(layer.decisions).toBe(1);
   expect(await statusIn(late)).toBe("Paused");
   expect(await statusIn(ask())).toBe("Paused");
+});
+
+/** Everything personal beside the readings, once the phone has seen it. */
+async function personal() {
+  const all = await begun();
+  const { phone, atServer, disk, reading } = all;
+  const workId = (reading as unknown as { workId: string }).workId;
+  const add = async (title: string) =>
+    (
+      (await jsonOf(
+        await atServer("POST", "/to-read/entries", {
+          body: { title },
+          key: crypto.randomUUID(),
+        }),
+      )) as unknown as { entry: { id: string } }
+    ).entry.id;
+  const first = await add("Bir");
+  const second = await add("İki");
+  const synced = () =>
+    [...disk.records.keys()].filter((key) => key.startsWith("sync")).length;
+  await vi.waitFor(() => {
+    expect(synced()).toBe(3);
+  });
+  await phone("GET", "/to-read");
+  const year = new Date().getFullYear();
+  await phone("GET", `/reading-goals/${year.toString()}`);
+  const titles = async (ask: Ask) =>
+    (await jsonOf(await ask("GET", "/to-read"))).items.map(
+      ({ title }) => title,
+    );
+  const notes = async (ask: Ask) =>
+    (await jsonOf(await ask("GET", "/reading-notes"))).items.map(
+      ({ note }) => (note as { text: string }).text,
+    );
+  const goal = async (ask: Ask) =>
+    jsonOf(await ask("GET", `/reading-goals/${year.toString()}`));
+  const stars = async (ask: Ask) =>
+    (
+      (await jsonOf(await ask("GET", `/readings/${reading.id}`))).rating as {
+        stars: number;
+      } | null
+    )?.stars;
+  return { ...all, workId, first, second, year, titles, notes, goal, stars };
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+it("rates, writes, lists and sets a goal without a connection", async () => {
+  const all = await personal();
+  const { server, atServer, disk, phone, layer, attempt, workId, year } = all;
+  server.isAway = true;
+  const note = createUuidV7();
+  const write = (text: string, expectedRevision: number | null) =>
+    phone("PUT", `/reading-notes/${note}`, {
+      body: { workId, text, quote: null, page: 7, expectedRevision },
+    });
+  expect((await write("Metroda", null)).status).toBe(200);
+  expect((await write("Metroda yazıldı", 1)).status).toBe(200);
+  expect(
+    (
+      await phone("PUT", `/work-ratings/${workId}`, {
+        body: { stars: 4.25, expectedRevision: null },
+      })
+    ).status,
+  ).toBe(200);
+  await phone("PUT", `/reading-goals/${year.toString()}`, {
+    body: { targetBooks: 12, expectedRevision: null },
+  });
+  const added = (await jsonOf(
+    await phone("POST", "/to-read/entries", {
+      body: { title: "Üç" },
+      key: crypto.randomUUID(),
+    }),
+  )) as unknown as { entry: { id: string }; listRevision: number };
+  // To the top, and the first one away.
+  await phone("PUT", `/to-read/entries/${added.entry.id}/position`, {
+    body: { expectedListRevision: added.listRevision, afterEntryId: null },
+  });
+  await phone("POST", `/to-read/entries/${all.first}/remove`, {
+    body: { expectedRevision: 1 },
+  });
+  await phone("PUT", `/reading-attempts/${attempt}/status`, {
+    body: { expectedRevision: 1, status: "Completed", finishedOn: today() },
+  });
+  const expectAll = async (ask: Ask) => {
+    expect(await all.titles(ask)).toEqual(["Üç", "İki"]);
+    expect(await all.notes(ask)).toEqual(["Metroda yazıldı"]);
+    expect(await all.stars(ask)).toBe(4.25);
+    expect(await all.goal(ask)).toMatchObject({
+      targetBooks: 12,
+      finishedBooks: 1,
+    });
+  };
+  await expectAll(phone);
+  expect(layer.waiting.map(({ title }) => title)).toEqual([
+    "Işık Bahçesi",
+    "Işık Bahçesi",
+    "Işık Bahçesi",
+    year.toString(),
+    "Üç",
+    "Üç",
+    "Bir",
+    "Işık Bahçesi",
+  ]);
+  layer.close();
+
+  // The app is opened again, and then the connection is back.
+  const reopened = await open(server, disk);
+  await expectAll(asking(reopened.fetch));
+  server.isAway = false;
+  reopened.hurry();
+  await sent(reopened);
+  await expectAll(atServer);
+  await expectAll(asking(reopened.fetch));
+  // A screen from before still knows the entry by the phone's own id.
+  const moved = await asking(reopened.fetch)(
+    "PUT",
+    `/to-read/entries/${added.entry.id}/note`,
+    { body: { expectedRevision: 1, note: "Ödünç al" } },
+  );
+  expect(moved.status).toBe(200);
+  server.isAway = true;
+  await expectAll(asking(reopened.fetch));
+});
+
+it("adds, rates and writes once when answers are lost", async () => {
+  const all = await personal();
+  const { server, atServer, phone, layer, workId, year } = all;
+  server.losesAnswers = true;
+  await phone("POST", "/to-read/entries", {
+    body: { title: "Üç" },
+    key: crypto.randomUUID(),
+  });
+  await phone("PUT", `/reading-notes/${createUuidV7()}`, {
+    body: { workId, text: "Bir kez" },
+  });
+  await phone("PUT", `/work-ratings/${workId}`, { body: { stars: 3 } });
+  await phone("PUT", `/reading-goals/${year.toString()}`, {
+    body: { targetBooks: 5 },
+  });
+  await phone("DELETE", `/reading-goals/${year.toString()}?expectedRevision=1`);
+  expect(layer.waiting.length).toBeGreaterThan(0);
+  server.losesAnswers = false;
+  layer.hurry();
+  await sent(layer);
+  expect(await all.titles(atServer)).toEqual(["Bir", "İki", "Üç"]);
+  expect(await all.notes(atServer)).toEqual(["Bir kez"]);
+  expect(await all.stars(atServer)).toBe(3);
+  expect(await all.goal(atServer)).toMatchObject({ targetBooks: null });
+  expect(await all.goal(phone)).toMatchObject({ targetBooks: null });
+  expect(await all.titles(phone)).toEqual(["Bir", "İki", "Üç"]);
+});
+
+it("takes a finished book off the list and lets it be put back", async () => {
+  const all = await personal();
+  const { server, atServer, phone, layer, attempt, target } = all;
+  await phone("POST", "/to-read/entries", {
+    body: target,
+    key: crypto.randomUUID(),
+  });
+  expect(await all.titles(phone)).toEqual(["Bir", "İki", "Işık Bahçesi"]);
+  await phone("GET", "/to-read");
+  server.isAway = true;
+  await phone("PUT", `/reading-attempts/${attempt}/status`, {
+    body: { expectedRevision: 1, status: "Completed" },
+  });
+  expect(await all.titles(phone)).toEqual(["Bir", "İki"]);
+  const works = (await jsonOf(
+    await phone("GET", "/to-read/works"),
+  )) as unknown as { recentlyFinished: { entryId: string }[] };
+  const entry = works.recentlyFinished[0]?.entryId ?? "";
+  await phone("POST", `/to-read/entries/${entry}/restore`, { body: {} });
+  expect(await all.titles(phone)).toEqual(["Bir", "İki", "Işık Bahçesi"]);
+  server.isAway = false;
+  layer.hurry();
+  await sent(layer);
+  expect(await all.titles(atServer)).toEqual(["Bir", "İki", "Işık Bahçesi"]);
+  expect(await all.titles(phone)).toEqual(["Bir", "İki", "Işık Bahçesi"]);
+});
+
+it("asks which note, rating, goal and order counts", async () => {
+  const all = await personal();
+  const { server, atServer, phone, layer, workId, year, first } = all;
+  const note = createUuidV7();
+  const gone = createUuidV7();
+  const write = (ask: Ask, id: string, text: string, revision?: number) =>
+    ask("PUT", `/reading-notes/${id}`, {
+      body: { workId, text, expectedRevision: revision ?? null },
+    });
+  const rate = (ask: Ask, stars: number) =>
+    ask("PUT", `/work-ratings/${workId}`, { body: { stars } });
+  const aim = (ask: Ask, targetBooks: number) =>
+    ask("PUT", `/reading-goals/${year.toString()}`, { body: { targetBooks } });
+  await write(phone, note, "Önce");
+  await write(phone, gone, "Silinecek");
+  const { revision } = (await jsonOf(
+    await phone("GET", "/to-read"),
+  )) as unknown as { revision: number };
+  server.isAway = true;
+  await write(phone, note, "Telefonda", 1);
+  await write(phone, gone, "Yine de kalsın", 1);
+  await rate(phone, 5);
+  await aim(phone, 12);
+  await phone("PUT", `/to-read/entries/${first}/position`, {
+    body: { expectedListRevision: revision, afterEntryId: all.second },
+  });
+  // Meanwhile, in a browser.
+  await write(atServer, note, "Tarayıcıda", 1);
+  await atServer("DELETE", `/reading-notes/${gone}?expectedRevision=1`);
+  await rate(atServer, 2);
+  await aim(atServer, 30);
+  await atServer("POST", "/to-read/entries", {
+    body: { title: "Üç" },
+    key: crypto.randomUUID(),
+  });
+  server.isAway = false;
+  layer.hurry();
+  await vi.waitFor(() => {
+    expect(layer.waiting.map(({ state }) => state)).toEqual(
+      Array(5).fill("conflict"),
+    );
+    expect(
+      layer.waiting.map(({ place, placeThere }) => [
+        place?.value ?? null,
+        placeThere?.value ?? null,
+      ]),
+    ).toEqual([
+      ["Telefonda", "Tarayıcıda"],
+      ["Yine de kalsın", null],
+      [5, 2],
+      [12, 30],
+      [null, null],
+    ]);
+  });
+  // Until then the phone shows what was done on it.
+  expect(await all.stars(phone)).toBe(5);
+  const states = await jsonOf(
+    await phone("GET", `/reading-states?workIds=${workId}`),
+  );
+  expect(states.items).toMatchObject([
+    { rating: { stars: 5 }, currentStatus: "Reading" },
+  ]);
+
+  const [words, deleted, stars, goal, order] = layer.waiting;
+  await layer.discard(words?.id ?? "");
+  expect(await layer.keep(deleted?.id ?? "")).toBe(true);
+  expect(await layer.keep(stars?.id ?? "")).toBe(true);
+  await layer.discard(goal?.id ?? "");
+  expect(await layer.keep(order?.id ?? "")).toBe(true);
+  await sent(layer);
+  for (const ask of [atServer, phone]) {
+    expect((await all.notes(ask)).sort()).toEqual([
+      "Tarayıcıda",
+      "Yine de kalsın",
+    ]);
+    expect(await all.stars(ask)).toBe(5);
+    expect(await all.goal(ask)).toMatchObject({ targetBooks: 30 });
+    expect(await all.titles(ask)).toEqual(["İki", "Bir", "Üç"]);
+  }
 });
 
 it("sends what a clock that is a little fast wrote down", async () => {

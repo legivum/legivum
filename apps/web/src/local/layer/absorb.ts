@@ -1,11 +1,20 @@
+import { createUuidV7 } from "../../offline/uuidV7";
 import type {
   LocalData,
   Schemas,
   StoredAttempt,
+  StoredNote,
   StoredSession,
 } from "../localData";
 import type { LocalChange } from "../localStore";
-import { aboutReading, aboutSession } from "./outgoing";
+import {
+  ABOUT_LIST,
+  aboutGoal,
+  aboutNote,
+  aboutRating,
+  aboutReading,
+  aboutSession,
+} from "./outgoing";
 
 // Turns what the server answered into the phone's own records. A record with a
 // waiting change is left alone: the phone knows something newer about it.
@@ -31,6 +40,16 @@ export class Absorber {
   ): LocalChange[] {
     return [
       this.#data.put("work", { id: workId, title, book: book ?? null }),
+      ...this.rating(workId, rating),
+    ];
+  }
+
+  rating(
+    workId: string,
+    rating: Schemas["WorkRatingResponse"] | null | undefined,
+  ): LocalChange[] {
+    if (this.#isTouched(aboutRating(workId))) return [];
+    return [
       rating === null || rating === undefined
         ? { collection: "rating", id: workId, body: null }
         : this.#data.put("rating", {
@@ -41,6 +60,172 @@ export class Absorber {
             updatedAt: instant(rating.updatedAt),
           }),
     ];
+  }
+
+  note(
+    note: Schemas["ReadingNoteResponse"],
+    title = this.#data.get("note", note.id)?.title ??
+      this.#data.titleOfWork(note.workId) ??
+      "",
+  ): LocalChange[] {
+    if (this.#isTouched(aboutNote(note.id))) return [];
+    return [
+      this.#data.put("note", {
+        id: note.id,
+        workId: note.workId,
+        title,
+        quote: note.quote,
+        text: note.text,
+        page: note.page === null ? null : Number(note.page),
+        revision: Number(note.revision),
+        createdAt: instant(note.createdAt),
+        updatedAt: instant(note.updatedAt),
+      }),
+    ];
+  }
+
+  /** Every note on one book. */
+  notesOf(
+    workId: string,
+    { items }: Schemas["BookNotesResponse"],
+  ): LocalChange[] {
+    return [
+      ...items.flatMap((note) => this.note(note)),
+      ...this.notesWithout(
+        new Set(items.map(({ id }) => id)),
+        (note) => note.workId === workId,
+      ),
+    ];
+  }
+
+  notes(items: readonly Schemas["ReadingNoteListItemResponse"][]) {
+    return items.flatMap(({ note, title, book }) => [
+      // Without its book the phone could not say where the note belongs.
+      this.#data.put("work", { id: note.workId, title, book: book ?? null }),
+      ...this.note(note, title),
+    ]);
+  }
+
+  /** The notes among these that the server no longer has. */
+  notesWithout(
+    shown: ReadonlySet<string>,
+    among: (note: StoredNote) => boolean = () => true,
+  ): LocalChange[] {
+    return this.#data
+      .all("note")
+      .filter(
+        (note) =>
+          among(note) &&
+          !shown.has(note.id) &&
+          !this.#isTouched(aboutNote(note.id)),
+      )
+      .map(({ id }) => ({ collection: "note", id, body: null }));
+  }
+
+  goal(goal: Schemas["YearlyGoalResponse"]): LocalChange[] {
+    const year = Number(goal.year);
+    const time = this.#data.now().toISOString();
+    const known = this.#data.goalOf(year) ?? {
+      id: createUuidV7(),
+      year,
+      target: null,
+      revision: null,
+      createdAt: time,
+      updatedAt: time,
+    };
+    return [
+      this.#data.put("goal", {
+        ...known,
+        ...(this.#isTouched(aboutGoal(year))
+          ? {}
+          : {
+              target:
+                goal.targetBooks === null ? null : Number(goal.targetBooks),
+              revision: goal.revision === null ? null : Number(goal.revision),
+            }),
+        counted: Number(goal.finishedBooks),
+      }),
+    ];
+  }
+
+  /** The whole list of books to read. */
+  wanted({ revision, items }: Schemas["ToReadListResponse"]): LocalChange[] {
+    if (this.#isTouched(ABOUT_LIST)) return [];
+    const shown = new Set(items.map(({ id }) => id));
+    const list = this.#data.all("list")[0];
+    const time = this.#data.now().toISOString();
+    return [
+      ...(Number(revision) === 0
+        ? []
+        : [
+            this.#data.put("list", {
+              id: list?.id ?? createUuidV7(),
+              revision: Number(revision),
+              createdAt: list?.createdAt ?? time,
+              updatedAt: time,
+            }),
+          ]),
+      ...items.map((item, index) =>
+        this.#data.put("wanted", {
+          id: item.id,
+          workId: item.workId,
+          title: item.title,
+          author: item.author,
+          note: item.note,
+          position: index + 1,
+          declinedWorkIds:
+            this.#data.get("wanted", item.id)?.declinedWorkIds ?? [],
+          takenOffAt: null,
+          finishedAttemptId: null,
+          revision: Number(item.revision),
+          createdAt: instant(item.addedAt),
+          updatedAt: instant(item.addedAt),
+          book: item.book,
+          match: item.match,
+        }),
+      ),
+      // With its book the phone can begin to read it, rate it and write on it.
+      ...items.flatMap(({ workId, title, book }) =>
+        workId === null || book === null
+          ? []
+          : [
+              this.#data.put("work", {
+                id: workId,
+                title: this.#data.get("work", workId)?.title ?? title,
+                book: {
+                  libraryId: book.libraryId,
+                  copyId: book.copyId,
+                  catalogEntryId: book.catalogEntryId,
+                  coverDesign: book.coverDesign,
+                },
+              }),
+            ],
+      ),
+      // What was taken off here can be put back for a while.
+      ...this.#data
+        .all("wanted")
+        .filter(({ id, takenOffAt }) => takenOffAt === null && !shown.has(id))
+        .map(({ id }) => ({ collection: "wanted" as const, id, body: null })),
+    ];
+  }
+
+  /** What finishing a book took off the list, so that it can be put back. */
+  takenOff({
+    recentlyFinished,
+  }: Schemas["ToReadWorksResponse"]): LocalChange[] {
+    if (this.#isTouched(ABOUT_LIST)) return [];
+    return recentlyFinished.flatMap(({ entryId, attemptId }) => {
+      const entry = this.#data.get("wanted", entryId);
+      return entry?.takenOffAt !== null
+        ? []
+        : [
+            this.#data.put("wanted", {
+              ...entry,
+              takenOffAt: this.#data.now().toISOString(),
+              finishedAttemptId: attemptId,
+            }),
+          ];
+    });
   }
 
   attempt(attempt: Schemas["ReadingAttemptResponse"]): StoredAttempt {

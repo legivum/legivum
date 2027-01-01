@@ -199,6 +199,8 @@ export async function runScenario(
   await changeBooks({ ask, at, entry, copyId: String(copy.id), key });
   await readBooks({ ask, at, copy, key });
   await spendTime({ ask, key });
+  await writeNotes({ ask, key });
+  await setGoals({ ask });
   return answers;
 }
 
@@ -865,4 +867,159 @@ async function spendTime({
   await ask("what is away", "GET", `${sessions}?trashed=true`);
   await post("bring it back", `${one}/restore`, { expectedRevision: 3 });
   await post("bring it back twice", `${one}/restore`, { expectedRevision: 4 });
+}
+
+/** Quotes and the reader's own words. */
+async function writeNotes({
+  ask,
+  key,
+}: {
+  readonly ask: Ask;
+  readonly key: (index: number) => string;
+}) {
+  const { items: readings } = (await ask(
+    "what there is to write about",
+    "GET",
+    "/readings?limit=20",
+  )) as unknown as { items: { workId: string }[] };
+  const workId = readings[0]?.workId ?? UNKNOWN;
+  const other = readings[1]?.workId ?? UNKNOWN;
+  const write = (step: string, index: number, body: object) =>
+    ask(step, "PUT", `/reading-notes/${key(index)}`, {
+      body: { workId, ...body },
+    });
+  const remove = (step: string, index: number, expectedRevision: number) =>
+    ask(
+      step,
+      "DELETE",
+      `/reading-notes/${key(index)}?expectedRevision=${expectedRevision.toString()}`,
+    );
+  const ofBook = (step: string, work = workId) =>
+    ask(step, "GET", `/works/${work}/reading-notes`);
+  const find = (step: string, query: string) =>
+    ask(step, "GET", `/reading-notes?${query}`);
+
+  await ofBook("no note yet");
+  await find("no note at all", "limit=20");
+  const quote = { quote: "  İlk\r\ncümle ", page: 12 };
+  await write("write a quote", 90, quote);
+  await write("write it again", 90, quote);
+  await write("write over it", 90, { text: "Başka" });
+  await write("change it from an old page", 90, {
+    text: "Başka",
+    expectedRevision: 7,
+  });
+  await write("change it", 90, {
+    ...quote,
+    text: " Çok güzel. ",
+    expectedRevision: 1,
+  });
+  await write("say the same from an old page", 90, {
+    ...quote,
+    text: "Çok güzel.",
+    expectedRevision: 1,
+  });
+  await write("move it to another book", 90, {
+    ...quote,
+    workId: other,
+    expectedRevision: 2,
+  });
+  await write("a page alone", 91, { page: 3, text: " \n " });
+  await write("no such page", 91, { text: "Bir", page: 0 });
+  await write("too long a quote", 91, { quote: "a".repeat(5001) });
+  await write("about no book", 91, { workId: UNKNOWN, text: "Bir" });
+  await write("change what is not there", 91, {
+    text: "Bir",
+    expectedRevision: 1,
+  });
+  await write("a thought without a page", 91, { text: "ışık ve gölge" });
+  await write("an earlier page", 92, { quote: "Başlangıç", page: 3 });
+  await write("about another book", 93, { workId: other, text: "İLK izlenim" });
+  await ofBook("the notes of a book in its order");
+  await ofBook("the notes of no book", UNKNOWN);
+  await find("every note", "limit=20");
+  await find("the first page of notes", "limit=2");
+  await find("notes with a word", "query=ILK");
+  await find("notes with two words", "query=g%C3%BCzel%20cumle");
+  await find("notes with words nobody wrote", "query=zebra");
+  await find("too many notes", "limit=51");
+  await find("too long a question", `query=${"a".repeat(101)}`);
+  await remove("remove it from an old page", 90, 1);
+  await remove("remove it", 90, 2);
+  await remove("remove it twice", 90, 2);
+  await remove("remove it from no page", 91, 0);
+  await ofBook("what is left");
+}
+
+/** How many books in a year. The years are past ones, so that they stay equal. */
+async function setGoals({ ask }: { readonly ask: Ask }) {
+  const read = (step: string, year: number) =>
+    ask(step, "GET", `/reading-goals/${year.toString()}`);
+  const set = (step: string, year: number, body: object) =>
+    ask(step, "PUT", `/reading-goals/${year.toString()}`, { body });
+  const remove = (step: string, year: number, expectedRevision: number) =>
+    ask(
+      step,
+      "DELETE",
+      `/reading-goals/${year.toString()}?expectedRevision=${expectedRevision.toString()}`,
+    );
+  const { items: readings } = (await ask(
+    "what was read",
+    "GET",
+    "/readings?limit=20",
+  )) as unknown as {
+    items: {
+      currentAttempt: object | null;
+      book: { catalogEntryId: string } | null;
+    }[];
+  };
+  const targetId = readings.find(
+    ({ currentAttempt, book }) => currentAttempt === null && book !== null,
+  )?.book?.catalogEntryId;
+  const finish = async (step: string, body: object) => {
+    const { attempts } = (await ask(step, "POST", "/readings", {
+      body: {
+        targetKind: "LibraryCatalogEntry",
+        targetId,
+        status: "Completed",
+        ...body,
+      },
+    })) as unknown as { attempts?: { id: string; revision: number }[] };
+    return attempts?.[0];
+  };
+  await read("no book in a year", 2020);
+  await finish("read on a day", { finishedOn: "2020-12-31" });
+  await finish("read again in that year", { finishedYear: 2020 });
+  await finish("read some time", {});
+  const last = await finish("read on the first day of the next", {
+    finishedOn: "2021-01-01",
+  });
+  await read("two books in a year", 2020);
+  await read("one book in the next", 2021);
+  await ask(
+    "delete that reading",
+    "POST",
+    `/reading-attempts/${last?.id ?? UNKNOWN}/trash`,
+    { body: { expectedRevision: last?.revision } },
+  );
+  await read("none any more", 2021);
+  await read("a year too early", 1899);
+  await read("a year too late", 9999);
+  await set("set a goal", 2020, { targetBooks: 12 });
+  await set("set it again", 2020, { targetBooks: 12 });
+  await set("set it from an old page", 2020, {
+    targetBooks: 24,
+    expectedRevision: 7,
+  });
+  await set("set another one over it", 2020, { targetBooks: 24 });
+  await set("change the goal", 2020, { targetBooks: 24, expectedRevision: 1 });
+  await set("no book at all", 2020, { targetBooks: 0 });
+  await set("too many books", 2020, { targetBooks: 1001 });
+  await set("a goal too late", 9999, { targetBooks: 12 });
+  await read("the goal", 2020);
+  await remove("remove the goal from an old page", 2020, 1);
+  await remove("remove the goal", 2020, 2);
+  await remove("remove the goal twice", 2020, 2);
+  await read("no goal any more", 2020);
+  await set("a goal that stays", 2021, { targetBooks: 30 });
 }

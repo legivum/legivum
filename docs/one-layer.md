@@ -47,9 +47,16 @@ tab at a time changes the records, and tells the others.
 
 - At the first start with a connection, and then at most every fifteen minutes, the layer
   fetches the list of readings, everything about the open ones, and their sessions.
+- In the same way it fetches the list of books to read, every note (any of them may be
+  searched for) and the goal of this year, in December also of the next.
 - Every answer a screen gets in between renews the same records.
 - A finished reading nobody opened on this phone is in the list but its page needs a
   connection. The page says so, as today.
+- How many books were finished in a year is the server's count, and what the waiting
+  changes add to it. The phone does not know every old reading well enough to count.
+- Ratings are not fetched as a list: the phone learns them with readings. Whether a book
+  was read or rated, where a screen asks for many books at once, stays the server's
+  answer, in which only the works changed here are replaced.
 - Records with a waiting change are not overwritten by an answer of the server. They are
   renewed when the queue has nothing more about them.
 
@@ -67,19 +74,26 @@ entries about the same record.
 | 409 and other refusals | first the layer looks at the server's record: the change may have arrived with its answer lost. If it did, the entry is done. Otherwise it is a conflict |
 
 Nothing is written twice: progress carries the number of its operation, readings and
-sessions carry ids made on the phone, and every other change names the revision it was
-made on, which a repeated one no longer fits.
+sessions and notes carry ids made on the phone, a new entry of the list an idempotency
+key, and every other change names the revision it was made on, which a repeated one no
+longer fits.
 
-A server from before these ids (0.3) gives its own. The layer then takes the server's id
-over into every record and entry.
+The server gives an entry of the list its own id, and a server from before these ids (0.3)
+does so for readings too. The layer then takes the server's id over into every record and
+entry, and still understands a screen that says the older one.
+
+The list of books to read is one thing in the queue, because its order belongs to all of
+it. Finishing a book takes it off the list on the phone at once, but that is the server's
+doing: it is not sent, and a refused finish does not hold the list back.
 
 ## Conflicts
 
 A conflict is a change whose record somebody changed meanwhile, on another device or in a
-browser. The app says that a change could not be sent and shows what it was; for a page
-also the one the server has. The person chooses:
+browser. The app says that a change could not be sent and shows what it was; for a page,
+a rating, a goal and a note also what the server has. The person chooses:
 
-- **Keep mine**: it is made again on top of the server's present record.
+- **Keep mine**: it is made again on top of the server's present record. A note that was
+  deleted elsewhere is written again.
 - **Discard**: the phone takes the server's record. Later changes to the same record go
   with it, and the app says how many.
 
@@ -146,8 +160,8 @@ so it needs no other format. Moving from a phone to a server will fill the same 
 
 ## What is built so far
 
-Readings, progress, the timer and sessions go through the layer on every screen, in the
-app and in the browser (`apps/web/src/local/layer`):
+Readings, progress, the timer, sessions, ratings, notes, the list of books to read and
+goals go through the layer on every screen, in the app and in the browser (`apps/web/src/local/layer`):
 
 - `serverDoor.ts` stands in both ways of signing in. Until the records are open, questions
   go straight to the server and their answers are learned afterwards; only what the layer
@@ -158,6 +172,3 @@ app and in the browser (`apps/web/src/local/layer`):
   tested against the phone's own rules as a server that goes away, loses answers, gives
   its own ids or has another timer running.
 - `app/shell/WaitingChanges.tsx` says what waits and asks about conflicts.
-
-Notes, ratings, the list of books to read and goals are the next step; until then they
-need a connection.

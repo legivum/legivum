@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type {
-  Place,
-  ServerLayer,
-  WaitingChange,
-} from "../../local/layer/serverLayer";
+import type { ServerLayer, WaitingChange } from "../../local/layer/serverLayer";
 import { useServerLayer } from "../../local/layer/serverLayerContext";
 import { Dialog } from "../../shared/ui/Dialog";
 
@@ -97,10 +93,17 @@ function Change({
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const { place, placeThere } = change;
-  const placeOf = (at: Place | null) =>
-    at === null
-      ? null
-      : t(`reading.units.value.${at.unit}`, { value: at.value });
+  const placeOf = (said: WaitingChange["place"]) => {
+    if (said === null) return null;
+    const { unit, value } = said;
+    if (unit === "Words") return String(value);
+    if (unit === "Books") return t("waiting.books", { count: Number(value) });
+    return unit === "Stars"
+      ? t("waiting.stars", {
+          stars: new Intl.NumberFormat(i18n.language).format(Number(value)),
+        })
+      : t(`reading.units.value.${unit}`, { value });
+  };
   const decide = (decision: () => Promise<boolean>) => {
     setPending(true);
     setFailed(false);

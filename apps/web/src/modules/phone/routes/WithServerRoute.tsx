@@ -12,7 +12,6 @@ const gains: readonly (readonly [string, IconName])[] = [
   ["together", "users"],
   ["devices", "tablet"],
   ["organize", "tag"],
-  ["notes", "edit"],
   ["assistants", "key"],
 ];
 

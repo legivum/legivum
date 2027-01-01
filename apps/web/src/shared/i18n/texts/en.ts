@@ -406,7 +406,7 @@ const en = {
       subtitle:
         "Your books are kept on this phone only. If it is lost or the app is removed, a backup file brings everything back.",
       save: "Save a backup",
-      what: "One file with your books, photos, readings, ratings and list. Keep it somewhere other than this phone, for example in a cloud folder or on a computer. Anybody who opens the file can read it.",
+      what: "One file with your books, photos, readings, notes, ratings, list and goals. Keep it somewhere other than this phone, for example in a cloud folder or on a computer. Anybody who opens the file can read it.",
       never: "No backup yet.",
       last_one: "Last backup: {{date}}. {{count}} book added since.",
       last_other: "Last backup: {{date}}. {{count}} books added since.",
@@ -463,10 +463,6 @@ const en = {
           title: "Categories and tidy names",
           text: "Sort books into categories and correct an author everywhere at once.",
         },
-        notes: {
-          title: "Notes and goals",
-          text: "Quotes and thoughts, and a goal for the year.",
-        },
         assistants: {
           title: "Assistants",
           text: "Ask an assistant about your shelf, with the permissions you choose.",
@@ -498,6 +494,9 @@ const en = {
     title: "Not on the server yet",
     explain:
       "Something else was changed here meanwhile, on another device or in a browser. Which one counts?",
+    stars: "{{stars}} stars",
+    books_one: "{{count}} book",
+    books_other: "{{count}} books",
     places:
       "You noted “{{mine}}”. Meanwhile “{{theirs}}” was noted on another device or in a browser. Which one counts?",
     followers_one: "{{count}} later change depends on it.",
@@ -521,6 +520,19 @@ const en = {
       correctReadingSession: "Changed a session",
       trashReadingSession: "Deleted a session",
       restoreReadingSession: "Brought a session back",
+      setWorkRating: "Rated a book",
+      removeWorkRating: "Took a rating back",
+      setReadingNote: "Wrote a note",
+      removeReadingNote: "Deleted a note",
+      setYearlyReadingGoal: "Set a reading goal",
+      removeYearlyReadingGoal: "Removed a reading goal",
+      addToReadEntry: "Put a book on the list to read",
+      changeToReadNote: "Changed a note on the list to read",
+      moveToReadEntry: "Moved a book on the list to read",
+      connectToReadEntry: "Connected an entry of the list to your book",
+      declineToReadMatch: "Said that an entry of the list is another book",
+      removeToReadEntry: "Took a book off the list to read",
+      restoreToReadEntry: "Put a book back on the list to read",
       other: "Another change",
     },
     signOut: {
