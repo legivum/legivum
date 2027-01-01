@@ -14,6 +14,9 @@ namespace Legivum.Host.Security;
 //  * only the bearer API surface. The OAuth protocol endpoints are driven by
 //    the native AppAuth client, never by browser script, so they are outside
 //    the policy entirely.
+//
+// Of the answers it may read two headers more than any page: where something new
+// is, and the server's time, as a phone's clock can be fast.
 internal static class NativeClientCorsPolicy
 {
     internal const string Name = "legivum-native-bearer";
@@ -27,7 +30,7 @@ internal static class NativeClientCorsPolicy
             .WithOrigins(BundledClientOrigin)
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .WithHeaders("Authorization", "Content-Type", "Idempotency-Key")
-            .WithExposedHeaders("Location")
+            .WithExposedHeaders("Date", "Location")
             .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
         return services;
     }

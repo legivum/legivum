@@ -157,6 +157,8 @@ export interface StoredChange {
   readonly attempts: number;
   readonly nextAttemptAt: string;
   readonly refusal: string | null;
+  /** Its times were moved from a fast clock to the server's. */
+  readonly isMoved?: boolean;
   /** What the server had when it refused this one. */
   readonly placeThere?: Said;
   /** The changed records before and after; `null` for one that did not exist. */

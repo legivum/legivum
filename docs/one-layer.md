@@ -115,8 +115,12 @@ session too many is easy to delete.
 
 Times are the phone's own, as instants. The timer counts from its stored start, so it is
 right after the app was closed. A clock that was set back cannot end a session before it
-began. A start or end that lies in the server's future, because the phone's clock is fast,
-is sent as the server's present.
+began.
+
+The server refuses a start or an end that lies in its future, which a phone with a fast clock
+writes down. So the layer learns from the `Date` header of the answers how far that clock is
+ahead, and moves the times of a timer back by as much before it sends them: start and end
+alike, so that the length stays right. Other times move only when the server refuses them.
 
 ## Signing out, another account, lost access
 
