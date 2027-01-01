@@ -403,6 +403,22 @@ internal sealed class SecurityAuditEvent
             change,
             occurredAt);
 
+    internal static SecurityAuditEvent AssistantChangedData(
+        Guid accountId,
+        AssistantCredentialKind credentialKind,
+        Guid credentialId,
+        IReadOnlyList<string> permissions,
+        AssistantDataChange change,
+        DateTimeOffset occurredAt) =>
+        ForAssistantChange(
+            "AssistantDataChanged",
+            accountId,
+            credentialKind,
+            credentialId,
+            permissions,
+            change,
+            occurredAt);
+
     private static SecurityAuditEvent ForAssistantChange<TChange>(
         string eventName,
         Guid accountId,
@@ -436,12 +452,24 @@ internal sealed class SecurityAuditEvent
             authorizationSummary: SummarizePermissions(permissions));
     }
 
-    // At most 32 characters, the width of the column.
+    private static readonly (string Permission, string Name)[] ChangeNames =
+    [
+        (AccessPermissions.ListsWrite, "List"),
+        (AccessPermissions.CategoriesWrite, "Categories"),
+        (AccessPermissions.BooksWrite, "Books"),
+        (AccessPermissions.LocationsWrite, "Places"),
+        (AccessPermissions.ReadingWrite, "Readings"),
+        (AccessPermissions.SessionsWrite, "Timer"),
+        (AccessPermissions.GoalsWrite, "Goal"),
+        (AccessPermissions.ReadingNotesWrite, "Notes"),
+    ];
+
+    // At most 128 characters, the width of the column.
     private static string SummarizePermissions(IReadOnlyList<string> permissions)
     {
-        string changes =
-            (permissions.Contains(AccessPermissions.ListsWrite) ? "List" : string.Empty) +
-            (permissions.Contains(AccessPermissions.CategoriesWrite) ? "Categories" : string.Empty);
+        string changes = string.Concat(ChangeNames
+            .Where(change => permissions.Contains(change.Permission))
+            .Select(change => change.Name));
         bool sensitive = permissions.Any(AccessPermissions.IsSensitive);
         return (changes.Length == 0 ? string.Empty : "Write" + changes) +
             (sensitive ? "ReadSensitive" : changes.Length == 0 ? "Read" : string.Empty);

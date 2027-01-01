@@ -7,18 +7,14 @@ import {
   namedAreas,
   presetsOf,
   sameChoice,
-  type AreaName,
   type PermissionArea,
   type Permissions,
 } from "../permissionAreas";
 
-const describedChanges = ["categories", "to-read"] as const;
-
-function describesChange(
-  name: AreaName,
-): name is (typeof describedChanges)[number] {
-  return (describedChanges as readonly string[]).includes(name);
-}
+const optionsOf = (area: PermissionArea) =>
+  (["off", "see", "change"] as const).filter(
+    (option) => option === "off" || area[option].length > 0,
+  );
 
 /** What a program may do: each area is off, seen, or seen and changed. */
 export function PermissionFields({
@@ -79,7 +75,7 @@ export function PermissionFields({
                 </p>
                 <p id={`${areaId}-hint`} className="field__hint">
                   {t(`assistants.permissions.areas.${area.name}.hint`)}
-                  {choice === "change" && describesChange(area.name)
+                  {choice === "change"
                     ? ` ${t(`assistants.permissions.changes.${area.name}`)}`
                     : null}
                 </p>
@@ -90,10 +86,7 @@ export function PermissionFields({
                 aria-labelledby={areaId}
                 aria-describedby={`${areaId}-hint`}
               >
-                {(area.change.length === 0
-                  ? (["off", "see"] as const)
-                  : (["off", "see", "change"] as const)
-                ).map((option) => (
+                {optionsOf(area).map((option) => (
                   <button
                     key={option}
                     type="button"

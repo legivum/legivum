@@ -15,7 +15,8 @@ internal sealed class ReadingTools(
     IAccountReadingReader readings,
     IAccountReadingNoteReader notes,
     IAccountGoalReader goals,
-    IAccountBookReader books)
+    IAccountBookReader books,
+    IAssistantReadings changes)
 {
     [McpServerTool(
         Name = "list_current_reading",
@@ -27,7 +28,7 @@ internal sealed class ReadingTools(
         UseStructuredContent = true,
         OutputSchemaType = typeof(CurrentReadingData))]
     [RequiresPermission(AccessPermissions.ReadingRead)]
-    [Description("Lists the books the user is reading now or has paused, with the latest progress.")]
+    [Description("Lists the books the user is reading now or has paused, with the latest progress, and the reading session that runs now.")]
     public async Task<CallToolResult> ListCurrentAsync(CancellationToken cancellationToken = default)
     {
         IReadOnlyList<AccountReading> current = await readings.ListCurrentAsync(
@@ -35,7 +36,11 @@ internal sealed class ReadingTools(
             cancellationToken);
         return ToolResults.Ok(
             ToolResults.Count(current.Count, "open reading.", "open readings."),
-            new CurrentReadingData([.. current.Select(ToData)]));
+            new CurrentReadingData(
+                [.. current.Select(ToData)],
+                await changes.ReadRunningSessionAsync(request.Actor.AccountId, cancellationToken) is { } running
+                    ? new RunningSessionData(running.ReadingTitle, running.StartedAt)
+                    : null));
     }
 
     [McpServerTool(
@@ -173,6 +178,7 @@ internal sealed class ReadingTools(
                     (found.NextCursor is null ? string.Empty : " More are available."),
                 new ReadingNoteListData(
                     [.. found.Items.Select(item => new ReadingNoteData(
+                        item.Note.Id,
                         item.Title,
                         item.Book?.CopyId,
                         ToolResults.Bounded(item.Note.Quote),

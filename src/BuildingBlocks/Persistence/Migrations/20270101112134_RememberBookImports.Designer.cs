@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Legivum.BuildingBlocks.Persistence.Migrations
 {
     [DbContext(typeof(LegivumDbContext))]
-    [Migration("20270101095549_RememberBookImports")]
+    [Migration("20270101112134_RememberBookImports")]
     partial class RememberBookImports
     {
         /// <inheritdoc />
@@ -1147,8 +1147,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnName("anonymous_subject_digest");
 
                     b.Property<string>("AuthorizationSummary")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
                         .HasColumnName("authorization_summary");
 
                     b.Property<string>("CorrelationId")

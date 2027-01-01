@@ -57,6 +57,10 @@ const tr: SameTexts<typeof en> = {
           name: "Okumalar ve puanlar",
           hint: "Ne okuduğun, neleri ne zaman bitirdiğin, seansların ve puanların.",
         },
+        timer: {
+          name: "Okuma sayacı",
+          hint: "Okuma seansını başlatıp durdurmak. Çalışan seans “Okumalar ve puanlar” ile görünür.",
+        },
         "to-read": {
           name: "Okuyacaklarım",
           hint: "Okumak istediğin kitapların listesi.",
@@ -71,22 +75,37 @@ const tr: SameTexts<typeof en> = {
         },
       },
       changes: {
+        books:
+          "Kitabın bilgilerini tek tek düzeltir, kopyayı arşivler ve geri getirir. Düzenleyebildiğin kütüphanelerde bütün üyeler görür.",
         categories:
           "Kitaplarını düzenleyebildiğin kütüphanelerde birçok kitabı birden, bütün üyeler için ayırabilir. Önce sana planı göstermesi gerekir; yapılan 30 gün geri alınabilir.",
+        places: "Kitabın nerede durduğunu değiştirir. Yeni yer açamaz.",
+        readings:
+          "Başladığını, kaldığın yeri, bitirdiğini ve puanını tek tek yazar. Silemez.",
+        timer: "Sayacı başlatır ve durdurur.",
         "to-read":
           "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkan kitap geri konabilir.",
+        goal: "Yıllık hedefini belirler.",
+        notes:
+          "Alıntı ve okuma notu ekler, değiştirir; kopya ve seans notlarına dokunmaz. Silemez.",
       },
       names: {
         "books-read": "Kitaplar",
+        "books-write": "Kitap bilgisini değiştirme",
         "categories-read": "Kategoriler",
         "categories-write": "Kategorileri değiştirme",
         "locations-read": "Kitabın yeri",
+        "locations-write": "Kitabın yerini değiştirme",
         "reading-read": "Okumalar ve puanlar",
+        "reading-write": "Okuma ve puan yazma",
+        "sessions-write": "Okuma sayacı",
         "lists-read": "Okuyacaklarım",
         "lists-write": "Okuyacaklarım listesini değiştirme",
         "goals-read": "Okuma hedefi",
+        "goals-write": "Okuma hedefini değiştirme",
         "notes-read": "Notlar",
         "reading-notes-read": "Alıntılar ve okuma notları",
+        "reading-notes-write": "Alıntı ve okuma notu yazma",
       },
     },
     connected: {

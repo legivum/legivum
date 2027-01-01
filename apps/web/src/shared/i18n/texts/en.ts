@@ -48,6 +48,10 @@ const en = {
           name: "Readings and ratings",
           hint: "What you are reading, what you have read and when, your sessions and your ratings.",
         },
+        timer: {
+          name: "Reading timer",
+          hint: "Starting and stopping a reading session. “Readings and ratings” shows the one that runs.",
+        },
         "to-read": {
           name: "To read",
           hint: "Your list of books to read.",
@@ -62,22 +66,37 @@ const en = {
         },
       },
       changes: {
+        books:
+          "It can correct a book’s details, archive a copy and bring it back, one at a time. All members see that, where you may edit books.",
         categories:
           "It can sort many books at once, for all members, where you may edit books. It has to show you the plan first, and it can be undone for 30 days.",
+        places: "It can change where a book stands, but make no new places.",
+        readings:
+          "It can write down what you start, how far you are, what you finish and your rating, one at a time. It cannot delete.",
+        timer: "It can start and stop the timer.",
         "to-read":
           "It can add, correct, move and take off books, one at a time. A book taken off can be put back.",
+        goal: "It can set your goal for the year.",
+        notes:
+          "It can add and change quotes and reading notes, not the notes on copies and sessions. It cannot delete.",
       },
       names: {
         "books-read": "Books",
+        "books-write": "Change book details",
         "categories-read": "Categories",
         "categories-write": "Change categories",
         "locations-read": "Places",
+        "locations-write": "Change places",
         "reading-read": "Readings and ratings",
+        "reading-write": "Write readings and ratings",
+        "sessions-write": "Reading timer",
         "lists-read": "To read",
         "lists-write": "Change the To read list",
         "goals-read": "Reading goal",
+        "goals-write": "Change the reading goal",
         "notes-read": "Notes",
         "reading-notes-read": "Quotes and reading notes",
+        "reading-notes-write": "Write quotes and reading notes",
       },
     },
     connected: {
