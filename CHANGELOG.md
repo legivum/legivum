@@ -8,6 +8,10 @@ What changed for people who use or run Legivum, newest version first.
   books with photos, places, readings, stars, notes, a yearly goal and the list of books
   to read, without an account or the internet. Save everything into one backup file and bring it back on
   another phone. [How it works](docs/phone-only.md).
+- Without a server the app can also look a book up by itself: scan or type the ISBN,
+  type the title, or photograph the cover. It asks Open Library, and only after you
+  agreed; a switch turns it off. Turkish books are often missing there, and you can go
+  on by hand with what was read. A server still knows more catalogues.
 - Move from the phone to a server of your own later. The app copies your books, readings,
   notes and photos, goes on after a lost connection, and compares every count before it
   changes over. You can take the copy back from the server, and the books on the phone stay

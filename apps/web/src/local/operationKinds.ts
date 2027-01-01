@@ -4,10 +4,12 @@ import type { operations } from "../shared/api/generated/schema";
  * - `personal`: belongs to one person; works everywhere, also without a
  *   connection.
  * - `library`: other members of a library see it too.
+ * - `internet`: asks outside catalogues. The server does it where there is one;
+ *   alone the phone does, if its owner agreed. Never queued.
  * - `server`: only a server can do it. Never answered by the phone, never
  *   queued, hidden without a server.
  */
-export type OperationKind = "personal" | "library" | "server";
+export type OperationKind = "personal" | "library" | "internet" | "server";
 
 /** Every operation of the API has one kind; see docs/one-layer.md. */
 export const operationKinds = {
@@ -38,8 +40,6 @@ export const operationKinds = {
   searchSharedCatalogEditions: "server",
   promoteLibraryCatalogEntry: "server",
   reuseSharedLibraryBook: "server",
-  lookupIntakeIsbn: "server",
-  searchIntakeBooks: "server",
   createLibraryInvitation: "server",
   listLibraryInvitations: "server",
   revokeLibraryInvitation: "server",
@@ -50,6 +50,9 @@ export const operationKinds = {
   changeLibraryMemberRole: "server",
   removeLibraryMember: "server",
   pullSyncLibraries: "server",
+
+  lookupIntakeIsbn: "internet",
+  searchIntakeBooks: "internet",
 
   createLibrary: "library",
   listLibraries: "library",

@@ -1,0 +1,5236 @@
+{
+  "about": "Answers of Open Library, and what the server's code makes of them. The recorded ones were asked by hand on 2027-01-01; the others are made up. `expected` is written by tests/Legivum.Intake.UnitTests/PhoneLookupTests.cs, never by hand.",
+  "answers": {
+    "/api/books?bibkeys=ISBN%3A9780140449136&jscmd=data&format=json": {
+      "status": 200,
+      "body": {
+        "ISBN:9780140449136": {
+          "url": "http://openlibrary.org/books/OL23140636M/Crime_and_punishment",
+          "key": "/books/OL23140636M",
+          "title": "Crime and punishment",
+          "authors": [
+            {
+              "url": "http://openlibrary.org/authors/OL22242A/Фёдор_Достоевский",
+              "name": "Фёдор Достоевский"
+            }
+          ],
+          "number_of_pages": 671,
+          "pagination": "xxxiv, 671 p. ;",
+          "by_statement": "Fyodor Dostoyevsky ; translated with an introduction and notes by David McDuff.",
+          "identifiers": {
+            "librarything": ["10072"],
+            "goodreads": ["181309"],
+            "isbn_10": ["0140449132"],
+            "lccn": ["2003275315"],
+            "openlibrary": ["OL23140636M"]
+          },
+          "classifications": {
+            "lc_classifications": ["PG3326 .P7 2003", "PG3326.P7 2003"],
+            "dewey_decimal_class": ["891.73/3"]
+          },
+          "publishers": [
+            {
+              "name": "Penguin"
+            }
+          ],
+          "publish_places": [
+            {
+              "name": "London"
+            },
+            {
+              "name": "New York"
+            }
+          ],
+          "publish_date": "2003",
+          "subjects": [
+            {
+              "name": "English Translations",
+              "url": "https://openlibrary.org/subjects/english_translations"
+            },
+            {
+              "name": "Russian literature",
+              "url": "https://openlibrary.org/subjects/russian_literature"
+            },
+            {
+              "name": "Novela psicológica",
+              "url": "https://openlibrary.org/subjects/novela_psicológica"
+            },
+            {
+              "name": "Fiction",
+              "url": "https://openlibrary.org/subjects/fiction"
+            },
+            {
+              "name": "Translations into Yiddish",
+              "url": "https://openlibrary.org/subjects/translations_into_yiddish"
+            },
+            {
+              "name": "Psychological fiction",
+              "url": "https://openlibrary.org/subjects/psychological_fiction"
+            },
+            {
+              "name": "German language",
+              "url": "https://openlibrary.org/subjects/german_language"
+            },
+            {
+              "name": "Murder",
+              "url": "https://openlibrary.org/subjects/murder"
+            },
+            {
+              "name": "Fiction in Spanish",
+              "url": "https://openlibrary.org/subjects/fiction_in_spanish"
+            },
+            {
+              "name": "Mystery fiction",
+              "url": "https://openlibrary.org/subjects/mystery_fiction"
+            },
+            {
+              "name": "Classic Literature",
+              "url": "https://openlibrary.org/subjects/classic_literature"
+            },
+            {
+              "name": "Detective and mystery stories",
+              "url": "https://openlibrary.org/subjects/detective_and_mystery_stories"
+            },
+            {
+              "name": "Open Library Staff Picks",
+              "url": "https://openlibrary.org/subjects/open_library_staff_picks"
+            },
+            {
+              "name": "Guilt",
+              "url": "https://openlibrary.org/subjects/guilt"
+            },
+            {
+              "name": "open_syllabus_project",
+              "url": "https://openlibrary.org/subjects/open_syllabus_project"
+            },
+            {
+              "name": "Novela policíaca",
+              "url": "https://openlibrary.org/subjects/novela_policíaca"
+            },
+            {
+              "name": "Crime",
+              "url": "https://openlibrary.org/subjects/crime"
+            },
+            {
+              "name": "Social life and customs",
+              "url": "https://openlibrary.org/subjects/social_life_and_customs"
+            },
+            {
+              "name": "Ficción",
+              "url": "https://openlibrary.org/subjects/ficción"
+            },
+            {
+              "name": "Murderers",
+              "url": "https://openlibrary.org/subjects/murderers"
+            },
+            {
+              "name": "Saint Petersburg (Russia) -- Fiction",
+              "url": "https://openlibrary.org/subjects/saint_petersburg_(russia)_--_fiction"
+            },
+            {
+              "name": "Remorse",
+              "url": "https://openlibrary.org/subjects/remorse"
+            },
+            {
+              "name": "Mystery",
+              "url": "https://openlibrary.org/subjects/mystery"
+            },
+            {
+              "name": "Continental european fiction (fictional works by one author)",
+              "url": "https://openlibrary.org/subjects/continental_european_fiction_(fictional_works_by_one_author)"
+            },
+            {
+              "name": "Saint petersburg (russia), fiction",
+              "url": "https://openlibrary.org/subjects/saint_petersburg_(russia),_fiction"
+            },
+            {
+              "name": "Soviet union, fiction",
+              "url": "https://openlibrary.org/subjects/soviet_union,_fiction"
+            },
+            {
+              "name": "Fiction, psychological",
+              "url": "https://openlibrary.org/subjects/fiction,_psychological"
+            },
+            {
+              "name": "Slavic philology",
+              "url": "https://openlibrary.org/subjects/slavic_philology"
+            },
+            {
+              "name": "Crime, fiction",
+              "url": "https://openlibrary.org/subjects/crime,_fiction"
+            },
+            {
+              "name": "Russia (federation), fiction",
+              "url": "https://openlibrary.org/subjects/russia_(federation),_fiction"
+            },
+            {
+              "name": "Literary",
+              "url": "https://openlibrary.org/subjects/literary"
+            },
+            {
+              "name": "Psychological aspects",
+              "url": "https://openlibrary.org/subjects/psychological_aspects"
+            },
+            {
+              "name": "Russian language",
+              "url": "https://openlibrary.org/subjects/russian_language"
+            },
+            {
+              "name": "Raskolnikov (Fictitious character)",
+              "url": "https://openlibrary.org/subjects/raskolnikov_(fictitious_character)"
+            },
+            {
+              "name": "Psychological",
+              "url": "https://openlibrary.org/subjects/psychological"
+            },
+            {
+              "name": "Russian fiction",
+              "url": "https://openlibrary.org/subjects/russian_fiction"
+            },
+            {
+              "name": "Translations into English",
+              "url": "https://openlibrary.org/subjects/translations_into_english"
+            },
+            {
+              "name": "Russian Psychological fiction",
+              "url": "https://openlibrary.org/subjects/russian_psychological_fiction"
+            },
+            {
+              "name": "Crime in literature",
+              "url": "https://openlibrary.org/subjects/crime_in_literature"
+            },
+            {
+              "name": "Punishment in literature",
+              "url": "https://openlibrary.org/subjects/punishment_in_literature"
+            },
+            {
+              "name": "Conscience in literature",
+              "url": "https://openlibrary.org/subjects/conscience_in_literature"
+            },
+            {
+              "name": "History",
+              "url": "https://openlibrary.org/subjects/history"
+            },
+            {
+              "name": "Long Now Manual for Civilization",
+              "url": "https://openlibrary.org/subjects/long_now_manual_for_civilization"
+            },
+            {
+              "name": "Translations into German",
+              "url": "https://openlibrary.org/subjects/translations_into_german"
+            },
+            {
+              "name": "Fiction, historical, general",
+              "url": "https://openlibrary.org/subjects/fiction,_historical,_general"
+            },
+            {
+              "name": "Criticism and interpretation",
+              "url": "https://openlibrary.org/subjects/criticism_and_interpretation"
+            },
+            {
+              "name": "Prestuplenie i nakazanie (Dostoyevsky, Fyodor)",
+              "url": "https://openlibrary.org/subjects/prestuplenie_i_nakazanie_(dostoyevsky,_fyodor)"
+            },
+            {
+              "name": "Readers for new literates",
+              "url": "https://openlibrary.org/subjects/readers_for_new_literates"
+            },
+            {
+              "name": "Adaptations",
+              "url": "https://openlibrary.org/subjects/adaptations"
+            },
+            {
+              "name": "Drama",
+              "url": "https://openlibrary.org/subjects/drama"
+            },
+            {
+              "name": "Fiction, mystery & detective, general",
+              "url": "https://openlibrary.org/subjects/fiction,_mystery_&_detective,_general"
+            },
+            {
+              "name": "Theater programs",
+              "url": "https://openlibrary.org/subjects/theater_programs"
+            },
+            {
+              "name": "Specimens",
+              "url": "https://openlibrary.org/subjects/specimens"
+            },
+            {
+              "name": "Teʼaṭron ha-ʻironi Ḥefah",
+              "url": "https://openlibrary.org/subjects/teʼaṭron_ha-ʻironi_ḥefah"
+            },
+            {
+              "name": "Teʼaṭron ha-Ḳameri shel Tel-Aviv",
+              "url": "https://openlibrary.org/subjects/teʼaṭron_ha-ḳameri_shel_tel-aviv"
+            },
+            {
+              "name": "Fiction, general",
+              "url": "https://openlibrary.org/subjects/fiction,_general"
+            },
+            {
+              "name": "Translations into Japanese",
+              "url": "https://openlibrary.org/subjects/translations_into_japanese"
+            },
+            {
+              "name": "Japanese literature",
+              "url": "https://openlibrary.org/subjects/japanese_literature"
+            },
+            {
+              "name": "Translations from Russian",
+              "url": "https://openlibrary.org/subjects/translations_from_russian"
+            },
+            {
+              "name": "Meurtre",
+              "url": "https://openlibrary.org/subjects/meurtre"
+            },
+            {
+              "name": "Romans, nouvelles",
+              "url": "https://openlibrary.org/subjects/romans,_nouvelles"
+            },
+            {
+              "name": "Mystère",
+              "url": "https://openlibrary.org/subjects/mystère"
+            },
+            {
+              "name": "Habimah",
+              "url": "https://openlibrary.org/subjects/habimah"
+            }
+          ],
+          "subject_places": [
+            {
+              "name": "Russia",
+              "url": "https://openlibrary.org/subjects/place:russia"
+            },
+            {
+              "name": "Russia (Federation)",
+              "url": "https://openlibrary.org/subjects/place:russia_(federation)"
+            },
+            {
+              "name": "Saint Petersburg",
+              "url": "https://openlibrary.org/subjects/place:saint_petersburg"
+            },
+            {
+              "name": "Saint Petersburg (Russia)",
+              "url": "https://openlibrary.org/subjects/place:saint_petersburg_(russia)"
+            },
+            {
+              "name": "San Petersburgo (Rusia)",
+              "url": "https://openlibrary.org/subjects/place:san_petersburgo_(rusia)"
+            },
+            {
+              "name": "St. Petersburg Russia",
+              "url": "https://openlibrary.org/subjects/place:st._petersburg_russia"
+            },
+            {
+              "name": "Russian Empire",
+              "url": "https://openlibrary.org/subjects/place:russian_empire"
+            },
+            {
+              "name": "Siberia (Russian Federation)",
+              "url": "https://openlibrary.org/subjects/place:siberia_(russian_federation)"
+            },
+            {
+              "name": "St. Petersburg (Russian Federation)",
+              "url": "https://openlibrary.org/subjects/place:st._petersburg_(russian_federation)"
+            },
+            {
+              "name": "Israel",
+              "url": "https://openlibrary.org/subjects/place:israel"
+            }
+          ],
+          "subject_people": [
+            {
+              "name": "Fyodor Dostoyevsky (1821-1881)",
+              "url": "https://openlibrary.org/subjects/person:fyodor_dostoyevsky_(1821-1881)"
+            },
+            {
+              "name": "Rodion Raskolnikov",
+              "url": "https://openlibrary.org/subjects/person:rodion_raskolnikov"
+            },
+            {
+              "name": "Rodion Romanovich Raskolnikov",
+              "url": "https://openlibrary.org/subjects/person:rodion_romanovich_raskolnikov"
+            },
+            {
+              "name": "Porfiry Petrovich",
+              "url": "https://openlibrary.org/subjects/person:porfiry_petrovich"
+            },
+            {
+              "name": "Sofia Semyonovna Marmeladova",
+              "url": "https://openlibrary.org/subjects/person:sofia_semyonovna_marmeladova"
+            },
+            {
+              "name": "Avdotya Romanovna Raskolnikova",
+              "url": "https://openlibrary.org/subjects/person:avdotya_romanovna_raskolnikova"
+            },
+            {
+              "name": "Arkady Ivanovich Svidrigailov",
+              "url": "https://openlibrary.org/subjects/person:arkady_ivanovich_svidrigailov"
+            },
+            {
+              "name": "Dmitri Prokofich Razumikhin",
+              "url": "https://openlibrary.org/subjects/person:dmitri_prokofich_razumikhin"
+            },
+            {
+              "name": "Katerina Ivanovna Marmeladova",
+              "url": "https://openlibrary.org/subjects/person:katerina_ivanovna_marmeladova"
+            },
+            {
+              "name": "Pyotr Petrovich Luzhin",
+              "url": "https://openlibrary.org/subjects/person:pyotr_petrovich_luzhin"
+            },
+            {
+              "name": "Pulcheria Alexandrovna Raskolnikov",
+              "url": "https://openlibrary.org/subjects/person:pulcheria_alexandrovna_raskolnikov"
+            },
+            {
+              "name": "Semyon Zakharovich Marmeladov",
+              "url": "https://openlibrary.org/subjects/person:semyon_zakharovich_marmeladov"
+            },
+            {
+              "name": "Andrei Semyonovich Lebezyatnikov",
+              "url": "https://openlibrary.org/subjects/person:andrei_semyonovich_lebezyatnikov"
+            },
+            {
+              "name": "Alyona Ivanovna",
+              "url": "https://openlibrary.org/subjects/person:alyona_ivanovna"
+            },
+            {
+              "name": "Lizaveta Ivanovna",
+              "url": "https://openlibrary.org/subjects/person:lizaveta_ivanovna"
+            },
+            {
+              "name": "Zossimov",
+              "url": "https://openlibrary.org/subjects/person:zossimov"
+            },
+            {
+              "name": "Nastasya Petrovna (“Nastenka",
+              "url": "https://openlibrary.org/subjects/person:nastasya_petrovna_(“nastenka"
+            },
+            {
+              "name": "” “Nastasyushka”)",
+              "url": "https://openlibrary.org/subjects/person:”_“nastasyushka”)"
+            },
+            {
+              "name": "Ilya Petrovich (“Gunpowder”)",
+              "url": "https://openlibrary.org/subjects/person:ilya_petrovich_(“gunpowder”)"
+            },
+            {
+              "name": "Alexander Grigorievich Zamyotov",
+              "url": "https://openlibrary.org/subjects/person:alexander_grigorievich_zamyotov"
+            },
+            {
+              "name": "Nikolai Dementiev (“Mikolka”)",
+              "url": "https://openlibrary.org/subjects/person:nikolai_dementiev_(“mikolka”)"
+            },
+            {
+              "name": "Polina Mikhailovna Marmeladov (“Polya",
+              "url": "https://openlibrary.org/subjects/person:polina_mikhailovna_marmeladov_(“polya"
+            },
+            {
+              "name": "” “Polenka",
+              "url": "https://openlibrary.org/subjects/person:”_“polenka"
+            },
+            {
+              "name": "” “Polechka”)",
+              "url": "https://openlibrary.org/subjects/person:”_“polechka”)"
+            }
+          ],
+          "subject_times": [
+            {
+              "name": "1533-1917",
+              "url": "https://openlibrary.org/subjects/time:1533-1917"
+            },
+            {
+              "name": "19th century",
+              "url": "https://openlibrary.org/subjects/time:19th_century"
+            }
+          ],
+          "notes": "Includes bibliographical references (p. [xxiii]-xxiv).",
+          "links": [
+            {
+              "title": "Crime e Castigo, de Fiódor Dostoiévski",
+              "url": "https://love-books-review.com/pt-br/crime-e-castigo-de-fiodor-dostoievski/"
+            },
+            {
+              "title": "Booksdata.org",
+              "url": "https://catalog.booksdata.org/book/BD00055522/crime-and-punishment-penguin-classics-fyodor-dostoyevsky-9780140449136"
+            }
+          ],
+          "cover": {
+            "small": "https://covers.openlibrary.org/b/id/14935910-S.jpg",
+            "medium": "https://covers.openlibrary.org/b/id/14935910-M.jpg",
+            "large": "https://covers.openlibrary.org/b/id/14935910-L.jpg"
+          }
+        }
+      }
+    },
+    "/api/books?bibkeys=ISBN%3A9789753638029&jscmd=data&format=json": {
+      "status": 200,
+      "body": {
+        "ISBN:9789753638029": {
+          "url": "http://openlibrary.org/books/OL46545042M/Kürk_Mantolu_Madonna",
+          "key": "/books/OL46545042M",
+          "title": "Kürk Mantolu Madonna",
+          "authors": [
+            {
+              "url": "http://openlibrary.org/authors/OL97057A/Sabahattin_Ali",
+              "name": "Sabahattin Ali"
+            }
+          ],
+          "number_of_pages": 160,
+          "identifiers": {
+            "isbn_13": ["9789753638029"],
+            "openlibrary": ["OL46545042M"]
+          },
+          "publishers": [
+            {
+              "name": "Yapı Kredi Yayınları"
+            }
+          ],
+          "publish_date": "2022-06-13",
+          "cover": {
+            "small": "https://covers.openlibrary.org/b/id/13315465-S.jpg",
+            "medium": "https://covers.openlibrary.org/b/id/13315465-M.jpg",
+            "large": "https://covers.openlibrary.org/b/id/13315465-L.jpg"
+          }
+        }
+      }
+    },
+    "/api/books?bibkeys=ISBN%3A9786051234564&jscmd=data&format=json": {
+      "status": 200,
+      "body": {}
+    },
+    "/isbn/9786051234564.json": {
+      "status": 404,
+      "body": ""
+    },
+    "/search.json?isbn=9786051234564&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10": {
+      "status": 200,
+      "body": {
+        "numFound": 0,
+        "start": 0,
+        "numFoundExact": true,
+        "num_found": 0,
+        "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+        "q": "",
+        "offset": null,
+        "docs": []
+      }
+    },
+    "/search.json?q=%28alternative_title%3A%28kurk%20OR%20mantolu%20OR%20madonna%20OR%20sabahattin%20OR%20ali%29%20AND%20author_name%3A%28kurk%20OR%20mantolu%20OR%20madonna%20OR%20sabahattin%20OR%20ali%29%29%20OR%20%28kurk%20AND%20mantolu%20AND%20madonna%20AND%20sabahattin%20AND%20ali%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+      "status": 200,
+      "body": {
+        "numFound": 3278,
+        "start": 0,
+        "numFoundExact": true,
+        "num_found": 3278,
+        "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+        "q": "(alternative_title:(kurk OR mantolu OR madonna OR sabahattin OR ali) AND author_name:(kurk OR mantolu OR madonna OR sabahattin OR ali)) OR (kurk AND mantolu AND madonna AND sabahattin AND ali)",
+        "offset": null,
+        "docs": [
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL24327596W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 25,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL46545042M",
+                  "title": "Kürk Mantolu Madonna",
+                  "language": ["tur"],
+                  "publisher": ["Yapı Kredi Yayınları"],
+                  "publish_date": ["2022-06-13"],
+                  "isbn": ["9789753638029", "9753638027"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL24330717W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 15,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32203676M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Ayrinti Yayinlari"],
+                  "publish_date": ["Apr 13, 2019"],
+                  "isbn": ["9786053143529", "6053143529"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL19721199W",
+            "title": "Madonna in a fur coat",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL26934324M",
+                  "title": "Madonna in a fur coat",
+                  "language": ["eng"],
+                  "publish_date": ["2017"],
+                  "isbn": ["9781590518809", "1590518802"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL20784452W",
+            "title": "Kurk Mantolu Madonna",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL28130921M",
+                  "title": "Kurk Mantolu Madonna",
+                  "publisher": ["Yap Kredi Yaynlar", "Yapi Kredi"],
+                  "publish_date": ["May 23, 1998"],
+                  "isbn": ["9789753638029", "9753638027"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL12793840W",
+            "title": "Kürk mantolu madonna",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL20310881M",
+                  "title": "Kürk mantolu madonna.",
+                  "language": ["eng"],
+                  "publisher": ["Bilgi Yayinevi"],
+                  "publish_date": ["1976"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL26244577W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 8,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35422714M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Yade Kitap"],
+                  "publish_date": ["Oct 31, 2019"],
+                  "isbn": ["9786057937209", "6057937201"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL26268662W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 6,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35438769M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Özgür Yayinlari"],
+                  "publish_date": ["Nov 01, 2019"],
+                  "isbn": ["9789754473681", "9754473684"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL26215307W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 8,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35374543M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Maviçati Yayinlari"],
+                  "publish_date": ["Oct 28, 2019"],
+                  "isbn": ["9786052944509", "6052944501"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL1020029W",
+            "title": "Kürk mantolu madonna",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL17568999M",
+                  "title": "Kürk mantolu madonna.",
+                  "subtitle": "Büyük hikâye.",
+                  "language": ["tur"],
+                  "publisher": ["Remzi Kitabevi"],
+                  "publish_date": ["1943"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL26157636W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 4,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35309963M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Kirmizikedi Yayinevi"],
+                  "publish_date": ["Oct 17, 2019"],
+                  "isbn": ["9786052985779", "6052985771"]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/search.json?q=%28alternative_title%3A%28kurk%20OR%20mantolu%20OR%20modonna%20OR%20sabahattin%20OR%20ali%29%20AND%20author_name%3A%28kurk%20OR%20mantolu%20OR%20modonna%20OR%20sabahattin%20OR%20ali%29%29%20OR%20%28kurk%20AND%20mantolu%20AND%20modonna%20AND%20sabahattin%20AND%20ali%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+      "status": 200,
+      "body": {
+        "numFound": 3224,
+        "start": 0,
+        "numFoundExact": true,
+        "num_found": 3224,
+        "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+        "q": "(alternative_title:(kurk OR mantolu OR modonna OR sabahattin OR ali) AND author_name:(kurk OR mantolu OR modonna OR sabahattin OR ali)) OR (kurk AND mantolu AND modonna AND sabahattin AND ali)",
+        "offset": null,
+        "docs": [
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL24327596W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 25,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL46545042M",
+                  "title": "Kürk Mantolu Madonna",
+                  "language": ["tur"],
+                  "publisher": ["Yapı Kredi Yayınları"],
+                  "publish_date": ["2022-06-13"],
+                  "isbn": ["9789753638029", "9753638027"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL24330717W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 15,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32203676M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Ayrinti Yayinlari"],
+                  "publish_date": ["Apr 13, 2019"],
+                  "isbn": ["9786053143529", "6053143529"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL19721199W",
+            "title": "Madonna in a fur coat",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL26934324M",
+                  "title": "Madonna in a fur coat",
+                  "language": ["eng"],
+                  "publish_date": ["2017"],
+                  "isbn": ["9781590518809", "1590518802"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL20784452W",
+            "title": "Kurk Mantolu Madonna",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL28130921M",
+                  "title": "Kurk Mantolu Madonna",
+                  "publisher": ["Yap Kredi Yaynlar", "Yapi Kredi"],
+                  "publish_date": ["May 23, 1998"],
+                  "isbn": ["9789753638029", "9753638027"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL12793840W",
+            "title": "Kürk mantolu madonna",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL20310881M",
+                  "title": "Kürk mantolu madonna.",
+                  "language": ["eng"],
+                  "publisher": ["Bilgi Yayinevi"],
+                  "publish_date": ["1976"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL26244577W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 8,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35422714M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Yade Kitap"],
+                  "publish_date": ["Oct 31, 2019"],
+                  "isbn": ["9786057937209", "6057937201"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL22799945W",
+            "title": "Sabahattin Ali Seti",
+            "editions": {
+              "numFound": 4,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32202662M",
+                  "title": "Sabahattin Ali Seti",
+                  "publisher": ["Bilgi Yayinevi"],
+                  "publish_date": ["Apr 13, 2019"],
+                  "isbn": ["9789787857854", "9787857856"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL24329953W",
+            "title": "Sabahattin Ali Tüm Eserleri",
+            "editions": {
+              "numFound": 3,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32201769M",
+                  "title": "Sabahattin Ali Tüm Eserleri",
+                  "publisher": ["Epsilon Yayinevi"],
+                  "publish_date": ["Apr 13, 2019"],
+                  "isbn": ["9786051735207", "6051735208"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL26268662W",
+            "title": "Kürk Mantolu Madonna",
+            "editions": {
+              "numFound": 6,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35438769M",
+                  "title": "Kürk Mantolu Madonna",
+                  "publisher": ["Özgür Yayinlari"],
+                  "publish_date": ["Nov 01, 2019"],
+                  "isbn": ["9789754473681", "9754473684"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sabahattin Ali"],
+            "key": "/works/OL20784453W",
+            "title": "Bütün Şiirleri - Sabahattin Ali",
+            "editions": {
+              "numFound": 2,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL28130923M",
+                  "title": "Bütün Şiirleri - Sabahattin Ali",
+                  "publisher": ["Yap Kredi Yaynlar", "Yapı Kredi Yayınları"],
+                  "publish_date": ["Jan 06, 2017"],
+                  "isbn": ["9789753639019", "9753639015"]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/search.json?q=tutunamayanlar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+      "status": 200,
+      "body": {
+        "numFound": 13,
+        "start": 0,
+        "numFoundExact": true,
+        "num_found": 13,
+        "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+        "q": "tutunamayanlar",
+        "offset": null,
+        "docs": [
+          {
+            "author_name": ["Oğuz Atay"],
+            "key": "/works/OL4768878W",
+            "title": "Tutunamayanlar",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL4846019M",
+                  "title": "Tutunamayanlar",
+                  "subtitle": "roman",
+                  "language": ["tur"],
+                  "publisher": ["Sinan"],
+                  "publish_date": ["1900"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Oguz Atay"],
+            "key": "/works/OL12811494W",
+            "title": "Tutunamayanlar",
+            "editions": {
+              "numFound": 3,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL21850381M",
+                  "title": "Tutunamayanlar",
+                  "language": ["tur"],
+                  "publisher": ["İletişim Yayınları"],
+                  "publish_date": ["January 1, 1984"],
+                  "isbn": ["9789754700114", "9754700117"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Oǧuz Atay"],
+            "key": "/works/OL12933804W",
+            "title": "Tutunamayanlar",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL19926210M",
+                  "title": "Tutunamayanlar",
+                  "subtitle": "roman.",
+                  "language": ["tur"],
+                  "publisher": ["Sinan Yayinlari"],
+                  "publish_date": ["1971"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Oguz Atay"],
+            "key": "/works/OL20621712W",
+            "title": "Tutunamayanlar",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL27879962M",
+                  "title": "Tutunamayanlar",
+                  "publisher": ["Iletisim"],
+                  "publish_date": ["1984"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Oğuz Atay"],
+            "key": "/works/OL42424112W",
+            "title": "Tutunamayanlar",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL57564870M",
+                  "title": "Tutunamayanlar",
+                  "language": ["tur"],
+                  "publisher": ["İletişim Yayınları"],
+                  "publish_date": ["1984"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Oğuz Atay"],
+            "key": "/works/OL42842203W",
+            "title": "TUTUNAMAYANLAR",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL58360979M",
+                  "title": "TUTUNAMAYANLAR",
+                  "publisher": ["Sinan Yayınları"],
+                  "publish_date": ["1972"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Mübeccel Öztürk"],
+            "key": "/works/OL24330648W",
+            "title": "Aska Tutunamayanlar",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32202391M",
+                  "title": "Aska Tutunamayanlar",
+                  "publisher": ["Postiga"],
+                  "publish_date": ["Apr 13, 2015"],
+                  "isbn": ["9786059724227", "6059724221"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Sebnem Gökceoglu Balci"],
+            "key": "/works/OL26364094W",
+            "title": "Tutunamayanlar ve Hukuk",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35601240M",
+                  "title": "Tutunamayanlar ve Hukuk",
+                  "publisher": ["Dost Kitabevi"],
+                  "publish_date": ["Nov 03, 2016"],
+                  "isbn": ["9789752982925", "9752982921"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Nese Aksakal"],
+            "key": "/works/OL26242416W",
+            "title": "Tutunamayanlar Üzerine Yedi Ders",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35400359M",
+                  "title": "Tutunamayanlar Üzerine Yedi Ders",
+                  "language": ["tur"],
+                  "publisher": ["Alakarga Sanat Yayinlari"],
+                  "publish_date": ["Oct 30, 2020"],
+                  "isbn": ["9786057746177", "6057746171"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": [
+              "Mesut Koçak, Turgay Anar, Handan Acar Yildiz, Mehmet Narli, …"
+            ],
+            "key": "/works/OL26255050W",
+            "title": "Hayat Oyun Kayboluş",
+            "editions": {
+              "numFound": 1,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL35414116M",
+                  "title": "Hayat Oyun Kayboluş",
+                  "subtitle": "Tutunamayanlar Kitabı",
+                  "language": ["tur"],
+                  "publisher": ["Ketebe Yayinlari"],
+                  "publish_date": ["Oct 31, 2021"],
+                  "isbn": ["9786257303415", "6257303419"]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/search.json?q=%28alternative_title%3A%28orhan%20OR%20pamuk%29%20AND%20author_name%3A%28orhan%20OR%20pamuk%29%29%20OR%20%28orhan%20AND%20pamuk%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+      "status": 200,
+      "body": {
+        "numFound": 374,
+        "start": 0,
+        "numFoundExact": true,
+        "num_found": 374,
+        "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+        "q": "(alternative_title:(orhan OR pamuk) AND author_name:(orhan OR pamuk)) OR (orhan AND pamuk)",
+        "offset": null,
+        "docs": [
+          {
+            "author_name": ["Orhan Pamuk", "Orhan Pamuk", "Amankeldī Qūrmet"],
+            "key": "/works/OL1019598W",
+            "title": "Benim Adım Kırmızı",
+            "editions": {
+              "numFound": 55,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL37053470M",
+                  "title": "Benim Adim Kirmizi",
+                  "language": ["tur"],
+                  "publisher": ["İletişim"],
+                  "publish_date": ["2010"],
+                  "isbn": ["9789754707113", "9754707111"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL16064734W",
+            "title": "Snow",
+            "editions": {
+              "numFound": 43,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32609627M",
+                  "title": "Kar",
+                  "language": ["tur"],
+                  "publisher": ["Iletisʹim"],
+                  "publish_date": ["2004"],
+                  "isbn": ["9754709610", "9789754709612"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019601W",
+            "title": "Kara Kitap",
+            "editions": {
+              "numFound": 38,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL18773581M",
+                  "title": "Kara Kitap.",
+                  "language": ["tur"],
+                  "publisher": ["Iletisim", "Iletisim Yayinlari", "İletişim"],
+                  "publish_date": ["1999"],
+                  "isbn": ["9754704538", "9789754704532"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019596W",
+            "title": "Istanbul",
+            "editions": {
+              "numFound": 22,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL19199268M",
+                  "title": "İstanbul",
+                  "subtitle": "hatıralar ve şehir",
+                  "language": ["tur"],
+                  "publisher": ["YKY"],
+                  "publish_date": ["2003"],
+                  "isbn": ["9750807162", "9789750807169"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019597W",
+            "title": "Beyaz kale",
+            "editions": {
+              "numFound": 26,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL13887944M",
+                  "title": "Beyaz Kale.",
+                  "language": ["tur"],
+                  "publish_date": ["1985"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk", "Rafael Carpintero;"],
+            "key": "/works/OL1019581W",
+            "title": "Masumiyet müzesi",
+            "editions": {
+              "numFound": 19,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL28024530M",
+                  "title": "Masumiyet Müzesi",
+                  "language": ["tur"],
+                  "publisher": ["Iletisim"],
+                  "publish_date": ["May 10, 2008"],
+                  "isbn": ["9789750506093", "975050609X"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL17204101W",
+            "title": "Kafamda bir tuhaflik",
+            "editions": {
+              "numFound": 15,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL27421687M",
+                  "title": "Diese Fremdheit in mir",
+                  "publisher": ["Hanser, Carl GmbH + Co."],
+                  "publish_date": ["Feb 01, 2016"],
+                  "isbn": ["9783446250581", "3446250581"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019600W",
+            "title": "Yeni hayat",
+            "editions": {
+              "numFound": 17,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL1265564M",
+                  "title": "Yeni hayat",
+                  "language": ["tur"],
+                  "publisher": ["İletişim"],
+                  "publish_date": ["1994"],
+                  "isbn": ["9754704457", "9789754704457"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019578W",
+            "title": "Sessiz ev",
+            "editions": {
+              "numFound": 19,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL19067133M",
+                  "title": "Sessiz ev",
+                  "language": ["tur"],
+                  "publisher": ["Iletişim", "Iletisim Yayinlari"],
+                  "publish_date": ["1996"],
+                  "isbn": ["9754704449", "9789754704440"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL19711754W",
+            "title": "Kirmizi saçli kadin",
+            "editions": {
+              "numFound": 11,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32806073M",
+                  "title": "The Red-Haired Woman",
+                  "language": ["eng"],
+                  "publisher": ["Faber & Faber"],
+                  "publish_date": ["2017"],
+                  "isbn": ["9780571330300", "0571330304"]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/search.json?q=author_name%3A%28orhan%20AND%20pamuk%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+      "status": 200,
+      "body": {
+        "numFound": 207,
+        "start": 0,
+        "numFoundExact": true,
+        "num_found": 207,
+        "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+        "q": "author_name:(orhan AND pamuk)",
+        "offset": null,
+        "docs": [
+          {
+            "author_name": ["Orhan Pamuk", "Orhan Pamuk", "Amankeldī Qūrmet"],
+            "key": "/works/OL1019598W",
+            "title": "Benim Adım Kırmızı",
+            "editions": {
+              "numFound": 55,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL37053470M",
+                  "title": "Benim Adim Kirmizi",
+                  "language": ["tur"],
+                  "publisher": ["İletişim"],
+                  "publish_date": ["2010"],
+                  "isbn": ["9789754707113", "9754707111"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL16064734W",
+            "title": "Snow",
+            "editions": {
+              "numFound": 43,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32609627M",
+                  "title": "Kar",
+                  "language": ["tur"],
+                  "publisher": ["Iletisʹim"],
+                  "publish_date": ["2004"],
+                  "isbn": ["9754709610", "9789754709612"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019601W",
+            "title": "Kara Kitap",
+            "editions": {
+              "numFound": 38,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL18773581M",
+                  "title": "Kara Kitap.",
+                  "language": ["tur"],
+                  "publisher": ["Iletisim", "Iletisim Yayinlari", "İletişim"],
+                  "publish_date": ["1999"],
+                  "isbn": ["9754704538", "9789754704532"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019596W",
+            "title": "Istanbul",
+            "editions": {
+              "numFound": 22,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL19199268M",
+                  "title": "İstanbul",
+                  "subtitle": "hatıralar ve şehir",
+                  "language": ["tur"],
+                  "publisher": ["YKY"],
+                  "publish_date": ["2003"],
+                  "isbn": ["9750807162", "9789750807169"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019597W",
+            "title": "Beyaz kale",
+            "editions": {
+              "numFound": 26,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL13887944M",
+                  "title": "Beyaz Kale.",
+                  "language": ["tur"],
+                  "publish_date": ["1985"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk", "Rafael Carpintero;"],
+            "key": "/works/OL1019581W",
+            "title": "Masumiyet müzesi",
+            "editions": {
+              "numFound": 19,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL28024530M",
+                  "title": "Masumiyet Müzesi",
+                  "language": ["tur"],
+                  "publisher": ["Iletisim"],
+                  "publish_date": ["May 10, 2008"],
+                  "isbn": ["9789750506093", "975050609X"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL17204101W",
+            "title": "Kafamda bir tuhaflik",
+            "editions": {
+              "numFound": 15,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL27421687M",
+                  "title": "Diese Fremdheit in mir",
+                  "publisher": ["Hanser, Carl GmbH + Co."],
+                  "publish_date": ["Feb 01, 2016"],
+                  "isbn": ["9783446250581", "3446250581"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019600W",
+            "title": "Yeni hayat",
+            "editions": {
+              "numFound": 17,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL1265564M",
+                  "title": "Yeni hayat",
+                  "language": ["tur"],
+                  "publisher": ["İletişim"],
+                  "publish_date": ["1994"],
+                  "isbn": ["9754704457", "9789754704457"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL1019578W",
+            "title": "Sessiz ev",
+            "editions": {
+              "numFound": 19,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL19067133M",
+                  "title": "Sessiz ev",
+                  "language": ["tur"],
+                  "publisher": ["Iletişim", "Iletisim Yayinlari"],
+                  "publish_date": ["1996"],
+                  "isbn": ["9754704449", "9789754704440"]
+                }
+              ]
+            }
+          },
+          {
+            "author_name": ["Orhan Pamuk"],
+            "key": "/works/OL19711754W",
+            "title": "Kirmizi saçli kadin",
+            "editions": {
+              "numFound": 11,
+              "start": 0,
+              "numFoundExact": true,
+              "docs": [
+                {
+                  "key": "/books/OL32806073M",
+                  "title": "The Red-Haired Woman",
+                  "language": ["eng"],
+                  "publisher": ["Faber & Faber"],
+                  "publish_date": ["2017"],
+                  "isbn": ["9780571330300", "0571330304"]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "recorded: a number with full details",
+      "ask": "/intake/isbn/9780140449136",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9780140449136",
+            "title": "Crime and punishment",
+            "subtitle": null,
+            "titleLanguage": null,
+            "editionLanguage": null,
+            "publisher": "Penguin",
+            "publicationPlace": "London",
+            "publicationYear": 2003,
+            "pageCount": 671,
+            "authors": ["Фёдор Достоевский"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "publicationPlace",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9780140449136"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9780140449136&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "recorded: a Turkish number",
+      "ask": "/intake/isbn/978-975-363-802-9",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789753638029",
+            "title": "Kürk Mantolu Madonna",
+            "subtitle": null,
+            "titleLanguage": null,
+            "editionLanguage": null,
+            "publisher": "Yapı Kredi Yayınları",
+            "publicationPlace": null,
+            "publicationYear": 2022,
+            "pageCount": 160,
+            "authors": ["Sabahattin Ali"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789753638029"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789753638029&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "recorded: a number nobody knows",
+      "ask": "/intake/isbn/9786051234564",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "NotFound",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9786051234564&jscmd=data&format=json",
+          "/isbn/9786051234564.json",
+          "/search.json?isbn=9786051234564&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "recorded: title and author",
+      "ask": "/intake/books?text=K%C3%BCrk%20Mantolu%20Madonna%20Sabahattin%20Ali",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9789753638029",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Yapı Kredi Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2022,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789753638029",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786053143529",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Ayrinti Yayinlari",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786053143529",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789753638029",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yap Kredi Yaynlar",
+              "publicationPlace": null,
+              "publicationYear": 1998,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789753638029",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kürk mantolu madonna",
+              "subtitle": null,
+              "editionLanguage": "eng",
+              "publisher": "Bilgi Yayinevi",
+              "publicationPlace": null,
+              "publicationYear": 1976,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786057937209",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yade Kitap",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786057937209",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754473681",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Özgür Yayinlari",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754473681",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786052944509",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Maviçati Yayinlari",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786052944509",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kürk mantolu madonna",
+              "subtitle": "Büyük hikâye.",
+              "editionLanguage": "tur",
+              "publisher": "Remzi Kitabevi",
+              "publicationPlace": null,
+              "publicationYear": 1943,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786052985779",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Kirmizikedi Yayinevi",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786052985779",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28kurk%20OR%20mantolu%20OR%20madonna%20OR%20sabahattin%20OR%20ali%29%20AND%20author_name%3A%28kurk%20OR%20mantolu%20OR%20madonna%20OR%20sabahattin%20OR%20ali%29%29%20OR%20%28kurk%20AND%20mantolu%20AND%20madonna%20AND%20sabahattin%20AND%20ali%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "recorded: a misread letter",
+      "ask": "/intake/books?text=K%C3%9CRK%20MANTOLU%20MODONNA%20SABAHATTIN%20ALI",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9789753638029",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Yapı Kredi Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2022,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789753638029",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786053143529",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Ayrinti Yayinlari",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786053143529",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789753638029",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yap Kredi Yaynlar",
+              "publicationPlace": null,
+              "publicationYear": 1998,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789753638029",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kürk mantolu madonna",
+              "subtitle": null,
+              "editionLanguage": "eng",
+              "publisher": "Bilgi Yayinevi",
+              "publicationPlace": null,
+              "publicationYear": 1976,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786057937209",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yade Kitap",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786057937209",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754473681",
+              "title": "Kürk Mantolu Madonna",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Özgür Yayinlari",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754473681",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789787857854",
+              "title": "Sabahattin Ali Seti",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Bilgi Yayinevi",
+              "publicationPlace": null,
+              "publicationYear": 2019,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sabahattin Ali"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789787857854",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28kurk%20OR%20mantolu%20OR%20modonna%20OR%20sabahattin%20OR%20ali%29%20AND%20author_name%3A%28kurk%20OR%20mantolu%20OR%20modonna%20OR%20sabahattin%20OR%20ali%29%29%20OR%20%28kurk%20AND%20mantolu%20AND%20modonna%20AND%20sabahattin%20AND%20ali%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "recorded: one word",
+      "ask": "/intake/books?text=Tutunamayanlar",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "Tutunamayanlar",
+              "subtitle": "roman",
+              "editionLanguage": "tur",
+              "publisher": "Sinan",
+              "publicationPlace": null,
+              "publicationYear": 1900,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oğuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754700114",
+              "title": "Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "İletişim Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 1984,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oǧuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754700114",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Tutunamayanlar",
+              "subtitle": "roman.",
+              "editionLanguage": "tur",
+              "publisher": "Sinan Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 1971,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oǧuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Iletisim",
+              "publicationPlace": null,
+              "publicationYear": 1984,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oǧuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "İletişim Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 1984,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oğuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "TUTUNAMAYANLAR",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Sinan Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 1972,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oğuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786059724227",
+              "title": "Aska Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Postiga",
+              "publicationPlace": null,
+              "publicationYear": 2015,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Mübeccel Öztürk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786059724227",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789752982925",
+              "title": "Tutunamayanlar ve Hukuk",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Dost Kitabevi",
+              "publicationPlace": null,
+              "publicationYear": 2016,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Sebnem Gökceoglu Balci"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789752982925",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=tutunamayanlar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "recorded: an author alone",
+      "ask": "/intake/books?text=orhan%20pamuk",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9789754707113",
+              "title": "Benim Adim Kirmizi",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "İletişim",
+              "publicationPlace": null,
+              "publicationYear": 2010,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk", "Orhan Pamuk", "Amankeldī Qūrmet"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754707113",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754709612",
+              "title": "Kar",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Iletisʹim",
+              "publicationPlace": null,
+              "publicationYear": 2004,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754709612",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754704532",
+              "title": "Kara Kitap",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Iletişim",
+              "publicationPlace": null,
+              "publicationYear": 1999,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754704532",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789750807169",
+              "title": "İstanbul",
+              "subtitle": "hatıralar ve şehir",
+              "editionLanguage": "tur",
+              "publisher": "YKY",
+              "publicationPlace": null,
+              "publicationYear": 2003,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789750807169",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Beyaz Kale",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": 1985,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9783446250581",
+              "title": "Diese Fremdheit in mir",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Hanser, Carl GmbH + Co.",
+              "publicationPlace": null,
+              "publicationYear": 2016,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9783446250581",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754704457",
+              "title": "Yeni hayat",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "İletişim",
+              "publicationPlace": null,
+              "publicationYear": 1994,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754704457",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754704440",
+              "title": "Sessiz ev",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Iletişim",
+              "publicationPlace": null,
+              "publicationYear": 1996,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754704440",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9780571330300",
+              "title": "The Red-Haired Woman",
+              "subtitle": null,
+              "editionLanguage": "eng",
+              "publisher": "Faber & Faber",
+              "publicationPlace": null,
+              "publicationYear": 2017,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9780571330300",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789750506093",
+              "title": "Masumiyet Müzesi",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Iletişim",
+              "publicationPlace": null,
+              "publicationYear": 2008,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk", "Rafael Carpintero;"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789750506093",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28orhan%20OR%20pamuk%29%20AND%20author_name%3A%28orhan%20OR%20pamuk%29%29%20OR%20%28orhan%20AND%20pamuk%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=author_name%3A%28orhan%20AND%20pamuk%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "no number",
+      "ask": "/intake/isbn/9789753638020",
+      "expected": {
+        "status": 400,
+        "code": "legivum.intake.isbn_invalid",
+        "asked": []
+      }
+    },
+    {
+      "name": "no text",
+      "ask": "/intake/books?text=%20%20",
+      "expected": {
+        "status": 400,
+        "code": "legivum.intake.text_invalid",
+        "asked": []
+      }
+    },
+    {
+      "name": "text too long",
+      "ask": "/intake/books?text=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": {
+        "status": 400,
+        "code": "legivum.intake.text_invalid",
+        "asked": []
+      }
+    },
+    {
+      "name": "no words in the text",
+      "ask": "/intake/books?text=...%20%21%3F",
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "NotFound",
+          "candidates": []
+        },
+        "asked": []
+      }
+    },
+    {
+      "name": "blanks, line ends and two years",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {
+            "ISBN:9789754700114": {
+              "title": " Tutunamayanlar ",
+              "subtitle": "Roman\nikinci satır",
+              "authors": [
+                {
+                  "name": "Oğuz Atay"
+                },
+                {
+                  "url": "x"
+                },
+                {
+                  "name": " "
+                }
+              ],
+              "publishers": [
+                {
+                  "name": "İletişim"
+                },
+                {
+                  "name": "Other"
+                }
+              ],
+              "publish_places": [
+                {
+                  "name": "İstanbul"
+                }
+              ],
+              "publish_date": "12 Mayıs 1984 (1990 baskısı)",
+              "number_of_pages": 724
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789754700114",
+            "title": "Tutunamayanlar",
+            "subtitle": null,
+            "titleLanguage": null,
+            "editionLanguage": null,
+            "publisher": "İletişim",
+            "publicationPlace": "İstanbul",
+            "publicationYear": 1990,
+            "pageCount": 724,
+            "authors": ["Oğuz Atay"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationPlace",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "numbers out of range",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {
+            "ISBN:9789754700114": {
+              "title": "T",
+              "publish_date": "0000",
+              "number_of_pages": 0
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789754700114",
+            "title": "T",
+            "subtitle": null,
+            "titleLanguage": null,
+            "editionLanguage": null,
+            "publisher": null,
+            "publicationPlace": null,
+            "publicationYear": null,
+            "pageCount": null,
+            "authors": [],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "a page count as text",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {
+            "ISBN:9789754700114": {
+              "title": "T",
+              "number_of_pages": "724"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "a title too long",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {
+            "ISBN:9789754700114": {
+              "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "a list instead of books",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": []
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "busy",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 429,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "broken",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 503,
+          "body": "<html>"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "no connection",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 0,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "an answer too large",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {
+            "ISBN:9789754700114": {
+              "title": "T"
+            }
+          },
+          "blanks": 70000
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json"
+        ]
+      }
+    },
+    {
+      "name": "an edition behind a redirect, with names",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 302,
+          "location": "https://openlibrary.org/books/OL123M.json",
+          "body": ""
+        },
+        "/books/OL123M.json": {
+          "status": 200,
+          "body": {
+            "title": "Tutunamayanlar",
+            "publishers": ["İletişim"],
+            "publish_places": ["İstanbul"],
+            "publish_date": "1984",
+            "number_of_pages": 724,
+            "isbn_13": ["9789754700114"],
+            "authors": [
+              {
+                "key": "/authors/OL1A"
+              }
+            ]
+          }
+        },
+        "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 2,
+            "docs": [
+              {
+                "title": "Başka",
+                "isbn": ["9780140449136"]
+              },
+              {
+                "title": "Tutunamayanlar",
+                "subtitle": "Roman",
+                "author_name": ["Oğuz Atay"],
+                "publisher": ["Sinan"],
+                "first_publish_year": 1971,
+                "number_of_pages_median": 700,
+                "isbn": ["975-470-011-7", "9789754700114"],
+                "language": ["tur"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789754700114",
+            "title": "Tutunamayanlar",
+            "subtitle": "Roman",
+            "titleLanguage": "tur",
+            "editionLanguage": "tur",
+            "publisher": "İletişim",
+            "publicationPlace": "İstanbul",
+            "publicationYear": 1984,
+            "pageCount": 724,
+            "authors": ["Oğuz Atay"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "subtitle",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "titleLanguage",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "editionLanguage",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationPlace",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json",
+          "/books/OL123M.json",
+          "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "an edition whose names cannot be had",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 200,
+          "body": {
+            "title": "Tutunamayanlar",
+            "publishers": ["İletişim"],
+            "publish_places": ["İstanbul"],
+            "publish_date": "1984",
+            "number_of_pages": 724,
+            "isbn_13": ["9789754700114"],
+            "authors": [
+              {
+                "key": "/authors/OL1A"
+              }
+            ]
+          }
+        },
+        "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10": {
+          "status": 500,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789754700114",
+            "title": "Tutunamayanlar",
+            "subtitle": null,
+            "titleLanguage": null,
+            "editionLanguage": null,
+            "publisher": "İletişim",
+            "publicationPlace": "İstanbul",
+            "publicationYear": 1984,
+            "pageCount": 724,
+            "authors": [],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationPlace",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json",
+          "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "a redirect to another host",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 302,
+          "location": "https://example.org/books/OL123M.json",
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json"
+        ]
+      }
+    },
+    {
+      "name": "a redirect to another page",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 302,
+          "location": "https://openlibrary.org/account/login",
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json"
+        ]
+      }
+    },
+    {
+      "name": "a redirect to a bare path",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 302,
+          "location": "/books/OL123M.json",
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json"
+        ]
+      }
+    },
+    {
+      "name": "a redirect to a question",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 302,
+          "location": "https://openlibrary.org/books/OL123M.json?x=1",
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json"
+        ]
+      }
+    },
+    {
+      "name": "an edition of another number",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 200,
+          "body": {
+            "title": "Tutunamayanlar",
+            "publishers": ["İletişim"],
+            "publish_places": ["İstanbul"],
+            "publish_date": "1984",
+            "number_of_pages": 724,
+            "isbn_13": ["9780140449136"],
+            "authors": [
+              {
+                "key": "/authors/OL1A"
+              }
+            ]
+          }
+        },
+        "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 2,
+            "docs": [
+              {
+                "title": "Başka",
+                "isbn": ["9780140449136"]
+              },
+              {
+                "title": "Tutunamayanlar",
+                "subtitle": "Roman",
+                "author_name": ["Oğuz Atay"],
+                "publisher": ["Sinan"],
+                "first_publish_year": 1971,
+                "number_of_pages_median": 700,
+                "isbn": ["975-470-011-7", "9789754700114"],
+                "language": ["tur"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789754700114",
+            "title": "Tutunamayanlar",
+            "subtitle": "Roman",
+            "titleLanguage": "tur",
+            "editionLanguage": "tur",
+            "publisher": "Sinan",
+            "publicationPlace": null,
+            "publicationYear": 1971,
+            "pageCount": 700,
+            "authors": ["Oğuz Atay"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "subtitle",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "titleLanguage",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "editionLanguage",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json",
+          "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "only the search knows it",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 404,
+          "body": ""
+        },
+        "/isbn/9789754700114.json": {
+          "status": 404,
+          "body": ""
+        },
+        "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 2,
+            "docs": [
+              {
+                "title": "Başka",
+                "isbn": ["9780140449136"]
+              },
+              {
+                "title": "Tutunamayanlar",
+                "subtitle": "Roman",
+                "author_name": ["Oğuz Atay"],
+                "publisher": ["Sinan"],
+                "first_publish_year": 1971,
+                "number_of_pages_median": 700,
+                "isbn": ["975-470-011-7", "9789754700114"],
+                "language": ["tur"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9789754700114",
+            "title": "Tutunamayanlar",
+            "subtitle": "Roman",
+            "titleLanguage": "tur",
+            "editionLanguage": "tur",
+            "publisher": "Sinan",
+            "publicationPlace": null,
+            "publicationYear": 1971,
+            "pageCount": 700,
+            "authors": ["Oğuz Atay"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "subtitle",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "titleLanguage",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "editionLanguage",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publisher",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "publicationYear",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "pageCount",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9789754700114"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json",
+          "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "the search has no title",
+      "ask": "/intake/isbn/9789754700114",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json": {
+          "status": 200,
+          "body": {}
+        },
+        "/isbn/9789754700114.json": {
+          "status": 404,
+          "body": ""
+        },
+        "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 1,
+            "docs": [
+              {
+                "isbn": ["9789754700114"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidate": null
+        },
+        "asked": [
+          "/api/books?bibkeys=ISBN%3A9789754700114&jscmd=data&format=json",
+          "/isbn/9789754700114.json",
+          "/search.json?isbn=9789754700114&fields=title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,isbn,language&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "ten-digit number",
+      "ask": "/intake/isbn/975-470-011-7",
+      "answers": {
+        "/api/books?bibkeys=ISBN%3A9754700117&jscmd=data&format=json": {
+          "status": 200,
+          "body": {
+            "ISBN:9754700117": {
+              "title": "Tutunamayanlar",
+              "authors": [
+                {
+                  "name": "Oğuz Atay"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidate": {
+            "isbn": "9754700117",
+            "title": "Tutunamayanlar",
+            "subtitle": null,
+            "titleLanguage": null,
+            "editionLanguage": null,
+            "publisher": null,
+            "publicationPlace": null,
+            "publicationYear": null,
+            "pageCount": null,
+            "authors": ["Oğuz Atay"],
+            "translators": [],
+            "format": "Print",
+            "sharedEditionId": null,
+            "provider": "OpenLibrary",
+            "sources": [
+              {
+                "field": "isbn",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9754700117"
+              },
+              {
+                "field": "title",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9754700117"
+              },
+              {
+                "field": "authors",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9754700117"
+              },
+              {
+                "field": "format",
+                "provider": "OpenLibrary",
+                "sourceUrl": "https://openlibrary.org/isbn/9754700117"
+              }
+            ],
+            "seriesTitle": null,
+            "seriesNumber": null,
+            "heightMillimetres": null
+          }
+        },
+        "asked": ["/api/books?bibkeys=ISBN%3A9754700117&jscmd=data&format=json"]
+      }
+    },
+    {
+      "name": "lost letters come back from a sister record",
+      "ask": "/intake/books?text=Toplum%20S%C3%B6zle%C5%9Fmesi%20Rousseau",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28toplum%20OR%20sozlesmesi%20OR%20rousseau%29%20AND%20author_name%3A%28toplum%20OR%20sozlesmesi%20OR%20rousseau%29%29%20OR%20%28toplum%20AND%20sozlesmesi%20AND%20rousseau%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 5,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Toplum Sozlesmesi",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Toplum Sozlesmesi",
+                      "isbn": ["9789754589016"],
+                      "publisher": ["Is Bankasi Kultur Yayinlari"],
+                      "publish_date": ["2006"]
+                    }
+                  ]
+                },
+                "author_name": ["Jean-Jacques Rousseau"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "TOPLUM SOZLESMESI.",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "TOPLUM SOZLESMESI.",
+                      "publisher": ["İş Bankası Kültür Yayınları"],
+                      "publish_date": ["2012"]
+                    }
+                  ]
+                },
+                "author_name": ["J.-J. Rousseau"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Toplum Sözleşmesi",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Toplum Sözleşmesi",
+                      "isbn": ["9789754589023"],
+                      "publisher": ["İş Bankası Kültür Yayınları"],
+                      "publish_date": ["2014"],
+                      "subtitle": "Siyaset Hukuku İlkeleri"
+                    }
+                  ]
+                },
+                "author_name": ["Jean Jacques Rousseau"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Toplum sözleşmesi",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Toplum sözleşmesi",
+                      "isbn": ["9789754589030"],
+                      "publisher": ["Yeni"],
+                      "publish_date": ["2013"],
+                      "subtitle": "Siyaset Hukuku Ilkeleri"
+                    }
+                  ]
+                },
+                "author_name": ["Jean-Jacques Rousseau"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "İtiraflar",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "İtiraflar"
+                    }
+                  ]
+                },
+                "author_name": ["Jean-Jacques Rousseau"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "TOPLUM SÖZLEŞMESİ",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "İş Bankası Kültür Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2012,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["J.-J. Rousseau"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754589016",
+              "title": "Toplum Sözleşmesi",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "İş Bankası Kültür Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2006,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Jean-Jacques Rousseau"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754589016",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754589023",
+              "title": "Toplum Sözleşmesi",
+              "subtitle": "Siyaset Hukuku İlkeleri",
+              "editionLanguage": null,
+              "publisher": "İş Bankası Kültür Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2014,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Jean Jacques Rousseau"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754589023",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9789754589030",
+              "title": "Toplum sözleşmesi",
+              "subtitle": "Siyaset Hukuku İlkeleri",
+              "editionLanguage": null,
+              "publisher": "Yeni",
+              "publicationPlace": null,
+              "publicationYear": 2013,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Jean-Jacques Rousseau"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754589030",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28toplum%20OR%20sozlesmesi%20OR%20rousseau%29%20AND%20author_name%3A%28toplum%20OR%20sozlesmesi%20OR%20rousseau%29%29%20OR%20%28toplum%20AND%20sozlesmesi%20AND%20rousseau%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "the dotted capital",
+      "ask": "/intake/books?text=Insan%20Ne%20Ile%20Yasar%20Tolstoy",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28insan%20OR%20ne%20OR%20yasar%20OR%20tolstoy%29%20AND%20author_name%3A%28insan%20OR%20ne%20OR%20yasar%20OR%20tolstoy%29%29%20OR%20%28insan%20AND%20ne%20AND%20yasar%20AND%20tolstoy%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 2,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "INSAN NE ILE YASAR",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "INSAN NE ILE YASAR"
+                    }
+                  ]
+                },
+                "author_name": ["Lev Tolstoy"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "İnsan Ne ile Yaşar",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "İnsan Ne ile Yaşar",
+                      "isbn": ["9786053320289"]
+                    }
+                  ]
+                },
+                "author_name": ["Lev Tolstoy"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "İNSAN NE İLE YAŞAR",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Lev Tolstoy"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": "9786053320289",
+              "title": "İnsan Ne ile Yaşar",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Lev Tolstoy"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9786053320289",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28insan%20OR%20ne%20OR%20yasar%20OR%20tolstoy%29%20AND%20author_name%3A%28insan%20OR%20ne%20OR%20yasar%20OR%20tolstoy%29%29%20OR%20%28insan%20AND%20ne%20AND%20yasar%20AND%20tolstoy%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "one number in both forms, and records without a number",
+      "ask": "/intake/books?text=tutunamayanlar",
+      "answers": {
+        "/search.json?q=tutunamayanlar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 6,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Tutunamayanlar",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Tutunamayanlar",
+                      "isbn": ["9754700117", "9789754700114"]
+                    }
+                  ]
+                },
+                "author_name": ["Oğuz Atay"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Tutunamayanlar",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Tutunamayanlar",
+                      "isbn": ["9754700117"]
+                    }
+                  ]
+                },
+                "author_name": ["Oğuz Atay"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Tutunamayanlar",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Tutunamayanlar",
+                      "publisher": ["Sinan"],
+                      "publish_date": ["1971"]
+                    }
+                  ]
+                },
+                "author_name": ["Oguz Atay"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "TUTUNAMAYANLAR",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "TUTUNAMAYANLAR",
+                      "isbn": ["x"],
+                      "publisher": ["SINAN"],
+                      "publish_date": ["1971"]
+                    }
+                  ]
+                },
+                "author_name": ["OĞUZ ATAY"]
+              },
+              null,
+              {
+                "author_name": ["Nobody"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9789754700114",
+              "title": "Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oğuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789754700114",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Sinan",
+              "publicationPlace": null,
+              "publicationYear": 1971,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oğuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=tutunamayanlar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "scraps beside the author's name",
+      "ask": "/intake/books?text=COELHO%20164%20can",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28coelho%20OR%20164%20OR%20can%29%20AND%20author_name%3A%28coelho%20OR%20164%20OR%20can%29%29%20OR%20%28coelho%20AND%20164%20AND%20can%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 0,
+            "docs": []
+          }
+        },
+        "/search.json?q=coelho%20OR%20164%20OR%20can&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 1,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Canned Heat",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Canned Heat"
+                    }
+                  ]
+                },
+                "author_name": ["A. Nother"]
+              }
+            ]
+          }
+        },
+        "/search.json?q=coelho&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 2,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Simyacı",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Simyacı",
+                      "isbn": ["9789750726439"],
+                      "publisher": ["Can Yayınları"],
+                      "publish_date": ["2012"]
+                    }
+                  ]
+                },
+                "author_name": ["Paulo Coelho"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Veronika",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Veronika"
+                    }
+                  ]
+                },
+                "author_name": ["Paulo  Coelho", "B"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9789750726439",
+              "title": "Simyacı",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Can Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2012,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Paulo Coelho"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789750726439",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Veronika",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Paulo  Coelho", "B"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28coelho%20OR%20164%20OR%20can%29%20AND%20author_name%3A%28coelho%20OR%20164%20OR%20can%29%29%20OR%20%28coelho%20AND%20164%20AND%20can%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=coelho%20OR%20164%20OR%20can&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=coelho&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "scraps, and then no answer",
+      "ask": "/intake/books?text=COELHO%20164%20can",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28coelho%20OR%20164%20OR%20can%29%20AND%20author_name%3A%28coelho%20OR%20164%20OR%20can%29%29%20OR%20%28coelho%20AND%20164%20AND%20can%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 0,
+            "docs": []
+          }
+        },
+        "/search.json?q=coelho%20OR%20164%20OR%20can&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 0,
+            "docs": []
+          }
+        },
+        "/search.json?q=coelho&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 500,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidates": []
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28coelho%20OR%20164%20OR%20can%29%20AND%20author_name%3A%28coelho%20OR%20164%20OR%20can%29%29%20OR%20%28coelho%20AND%20164%20AND%20can%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=coelho%20OR%20164%20OR%20can&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=coelho&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "long cover text",
+      "ask": "/intake/books?text=BOZKIRKURDU%20Hermann%20HESSE%20roman%20Modern%20Klasikler%20YKY%20Almanca%20asl%C4%B1ndan%20%C3%A7eviren",
+      "answers": {
+        "/search.json?q=alternative_title%3A%28bozkirkurdu%20OR%20hermann%20OR%20hesse%20OR%20modern%20OR%20klasikler%20OR%20yky%20OR%20almanca%20OR%20aslindan%29%20AND%20author_name%3A%28bozkirkurdu%20OR%20hermann%20OR%20hesse%20OR%20modern%20OR%20klasikler%20OR%20yky%20OR%20almanca%20OR%20aslindan%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 3,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Bozkırkurdu",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Bozkırkurdu",
+                      "isbn": ["9789750806469"],
+                      "publisher": ["Yapı Kredi Yayınları"],
+                      "publish_date": ["Şubat 2003"],
+                      "language": ["tur"]
+                    }
+                  ]
+                },
+                "author_name": ["Hermann Hesse"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Klasikler",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Klasikler"
+                    }
+                  ]
+                },
+                "author_name": ["Modern Hesse"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Der Steppenwolf",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Bozkirkurdu"
+                    }
+                  ]
+                },
+                "author_name": ["Hermann Hesse"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9789750806469",
+              "title": "Bozkırkurdu",
+              "subtitle": null,
+              "editionLanguage": "tur",
+              "publisher": "Yapı Kredi Yayınları",
+              "publicationPlace": null,
+              "publicationYear": 2003,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Hermann Hesse"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9789750806469",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Klasikler",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Modern Hesse"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Bozkırkurdu",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Hermann Hesse"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=alternative_title%3A%28bozkirkurdu%20OR%20hermann%20OR%20hesse%20OR%20modern%20OR%20klasikler%20OR%20yky%20OR%20almanca%20OR%20aslindan%29%20AND%20author_name%3A%28bozkirkurdu%20OR%20hermann%20OR%20hesse%20OR%20modern%20OR%20klasikler%20OR%20yky%20OR%20almanca%20OR%20aslindan%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "a misread title without its author",
+      "ask": "/intake/books?text=tutunamayanIar%20romani",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28tutunamayaniar%20OR%20romani%29%20AND%20author_name%3A%28tutunamayaniar%20OR%20romani%29%29%20OR%20%28tutunamayaniar%20AND%20romani%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 0,
+            "docs": []
+          }
+        },
+        "/search.json?q=tutunamayaniar%20OR%20romani&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 1,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Tutunamayanlar",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Tutunamayanlar"
+                    }
+                  ]
+                },
+                "author_name": ["Oğuz Atay"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "Tutunamayanlar",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Oğuz Atay"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28tutunamayaniar%20OR%20romani%29%20AND%20author_name%3A%28tutunamayaniar%20OR%20romani%29%29%20OR%20%28tutunamayaniar%20AND%20romani%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=tutunamayaniar%20OR%20romani&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "the second question fails",
+      "ask": "/intake/books?text=bilinmez%20kitaplik",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28bilinmez%20OR%20kitaplik%29%20AND%20author_name%3A%28bilinmez%20OR%20kitaplik%29%29%20OR%20%28bilinmez%20AND%20kitaplik%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 0,
+            "docs": []
+          }
+        },
+        "/search.json?q=bilinmez%20OR%20kitaplik&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 503,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidates": []
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28bilinmez%20OR%20kitaplik%29%20AND%20author_name%3A%28bilinmez%20OR%20kitaplik%29%29%20OR%20%28bilinmez%20AND%20kitaplik%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10",
+          "/search.json?q=bilinmez%20OR%20kitaplik&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "the search fails",
+      "ask": "/intake/books?text=kar",
+      "answers": {
+        "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 500,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidates": []
+        },
+        "asked": [
+          "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "the search is not reached",
+      "ask": "/intake/books?text=kar",
+      "answers": {
+        "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 0,
+          "body": ""
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidates": []
+        },
+        "asked": [
+          "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "the search answers something else",
+      "ask": "/intake/books?text=kar",
+      "answers": {
+        "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "docs": [
+              {
+                "title": "Kar"
+              },
+              {
+                "title": 5
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Unavailable",
+          "candidates": []
+        },
+        "asked": [
+          "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "nothing like it",
+      "ask": "/intake/books?text=kar",
+      "answers": {
+        "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 1,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Benim Adım Kırmızı",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Benim Adım Kırmızı"
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "NotFound",
+          "candidates": []
+        },
+        "asked": [
+          "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "a title of common words",
+      "ask": "/intake/books?text=The%20Road",
+      "answers": {
+        "/search.json?q=road&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 4,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "The Road",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "The Road"
+                    }
+                  ]
+                },
+                "author_name": ["Cormac McCarthy"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Road",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Road"
+                    }
+                  ]
+                },
+                "author_name": ["X"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Broad",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Broad"
+                    }
+                  ]
+                },
+                "author_name": ["Y"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "On the Road",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "On the Road"
+                    }
+                  ]
+                },
+                "author_name": ["Jack Kerouac"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "The Road",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Cormac McCarthy"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Road",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["X"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Broad",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Y"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "On the Road",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Jack Kerouac"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=road&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "other scripts and accents of their own",
+      "ask": "/intake/books?text=%D0%9F%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B8%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20%D0%94%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B9",
+      "answers": {
+        "/search.json?q=%28alternative_title%3A%28%D0%BF%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20OR%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20OR%20%D0%B4%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B8%29%20AND%20author_name%3A%28%D0%BF%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20OR%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20OR%20%D0%B4%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B8%29%29%20OR%20%28%D0%BF%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20AND%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20AND%20%D0%B4%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B8%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 2,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Преступление и наказание",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Преступление и наказание",
+                      "isbn": ["9785170905195"]
+                    }
+                  ]
+                },
+                "author_name": ["Фёдор Достоевский"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Straße",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Straße"
+                    }
+                  ]
+                },
+                "author_name": ["ß"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": "9785170905195",
+              "title": "Преступление и наказание",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Фёдор Достоевский"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": "https://openlibrary.org/isbn/9785170905195",
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=%28alternative_title%3A%28%D0%BF%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20OR%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20OR%20%D0%B4%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B8%29%20AND%20author_name%3A%28%D0%BF%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20OR%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20OR%20%D0%B4%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B8%29%29%20OR%20%28%D0%BF%D1%80%D0%B5%D1%81%D1%82%D1%83%D0%BF%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20AND%20%D0%BD%D0%B0%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D0%B5%20AND%20%D0%B4%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B8%29&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "signs that mean something in a question",
+      "ask": "/intake/books?text=C%2B%2B%20%282.%20bask%C4%B1%29%20%22Ritchie%27s%22%20%2A%3A%2A",
+      "answers": {
+        "/search.json?q=baski&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 0,
+            "docs": []
+          }
+        },
+        "/search.json?q=ritchie&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 1,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "C",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "C"
+                    }
+                  ]
+                },
+                "author_name": ["Dennis Ritchie"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "C",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": null,
+              "publicationPlace": null,
+              "publicationYear": null,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Dennis Ritchie"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=ritchie&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    },
+    {
+      "name": "no more than ten are read",
+      "ask": "/intake/books?text=kar",
+      "answers": {
+        "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10": {
+          "status": 200,
+          "body": {
+            "numFound": 13,
+            "docs": [
+              {
+                "key": "/works/OL1W",
+                "title": "Kar a",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar a",
+                      "publisher": ["Yayın 0"],
+                      "publish_date": ["1990"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar b",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar b",
+                      "publisher": ["Yayın 1"],
+                      "publish_date": ["1991"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar c",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar c",
+                      "publisher": ["Yayın 2"],
+                      "publish_date": ["1992"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar d",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar d",
+                      "publisher": ["Yayın 3"],
+                      "publish_date": ["1993"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar e",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar e",
+                      "publisher": ["Yayın 4"],
+                      "publish_date": ["1994"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar f",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar f",
+                      "publisher": ["Yayın 5"],
+                      "publish_date": ["1995"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar g",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar g",
+                      "publisher": ["Yayın 6"],
+                      "publish_date": ["1996"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar h",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar h",
+                      "publisher": ["Yayın 7"],
+                      "publish_date": ["1997"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar i",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar i",
+                      "publisher": ["Yayın 8"],
+                      "publish_date": ["1998"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar j",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar j",
+                      "publisher": ["Yayın 9"],
+                      "publish_date": ["1999"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar k",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar k",
+                      "publisher": ["Yayın 10"],
+                      "publish_date": ["2000"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar l",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar l",
+                      "publisher": ["Yayın 11"],
+                      "publish_date": ["2001"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              },
+              {
+                "key": "/works/OL1W",
+                "title": "Kar m",
+                "editions": {
+                  "numFound": 1,
+                  "docs": [
+                    {
+                      "key": "/books/OL1M",
+                      "title": "Kar m",
+                      "publisher": ["Yayın 12"],
+                      "publish_date": ["2002"]
+                    }
+                  ]
+                },
+                "author_name": ["Orhan Pamuk"]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "Found",
+          "candidates": [
+            {
+              "isbn": null,
+              "title": "Kar a",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 0",
+              "publicationPlace": null,
+              "publicationYear": 1990,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar b",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 1",
+              "publicationPlace": null,
+              "publicationYear": 1991,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar c",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 2",
+              "publicationPlace": null,
+              "publicationYear": 1992,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar d",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 3",
+              "publicationPlace": null,
+              "publicationYear": 1993,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar e",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 4",
+              "publicationPlace": null,
+              "publicationYear": 1994,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar f",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 5",
+              "publicationPlace": null,
+              "publicationYear": 1995,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar g",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 6",
+              "publicationPlace": null,
+              "publicationYear": 1996,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar h",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 7",
+              "publicationPlace": null,
+              "publicationYear": 1997,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar i",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 8",
+              "publicationPlace": null,
+              "publicationYear": 1998,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            },
+            {
+              "isbn": null,
+              "title": "Kar j",
+              "subtitle": null,
+              "editionLanguage": null,
+              "publisher": "Yayın 9",
+              "publicationPlace": null,
+              "publicationYear": 1999,
+              "pageCount": null,
+              "editionNumber": null,
+              "editionStatement": null,
+              "authors": ["Orhan Pamuk"],
+              "translators": [],
+              "format": "Print",
+              "sharedEditionId": null,
+              "provider": "OpenLibrary",
+              "sourceUrl": null,
+              "seriesTitle": null,
+              "seriesNumber": null,
+              "heightMillimetres": null
+            }
+          ]
+        },
+        "asked": [
+          "/search.json?q=kar&fields=key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.isbn,editions.publisher,editions.publish_date,editions.language&lang=tr&limit=10"
+        ]
+      }
+    }
+  ]
+}

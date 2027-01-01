@@ -74,6 +74,31 @@ encrypted, so someone on the network path could see the words. Lookups start at
 most once per second for each source, across all users of the instance. The
 answers are not stored; only the book you add is saved.
 
+## A phone without a server
+
+The Android app [without a server](phone-only.md) has nobody to ask for it, so it asks
+Open Library itself, after its owner agreed and only there. Everything above about other
+catalogues needs a server.
+
+Open Library's own rules for programs were read on 1 January 2027:
+[the API page](https://openlibrary.org/developers/api) (as of 14 December 2026),
+[covers](https://openlibrary.org/dev/docs/api/covers),
+[search](https://openlibrary.org/dev/docs/api/search) and
+[licensing](https://openlibrary.org/developers/licensing).
+
+| They ask                                                                           | The app                                                                                                      |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| to serve people who look something up, not to be the data store of another service | asks only when somebody scans, types or photographs a book                                                   |
+| to name the program in the `User-Agent`, with a mail address for regular use       | names Legivum and this project's page; it has no mail address to give, so it keeps to the limit for everyone |
+| at most one request a second without such an address, three with one               | leaves a second between two requests; one lookup takes one to four                                           |
+| to keep answers                                                                    | keeps them for ten minutes, in memory                                                                        |
+| no bulk downloads, no hundreds of single books                                     | has no way to look up a list                                                                                 |
+| not to crawl covers; a link back is welcome                                        | takes no covers, as the server; each result links to its record                                              |
+
+They claim no rights of their own over the data, and say that parts of it may have others.
+If many people use the app this way, the project should register with them and get an
+address of its own. Read the pages again before changing how the app asks.
+
 The Turkish public library catalogue (`koha.ekutuphane.gov.tr`) is switched off:
 since 2026 it asks visitors to prove that they are human, and Legivum does not
 work around such checks.

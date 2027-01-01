@@ -29,6 +29,10 @@ export async function lookupIsbn(
   }
 }
 
+/** A catalogue by the name its own people use. */
+export const sourceName = (provider: string) =>
+  provider === "OpenLibrary" ? "Open Library" : provider;
+
 export function canonicalizeIsbn(value: string): string | null {
   const canonical = value.replaceAll(" ", "").replaceAll("-", "").toUpperCase();
   if (canonical.length === 10) {
