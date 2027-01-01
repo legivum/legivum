@@ -56,7 +56,7 @@ export class Steps {
     this.refresh();
   }
 
-  #now = () => Date.now() - this.clock.ahead;
+  #now = () => Date.now() - this.clock.difference;
 
   /** Times that the server takes; what lies between them stays as long. */
   #past(times: Fields): Fields {
