@@ -92,9 +92,51 @@ the old books or all of the new ones.
 A change that older apps would misread needs a higher `VERSION` in
 `src/local/backup/backup.ts`, and the app must keep reading the older versions.
 
+## Moving to a server
+
+**What a server adds** in the account menu leads to four pages:
+
+![Four screens in Turkish: signing in and the backup, what will go, copying, and both counts beside each other](images/move-to-server.webp)
+
+1. The server, and a backup file before anything else.
+2. What will go. Each library of the phone becomes a new one at the server that only its
+   owner sees; nothing that is there is touched. The books to read go to the end of the
+   list there. If both sides have a goal for the same year, the person chooses.
+3. Copying. Books can be looked at meanwhile but not changed. When it is stopped or the
+   connection breaks, changing works again, and going on also sends what changed since.
+4. Both counts beside each other, read back from the server. Only when nothing is missing can
+   the person go on with the server. Photos are compared by whether they are there and by their
+   proportions, because the server writes them anew.
+
+Until then **Take back** removes from the server what this copying added and nobody changed or
+used since. Afterwards the old copy stays on the phone for 30 days, and goes only when the
+person says so. Choosing **On this phone** again after disconnecting the server opens it.
+
+Books waiting for review are not copied, and a session of the timer arrives as one that was
+entered by hand. The server must be version 0.4 or later.
+
+### How it works
+
+`src/local/move` keeps, beside the books, what the server last said it has of each record.
+`steps.ts` compares the two and names the next request; the answer changes what is known, and the
+next step follows from that alone. So it does not matter where a copying broke off or what
+was changed since. A request is written down before it is sent: after a lost answer the same one
+goes again. The server adds nothing twice, because every request carries an ID that stays the same
+or the revision it expects.
+
+A record that somebody changed at the server meanwhile is left to them, and the last page
+says how many there are. `takeBack.ts` names every record with its revision; see
+[change-recipes.md](change-recipes.md#a-library-copied-from-a-phone).
+
+`node scripts/local/tryMove.ts ADDRESS SESSION.json` walks all of it against a fresh, throwaway
+server with 300 invented books: broken connections, lost answers, a closed app, the comparison, and
+taking back in the middle and at the end.
+
+A new field of a book, a reading or a note belongs in `steps.ts` too, or the move leaves it
+behind without a word.
+
 ## Not there yet
 
-- Moving the books to a server.
 - Categories, the Goodreads import, tidying names and
   the table files of _Download your data_.
 - Looking books up anywhere but at Open Library:

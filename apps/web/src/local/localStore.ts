@@ -13,6 +13,9 @@ export type LocalCollection =
   | "session"
   | "note"
   | "goal"
+  // Only while the books are copied to a server; never in a backup.
+  | "move"
+  | "sent"
   // Only on a phone or in a browser that has a server.
   | "work"
   | "row"

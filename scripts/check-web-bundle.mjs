@@ -38,18 +38,19 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // chunks that are fetched after the first screen, and the words for it. Notes,
 // ratings, goals and the list of books to read in the same way measure 398.4 KiB:
 // 2 KiB of it moved here from the phone-only chunks, as both ways now use it, and
-// the largest asset stays at 93.2 KiB. Looking a book up without a server measures
-// 400.2 KiB: its question, switch and words in two languages; its rules are in a
-// phone-only chunk. Allow a bounded 2 KiB increase in total while preserving the
-// per-asset and native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 402;
+// the largest asset stays at 93.7 KiB. Looking a book up without a server (its
+// question, switch and words; the rules are in a phone-only chunk) and the words for
+// moving a phone's books to a server, each in two languages, bring the total to
+// 404.8 KiB. Allow a bounded 1 KiB increase in total while preserving the per-asset and
+// native-only gates below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 406;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;
 // Signing in from the Android app, and the books it keeps without a server: the
-// answers of the API on the phone, the backup file and its pages, and looking a book
-// up without a server.
-export const PHONE_ONLY_GZIP_BUDGET_KIB = 30;
+// answers of the API on the phone, the backup file, looking a book up, moving to a
+// server, and the pages.
+export const PHONE_ONLY_GZIP_BUDGET_KIB = 36;
 
 // The Tesseract runtime is downloaded on demand and self-hosted from the same
 // origin. Its combined raw footprint (lazy engine chunk plus the copied worker,
@@ -69,7 +70,7 @@ export const NATIVE_BARCODE_CHUNK_PATTERN =
 // The lazy chunks that only the Android app asks for. They hold what nothing else
 // uses; a manual chunk would take shared code with it.
 export const PHONE_ONLY_CHUNK_PATTERN =
-  /^assets\/(?:PhoneAuthProvider|RestoreBackup|bookLookup|phoneRoutes|nativeLocalStore)-[A-Za-z0-9_-]+\.js$/u;
+  /^assets\/(?:PhoneAuthProvider|PhoneNotices|RestoreBackup|bookLookup|phoneRoutes|nativeLocalStore|mover|moveComparison)-[A-Za-z0-9_-]+\.js$/u;
 
 // The same-origin OCR runtime the worker requires at recognition time. Missing
 // any of these means the production image cannot run OCR without a third party.

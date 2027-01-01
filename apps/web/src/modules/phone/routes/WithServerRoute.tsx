@@ -76,7 +76,12 @@ export function WithServerRoute() {
             </button>
           </>
         ) : (
-          <p className="mt-2">{t("phone.server.move.later")}</p>
+          <>
+            <p className="mt-2">{t("phone.server.move.how")}</p>
+            <Link to="/move" className="btn btn--primary mt-3">
+              {t("phone.server.move.start")}
+            </Link>
+          </>
         )}
         <p className="t-small mt-4">
           {t("phone.server.install")}{" "}
