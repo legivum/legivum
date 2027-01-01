@@ -68,6 +68,7 @@ public static class ModuleRegistration
         services.AddScoped<AccessibleBookSearchService>();
         services.AddScoped<MetadataSuggestionService>();
         services.AddScoped<IAccountBookReader, AccountBookReader>();
+        services.AddScoped<IAssistantBookEditor, AssistantBookEditor>();
         services.AddScoped<LibraryMemberManagementService>();
         services.AddScoped<LibrarySyncRetention>();
         services.AddScoped<ILibraryPullReader, LibraryPullReader>();

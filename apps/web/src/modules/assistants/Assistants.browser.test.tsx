@@ -49,6 +49,8 @@ const areas: PermissionArea[] = [
   area("notes", ["notes:read", "reading-notes:read"], [], {
     isSensitive: true,
   }),
+  // Seen with the readings, so it has nothing of its own to see.
+  area("timer", [], ["sessions:write"], { needs: "readings" }),
   // From a server newer than this app.
   area("something-new", ["something-new:read"]),
 ];
@@ -438,6 +440,33 @@ describe("assistant consent page", () => {
         password: "wrong one",
       },
     ]);
+  });
+
+  it("lets a timer be off or changed, together with the readings", async () => {
+    apiWorker.use(authenticatedMe(), review());
+    await open("en", page);
+    await screen.findByRole("heading", {
+      name: "Let claude.ai read your library?",
+    });
+    const timer = choices(screen, "Reading timer");
+    expect(
+      timer.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Off", "Change"]);
+    await userEvent.click(
+      choices(screen, "Readings and ratings").getByRole("button", {
+        name: "Off",
+      }),
+    );
+    expectChoice(screen, "Reading timer", "Off");
+    await userEvent.click(timer.getByRole("button", { name: "Change" }));
+    expectChoice(screen, "Reading timer", "Change");
+    expectChoice(screen, "Readings and ratings", "See");
+    await userEvent.click(
+      choices(screen, "Readings and ratings").getByRole("button", {
+        name: "Off",
+      }),
+    );
+    expectChoice(screen, "Reading timer", "Off");
   });
 
   it("offers only what was asked for and warns about a program on this device", async () => {
