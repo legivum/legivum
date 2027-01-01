@@ -81,6 +81,9 @@ internal static class OpenApiContractPolicy
                 "setBookCategories" or
                 "previewBookImport" or
                 "addImportedBooks" or
+                "listBookImports" or
+                "previewBookImportUndo" or
+                "undoBookImport" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
@@ -186,6 +189,7 @@ internal static class OpenApiContractPolicy
                 "setBookCategories" or
                 "previewBookImport" or
                 "addImportedBooks" or
+                "undoBookImport" or
                 "updateLibraryBookMetadata" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
@@ -873,6 +877,15 @@ internal static class OpenApiContractPolicy
                 break;
             case ("Legivum.Modules.Intake.Contracts.ImportRowResponse", "Problem"):
                 SetNullableStringEnum(schema, "TooManyCategories");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.KeptImportedBookResponse", "Reason"):
+                SetStringEnum(schema, "Details", "Copy", "Cover", "Categories", "Reading", "ToRead", "InUse");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.BookImportUndoPreviewResponse", "Kept"):
+                schema.MaxItems = 100;
+                break;
+            case ("Legivum.Modules.Intake.Contracts.UndoBookImportRequest", "ConfirmationToken"):
+                schema.Pattern = "^[0-9a-f]{64}$";
                 break;
         }
     }

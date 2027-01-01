@@ -8,12 +8,13 @@ const ADDED_AT_ONCE = 25;
 
 export type ImportFailure = "forbidden" | "not-found" | "signed-out" | "error";
 
-const csrf = { "X-CSRF-Token": "managed-by-auth-provider" } as const;
+export const csrf = { "X-CSRF-Token": "managed-by-auth-provider" } as const;
 
 export interface ImportTarget {
   readonly client: LegivumApiClient;
   readonly libraryId: string;
   readonly source: string;
+  readonly importId: string;
 }
 
 type Path =
@@ -53,14 +54,14 @@ export function addRows(
 
 async function send(
   path: Path,
-  { client, libraryId, source }: ImportTarget,
+  { client, libraryId, source, importId }: ImportTarget,
   parts: readonly (readonly ImportRow[])[],
   onPart: (outcomes: readonly ImportOutcome[]) => void,
 ): Promise<ImportFailure | null> {
   for (const part of parts) {
     try {
       const { data, response } = await client.POST(path, {
-        body: { source, rows: [...part] },
+        body: { source, rows: [...part], importId },
         params: { path: { libraryId }, header: csrf },
       });
       if (data === undefined) return failureOf(response.status);
@@ -72,7 +73,7 @@ async function send(
   return null;
 }
 
-function failureOf(status: number): ImportFailure {
+export function failureOf(status: number): ImportFailure {
   if (status === 401) return "signed-out";
   if (status === 403) return "forbidden";
   return status === 404 ? "not-found" : "error";

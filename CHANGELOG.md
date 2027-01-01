@@ -10,6 +10,10 @@ What changed for people who use or run Legivum, newest version first.
   lay under it moves one level up.
 - An assistant that may change categories can also make and move them, as part of the
   plan it shows you. It can be undone for 30 days like the rest.
+- Undo an import of a book list. Legivum shows first what would go and what stays:
+  books you changed or used since are kept, and nothing that was there before is
+  touched. Imports made with an earlier version cannot be undone.
+  [How it works](docs/import.md#undo-an-import).
 
 The database changes. `./legivum update` makes a backup first.
 

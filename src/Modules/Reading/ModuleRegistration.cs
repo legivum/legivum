@@ -29,6 +29,7 @@ public static class ModuleRegistration
         services.AddScoped<ReadingNoteService>();
         services.AddScoped<IAccountReadingNoteReader, AccountReadingNoteReader>();
         services.AddScoped<IReadingImporter, ReadingImporter>();
+        services.AddScoped<IReadingImportUndo, ReadingImportUndo>();
         return services;
     }
 

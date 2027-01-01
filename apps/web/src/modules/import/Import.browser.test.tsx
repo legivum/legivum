@@ -41,6 +41,7 @@ const list = [
 
 let compared: ImportRow[][];
 let sent: ImportRow[][];
+let importIds: unknown[];
 let role: string;
 
 const match = {
@@ -69,14 +70,19 @@ function answer(row: ImportRow): ImportOutcome {
 
 const handler = (path: string, seen: () => ImportRow[][]) =>
   http.post(`${root}/book-imports${path}`, async ({ request }) => {
-    const { rows } = (await request.json()) as { rows: ImportRow[] };
+    const { rows, importId } = (await request.json()) as {
+      rows: ImportRow[];
+      importId: unknown;
+    };
     seen().push(rows);
+    if (path === "") importIds.push(importId);
     return HttpResponse.json({ items: rows.map(answer) });
   });
 
 beforeEach(() => {
   compared = [];
   sent = [];
+  importIds = [];
   role = "Owner";
   apiWorker.use(
     authenticatedMe(),
@@ -218,6 +224,54 @@ it("continues where a lost connection stopped it", async () => {
   // Nothing that had arrived was sent again.
   expect(new Set(sent.flat().map(({ sourceId }) => sourceId)).size).toBe(60);
   expect(sent.flat()).toHaveLength(60);
+
+  // However many parts it took, it is one import, and it can be undone at once.
+  expect(importIds.length).toBeGreaterThan(2);
+  expect(new Set(importIds).size).toBe(1);
+  const undo = `${root}/book-imports/${String(importIds[0])}/undo`;
+  const past = {
+    id: importIds[0],
+    source: "goodreads",
+    createdAt: "2027-01-01T09:00:00Z",
+    bookCount: 60,
+    undoneAt: null,
+    keptCount: null,
+  };
+  apiWorker.use(
+    http.get(undo, () =>
+      HttpResponse.json({
+        import: past,
+        removes: {
+          books: 60,
+          readings: 60,
+          ratings: 0,
+          notes: 0,
+          toRead: 0,
+          categories: 0,
+          returnsToList: 0,
+        },
+        keptCount: 0,
+        kept: [],
+        confirmationToken: "b".repeat(64),
+      }),
+    ),
+    http.post(undo, () =>
+      HttpResponse.json({
+        ...past,
+        undoneAt: "2027-01-01T09:05:00Z",
+        keptCount: 0,
+      }),
+    ),
+  );
+  await press("Bu aktarmayı geri al");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Kalıcı olarak sil" }),
+  );
+  expect(await screen.findByText("Aktarma geri alındı.")).toBeVisible();
+  expect(screen.queryByText("60 kitap eklendi")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Bu aktarmayı geri al" }),
+  ).toBeNull();
 });
 
 it("refuses a wrong file, and people who may not add books", async () => {

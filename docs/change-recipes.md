@@ -101,6 +101,15 @@ Never change what an ID is made from: earlier records would look new.
 
 After a failed row call `ChangeTracker.Clear()`, or the next row stores it again.
 
+An import can be undone (`BookImportUndoService`), which depends on two things:
+
+- What an import adds must be named in `BookImportRow`, or the undo does not know it.
+- A new way to change or use a book must be visible to the `Inspect...` methods:
+  the record's revision or `updated_at` moves, or the undo looks for the new record. A
+  table that points to a copy, a book or a reading needs such a look and a case in
+  `BookImportUndoIntegrationTests`. Otherwise the undo fails on the foreign key or, without
+  one, takes away a book somebody uses.
+
 ## Another file format for the import
 
 A reader in `apps/web/src/modules/import/files` turns the file into a `BookList`

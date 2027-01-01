@@ -19,9 +19,11 @@ public static class ModuleRegistration
         if (configuration is not null) services.Configure<CoverStorageOptions>(configuration.GetSection("Media"));
         services.TryAddSingleton<ICoverObjectStore, FileSystemCoverObjectStore>();
         services.AddScoped<BookCoverService>();
-        // Replaces the Libraries default, whichever module registers first.
+        // Replace the Libraries defaults, whichever module registers first.
         services.RemoveAll<ILibraryBookLookReader>();
         services.AddScoped<ILibraryBookLookReader, LibraryBookLookReader>();
+        services.RemoveAll<ILibraryBookCoverUse>();
+        services.AddScoped<ILibraryBookCoverUse, LibraryBookCoverUse>();
         return services;
     }
 
