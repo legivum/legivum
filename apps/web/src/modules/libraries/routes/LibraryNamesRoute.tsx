@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useParams } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Dialog } from "../../../shared/ui/Dialog";
 import { PageHeader } from "../../../shared/ui/PageHeader";
@@ -139,27 +140,21 @@ function AuthenticatedLibraryNames({
         <div role="status" className="pending-state">
           {t(`books.${kind}.loading`)}
         </div>
+      ) : state === "error" ? (
+        <LoadFailure
+          title={t(`books.${kind}.failed`)}
+          onRetry={() => {
+            setState("loading");
+            void load();
+          }}
+        />
       ) : state !== "ready" ? (
         <div role="alert" className="error-state">
           <h2>
             {state === "forbidden"
               ? t("books.names.forbidden")
-              : state === "not-found"
-                ? t("books.unavailableTitle")
-                : t(`books.${kind}.failed`)}
+              : t("books.unavailableTitle")}
           </h2>
-          {state === "error" ? (
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => {
-                setState("loading");
-                void load();
-              }}
-            >
-              {t("books.retry")}
-            </button>
-          ) : null}
         </div>
       ) : names.length === 0 ? (
         <p className="status-text">{t(`books.${kind}.empty`)}</p>

@@ -337,8 +337,6 @@ const tr: SameTexts<typeof en> = {
       nativeError: "Giriş iptal edildi veya tamamlanamadı.",
     },
     session: {
-      offline:
-        "Çevrimdışısın. Bu cihazda kayıtlı kopyayı görüyorsun; değişiklikler bağlantı gelince gönderilir.",
       localSignOut:
         "Bu cihazda çıkış yaptın. Sunucudaki oturum henüz kapanmadı; bağlandığında kapatılacak.",
       accountSwitched: "Başka bir hesapla oturum açık: {{username}}.",
@@ -684,16 +682,31 @@ const tr: SameTexts<typeof en> = {
     },
   },
   waiting: {
-    later_one: "{{count}} değişiklik sunucu cevap verince gönderilecek.",
-    later_other: "{{count}} değişiklik sunucu cevap verince gönderilecek.",
-    offline_one:
-      "Çevrimdışısın. {{count}} değişiklik bağlantı gelince gönderilecek.",
-    offline_other:
-      "Çevrimdışısın. {{count}} değişiklik bağlantı gelince gönderilecek.",
-    refused_one: "{{count}} değişiklik gönderilemedi.",
-    refused_other: "{{count}} değişiklik gönderilemedi.",
+    refused_one:
+      "Sunucu {{count}} değişikliği kabul etmedi. Yalnızca bu cihazda duruyor.",
+    refused_other:
+      "Sunucu {{count}} değişikliği kabul etmedi. Yalnızca bu cihazda duruyorlar.",
+    twice_one:
+      "{{count}} değişiklik başka bir yerde de, farklı yapılmış. Hangisi kalsın, seç.",
+    twice_other:
+      "{{count}} değişiklik başka bir yerde de, farklı yapılmış. Hangileri kalsın, seç.",
+    late_one: "{{count}} değişiklik bir günden uzun süredir sunucuya ulaşmadı.",
+    late_other:
+      "{{count}} değişiklik bir günden uzun süredir sunucuya ulaşmadı.",
     look: "Göster",
-    title: "Henüz sunucuda olmayanlar",
+    title: "Eşitleme",
+    inStep: "Sunucuyla son eşitleme: {{date}}",
+    neverInStep: "Bu cihaz sunucuyla henüz eşitlenmedi.",
+    nothing: "Gönderilmeyi bekleyen bir şey yok.",
+    count_one: "{{count}} değişiklik bekliyor. Kendiliğinden gönderilir.",
+    count_other: "{{count}} değişiklik bekliyor. Kendiliğinden gönderilir.",
+    tryNow: "Şimdi dene",
+    trying: "Deneniyor…",
+    noAnswer:
+      "Sunucu cevap vermedi. Legivum kendiliğinden denemeye devam eder.",
+    explainRefused:
+      "Sunucu bunu kabul etmedi; kitap ya da okuma silinmiş veya sana kapanmış olabilir. Yeniden dene ya da vazgeç.",
+    again: "Yeniden dene",
     explain:
       "Bu arada başka bir cihazda ya da tarayıcıda burası değişmiş. Hangisi geçerli olsun?",
     stars: "{{stars}} yıldız",
@@ -1154,7 +1167,6 @@ const tr: SameTexts<typeof en> = {
     keep: "Vazgeç",
     loading: "Notların yükleniyor…",
     loadFailed: "Notların yüklenemedi.",
-    retry: "Tekrar dene",
     more: "Daha fazla göster",
     emptyBook:
       "Beğendiğin bir cümleyi ya da ne düşündüğünü yaz. Notlarını yalnız sen görürsün.",
@@ -1229,7 +1241,6 @@ const tr: SameTexts<typeof en> = {
       errorTitle: "Kütüphaneler yüklenemedi.",
       errorDescription:
         "Bağlantını kontrol edip listeyi yeniden yüklemeyi dene.",
-      retry: "Tekrar dene",
     },
     roles: {
       owner: "Sahip",
@@ -1241,9 +1252,12 @@ const tr: SameTexts<typeof en> = {
     bookCount_other: "{{count}} kitap",
   },
   offline: {
-    savedTitle: "Çevrimdışı kayıtlı kopya",
-    savedDescription:
-      "{{date}} tarihinde kaydedilmiş salt okunur veri. Değişiklikler ve tüm ayrıntılar için bağlantı gerekir.",
+    sign: "Çevrimdışı",
+    explain:
+      "Okumaya devam edebilirsin: sayfalar, sayaç, notlar, puanlar ve listeler burada saklanır, sonra kendiliğinden gönderilir. Kitap eklemek ve düzenlemek için bağlantı gerekir.",
+    pageTitle: "Bu sayfa için bağlantı gerekiyor",
+    pageText: "Bağlantı gelince kendiliğinden açılır.",
+    part: "Bunun için bağlantı gerekiyor.",
     savedAt: "Kaydedildiği tarih: {{date}}",
     librariesEmptyTitle: "Çevrimdışı kullanılabilecek kayıtlı kütüphane yok",
     librariesEmptyDescription:
@@ -1478,7 +1492,6 @@ const tr: SameTexts<typeof en> = {
       "Arşivlediğin kopyalar burada erişilebilir kalır.",
     errorTitle: "Kitaplar yüklenemedi.",
     errorDescription: "Bağlantını kontrol edip listeyi yeniden yüklemeyi dene.",
-    retry: "Tekrar dene",
     unavailableTitle: "Bu kütüphaneye ulaşılamıyor.",
     unavailableDescription:
       "Kütüphane silinmiş veya erişimin değişmiş olabilir.",
@@ -1665,6 +1678,8 @@ const tr: SameTexts<typeof en> = {
     },
   },
   intake: {
+    offline:
+      "Çevrimdışısın. Kitap aramak ve eklemek için bağlantı gerekiyor. Elle yazdıkların o zamana kadar kuyrukta bekler.",
     title: "Kitap ekle",
     description:
       "Kitaplar, {{library}} kütüphanesine ekleyene kadar inceleme kuyruğunda bekler. Kuyruk sayfa yenilense de korunur.",
@@ -2181,8 +2196,8 @@ const tr: SameTexts<typeof en> = {
     },
   },
   copy: {
+    readingWorks: "Bu kitabın okuması bağlantı olmadan da çalışır.",
     loading: "Kopya ayrıntıları yükleniyor…",
-    retry: "Tekrar dene",
     details: "Bu kopya",
     edit: "Kopyayı düzenle",
     cancel: "Vazgeç",

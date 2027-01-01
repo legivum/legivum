@@ -41,9 +41,11 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // the largest asset stays at 93.7 KiB. Looking a book up without a server (its
 // question, switch and words; the rules are in a phone-only chunk) and the words for
 // moving a phone's books to a server, each in two languages, bring the total to
-// 404.8 KiB. Allow a bounded 1 KiB increase in total while preserving the per-asset and
+// 404.8 KiB. Knowing whether the server answers, the sign for it, the sync window and
+// pages that say they need a connection bring it to 407.6 KiB, half of that words in two
+// languages. Allow a bounded 1 KiB increase in total while preserving the per-asset and
 // native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 406;
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 409;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

@@ -271,11 +271,18 @@ test("start a reading, record progress, and keep the attempt in personal history
   const pageOnCard = currentProgressCard
     .getByText("Page 42", { exact: true })
     .first();
-  const waiting = page.getByText(
-    "1 change will be sent once the server answers.",
-  );
+  // Nothing but a small sign; what waits is told by whoever asks.
+  const offline = page.getByRole("button", { name: "Offline" });
+  const openSync = async () => {
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Sync" }).click();
+    return page.getByRole("dialog", { name: "Sync" });
+  };
   await expect(pageOnCard).toBeVisible();
-  await expect(waiting).toBeVisible({ timeout: 15_000 });
+  await expect(offline).toBeVisible();
+  const sync = await openSync();
+  await expect(sync.getByText(/^1 change waits\./u)).toBeVisible();
+  await sync.getByRole("button", { name: "Close" }).click();
   expect(latestProgress).toBeNull();
 
   await page.unroute("**/api/v1/**", noServer);
@@ -284,10 +291,12 @@ test("start a reading, record progress, and keep the attempt in personal history
     .poll(() => mutationCsrf, { timeout: 15_000 })
     .toBe("csrf-token-value");
   await expect.poll(() => latestProgress?.value).toBe(42);
-  await expect(waiting).toBeHidden();
+  await expect(offline).toBeHidden();
   await page.reload();
   await expect(pageOnCard).toBeVisible();
-  await expect(waiting).toBeHidden();
+  await openSync();
+  await expect(sync.getByText("Nothing waits to be sent.")).toBeVisible();
+  await sync.getByRole("button", { name: "Close" }).click();
 
   await page.getByText("Finish or abandon reading").click();
   await page.getByRole("button", { name: "Complete" }).click();

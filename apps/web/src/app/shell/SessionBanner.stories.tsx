@@ -14,7 +14,6 @@ import {
 import { createAppI18n } from "../../shared/i18n/i18n";
 import { ToastProvider } from "../../shared/ui/toast";
 import { SessionBanner } from "./AppShell";
-import { WaitingChanges } from "./WaitingChanges";
 
 const enI18n = await createAppI18n({ storage: { getItem: () => null } });
 const trI18n = await createAppI18n({ storage: { getItem: () => "tr" } });
@@ -65,14 +64,6 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-
-/** One notice says that there is no connection and what waits for it. */
-export const Offline: Story = {
-  render: () => <WaitingChanges offline />,
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole("status")).toHaveTextContent(/offline/u);
-  },
-};
 
 export const Deleted: Story = {
   parameters: { offlineData: erased("complete") },

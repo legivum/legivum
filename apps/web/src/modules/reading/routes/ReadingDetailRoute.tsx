@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
@@ -100,9 +101,15 @@ function AuthenticatedReadingDetail({
           title={
             state === "unavailable"
               ? t("reading.detail.unavailable")
-              : t("reading.error.title")
+              : t("reading.title")
           }
         />
+        {state === "unavailable" ? null : (
+          <LoadFailure
+            title={t("reading.error.title")}
+            onRetry={() => void load()}
+          />
+        )}
       </section>
     );
   }
@@ -149,6 +156,7 @@ function AuthenticatedReadingDetail({
               {reading.book == null ? null : (
                 <Link
                   to={`/libraries/${reading.book.libraryId}/copies/${reading.book.copyId}`}
+                  state={{ readingId: reading.id }}
                   className="btn btn--ghost btn--sm"
                 >
                   <Icon name="book" />

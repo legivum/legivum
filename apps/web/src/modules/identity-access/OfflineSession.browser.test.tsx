@@ -106,7 +106,7 @@ describe("an offline launch", () => {
     );
     await renderApplication("/libraries");
     expect(
-      await screen.findByText(/this is the copy saved on this device/i),
+      await screen.findByRole("button", { name: "Offline" }),
     ).toBeVisible();
     expect(
       await screen.findByRole("heading", { name: "Saved shelf" }),

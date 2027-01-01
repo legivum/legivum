@@ -419,6 +419,7 @@ it("asks about a change that somebody else overtook", async () => {
   await vi.waitFor(() => {
     expect(layer.waiting[0]).toMatchObject({
       state: "conflict",
+      isRefused: false,
       title: "Işık Bahçesi",
       followers: 1,
     });
@@ -760,6 +761,103 @@ it("never touches what only a server can do", async () => {
   expect([...disk.records.keys()]).toEqual(before);
 });
 
+it("knows whether the server answers", async () => {
+  const { server, reading } = await begun();
+  const door = new ServerDoor();
+  let speaks: "itself" | "tunnel" | "error" | "never" = "itself";
+  door.leadTo((input, init) =>
+    speaks === "itself"
+      ? server.fetch(input, init)
+      : speaks === "never"
+        ? new Promise(() => undefined)
+        : Promise.resolve(
+            speaks === "tunnel"
+              ? new Response("<h1>Bad gateway</h1>", { status: 502 })
+              : Response.json({ code: "catalog.unavailable" }, { status: 503 }),
+          ),
+  );
+  const told = vi.fn();
+  door.subscribe(told);
+  const ask = () => door.fetch(`${ORIGIN}/api/v1/readings/${reading.id}`);
+  await ask();
+  expect(door.isAnswering).toBe(true);
+  server.isAway = true;
+  await expect(ask()).rejects.toThrow(TypeError);
+  expect(door.isAnswering).toBe(false);
+  // A network alone is not the server: it has to answer.
+  await door.look(ORIGIN);
+  expect(door.isAnswering).toBe(false);
+  server.isAway = false;
+  await door.look(ORIGIN);
+  expect(door.isAnswering).toBe(true);
+  expect(told).toHaveBeenCalledTimes(2);
+  // The server's own trouble with something else is not a lost connection.
+  speaks = "error";
+  await ask();
+  expect(door.isAnswering).toBe(true);
+  speaks = "tunnel";
+  await ask();
+  expect(door.isAnswering).toBe(false);
+  speaks = "itself";
+  await ask();
+  speaks = "never";
+  void ask();
+  await vi.advanceTimersByTimeAsync(7_000);
+  expect(door.isAnswering).toBe(true);
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(door.isAnswering).toBe(false);
+});
+
+it("remembers when it was last in step with the server", async () => {
+  const { server, disk, phone, attempt, layer } = await begun();
+  await vi.waitFor(() => {
+    expect(layer.inStepAt).not.toBeNull();
+  });
+  const before = layer.inStepAt ?? "";
+  server.isAway = true;
+  await vi.advanceTimersByTimeAsync(60_000);
+  await phone("PUT", `/reading-attempts/${attempt}/status`, {
+    body: { expectedRevision: 1, status: "Paused" },
+  });
+  const trying = layer.tryNow();
+  await vi.advanceTimersByTimeAsync(30_000);
+  await trying;
+  expect(layer.waiting).toHaveLength(1);
+  expect(layer.inStepAt).toBe(before);
+  // Also after the app was closed.
+  expect((await open(server, disk)).inStepAt).toBe(before);
+  server.isAway = false;
+  await layer.tryNow();
+  expect(layer.waiting).toHaveLength(0);
+  expect(Date.parse(layer.inStepAt ?? "")).toBeGreaterThan(Date.parse(before));
+  // Nothing was sent this time: that the server answered is enough.
+  const sent = layer.inStepAt ?? "";
+  await vi.advanceTimersByTimeAsync(60_000);
+  await layer.tryNow();
+  expect(Date.parse(layer.inStepAt ?? "")).toBeGreaterThan(Date.parse(sent));
+});
+
+it("tells a refused change from one that was made twice", async () => {
+  const { server, phone, attempt, layer } = await begun();
+  server.isAway = true;
+  await phone("PUT", `/reading-attempts/${attempt}/status`, {
+    body: { expectedRevision: 1, status: "Paused" },
+  });
+  layer.connect((input, init) => {
+    const request = new Request(input, init);
+    return request.method === "GET"
+      ? server.backend.fetch(request)
+      : Promise.resolve(
+          Response.json({ code: "legivum.forbidden" }, { status: 403 }),
+        );
+  });
+  await vi.waitFor(() => {
+    expect(layer.waiting).toMatchObject([
+      { state: "conflict", isRefused: true },
+    ]);
+  });
+});
+
 it("keeps what came before its records were open", async () => {
   const { server, reading } = await begun();
   const door = new ServerDoor();
@@ -852,7 +950,7 @@ async function personal() {
   const synced = () =>
     [...disk.records.keys()].filter((key) => key.startsWith("sync")).length;
   await vi.waitFor(() => {
-    expect(synced()).toBe(3);
+    expect(synced()).toBe(4);
   });
   await phone("GET", "/to-read");
   const year = new Date().getFullYear();

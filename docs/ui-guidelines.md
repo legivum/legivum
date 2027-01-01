@@ -61,6 +61,7 @@ Shared building blocks live in `apps/web/src/shared/ui`:
 | `ToastProvider`, `useToast`                 | Confirming an action taken in place; pass `urgent` for failures the reader must act on    |
 | `BookCover`, `bookCloth`                    | Covers with a generated binding, reading ribbon, read seal and format badge; shelf spines |
 | `Icon`                                      | The stroke icon set; icons are always decorative                                          |
+| `Hint` | An icon that explains itself in a few words when it is touched |
 | `BrandMark`                                 | The turtle logo in `currentColor`; decorative. Logo files are in `apps/web/brand`         |
 
 CSS components in `app/styles.css` cover the rest: `.btn` (`--primary`,
@@ -171,6 +172,12 @@ item's own page.
 - A failure that leaves the reader in a different state than they expect
   (for example a sign-out that did not complete) is announced as an alert
   (`useToast` with `urgent`), not a polite status.
+- Say nothing about work the app does by itself. Offline changes are sent
+  quietly; a notice is for what the reader has to decide or would otherwise
+  get wrong.
+- Use `LoadFailure` or `PartFailure` (from `offline`) for what did not load.
+  They say that a connection is needed when there is none, and offer to try
+  again only when the server could be asked.
 - When access to data ends (offline access expires, permission is removed),
   stop showing names that reveal what the data was, such as the library name.
 

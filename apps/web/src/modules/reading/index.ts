@@ -11,6 +11,6 @@ export { useToReadWorks, type ToReadIndex } from "./state/useToReadWorks";
 export { WorkRating } from "./components/WorkRating";
 export { openReadingId, useStartReading } from "./state/startReading";
 export { useReadingStates } from "./state/useReadingStates";
-export type { ReadingState } from "./api/readingApi";
+export { findReadingOfCopy, type ReadingState } from "./api/readingApi";
 export { ContinueReading } from "./components/ReadingRows";
 export { ReadingGoals } from "./components/ReadingGoals";

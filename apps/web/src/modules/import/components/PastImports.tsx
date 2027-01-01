@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PartFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useToast } from "../../../shared/ui/toastContext";
 import { listImports, type PastImport } from "../undoApi";
@@ -42,16 +43,7 @@ export function PastImports({
         </h2>
       </div>
       {imports === null ? (
-        <p role="alert" className="field__error">
-          {t("import.past.failed")}{" "}
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={askAgain}
-          >
-            {t("import.undo.retry")}
-          </button>
-        </p>
+        <PartFailure text={t("import.past.failed")} onRetry={askAgain} />
       ) : (
         <ul className="item-list">
           {imports.map((past) => (

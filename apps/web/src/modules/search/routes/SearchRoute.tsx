@@ -13,6 +13,7 @@ import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import {
+  LoadFailure,
   OfflineEmptyState,
   OfflineSavedNotice,
   useLocalDataStore,
@@ -334,10 +335,10 @@ function AuthenticatedSearch({ client }: { client: LegivumApiClient }) {
       <div aria-live="polite">
         {state === "loading" ? <SearchPending /> : null}
         {state === "error" ? (
-          <SearchMessage
-            alert
+          <LoadFailure
             title={t("search.errorTitle")}
             description={t("search.errorDescription")}
+            onRetry={() => void load()}
           />
         ) : null}
         {state === "offline-empty" ? (
@@ -557,17 +558,12 @@ function SearchPending() {
 function SearchMessage({
   title,
   description,
-  alert = false,
 }: {
   title: string;
   description: string;
-  alert?: boolean;
 }) {
   return (
-    <div
-      {...(alert ? { role: "alert" as const } : {})}
-      className={alert ? "error-state" : "empty"}
-    >
+    <div className="empty">
       <h2>{title}</h2>
       <p>{description}</p>
     </div>

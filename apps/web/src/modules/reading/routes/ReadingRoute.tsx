@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
@@ -15,11 +16,11 @@ import { ToReadSection } from "../components/ToReadSection";
 type LoadState = "loading" | "ready" | "error";
 
 export function ReadingRoute() {
-  const { status, apiClient } = useAuth();
+  const { status, apiClient, retry } = useAuth();
   if (status === "loading") return <ReadingPending />;
   if (status === "setup-required") return <Navigate to="/setup" replace />;
   if (status === "unauthenticated") return <Navigate to="/login" replace />;
-  if (status === "error") return <ReadingError />;
+  if (status === "error") return <ReadingError onRetry={retry} />;
   return <AuthenticatedReading client={apiClient} />;
 }
 
@@ -166,21 +167,13 @@ function ReadingPending() {
   );
 }
 
-function ReadingError({ onRetry }: { onRetry?: () => void }) {
+function ReadingError({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="error-state">
-      <h2>{t("reading.error.title")}</h2>
-      <p>{t("reading.error.description")}</p>
-      {onRetry === undefined ? null : (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="btn btn--primary mt-3"
-        >
-          {t("reading.retry")}
-        </button>
-      )}
-    </div>
+    <LoadFailure
+      title={t("reading.error.title")}
+      description={t("reading.error.description")}
+      onRetry={onRetry}
+    />
   );
 }

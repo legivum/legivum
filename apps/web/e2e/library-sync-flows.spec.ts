@@ -141,7 +141,7 @@ test("publishes a mounted offline list only after mandatory catch-up", async ({
       (await localState(page)).checkpoint.offlineAccessExpiresAt,
     ).toBeNull();
     release.resolve();
-    await expect(page.getByText("Offline saved copy")).toBeVisible();
+    await expect(page.getByText(/^Saved on /u)).toBeVisible();
     await expect(
       page.getByRole("heading", { name: library.name }),
     ).toBeVisible();
@@ -210,7 +210,7 @@ test("removes a mounted offline book list and its private header after membershi
   books.available = false;
   await page.getByRole("button", { name: "Archived" }).click();
   await page.getByRole("button", { name: "Active", exact: true }).click();
-  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.getByText(/^Saved on /u)).toBeVisible();
   await expect(
     page.getByRole("heading", { name: library.name, exact: true }),
   ).toBeVisible();
@@ -434,7 +434,7 @@ test("closes a mounted offline list when focus observes an expired lease", async
   await waitForLibrarySync(page);
   libraries.available = false;
   await context.setOffline(true);
-  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.getByText(/^Saved on /u)).toBeVisible();
   await expect(page.getByRole("heading", { name: library.name })).toBeVisible();
   await page.clock.setFixedTime(new Date(Date.now() + 31 * 86_400_000));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

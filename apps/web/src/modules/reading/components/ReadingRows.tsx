@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { PartFailure } from "../../../offline";
 import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
@@ -173,7 +174,7 @@ export function ContinueReading({
   }, [client, decisions]);
 
   if (failed) {
-    return <p className="status-text">{t("reading.error.description")}</p>;
+    return <PartFailure text={t("reading.error.description")} />;
   }
   if (items === null) {
     return (

@@ -90,8 +90,10 @@ doing: it is not sent, and a refused finish does not hold the list back.
 ## Conflicts
 
 A conflict is a change whose record somebody changed meanwhile, on another device or in a
-browser. The app says that a change could not be sent and shows what it was; for a page,
-a rating, a goal and a note also what the server has. The person chooses:
+browser. The app asks which one stays and shows what was changed; for a page,
+a rating, a goal and a note also what the server has. Any other refusal, for example
+because the book is no longer open to the account, is called what it is: the server did
+not accept the change, and it is only on this device. The person chooses:
 
 - **Keep mine**: it is made again on top of the server's present record. A note that was
   deleted elsewhere is written again.
@@ -122,6 +124,32 @@ The server refuses a start or an end that lies in its future, which a phone with
 writes down. So the layer learns from the `Date` header of the answers how far that clock is
 ahead, and moves the times of a timer back by as much before it sends them: start and end
 alike, so that the length stays right. Other times move only when the server refuses them.
+
+## What is said about it
+
+Sending is the app's work, not the person's. Nobody has to think about what is sent when:
+
+| State                                            | What is shown                                     |
+| ------------------------------------------------ | ------------------------------------------------- |
+| no connection, changes wait                      | only a small sign in the header                   |
+| the connection is back, changes are on their way | nothing                                           |
+| the same was changed elsewhere too               | a notice that asks which one stays                |
+| a change was refused                             | a notice that says so plainly                     |
+| a connection, and something waits for over a day | a short notice, once it had a moment to be sent   |
+| signing out while something waits                | a question that says how many stay on this device |
+
+The sign says in a few words, when it is touched, what works and what does not. It stands
+for a session the server has not confirmed as well as for a server that stopped answering:
+a request failed, a question about readings is open for eight seconds, or the device says
+that it has no network. Only an answer of the server takes it away; while it is there and
+the app is open, the app looks for the server every twenty seconds.
+
+**Sync** in the account menu tells more to whoever asks: when this device and the server
+last had the same, what waits, and a way to try now. Without a server it is not there.
+
+A page that cannot be shown without a connection says that it needs one and opens by
+itself when the connection is back. It offers to try again only when the server could be
+asked and something failed. The page of a book leads to its reading, which works.
 
 ## Signing out, another account, lost access
 
@@ -172,4 +200,6 @@ goals go through the layer on every screen, in the app and in the browser (`apps
 - `serverLayer.ts` holds the questions, the queue, the sender and the conflicts. It is
   tested against the phone's own rules as a server that goes away, loses answers, gives
   its own ids or has another timer running.
-- `app/shell/WaitingChanges.tsx` says what waits and asks about conflicts.
+- `app/shell/OfflineSign.tsx` and `app/shell/Sync.tsx` say what there is to say about it.
+  `serverDoor.ts` knows whether the server answers; screens ask with `useIsOffline`, and
+  show `LoadFailure` or `PartFailure` from `offline` for what did not load.

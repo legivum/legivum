@@ -53,7 +53,8 @@ import { isNativeAndroidApp } from "../../shared/platform/runtimePlatform";
 import { Dialog } from "../../shared/ui/Dialog";
 import { ToastProvider } from "../../shared/ui/toast";
 import { useToast } from "../../shared/ui/toastContext";
-import { WaitingChanges } from "./WaitingChanges";
+import { OfflineSign } from "./OfflineSign";
+import { SyncDialog, SyncNotice } from "./Sync";
 
 export function AppShell() {
   return (
@@ -174,6 +175,7 @@ function AuthenticatedAppShell() {
                     </nav>
                     <HeaderSearch />
                     <div className="appbar__end">
+                      <OfflineSign />
                       <AccountMenu />
                     </div>
                   </>
@@ -189,9 +191,7 @@ function AuthenticatedAppShell() {
               <>
                 <SessionBanner />
                 <MoveNotices />
-                <WaitingChanges
-                  offline={sessionVerification === "offline-unverified"}
-                />
+                <SyncNotice />
               </>
             ) : null}
 
@@ -341,12 +341,14 @@ export function SessionBanner() {
 
 export function AccountMenu() {
   const { t } = useTranslation();
-  const { account, mode, signOut, sessionVerification } = useAuth();
+  const { account, mode, signOut, sessionVerification, recheckSession } =
+    useAuth();
   const offline = sessionVerification === "offline-unverified";
   const { status: storeStatus, store, eraseLocalData } = useLocalDataStore();
   const notify = useToast();
   const [deletingCount, setDeletingCount] = useState<number | null>(null);
-  const { waiting } = useServerLayer();
+  const { layer, waiting } = useServerLayer();
+  const [isSyncOpen, setIsSyncOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const name = account?.username ?? "";
   const [theme, setTheme] = useState(readThemePreference);
@@ -400,6 +402,15 @@ export function AccountMenu() {
             <MenuLink to="/export" icon="arrowDown">
               {t("ui.export")}
             </MenuLink>
+            <MenuItem
+              icon="sync"
+              disabled={layer === null}
+              onSelect={() => {
+                setIsSyncOpen(true);
+              }}
+            >
+              {t("waiting.title")}
+            </MenuItem>
           </>
         )}
         <MenuSeparator />
@@ -443,6 +454,14 @@ export function AccountMenu() {
           </MenuItem>
         )}
       </Menu>
+      {isSyncOpen ? (
+        <SyncDialog
+          recheckSession={offline ? recheckSession : undefined}
+          onClose={() => {
+            setIsSyncOpen(false);
+          }}
+        />
+      ) : null}
       {leaving ? (
         <Dialog
           title={t("waiting.signOut.title")}

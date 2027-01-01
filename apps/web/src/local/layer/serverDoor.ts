@@ -6,6 +6,9 @@ const OPENING = 3_000;
 /** What the layer has to do with; nothing else waits for it. */
 const KEPT =
   /^\/api\/v1\/(?:readings|reading-(?:attempts|sessions|notes|goals|states)|works\/[^/]+\/reading-notes|work-ratings|to-read|sync\/operations)(?:\/|$)/u;
+/** A question of the kind above is answered sooner when there is a connection. */
+const SILENCE = 8_000;
+
 const isKept = (url: string) => KEPT.test(new URL(url).pathname);
 
 /**
@@ -22,12 +25,57 @@ export class ServerDoor {
   /** What went through before the layer stood here; it learns that later. */
   #early: (readonly [string, Response])[] = [];
 
+  #isAnswering = true;
+  readonly #listeners = new Set<() => void>();
+
+  /** Whether the server answered the last time it was asked. */
+  get isAnswering(): boolean {
+    return this.#isAnswering;
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  /** The device lost its network, or a request told how things are. */
+  heard(isAnswering: boolean): void {
+    if (this.#isAnswering === isAnswering) return;
+    this.#isAnswering = isAnswering;
+    for (const listener of this.#listeners) listener();
+  }
+
+  /** Asks the server for nothing but a sign that it is there. */
+  async look(origin: string): Promise<void> {
+    await this.#remote(new Request(`${origin}/api/v1`)).catch(() => undefined);
+  }
+
   get remote(): typeof globalThis.fetch {
     return this.#remote;
   }
 
   leadTo(remote: typeof globalThis.fetch): void {
-    this.#remote = remote;
+    // Screens render meanwhile, so nobody is told; they read it anyway.
+    this.#isAnswering = true;
+    this.#remote = async (input, init) => {
+      const request = new Request(input, init);
+      const silence =
+        request.method === "GET" && isKept(request.url)
+          ? setTimeout(() => {
+              this.heard(false);
+            }, SILENCE)
+          : undefined;
+      try {
+        const response = await remote(request);
+        this.heard(!isAway(response));
+        return response;
+      } catch (error) {
+        if (error instanceof TypeError) this.heard(false);
+        throw error;
+      } finally {
+        clearTimeout(silence);
+      }
+    };
   }
 
   /**
@@ -108,3 +156,7 @@ export class ServerDoor {
     ]);
   }
 }
+
+/** Something in front of the server, such as a tunnel, says it is away. */
+const isAway = ({ status, headers }: Response) =>
+  status >= 502 && headers.get("Content-Type")?.includes("json") !== true;

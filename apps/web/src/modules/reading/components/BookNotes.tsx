@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PartFailure } from "../../../offline";
 import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
@@ -72,16 +73,7 @@ export function BookNotes({
         </button>
       </div>
       {failed ? (
-        <p className="status-text">
-          {t("notes.loadFailed")}{" "}
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            onClick={() => void load()}
-          >
-            {t("notes.retry")}
-          </button>
-        </p>
+        <PartFailure text={t("notes.loadFailed")} onRetry={() => void load()} />
       ) : notes === null ? (
         <p role="status" className="status-text">
           {t("notes.loading")}

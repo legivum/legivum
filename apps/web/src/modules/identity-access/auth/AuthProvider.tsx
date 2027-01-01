@@ -662,6 +662,7 @@ function WebAuthProvider({
       dismissSessionNotice,
       runSessionTransition,
       confirmLocalData,
+      recheckSession: revalidate,
     }),
     [
       state,
@@ -678,6 +679,7 @@ function WebAuthProvider({
       dismissSessionNotice,
       runSessionTransition,
       confirmLocalData,
+      revalidate,
     ],
   );
 

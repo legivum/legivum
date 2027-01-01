@@ -328,8 +328,6 @@ const en = {
       nativeError: "Sign-in was cancelled or could not be completed.",
     },
     session: {
-      offline:
-        "You're offline. This is the copy saved on this device; changes are sent when the connection is back.",
       localSignOut:
         "You're signed out on this device. The server session will be closed when the connection is back.",
       accountSwitched: "You're now signed in as {{username}}.",
@@ -679,16 +677,31 @@ const en = {
     },
   },
   waiting: {
-    later_one: "{{count}} change will be sent once the server answers.",
-    later_other: "{{count}} changes will be sent once the server answers.",
-    offline_one:
-      "You are offline. {{count}} change will be sent once you are connected.",
-    offline_other:
-      "You are offline. {{count}} changes will be sent once you are connected.",
-    refused_one: "{{count}} change could not be sent.",
-    refused_other: "{{count}} changes could not be sent.",
+    refused_one:
+      "{{count}} change was not accepted by the server. It is only on this device.",
+    refused_other:
+      "{{count}} changes were not accepted by the server. They are only on this device.",
+    twice_one:
+      "{{count}} change was also made elsewhere, differently. Choose which one stays.",
+    twice_other:
+      "{{count}} changes were also made elsewhere, differently. Choose which ones stay.",
+    late_one:
+      "{{count}} change has not reached the server for more than a day.",
+    late_other:
+      "{{count}} changes have not reached the server for more than a day.",
     look: "Show",
-    title: "Not on the server yet",
+    title: "Sync",
+    inStep: "Last in step with the server: {{date}}",
+    neverInStep: "This device has not been in step with the server yet.",
+    nothing: "Nothing waits to be sent.",
+    count_one: "{{count}} change waits. It is sent by itself.",
+    count_other: "{{count}} changes wait. They are sent by themselves.",
+    tryNow: "Try now",
+    trying: "Trying…",
+    noAnswer: "The server did not answer. Legivum keeps trying by itself.",
+    explainRefused:
+      "The server did not accept this; the book or reading may be gone, or no longer open to you. Try again, or discard it.",
+    again: "Try again",
     explain:
       "Something else was changed here meanwhile, on another device or in a browser. Which one counts?",
     stars: "{{stars}} stars",
@@ -1152,7 +1165,6 @@ const en = {
     keep: "Keep it",
     loading: "Loading your notes…",
     loadFailed: "Your notes could not be loaded.",
-    retry: "Try again",
     more: "Show more",
     emptyBook:
       "Write down a sentence you like or what you think of it. Only you can see your notes.",
@@ -1228,7 +1240,6 @@ const en = {
         "Create your first library to start organizing your books.",
       errorTitle: "Libraries could not be loaded.",
       errorDescription: "Check your connection and try loading the list again.",
-      retry: "Try again",
     },
     roles: {
       owner: "Owner",
@@ -1240,9 +1251,12 @@ const en = {
     bookCount_other: "{{count}} books",
   },
   offline: {
-    savedTitle: "Offline saved copy",
-    savedDescription:
-      "Read-only data saved on {{date}}. Changes and full details need a connection.",
+    sign: "Offline",
+    explain:
+      "You can go on reading: pages, timer, notes, ratings and lists are kept here and sent by themselves. Adding or editing books needs a connection.",
+    pageTitle: "This page needs a connection",
+    pageText: "It opens by itself once you are connected.",
+    part: "This needs a connection.",
     savedAt: "Saved on {{date}}",
     librariesEmptyTitle: "No saved libraries are available offline",
     librariesEmptyDescription:
@@ -1478,7 +1492,6 @@ const en = {
     emptyArchivedDescription: "Copies you archive will remain available here.",
     errorTitle: "Books could not be loaded.",
     errorDescription: "Check your connection and try loading the list again.",
-    retry: "Try again",
     unavailableTitle: "This library is unavailable.",
     unavailableDescription:
       "It may no longer exist, or your access may have changed.",
@@ -1668,6 +1681,8 @@ const en = {
     },
   },
   intake: {
+    offline:
+      "You are offline. Looking books up and adding them needs a connection. What you type in stays in the queue until then.",
     title: "Add books",
     description:
       "Books wait in the review queue until you add them to {{library}}. The queue survives a reload.",
@@ -2188,8 +2203,8 @@ const en = {
     },
   },
   copy: {
+    readingWorks: "Your reading of this book works without a connection.",
     loading: "Loading copy details…",
-    retry: "Try again",
     details: "This copy",
     edit: "Edit copy",
     cancel: "Cancel",

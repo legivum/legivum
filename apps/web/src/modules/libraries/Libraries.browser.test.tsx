@@ -156,7 +156,7 @@ describe("libraries", () => {
     );
     await renderApplication();
 
-    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(await screen.findByText(/^Saved on /u)).toBeVisible();
     expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
     expect(
       screen.queryByRole("heading", { name: "Create a library" }),
@@ -214,7 +214,7 @@ describe("libraries", () => {
         name: "Libraries could not be loaded.",
       }),
     ).toBeVisible();
-    expect(screen.queryByText("Offline saved copy")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Saved on /u)).not.toBeInTheDocument();
   });
 
   it("never appends a stale cached page when online pagination loses the network", async () => {
@@ -263,7 +263,7 @@ describe("libraries", () => {
       await screen.findByRole("button", { name: "Load more" }),
     );
 
-    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(await screen.findByText(/^Saved on /u)).toBeVisible();
     expect(
       screen.getByRole("heading", { name: freshFirstPage.name }),
     ).toBeVisible();
@@ -569,7 +569,7 @@ describe("library books", () => {
     );
     await renderApplication(undefined, booksPath);
 
-    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(await screen.findByText(/^Saved on /u)).toBeVisible();
     expect(screen.getByRole("article", { name: book.title })).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Add book" }),
@@ -608,7 +608,7 @@ describe("library books", () => {
       ),
     );
     window.dispatchEvent(new Event("offline"));
-    expect(await screen.findByText("Offline saved copy")).toBeVisible();
+    expect(await screen.findByText(/^Saved on /u)).toBeVisible();
     expect(screen.getByRole("heading", { name: library.name })).toBeVisible();
     const unexpectedForeground = vi.fn();
     apiWorker.use(
