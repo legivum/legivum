@@ -1109,3 +1109,105 @@ it("sends what a clock that is a little fast wrote down", async () => {
   expect(there.active).toBeNull();
   expect(there.items).toHaveLength(1);
 });
+
+const MINUTE = 60_000;
+for (const [words, ahead] of [
+  ["five seconds", 5_000],
+  ["ten minutes", 10 * MINUTE],
+] as const) {
+  /** Two clocks that go on together, one of them fast. */
+  const fast = async () => {
+    let passed = 0;
+    const phoneNow = () => new Date(Date.now() + passed + ahead);
+    const known = await begun({ now: phoneNow });
+    known.server.now = () => new Date(Date.now() + passed);
+    const sessionAt = async () => {
+      const list = await jsonOf(
+        await known.atServer("GET", "/reading-sessions"),
+      );
+      expect(list.active).toBeNull();
+      expect(list.items).toHaveLength(1);
+      const { startedAt, endedAt } = list.items[0] ?? {};
+      const end = Date.parse(String(endedAt));
+      return {
+        minutes: (end - Date.parse(String(startedAt))) / MINUTE,
+        /** How long ago it ended, by the server's clock. */
+        ago: (known.server.now().getTime() - end) / MINUTE,
+      };
+    };
+    return {
+      ...known,
+      phoneNow,
+      pass: (minutes: number) => {
+        passed += minutes * MINUTE;
+      },
+      sessionAt,
+    };
+  };
+
+  it(`keeps the length of a ride when the phone is ${words} ahead`, async () => {
+    const { server, disk, phone, reading, pass, phoneNow, sessionAt } =
+      await fast();
+    server.isAway = true;
+    const { id } = await jsonOf(
+      await phone("POST", "/reading-sessions", {
+        body: { readingId: reading.id, ...zone },
+      }),
+    );
+    pass(30);
+    await phone("POST", `/reading-sessions/${id}/stop`, {
+      body: { expectedRevision: 1, note: "Metro" },
+    });
+    // The app was closed: it has to learn anew how far the clocks are apart.
+    const again = await open(server, disk, phoneNow);
+    server.isAway = false;
+    again.hurry();
+    await sent(again);
+    const { minutes, ago } = await sessionAt();
+    expect(minutes).toBeCloseTo(30, 1);
+    expect(ago).toBeGreaterThanOrEqual(0);
+    expect(ago).toBeLessThan(0.1);
+  });
+
+  it(`starts and stops at once when the phone is ${words} ahead`, async () => {
+    const { server, phone, reading, layer, pass, sessionAt } = await fast();
+    const started = await phone("POST", "/reading-sessions", {
+      body: { readingId: reading.id, ...zone },
+    });
+    expect(started.status).toBe(201);
+    const { id } = await jsonOf(started);
+    await sent(layer);
+    pass(7);
+    // The answer to the end is lost, and the same end is sent again.
+    server.losesAnswers = true;
+    await phone("POST", `/reading-sessions/${id}/stop`, {
+      body: { expectedRevision: 1 },
+    });
+    server.losesAnswers = false;
+    layer.hurry();
+    await sent(layer);
+    const { minutes, ago } = await sessionAt();
+    expect(minutes).toBeCloseTo(7, 1);
+    expect(ago).toBeGreaterThanOrEqual(0);
+  });
+
+  it(`takes times entered by hand when the phone is ${words} ahead`, async () => {
+    const { phone, reading, layer, phoneNow, sessionAt } = await fast();
+    const end = phoneNow().getTime();
+    const recorded = await phone("POST", "/reading-sessions/completed", {
+      body: {
+        sessionId: createUuidV7(Date.now()),
+        readingId: reading.id,
+        startedAt: new Date(end - 45 * MINUTE).toISOString(),
+        endedAt: new Date(end).toISOString(),
+        ...zone,
+        timesKnown: true,
+      },
+    });
+    expect(recorded.ok).toBe(true);
+    await sent(layer);
+    const { minutes, ago } = await sessionAt();
+    expect(minutes).toBe(45);
+    expect(ago).toBeGreaterThanOrEqual(0);
+  });
+}

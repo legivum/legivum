@@ -18,6 +18,7 @@ import { readingRoutes } from "../reading";
 import { finishedIn, goalRoutes } from "../goals";
 import { noteRoutes } from "../notes";
 import { InvalidRequest, isId } from "../rules";
+import { beyond, earlier, ServerClock } from "../serverClock";
 import { sessionRoutes } from "../sessions";
 import { createToRead } from "../toRead";
 import { Absorber } from "./absorb";
@@ -91,6 +92,7 @@ export class ServerLayer {
   readonly #absorber: Absorber;
   readonly #origin: string;
   readonly #now: () => Date;
+  readonly #clock = new ServerClock();
   readonly #random: () => number;
   readonly #exclusively: <T>(work: () => Promise<T>) => Promise<T>;
   readonly #questions: readonly Question[];
@@ -279,10 +281,13 @@ export class ServerLayer {
     });
   }
 
-  #toServer(request: Request): Promise<Response> {
-    return this.#remote === null
-      ? Promise.reject(new TypeError("The server did not answer."))
-      : this.#remote(request);
+  async #toServer(request: Request): Promise<Response> {
+    if (this.#remote === null)
+      throw new TypeError("The server did not answer.");
+    const askedAt = this.#now().getTime();
+    const response = await this.#remote(request);
+    this.#clock.learn(response, askedAt, this.#now().getTime());
+    return response;
   }
 
   // --- Questions -----------------------------------------------------------
@@ -730,7 +735,8 @@ export class ServerLayer {
     return response;
   }
 
-  async #sendOne(change: StoredChange): Promise<void> {
+  async #sendOne(queued: StoredChange): Promise<void> {
+    const change = await this.#atServerTime(queued);
     const response = await this.#tell(
       change.method,
       change.path,
@@ -908,7 +914,10 @@ export class ServerLayer {
           ...start,
           operation: "recordReadingSession",
           path: "/reading-sessions/completed",
-          body: { ...asFinishedSession(ended ?? session) },
+          body: earlier(
+            { ...asFinishedSession(ended ?? session) },
+            this.#clock.ahead,
+          ),
           state: "waiting",
           after: stop.after,
         }),
@@ -963,6 +972,46 @@ export class ServerLayer {
   }
 
   /**
+   * The server refuses the future, and a phone whose clock is fast lives there.
+   * A timer moves as a whole, also where only its end would be refused: else the
+   * reading would seem shorter than it was.
+   */
+  async #atServerTime(change: StoredChange): Promise<StoredChange> {
+    if (
+      change.isMoved === true ||
+      (change.operation !== "startReadingSession" &&
+        change.operation !== "stopReadingSession")
+    )
+      return change;
+    // Opened without a connection, the app has not heard the server's time yet.
+    if (!this.#clock.isKnown)
+      await this.#tell("GET", "/reading-sessions?limit=1");
+    const { ahead } = this.#clock;
+    return ahead === 0 ? change : this.#moveBack(change, ahead);
+  }
+
+  /** Kept before it is sent, so that after a lost answer the same goes again. */
+  async #moveBack(change: StoredChange, by: number): Promise<StoredChange> {
+    const moved: StoredChange = {
+      ...change,
+      isMoved: true,
+      body: change.body === null ? null : earlier(change.body, by),
+      after: change.after.map((record) =>
+        record.collection === "session" && record.body !== null
+          ? {
+              ...record,
+              body: JSON.stringify(
+                earlier(JSON.parse(record.body) as Record<string, unknown>, by),
+              ),
+            }
+          : record,
+      ),
+    };
+    await this.#alone(() => this.#data.save([this.#data.put("change", moved)]));
+    return moved;
+  }
+
+  /**
    * A refusal that is none: the change arrived and its answer was lost, the
    * phone's clock is fast, or the same book was begun on two devices.
    */
@@ -971,12 +1020,17 @@ export class ServerLayer {
     response: Response,
     body: Record<string, unknown> | null,
   ): Promise<boolean> {
-    const retold = withoutFuture(change, response);
-    if (retold !== null) {
-      const again = await this.#tell(change.method, change.path, retold);
+    const said = Date.parse(response.headers.get("Date") ?? "");
+    const by =
+      response.status !== 400 || Number.isNaN(said)
+        ? 0
+        : beyond(change.body ?? {}, said);
+    if (by > 0) {
+      const moved = await this.#moveBack(change, by);
+      const again = await this.#tell(moved.method, moved.path, moved.body);
       if (again.ok) {
         await this.#settle(
-          { ...change, body: retold },
+          moved,
           again,
           (await again.clone().json()) as Record<string, unknown>,
         );
@@ -1716,27 +1770,6 @@ const asQuery = (body: Readonly<Record<string, unknown>>) =>
 
 const idIn = (change: StoredChange, kind: "reading" | "session") =>
   change.about.find((known) => known.startsWith(`${kind} `))?.split(" ")[1];
-
-/** A phone whose clock is fast names a moment the server has not reached. */
-function withoutFuture(
-  { body, operation }: StoredChange,
-  response: Response,
-): Record<string, unknown> | null {
-  const server = Date.parse(response.headers.get("Date") ?? "");
-  if (response.status !== 400 || body === null || Number.isNaN(server))
-    return null;
-  const field =
-    operation === "startReadingSession"
-      ? "startedAt"
-      : operation === "stopReadingSession"
-        ? "endedAt"
-        : operation === "applySyncReadingProgress"
-          ? "observedAt"
-          : null;
-  if (field === null || !(Date.parse(String(body[field])) > server))
-    return null;
-  return { ...body, [field]: null };
-}
 
 /** The errors that mean that nobody answered. */
 const isSilence = (error: unknown) => error instanceof TypeError;
