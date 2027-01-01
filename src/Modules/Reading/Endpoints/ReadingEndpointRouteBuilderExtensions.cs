@@ -51,6 +51,15 @@ public static class ReadingEndpointRouteBuilderExtensions
             .Produces<ReadingDetailResponse>()
             .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
+        endpoints.MapPut("/api/v1/readings/{readingId:guid}/times", SetReadingTimesAsync)
+            .WithName("setReadingTimes")
+            .WithSummary("Give a copied reading its original times")
+            .WithDescription("For a reading that was recorded elsewhere first, such as on a phone without a server: when it was begun and last changed there. A time in the future counts as now.")
+            .WithTags("Reading")
+            .Produces<ReadingDetailResponse>()
+            .Produces<ReadingProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<ReadingProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
         endpoints.MapGet("/api/v1/reading-states", GetReadingStatesAsync)
             .WithName("getReadingStates")
             .WithSummary("Get personal reading states for works")
@@ -339,6 +348,37 @@ public static class ReadingEndpointRouteBuilderExtensions
         return result.Status == ReadingResultStatus.Found
             ? TypedResults.Ok(result.Detail)
             : NotFoundProblem();
+    }
+
+    private static async Task<IResult> SetReadingTimesAsync(
+        Guid readingId,
+        SetReadingTimesRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IAuthenticatedRequestActorAccessor actorAccessor,
+        ReadingService service,
+        CancellationToken cancellationToken)
+    {
+        AuthenticatedRequestActor? actor = await GetMutationActorAsync(
+            context,
+            antiforgery,
+            actorAccessor,
+            cancellationToken);
+        if (actor is null)
+        {
+            return AuthenticationOrCsrfProblem(context);
+        }
+        ReadingResult result = await service.SetTimesAsync(
+            actor.AccountId,
+            readingId,
+            request,
+            cancellationToken);
+        return result.Status switch
+        {
+            ReadingResultStatus.Found => TypedResults.Ok(result.Detail),
+            ReadingResultStatus.Invalid => InvalidProblem(),
+            _ => NotFoundProblem(),
+        };
     }
 
     private static async Task<IResult> GetReadingStatesAsync(

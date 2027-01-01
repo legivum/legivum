@@ -31,6 +31,7 @@ public static class ModuleRegistration
         services.AddScoped<IAssistantReadings, AssistantReadings>();
         services.AddScoped<IReadingImporter, ReadingImporter>();
         services.AddScoped<IReadingImportUndo, ReadingImportUndo>();
+        services.AddScoped<ICopiedReadingRemover, CopiedReadingRemover>();
         return services;
     }
 

@@ -133,6 +133,35 @@ internal sealed class ReadingService(
         return detail is null ? ReadingResult.NotFound : ReadingResult.Found(detail);
     }
 
+    internal async Task<ReadingResult> SetTimesAsync(
+        Guid accountId,
+        Guid readingId,
+        SetReadingTimesRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ReadingRecord? reading = await database.Set<ReadingRecord>().SingleOrDefaultAsync(
+            candidate => candidate.Id == readingId && candidate.AccountId == accountId,
+            cancellationToken);
+        if (reading is null)
+        {
+            return ReadingResult.NotFound;
+        }
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        try
+        {
+            reading.RestoreTimes(
+                OriginalTime.Of(request.CreatedAt, now),
+                OriginalTime.Of(request.UpdatedAt, now));
+        }
+        catch (ArgumentException)
+        {
+            return ReadingResult.Invalid;
+        }
+        await database.SaveChangesAsync(cancellationToken);
+        return await GetAsync(accountId, readingId, cancellationToken);
+    }
+
     internal async Task<ReadingResult> ListAsync(
         Guid accountId,
         int limit,
