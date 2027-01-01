@@ -133,6 +133,97 @@ public sealed class BookCategoryIntegrationTests(AssistantTestInstance instance)
         Assert.Equal(["Roman: 3", "Tarih: 0"], await CountsAsync(categories));
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Categories_LieUnderEachOther_AndShowTheBooksBelow()
+    {
+        using JsonDocument made = await SendAsync(
+            HttpMethod.Post, "/api/v1/libraries", new { name = "Ağaç" }, HttpStatusCode.Created);
+        Guid library = made.RootElement.GetProperty("id").GetGuid();
+        string books = $"/api/v1/libraries/{library:D}/books";
+        string categories = $"/api/v1/libraries/{library:D}/categories";
+        Guid philosophy = await CreateAsync(categories, "Felsefe", null);
+        Guid history = await CreateAsync(categories, "Felsefe Tarihi", philosophy);
+        Guid antiquity = await CreateAsync(categories, "Antik Çağ", history);
+        Guid ethics = await CreateAsync(categories, "Etik", philosophy);
+
+        // One book in two of them counts once above.
+        Guid first = await AddBookAsync(library, "Birinci");
+        Guid second = await AddBookAsync(library, "İkinci");
+        await AddBookAsync(library, "Üçüncü");
+        await SetAsync($"/api/v1/libraries/{library:D}/catalog-entries/{first:D}/categories", "Antik Çağ", "Etik");
+        await SetAsync($"/api/v1/libraries/{library:D}/catalog-entries/{second:D}/categories", "Felsefe");
+        Assert.Equal(
+            ["Antik Çağ < Felsefe Tarihi: 1/1", "Etik < Felsefe: 1/1", "Felsefe: 1/2", "Felsefe Tarihi < Felsefe: 0/1"],
+            await TreeAsync(categories));
+        foreach (string sort in Of("Newest", "Title"))
+        {
+            Assert.Equal(new[] { first, second }.Order(), await EntriesAsync($"{books}?sort={sort}&category={philosophy:D}"));
+            Assert.Equal([first], await EntriesAsync($"{books}?sort={sort}&category={history:D}"));
+        }
+
+        // Nothing lies under itself, and there are four levels.
+        string CategoryPath(Guid id) => $"{categories}/{id:D}";
+        await SendAsync(HttpMethod.Put, CategoryPath(philosophy), new { name = "Felsefe", parent = new { id = (Guid?)antiquity } }, HttpStatusCode.Conflict);
+        await SendAsync(HttpMethod.Put, CategoryPath(ethics), new { name = "Etik", parent = new { id = (Guid?)ethics } }, HttpStatusCode.Conflict);
+        await SendAsync(HttpMethod.Put, CategoryPath(ethics), new { name = "Etik", parent = new { id = (Guid?)Guid.NewGuid() } }, HttpStatusCode.NotFound);
+        Guid stoa = await CreateAsync(categories, "Stoa", antiquity);
+        await SendAsync(HttpMethod.Post, categories, new { name = "Seneca", parentId = stoa }, HttpStatusCode.Conflict);
+        await SendAsync(HttpMethod.Post, categories, new { name = "stoa" }, HttpStatusCode.Conflict);
+        Guid thought = await CreateAsync(categories, "Düşünce", null);
+        await SendAsync(HttpMethod.Put, CategoryPath(philosophy), new { name = "Felsefe", parent = new { id = (Guid?)thought } }, HttpStatusCode.Conflict);
+
+        // An app that knows no parents renames without moving.
+        await SendAsync(HttpMethod.Put, CategoryPath(ethics), new { name = "Ahlak" }, HttpStatusCode.NoContent);
+        Assert.Contains("Ahlak < Felsefe: 1/1", await TreeAsync(categories));
+        await SendAsync(HttpMethod.Put, CategoryPath(ethics), new { name = "Ahlak", parent = new { id = (Guid?)null } }, HttpStatusCode.NoContent);
+        Assert.Contains("Ahlak: 1/1", await TreeAsync(categories));
+
+        // What lay under a removed category moves one level up.
+        await SendAsync(HttpMethod.Delete, CategoryPath(history), null, HttpStatusCode.NoContent);
+        await SendAsync(HttpMethod.Delete, CategoryPath(thought), null, HttpStatusCode.NoContent);
+        Assert.Equal(
+            ["Ahlak: 1/1", "Antik Çağ < Felsefe: 1/1", "Felsefe: 1/2", "Stoa < Antik Çağ: 0/0"],
+            await TreeAsync(categories));
+
+        await SendAsync(HttpMethod.Post, categories, new { name = "Gizli" }, HttpStatusCode.NotFound, instance.Guest);
+        await SendAsync(HttpMethod.Post, categories, new { name = " " }, HttpStatusCode.BadRequest);
+    }
+
+    private async Task<Guid> CreateAsync(string categories, string name, Guid? parentId)
+    {
+        using JsonDocument created = await SendAsync(
+            HttpMethod.Post, categories, new { name, parentId }, HttpStatusCode.Created);
+        return created.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private async Task<Guid[]> EntriesAsync(string path)
+    {
+        using JsonDocument page = await SendAsync(HttpMethod.Get, path, null, HttpStatusCode.OK);
+        return
+        [
+            .. page.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("catalogEntryId").GetGuid()).Order(),
+        ];
+    }
+
+    // "name < parent: own books/with those below", by name.
+    private async Task<string[]> TreeAsync(string categories)
+    {
+        using JsonDocument found = await SendAsync(HttpMethod.Get, categories, null, HttpStatusCode.OK);
+        JsonElement[] items = [.. found.RootElement.GetProperty("items").EnumerateArray()];
+        Dictionary<string, string> names = items.ToDictionary(
+            item => item.GetProperty("id").GetString()!,
+            item => item.GetProperty("name").GetString()!);
+        return
+        [
+            .. items.Select(item =>
+                item.GetProperty("name").GetString() +
+                (item.GetProperty("parentId").GetString() is { } parent ? $" < {names[parent]}" : string.Empty) +
+                $": {item.GetProperty("bookCount").GetInt32()}/{item.GetProperty("totalBookCount").GetInt32()}"),
+        ];
+    }
+
     private static string[] Of(params string[] names) => names;
 
     private async Task<Guid> AddBookAsync(Guid library, string title)

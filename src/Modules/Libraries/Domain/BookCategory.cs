@@ -19,6 +19,8 @@ internal sealed class BookCategory
     internal string Name { get; private set; } = string.Empty;
     // One of the CommonSubjects, or null for a name that means something only here.
     internal string? Subject { get; private set; }
+    // The category it lies under, or null at the top. CategoryTree has the rules.
+    internal Guid? ParentId { get; private set; }
     internal DateTimeOffset CreatedAt { get; private set; }
     internal DateTimeOffset UpdatedAt { get; private set; }
 
@@ -46,6 +48,20 @@ internal sealed class BookCategory
         }
         Name = Canonicalize(name);
         Subject = subject;
+        UpdatedAt = now > UpdatedAt ? now : UpdatedAt;
+    }
+
+    internal void PutUnder(Guid? parentId, DateTimeOffset now)
+    {
+        if (parentId == Id || parentId == Guid.Empty)
+        {
+            throw new ArgumentException("The parent category is invalid.", nameof(parentId));
+        }
+        if (ParentId == parentId)
+        {
+            return;
+        }
+        ParentId = parentId;
         UpdatedAt = now > UpdatedAt ? now : UpdatedAt;
     }
 

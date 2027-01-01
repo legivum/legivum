@@ -41,6 +41,7 @@ public sealed class CatalogSchemaTests
     [
         "ix_book_categories_category_library",
         "ix_book_categories_entry_library",
+        "ix_categories_parent_library",
         "ix_category_plans_account_id",
         "ix_category_plans_library_id",
         "ix_contributor_names_contributor_scope",

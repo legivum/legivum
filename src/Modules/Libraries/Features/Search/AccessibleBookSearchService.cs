@@ -117,11 +117,16 @@ internal sealed class AccessibleBookSearchService(
           AND (@category_key IS NULL OR EXISTS (
               SELECT 1
               FROM libraries.book_categories assignment
-              JOIN libraries.categories category
-                ON category.id = assignment.category_id AND category.library_id = assignment.library_id
               WHERE assignment.catalog_entry_id = c.catalog_entry_id
                 AND assignment.library_id = c.library_id
-                AND category.search_name = @category_key))
+                AND assignment.category_id IN (
+                    WITH RECURSIVE below AS (
+                        SELECT id FROM libraries.categories WHERE search_name = @category_key
+                        UNION
+                        SELECT child.id
+                        FROM libraries.categories child
+                        JOIN below ON child.parent_id = below.id)
+                    SELECT id FROM below)))
           AND (NOT @without_category OR NOT EXISTS (
               SELECT 1
               FROM libraries.book_categories assignment

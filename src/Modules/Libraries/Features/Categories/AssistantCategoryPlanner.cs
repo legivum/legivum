@@ -25,13 +25,25 @@ internal sealed class AssistantCategoryPlanner(
     public async Task<CategoryPlanAnswer> PrepareAsync(
         AssistantActor actor,
         IReadOnlyList<PlannedBookCategories> books,
+        IReadOnlyList<PlannedCategoryPlace> places,
+        Guid? libraryId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        if (books is null or { Count: 0 or > CategoryPlanLimits.Books } ||
+        ArgumentNullException.ThrowIfNull(places);
+        if (books is null or { Count: > CategoryPlanLimits.Books } ||
+            books.Count + places.Count == 0 ||
             books.Any(book => book?.Categories is null))
         {
             return new(CategoryPlanOutcome.BooksInvalid);
+        }
+        if (!TryReadPlaces(places, out List<WantedPlace> wantedPlaces))
+        {
+            return new(CategoryPlanOutcome.PlacesInvalid);
+        }
+        if (wantedPlaces.GroupBy(place => place.Key).Any(same => same.Distinct().Skip(1).Any()))
+        {
+            return new(CategoryPlanOutcome.PlacedTwice);
         }
 
         Guid[] copyIds = [.. books.Select(book => book.CopyId).Distinct()];
@@ -47,11 +59,29 @@ internal sealed class AssistantCategoryPlanner(
         {
             return new(CategoryPlanOutcome.BookNotFound, Faulty: missing);
         }
-        if (copies.Values.Select(copy => copy.LibraryId).Distinct().Skip(1).Any())
+        Guid[] libraries =
+        [
+            .. copies.Values.Select(copy => copy.LibraryId)
+                .Concat(libraryId is Guid named ? [named] : [])
+                .Distinct(),
+        ];
+        if (libraries.Length != 1)
         {
-            return new(CategoryPlanOutcome.SeveralLibraries);
+            return new(libraries.Length == 0
+                ? CategoryPlanOutcome.LibraryNotNamed
+                : CategoryPlanOutcome.SeveralLibraries);
         }
-        Guid libraryId = copies.Values.First().LibraryId;
+        return await PrepareForLibraryAsync(actor, libraries[0], books, copies, wantedPlaces, cancellationToken);
+    }
+
+    private async Task<CategoryPlanAnswer> PrepareForLibraryAsync(
+        AssistantActor actor,
+        Guid libraryId,
+        IReadOnlyList<PlannedBookCategories> books,
+        Dictionary<Guid, OwnCopy> copies,
+        List<WantedPlace> places,
+        CancellationToken cancellationToken)
+    {
         if (await categories.CheckEditAsync(actor.AccountId, libraryId, cancellationToken)
             is not BookCategoryStatus.Ok)
         {
@@ -86,7 +116,8 @@ internal sealed class AssistantCategoryPlanner(
         Dictionary<string, CategoryPlanCategory> byKey = known.ToDictionary(
             category => SearchKey.Fold(category.Name),
             category => new CategoryPlanCategory(category.Id, category.Name, IsNew: false));
-        foreach ((string key, string name) in wanted.Values.SelectMany(book => book.Names))
+        foreach ((string key, string name) in wanted.Values.SelectMany(book => book.Names)
+            .Concat(places.SelectMany(place => place.Names)))
         {
             // The first spelling of a new name is the one it gets.
             byKey.TryAdd(key, new CategoryPlanCategory(Guid.CreateVersion7(), name, IsNew: true));
@@ -106,15 +137,49 @@ internal sealed class AssistantCategoryPlanner(
                 changes.Add(new CategoryPlanBook(entryId, [.. present[entryId]], after));
             }
         }
-        if (changes.Count == 0)
+
+        var tree = new CategoryTree(known);
+        foreach (CategoryPlanCategory made in byKey.Values.Where(category => category.IsNew))
+        {
+            tree.Place(made.Id, null);
+        }
+        var moves = new List<CategoryPlanMove>();
+        foreach (WantedPlace place in places.Distinct())
+        {
+            Guid id = byKey[place.Key].Id;
+            Guid? before = tree.ParentOf(id);
+            Guid? after = place.ParentKey is null ? null : byKey[place.ParentKey].Id;
+            if (before != after)
+            {
+                tree.Place(id, after);
+                moves.Add(new CategoryPlanMove(id, before, after));
+            }
+        }
+        switch (tree.Check())
+        {
+            case CategoryTreeFault.None:
+                break;
+            case CategoryTreeFault.TooDeep:
+                return new(CategoryPlanOutcome.TooDeep);
+            default:
+                return new(CategoryPlanOutcome.UnderItself);
+        }
+
+        HashSet<Guid> named =
+        [
+            .. changes.SelectMany(book => book.Before.Concat(book.After)),
+            .. moves.SelectMany(move => new[] { move.CategoryId, move.Before, move.After }).OfType<Guid>(),
+        ];
+        var content = new CategoryPlanContent(
+            [.. byKey.Values.Where(category => category.IsNew || named.Contains(category.Id))],
+            changes)
+        {
+            Moves = moves,
+        };
+        if (content.ChangeCount == 0)
         {
             return new(CategoryPlanOutcome.NothingToChange);
         }
-
-        HashSet<Guid> named = [.. changes.SelectMany(book => book.Before.Concat(book.After))];
-        var content = new CategoryPlanContent(
-            [.. byKey.Values.Where(category => named.Contains(category.Id))],
-            changes);
         byte[] secret = RandomNumberGenerator.GetBytes(TokenBytes);
         string token = Base64Url.EncodeToString(secret);
         DateTimeOffset now = timeProvider.GetUtcNow();
@@ -147,7 +212,8 @@ internal sealed class AssistantCategoryPlanner(
             libraryName,
             await DescribeAsync(content, wanted.ToDictionary(book => book.Key, book => book.Value.CopyId), cancellationToken),
             wanted.Count - changes.Count,
-            Summarize(content)));
+            Summarize(content),
+            DescribePlaces(content)));
     }
 
     public async Task<CategoryPlanAnswer> CommitAsync(
@@ -182,7 +248,7 @@ internal sealed class AssistantCategoryPlanner(
         {
             return new(
                 CategoryPlanOutcome.AlreadyCarriedOut,
-                CarriedOut: new CarriedOutCategoryPlan(plan.Id, earlier, plan.BookCount));
+                CarriedOut: Describe(plan, earlier));
         }
         if (now >= plan.ExpiresAt)
         {
@@ -218,6 +284,10 @@ internal sealed class AssistantCategoryPlanner(
             byId.Add(category.Id, category);
             database.Add(category);
         }
+        foreach (CategoryPlanMove move in content.Moves)
+        {
+            byId[move.CategoryId].PutUnder(move.After, now);
+        }
         foreach (CategoryPlanBook book in content.Books)
         {
             Replace(book.CatalogEntryId, present[book.CatalogEntryId], book.After, byId);
@@ -237,7 +307,7 @@ internal sealed class AssistantCategoryPlanner(
         await transaction.CommitAsync(cancellationToken);
         return new(
             CategoryPlanOutcome.CarriedOut,
-            CarriedOut: new CarriedOutCategoryPlan(plan.Id, plan.CarriedOutAt!.Value, plan.BookCount));
+            CarriedOut: Describe(plan, plan.CarriedOutAt!.Value));
     }
 
     public async Task<CategoryPlanAnswer> UndoAsync(
@@ -298,7 +368,10 @@ internal sealed class AssistantCategoryPlanner(
             Replace(book.CatalogEntryId, current, [.. book.Before.Where(byId.ContainsKey)], byId);
             restored++;
         }
-        if (restored == 0)
+        HashSet<Guid> made = [.. content.Categories.Where(category => category.IsNew).Select(category => category.Id)];
+        CategoryPlanMove[] moved = [.. content.Moves.Where(move => !made.Contains(move.CategoryId))];
+        int movedBack = MoveBack(moved, byId, now);
+        if (restored == 0 && movedBack == 0 && content.Books.Count > 0)
         {
             return new(CategoryPlanOutcome.Changed);
         }
@@ -315,23 +388,98 @@ internal sealed class AssistantCategoryPlanner(
             return new(CategoryPlanOutcome.Changed);
         }
 
-        // Categories the plan made go too, unless somebody uses or changed them.
-        int removed = 0;
-        foreach (CategoryPlanCategory made in content.Categories.Where(category => category.IsNew))
+        int removed = await RemoveMadeAsync(content, cancellationToken);
+        if (restored + movedBack + removed == 0)
         {
-            removed += await database.Set<BookCategory>()
-                .Where(category =>
-                    category.Id == made.Id &&
-                    category.Name == made.Name &&
-                    category.Subject == null &&
-                    !database.Set<BookCategoryAssignment>().Any(assignment => assignment.CategoryId == category.Id))
-                .ExecuteDeleteAsync(cancellationToken);
+            await transaction.RollbackAsync(cancellationToken);
+            return new(CategoryPlanOutcome.Changed);
         }
         await transaction.CommitAsync(cancellationToken);
         return new(
             CategoryPlanOutcome.Undone,
-            Undone: new UndoneCategoryPlan(restored, content.Books.Count - restored, removed));
+            Undone: new UndoneCategoryPlan(
+                restored,
+                content.Books.Count - restored,
+                removed,
+                movedBack,
+                moved.Length - movedBack + made.Count - removed));
     }
+
+    // A category that was moved again since then stays where it is, and so does
+    // one whose earlier place is gone or would now be wrong.
+    private static int MoveBack(
+        CategoryPlanMove[] moves,
+        Dictionary<Guid, BookCategory> byId,
+        DateTimeOffset now)
+    {
+        CategoryPlanMove[] possible =
+        [
+            .. moves.Where(move =>
+                byId.TryGetValue(move.CategoryId, out BookCategory? category) &&
+                category.ParentId == move.After &&
+                (move.Before is not Guid before || byId.ContainsKey(before))),
+        ];
+        // All at once first: two that changed places fit only together.
+        return TryMoveBack(possible, byId, now)
+            ? possible.Length
+            : possible.Count(move => TryMoveBack([move], byId, now));
+    }
+
+    private static bool TryMoveBack(
+        CategoryPlanMove[] moves,
+        Dictionary<Guid, BookCategory> byId,
+        DateTimeOffset now)
+    {
+        var tree = new CategoryTree(byId.Values);
+        foreach (CategoryPlanMove move in moves)
+        {
+            tree.Place(move.CategoryId, move.Before);
+        }
+        if (tree.Check() != CategoryTreeFault.None)
+        {
+            return false;
+        }
+        foreach (CategoryPlanMove move in moves)
+        {
+            byId[move.CategoryId].PutUnder(move.Before, now);
+        }
+        return true;
+    }
+
+    // Categories the plan made go too, unless somebody uses or changed them. The
+    // lowest go first, so that the ones above them are empty then.
+    private async Task<int> RemoveMadeAsync(CategoryPlanContent content, CancellationToken cancellationToken)
+    {
+        Dictionary<Guid, Guid?> places = content.Moves.ToDictionary(move => move.CategoryId, move => move.After);
+        List<CategoryPlanCategory> left = [.. content.Categories.Where(category => category.IsNew)];
+        int made = left.Count;
+        for (int before = -1; before != left.Count;)
+        {
+            before = left.Count;
+            foreach (CategoryPlanCategory category in left.ToArray())
+            {
+                Guid? parentId = places.GetValueOrDefault(category.Id);
+                int gone = await database.Set<BookCategory>()
+                    .Where(candidate =>
+                        candidate.Id == category.Id &&
+                        candidate.Name == category.Name &&
+                        candidate.Subject == null &&
+                        candidate.ParentId == parentId &&
+                        !database.Set<BookCategory>().Any(child => child.ParentId == candidate.Id) &&
+                        !database.Set<BookCategoryAssignment>().Any(assignment =>
+                            assignment.CategoryId == candidate.Id))
+                    .ExecuteDeleteAsync(cancellationToken);
+                if (gone > 0)
+                {
+                    left.Remove(category);
+                }
+            }
+        }
+        return made - left.Count;
+    }
+
+    private static CarriedOutCategoryPlan Describe(CategoryPlan plan, DateTimeOffset at) =>
+        new(plan.Id, at, plan.BookCount, plan.ReadContent().CategoryCount);
 
     public async Task<CarriedOutCategoryPlan?> FindLatestAsync(
         AssistantActor actor,
@@ -339,7 +487,7 @@ internal sealed class AssistantCategoryPlanner(
     {
         ArgumentNullException.ThrowIfNull(actor);
         DateTimeOffset oldest = timeProvider.GetUtcNow() - CategoryPlanLimits.UndoWindow;
-        return await database.Set<CategoryPlan>()
+        CategoryPlan? latest = await database.Set<CategoryPlan>()
             .AsNoTracking()
             .Where(plan =>
                 plan.AccountId == actor.AccountId &&
@@ -347,12 +495,12 @@ internal sealed class AssistantCategoryPlanner(
                 plan.CarriedOutAt >= oldest)
             .OrderByDescending(plan => plan.CarriedOutAt)
             .ThenByDescending(plan => plan.Id)
-            .Select(plan => new CarriedOutCategoryPlan(plan.Id, plan.CarriedOutAt!.Value, plan.BookCount))
             .FirstOrDefaultAsync(cancellationToken);
+        return latest is null ? null : Describe(latest, latest.CarriedOutAt!.Value);
     }
 
-    // The same categories, with the same names, on the same books, and no
-    // category that the plan wants to make.
+    // The same categories, with the same names, in the same places, on the same
+    // books, and no category that the plan wants to make.
     private static bool StillHolds(
         CategoryPlanContent content,
         List<BookCategory> known,
@@ -360,6 +508,25 @@ internal sealed class AssistantCategoryPlanner(
     {
         Dictionary<Guid, string> names = known.ToDictionary(category => category.Id, category => category.Name);
         HashSet<string> keys = [.. known.Select(category => SearchKey.Fold(category.Name))];
+        HashSet<Guid> made = [.. content.Categories.Where(category => category.IsNew).Select(category => category.Id)];
+        // Another category may have moved since, so the result is checked again.
+        var tree = new CategoryTree(known);
+        foreach (Guid id in made)
+        {
+            tree.Place(id, null);
+        }
+        foreach (CategoryPlanMove move in content.Moves)
+        {
+            if (!tree.Contains(move.CategoryId) || tree.ParentOf(move.CategoryId) != move.Before)
+            {
+                return false;
+            }
+            tree.Place(move.CategoryId, move.After);
+        }
+        if (tree.Check() != CategoryTreeFault.None)
+        {
+            return false;
+        }
         return content.Categories.All(category => category.IsNew
                 ? !keys.Contains(SearchKey.Fold(category.Name))
                 : names.GetValueOrDefault(category.Id) == category.Name) &&
@@ -467,6 +634,65 @@ internal sealed class AssistantCategoryPlanner(
             .Where(category => category.GivenTo + category.TakenFrom > 0)
             .OrderBy(category => SearchKey.Fold(category.Name), StringComparer.Ordinal),
     ];
+
+    private static PlannedCategoryMove[] DescribePlaces(CategoryPlanContent content)
+    {
+        Dictionary<Guid, string> names = content.Categories.ToDictionary(
+            category => category.Id,
+            category => category.Name);
+        Dictionary<Guid, CategoryPlanMove> moves = content.Moves.ToDictionary(move => move.CategoryId);
+        return
+        [
+            .. content.Categories
+                .Where(category => category.IsNew || moves.ContainsKey(category.Id))
+                .Select(category => new PlannedCategoryMove(
+                    category.Name,
+                    category.IsNew,
+                    NameOf(moves.GetValueOrDefault(category.Id)?.Before),
+                    NameOf(moves.GetValueOrDefault(category.Id)?.After)))
+                .OrderBy(category => SearchKey.Fold(category.Name), StringComparer.Ordinal),
+        ];
+
+        string? NameOf(Guid? id) => id is Guid known ? names[known] : null;
+    }
+
+    private static bool TryReadPlaces(
+        IReadOnlyList<PlannedCategoryPlace> places,
+        out List<WantedPlace> wanted)
+    {
+        wanted = [];
+        if (places.Count > CategoryPlanLimits.Places)
+        {
+            return false;
+        }
+        foreach (PlannedCategoryPlace place in places)
+        {
+            if (place?.Category is null ||
+                !BookCategoryService.TryReadNames([place.Category], out Dictionary<string, string> category) ||
+                !BookCategoryService.TryReadNames(
+                    place.Parent is null ? [] : [place.Parent],
+                    out Dictionary<string, string> parent))
+            {
+                return false;
+            }
+            wanted.Add(new WantedPlace(category.Keys.Single(), parent.Keys.SingleOrDefault())
+            {
+                Names = [.. category, .. parent],
+            });
+        }
+        return true;
+    }
+
+    // Two places are the same when they name the same categories, however spelled.
+    private sealed record WantedPlace(string Key, string? ParentKey)
+    {
+        internal IReadOnlyList<KeyValuePair<string, string>> Names { get; init; } = [];
+
+        public bool Equals(WantedPlace? other) =>
+            other is not null && Key == other.Key && ParentKey == other.ParentKey;
+
+        public override int GetHashCode() => HashCode.Combine(Key, ParentKey);
+    }
 
     private static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 

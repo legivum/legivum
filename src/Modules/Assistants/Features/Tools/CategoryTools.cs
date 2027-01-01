@@ -32,29 +32,36 @@ internal sealed class CategoryTools(
         AccessPermissions.CategoriesRead,
         AccessPermissions.BooksRead)]
     [Description(
-        "First of two steps to change the categories of 1 to 200 books of one library. Each book gets its own " +
-        "categories. A name the library does not have becomes a new category; use the names of " +
+        "First of two steps to change the categories of up to 200 books of one library, and how the categories " +
+        "lie under each other, such as Ethics under Philosophy, at most 4 levels. Each book gets its own " +
+        "categories; give it the narrowest that fit, since a category also shows the books of those below it. A name the library does not have becomes a new category; use the names of " +
         "get_library_overview where they fit, and few new ones. This changes nothing: it returns a plan with the " +
         "categories of every book before and after. Show the plan to the user, say that everyone in the library " +
         "sees categories, and wait for their agreement. If they want something else, prepare again; that " +
         "replaces the plan.")]
     public async Task<CallToolResult> PrepareAsync(
-        [MinLength(1)]
         [MaxLength(CategoryPlanLimits.Books)]
-        [Description("The books to change, each once, all from one library.")]
-        IReadOnlyList<BookCategoriesInput> books,
+        [Description("The books to change, each once, all from one library. Leave it out to change only places.")]
+        IReadOnlyList<BookCategoriesInput>? books = null,
+        [MaxLength(CategoryPlanLimits.Places)]
+        [Description("Categories to put under another one or at the top, each once. The ones left out stay where they are.")]
+        IReadOnlyList<CategoryPlaceInput>? places = null,
+        [Description("libraryId from get_library_overview. Needed only without books.")]
+        Guid? libraryId = null,
         CancellationToken cancellationToken = default)
     {
         CategoryPlanAnswer answer = await planner.PrepareAsync(
             request.Actor,
             [.. (books ?? []).Select(book => new PlannedBookCategories(book?.BookId ?? Guid.Empty, book?.Categories!))],
+            [.. (places ?? []).Select(place => new PlannedCategoryPlace(place?.Category!, place?.Parent))],
+            libraryId,
             cancellationToken);
         if (answer.Prepared is not { } plan)
         {
             return Refused(answer);
         }
         return ToolResults.Ok(
-            $"A plan for {ToolResults.Count(plan.Books.Count, "book", "books")}. Nothing has changed yet. Show it " +
+            $"A plan for {Describe(plan.Books.Count, plan.Places.Count)}. Nothing has changed yet. Show it " +
                 "to the user and call commit_category_changes only after they agree.",
             new CategoryPlanData(
                 plan.ConfirmationToken,
@@ -67,8 +74,15 @@ internal sealed class CategoryTools(
                 [.. plan.Categories.Select(category =>
                     new PlannedCategoryData(category.Name, category.GivenTo, category.TakenFrom))],
                 [.. plan.Books.Select(book =>
-                    new PlannedBookData(book.CopyId, book.Title, book.Before, book.After))]));
+                    new PlannedBookData(book.CopyId, book.Title, book.Before, book.After))],
+                [.. plan.Places.Select(place =>
+                    new PlannedPlaceData(place.Name, place.IsNew, place.Before, place.After))]));
     }
+
+    private static string Describe(int books, int categories) =>
+        categories == 0
+            ? ToolResults.Count(books, "book", "books")
+            : $"{ToolResults.Count(books, "book", "books")} and {ToolResults.Count(categories, "category", "categories")}";
 
     [McpServerTool(
         Name = "commit_category_changes",
@@ -104,9 +118,9 @@ internal sealed class CategoryTools(
         CategoryPlanAnswer answer = await planner.CommitAsync(request.Actor, confirmationToken, cancellationToken);
         return answer is { Outcome: CategoryPlanOutcome.CarriedOut, CarriedOut: { } done }
             ? ToolResults.Ok(
-                $"Done: {ToolResults.Count(done.Books, "book has", "books have")} the planned categories. " +
+                $"Done for {Describe(done.Books, done.Categories)}. " +
                     "undo_category_changes with this planId goes back.",
-                new CategoryCommitData(done.PlanId, done.Books, done.At + CategoryPlanLimits.UndoWindow))
+                new CategoryCommitData(done.PlanId, done.Books, done.Categories, done.At + CategoryPlanLimits.UndoWindow))
             : Refused(answer);
     }
 
@@ -124,8 +138,8 @@ internal sealed class CategoryTools(
         AccessPermissions.CategoriesRead,
         AccessPermissions.BooksRead)]
     [Description(
-        "Gives the books of a carried out plan the categories they had before it, for 30 days. Use only when the " +
-        "user asked for it. Books that got other categories since then keep them. Without planId it changes " +
+        "Gives the books of a carried out plan the categories they had before it, and puts the categories back " +
+        "where they were, for 30 days. Use only when the user asked for it. What was changed since then stays. Without planId it changes " +
         "nothing and tells the latest plan, so that you can ask the user whether it is the one.")]
     public async Task<CallToolResult> UndoAsync(
         [Description("planId from commit_category_changes.")]
@@ -137,7 +151,7 @@ internal sealed class CategoryTools(
             return ToolResults.Error(
                 await planner.FindLatestAsync(request.Actor, cancellationToken) is { } latest
                     ? $"Nothing was done. The latest plan is planId {latest.PlanId:D}: " +
-                        ToolResults.Count(latest.Books, "book", "books") + ", carried out at " +
+                        Describe(latest.Books, latest.Categories) + ", carried out at " +
                         latest.At.ToString("u", CultureInfo.InvariantCulture) +
                         ". Ask the user whether to undo it, then call this again with the planId."
                     : "There is no plan to undo.");
@@ -149,14 +163,23 @@ internal sealed class CategoryTools(
         CategoryPlanAnswer answer = await planner.UndoAsync(request.Actor, id, cancellationToken);
         return answer.Undone is { } undone
             ? ToolResults.Ok(
-                $"Undone for {ToolResults.Count(undone.RestoredBooks, "book", "books")}." +
+                $"Undone for {Describe(undone.RestoredBooks, undone.RemovedCategories + undone.MovedBackCategories)}." +
                     (undone.LeftAloneBooks == 0
                         ? string.Empty
                         : $" {ToolResults.Count(undone.LeftAloneBooks, "book was", "books were")} changed since and " +
-                            "left alone."),
-                new CategoryUndoData(undone.RestoredBooks, undone.LeftAloneBooks, undone.RemovedCategories))
+                            "left alone.") +
+                    (undone.LeftAloneCategories == 0
+                        ? string.Empty
+                        : $" {ToolResults.Count(undone.LeftAloneCategories, "category is", "categories are")} used or " +
+                            "changed since and stay."),
+                new CategoryUndoData(
+                    undone.RestoredBooks,
+                    undone.LeftAloneBooks,
+                    undone.RemovedCategories,
+                    undone.MovedBackCategories,
+                    undone.LeftAloneCategories))
             : answer.Outcome == CategoryPlanOutcome.Changed
-                ? ToolResults.Error("All books of this plan were changed since. Nothing was undone.")
+                ? ToolResults.Error("Everything in this plan was changed since. Nothing was undone.")
                 : Refused(answer);
     }
 
@@ -170,9 +193,21 @@ internal sealed class CategoryTools(
         return ToolResults.Error(answer.Outcome switch
         {
             CategoryPlanOutcome.NothingToChange =>
-                "The books already have these categories. There is nothing to do.",
+                "Everything already is as asked for. There is nothing to do.",
             CategoryPlanOutcome.BooksInvalid =>
-                $"books needs 1 to {CategoryPlanLimits.Books} entries, each with a bookId and a list of categories.",
+                $"books takes 1 to {CategoryPlanLimits.Books} entries, each with a bookId and a list of categories. " +
+                "Without books, give places.",
+            CategoryPlanOutcome.PlacesInvalid =>
+                $"places takes up to {CategoryPlanLimits.Places} entries. A name needs 1 to " +
+                $"{CategoryPlanLimits.NameLength} characters on one line.",
+            CategoryPlanOutcome.PlacedTwice =>
+                "The same category is in places twice with different parents.",
+            CategoryPlanOutcome.LibraryNotNamed =>
+                "Without books, libraryId is needed. get_library_overview lists the libraries.",
+            CategoryPlanOutcome.UnderItself =>
+                "A category would lie under itself. Nothing was prepared.",
+            CategoryPlanOutcome.TooDeep =>
+                $"The categories would have more than {CategoryPlanLimits.Levels} levels. Nothing was prepared.",
             CategoryPlanOutcome.BookNotFound =>
                 "The user has no book with this bookId." + which,
             CategoryPlanOutcome.BookTwice =>

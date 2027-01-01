@@ -11,7 +11,7 @@ internal sealed class CategoryPlanConfiguration : IEntityTypeConfiguration<Categ
         builder.ToTable("category_plans", "libraries", table =>
         {
             table.HasCheckConstraint("ck_category_plans_token_hash", "octet_length(token_hash) = 32");
-            table.HasCheckConstraint("ck_category_plans_book_count", "book_count BETWEEN 1 AND 200");
+            table.HasCheckConstraint("ck_category_plans_book_count", "book_count BETWEEN 0 AND 200");
             table.HasCheckConstraint(
                 "ck_category_plans_timestamps",
                 "created_at < expires_at AND " +

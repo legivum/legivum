@@ -1405,6 +1405,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
                     b.Property<string>("SearchName")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasMaxLength(80)
@@ -1431,9 +1435,14 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_categories_library_search_name");
 
+                    b.HasIndex("ParentId", "LibraryId")
+                        .HasDatabaseName("ix_categories_parent_library");
+
                     b.ToTable("categories", "libraries", t =>
                         {
                             t.HasCheckConstraint("ck_categories_name", "char_length(name) BETWEEN 1 AND 80 AND name = btrim(name) AND name !~ '[[:cntrl:]]'");
+
+                            t.HasCheckConstraint("ck_categories_parent", "parent_id <> id");
 
                             t.HasCheckConstraint("ck_categories_subject", "subject IS NULL OR subject ~ '^[a-z]+(-[a-z]+)*$'");
 
@@ -1530,7 +1539,7 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
 
                     b.ToTable("category_plans", "libraries", t =>
                         {
-                            t.HasCheckConstraint("ck_category_plans_book_count", "book_count BETWEEN 1 AND 200");
+                            t.HasCheckConstraint("ck_category_plans_book_count", "book_count BETWEEN 0 AND 200");
 
                             t.HasCheckConstraint("ck_category_plans_timestamps", "created_at < expires_at AND (carried_out_at IS NULL OR (carried_out_at >= created_at AND carried_out_at < expires_at)) AND (undone_at IS NULL OR (carried_out_at IS NOT NULL AND undone_at >= carried_out_at))");
 
@@ -3535,6 +3544,13 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_categories_libraries_library_id");
+
+                    b.HasOne("Legivum.Modules.Libraries.Domain.BookCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_categories_categories_parent_library");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategoryAssignment", b =>

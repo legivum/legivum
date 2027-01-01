@@ -2,6 +2,17 @@
 
 What changed for people who use or run Legivum, newest version first.
 
+## Not released yet
+
+- Put categories under each other, up to four levels, such as Ethics under
+  Philosophy. A category also shows the books of those below it. You make, move and
+  rename them on the page of categories; when you remove one, its books stay and what
+  lay under it moves one level up.
+- An assistant that may change categories can also make and move them, as part of the
+  plan it shows you. It can be undone for 30 days like the rest.
+
+The database changes. `./legivum update` makes a backup first.
+
 ## 0.3.0
 
 - Import the list of books you keep on Goodreads, with your dates, stars, notes and

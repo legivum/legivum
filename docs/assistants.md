@@ -37,7 +37,7 @@ Each line is **Off**, **See** or, where there is something to change,
 | Line                 | See                                                                             | Change                                      | At first |
 | -------------------- | ------------------------------------------------------------------------------- | ------------------------------------------- | -------- |
 | Books                | Titles, authors, publisher, series and other details of your books              |                                             | See      |
-| Categories           | The names your books are sorted by. Every member of the library sees them       | Give and take categories, many books a time | See      |
+| Categories           | The names your books are sorted by. Every member of the library sees them       | Give, take, make and move categories        | See      |
 | Places               | Where a copy stands in your home. _Private_                                     |                                             | Off      |
 | Readings and ratings | What you are reading, what you finished and when, sessions and your own ratings |                                             | See      |
 | To read              | Your list of books to read                                                      | Add, correct, move and take off books       | See      |
@@ -77,8 +77,9 @@ With **Categories** set to **Change**, an assistant can give your books
 categories, for example "sort the books that have none". It always takes two
 steps, and the server insists on them:
 
-1. It prepares a plan: every book with its categories before and after, and the
-   new names it would make. Nothing has changed yet.
+1. It prepares a plan: every book with its categories before and after, the new
+   names it would make, and the categories it would put under another one.
+   Nothing has changed yet.
 2. After you agree, it carries out exactly that plan. A plan works once, for 30
    minutes, and only for the key or connection that made it. If a book or
    category of the plan changed in the meantime, nothing happens and it has to
@@ -89,7 +90,8 @@ really asked you. Read the plan, and let your program ask before
 `commit_category_changes`.
 
 If you do not like the result, ask it to undo the plan. That works for 30 days
-and leaves alone the books that got other categories since.
+and leaves alone the books that got other categories since, and the categories
+that were moved or used since.
 
 Categories belong to the library: every member sees them and the change. An
 assistant can change them only where you may edit books yourself. One plan holds
@@ -174,6 +176,7 @@ private network address you allowed.
 - "Do I have anything by Ursula K. Le Guin?"
 - "Put the first of those on my list, right at the top."
 - "Which of my books have no category? Suggest some and show me the plan."
+- "Put Ethics and Metaphysics under Philosophy and show me the plan."
 - "How far am I with my reading goal?"
 - "Find the quotes I kept about the sea."
 
