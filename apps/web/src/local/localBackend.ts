@@ -10,6 +10,7 @@ import { bookRoutes } from "./books";
 import { coverRoutes } from "./covers";
 import { finishedIn, goalRoutes } from "./goals";
 import { match, problem, type Route } from "./http";
+import { lookupRoutes, type BookLookup } from "./internet/lookupRoutes";
 import { libraryRoutes } from "./libraries";
 import { LocalData, type LocalProfile } from "./localData";
 import type { LocalStore } from "./localStore";
@@ -34,7 +35,7 @@ export class LocalBackend {
   // One change after the other: each sees what the one before it left.
   #last: Promise<unknown> = Promise.resolve();
 
-  private constructor(data: LocalData) {
+  private constructor(data: LocalData, lookup?: () => Promise<BookLookup>) {
     this.#data = data;
     const toRead = createToRead(data);
     this.#routes = [
@@ -53,16 +54,18 @@ export class LocalBackend {
       ...toRead.routes,
       ...searchRoutes(data),
       ...routesWithoutContent(data),
+      ...lookupRoutes(lookup),
     ];
   }
 
   static async open(
     store: LocalStore,
     now: () => Date = () => new Date(),
+    lookup?: () => Promise<BookLookup>,
   ): Promise<LocalBackend> {
     const data = new LocalData(store, now);
     await data.load();
-    return new LocalBackend(data);
+    return new LocalBackend(data, lookup);
   }
 
   get profile(): LocalProfile | null {

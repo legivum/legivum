@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { IntakeDraftV1 } from "../../../offline";
+import { useHasServer } from "../../identity-access";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
   canonicalizeIsbn,
   lookupIsbn,
+  sourceName,
   type IsbnIntakeCandidate,
 } from "../isbnLookupApi";
 import { hasQueuedIsbn } from "../batchIntake";
@@ -66,6 +68,7 @@ function ScopedIsbnDraftForm({
   onSave,
 }: IsbnDraftFormProps) {
   const { t } = useTranslation();
+  const alone = !useHasServer();
   const [isbn, setIsbn] = useState("");
   const [state, setState] = useState<LookupState>({ kind: "idle" });
   const [queuePending, setQueuePending] = useState(false);
@@ -211,7 +214,7 @@ function ScopedIsbnDraftForm({
               state.kind === "unavailable" ||
               state.kind === "network" ||
               state.kind === "storage"
-            ? t(messageKey(state.kind))
+            ? t(messageKey(state.kind, alone))
             : null;
 
   return (
@@ -221,9 +224,11 @@ function ScopedIsbnDraftForm({
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted">
         {t(
-          canLookUp
-            ? "intake.isbn.description"
-            : "intake.isbn.descriptionAlone",
+          !canLookUp
+            ? "intake.isbn.descriptionAlone"
+            : alone
+              ? "intake.lookup.isbn"
+              : "intake.isbn.description",
         )}
       </p>
       <form
@@ -333,7 +338,7 @@ function ScopedIsbnDraftForm({
               role={state.kind === "invalid" ? "alert" : "status"}
               className="text-sm font-semibold text-ink"
             >
-              {t(messageKey(state.kind))}
+              {t(messageKey(state.kind, alone))}
             </p>
             {unanswered ? (
               <div className="mt-3 flex flex-wrap gap-3">
@@ -537,7 +542,9 @@ function CandidatePreview({
     <article className="panel" aria-label={candidate.title}>
       <p className="marker marker--brand self-start">
         {candidate.sharedEditionId === null
-          ? t("intake.isbn.catalogSuggestion", { provider: candidate.provider })
+          ? t("intake.isbn.catalogSuggestion", {
+              provider: sourceName(candidate.provider),
+            })
           : t("intake.isbn.localCatalog")}
       </p>
       <h3 className="t-h3 serif mt-2">{candidate.title}</h3>
@@ -584,7 +591,10 @@ function messageKey(
     | "network"
     | "storage"
     | "queue-full",
+  alone: boolean,
 ):
+  | "intake.lookup.isbnNotFound"
+  | "intake.lookup.unavailable"
   | "intake.isbn.invalid"
   | "intake.isbn.not-found"
   | "intake.isbn.unavailable"
@@ -595,11 +605,11 @@ function messageKey(
     case "invalid":
       return "intake.isbn.invalid";
     case "not-found":
-      return "intake.isbn.not-found";
+      return alone ? "intake.lookup.isbnNotFound" : "intake.isbn.not-found";
     case "unavailable":
-      return "intake.isbn.unavailable";
+      return alone ? "intake.lookup.unavailable" : "intake.isbn.unavailable";
     case "network":
-      return "intake.isbn.network";
+      return alone ? "intake.lookup.unavailable" : "intake.isbn.network";
     case "storage":
       return "intake.isbn.storage";
     case "queue-full":
