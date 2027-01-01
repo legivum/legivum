@@ -10,6 +10,7 @@ import {
 } from "../api/accessKeyApi";
 import {
   chosen,
+  isBookmark,
   opensSomething,
   type PermissionArea,
 } from "../permissionAreas";
@@ -32,8 +33,14 @@ export function CreateKeyDialog({
 }>) {
   const { t } = useTranslation();
   const id = useId();
-  const [name, setName] = useState("Claude Code");
   const [terms, setTerms] = useState(() => initialTerms(areas));
+  const forBookmark = isBookmark(terms.permissions);
+  const [typedName, setName] = useState<string | null>(null);
+  const name =
+    typedName ??
+    (forBookmark
+      ? t("assistants.permissions.presets.bookmark")
+      : "Claude Code");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<
     Exclude<CreateAccessKeyOutcome["kind"], "created"> | "permissions" | null
@@ -70,15 +77,27 @@ export function CreateKeyDialog({
           <p className="notice notice--success" role="status">
             {t("assistants.created.once")}
           </p>
-          <CopyField
-            multiline
-            label={t("assistants.created.command")}
-            hint={t("assistants.created.commandHint")}
-            value={claudeCodeCommand(endpoint, secret)}
-          />
+          {forBookmark ? (
+            <CopyField
+              label={t("assistants.created.address")}
+              hint={t("assistants.created.addressHint")}
+              value={new URL(endpoint).origin}
+            />
+          ) : (
+            <CopyField
+              multiline
+              label={t("assistants.created.command")}
+              hint={t("assistants.created.commandHint")}
+              value={claudeCodeCommand(endpoint, secret)}
+            />
+          )}
           <CopyField
             label={t("assistants.created.key")}
-            hint={t("assistants.created.keyHint")}
+            hint={t(
+              forBookmark
+                ? "assistants.created.deviceKeyHint"
+                : "assistants.created.keyHint",
+            )}
             value={secret}
           />
           <div>
@@ -129,7 +148,12 @@ export function CreateKeyDialog({
             {t("assistants.create.nameHint")}
           </p>
         </div>
-        <AccessTerms value={terms} areas={areas} onChange={setTerms} />
+        <AccessTerms
+          forDevices
+          value={terms}
+          areas={areas}
+          onChange={setTerms}
+        />
         {failure === null ? null : (
           <p role="alert" className="field__error">
             {t(`assistants.create.failures.${failure}`)}

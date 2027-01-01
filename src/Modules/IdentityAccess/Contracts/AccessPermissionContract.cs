@@ -26,7 +26,8 @@ public static class AccessPermissions
     // Readings, their progress and the ratings; not the timer.
     public const string ReadingWrite = "reading:write";
 
-    // The timer alone, so that a small device can have it without the rest.
+    // The timer alone, so that a small device can have it without the rest:
+    // starting, stopping, and handing in a session it timed while offline.
     public const string SessionsWrite = "sessions:write";
 
     // The account's list of books to read, and nothing beside it.

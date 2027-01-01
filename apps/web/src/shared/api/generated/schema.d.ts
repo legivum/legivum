@@ -143,14 +143,14 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * List the account's assistant access keys
+     * List the account's access keys
      * @description Returns at most 50 keys, working ones first, and what a new key can be allowed to do. A key's secret is never returned.
      */
     get: operations["listAccessKeys"];
     put?: never;
     /**
-     * Create an assistant access key
-     * @description Requires the account password. The secret is in this response only; the server keeps a keyed hash. The key works on the assistant endpoint, not on this API.
+     * Create an access key
+     * @description Requires the account password. The secret is in this response only; the server keeps a keyed hash. The key works on the assistant endpoint and on the operations that name accessKey.
      */
     post: operations["createAccessKey"];
     delete?: never;
@@ -170,7 +170,7 @@ export interface paths {
     put?: never;
     post?: never;
     /**
-     * Revoke an assistant access key
+     * Revoke an access key
      * @description Takes effect at the key's next call. Revoking twice is not an error.
      */
     delete: operations["revokeAccessKey"];
@@ -396,7 +396,7 @@ export interface paths {
     };
     /**
      * List accessible libraries
-     * @description Returns only libraries for which the current account has a membership.
+     * @description Returns only libraries for which the current account has a membership. Access key permissions: books:read.
      */
     get: operations["listLibraries"];
     put?: never;
@@ -1664,6 +1664,186 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/programs/books": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List or search the books
+     * @description Books of every library the key's account can open, or of one. query looks at title, author, translator and ISBN; sort is newest (default) or title. Access key permissions: books:read.
+     */
+    get: operations["listProgramBooks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/books/{bookId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get a book
+     * @description The published details of one book. Access key permissions: books:read.
+     */
+    get: operations["getProgramBook"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/readings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the books being read
+     * @description Books being read now or paused, the latest touched first. Access key permissions: reading:read.
+     */
+    get: operations["listProgramReadings"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/to-read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the books to read
+     * @description The list in the reader's own order, without the notes on it. Access key permissions: lists:read.
+     */
+    get: operations["listProgramToRead"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the session that runs
+     * @description The reading session whose timer runs now, or null. Access key permissions: reading:read.
+     */
+    get: operations["getProgramSession"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/session/start": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start the timer
+     * @description Starts a session for a book being read, or for none. One runs at a time: if one runs already, nothing starts and the answer shows that one. With a sessionId of the program's own it can be repeated; startedAt tells when the reader began if the request comes late. Access key permissions: sessions:write, reading:read.
+     */
+    post: operations["startProgramSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/session/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Stop the timer
+     * @description With a sessionId it stops only that one and can be repeated. endedAt tells when the reader stopped if the request comes late. Access key permissions: sessions:write, reading:read.
+     */
+    post: operations["stopProgramSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hand in a session that has ended
+     * @description Records a session of at most 24 hours that took place without a connection. The program makes the ID, so sending it again records nothing new. Access key permissions: sessions:write, reading:read.
+     */
+    post: operations["recordProgramSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/programs/books/{bookId}/progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Note the page
+     * @description Notes the page or the percentage reached in a book being read. Access key permissions: reading:write, reading:read.
+     */
+    post: operations["recordProgramProgress"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2662,6 +2842,113 @@ export interface components {
       detail?: null | string;
       instance?: null | string;
     };
+    ProgramBookDetailResponse: {
+      /** Format: uuid */
+      bookId: string;
+      title: string;
+      subtitle: null | string;
+      authors: string[];
+      translators: string[];
+      isbn: null | string;
+      format: string;
+      /** Format: uuid */
+      libraryId: string;
+      publisher: null | string;
+      /** Format: int32 */
+      publicationYear: null | number | string;
+      language: null | string;
+      /** Format: int32 */
+      pageCount: null | number | string;
+      /** Format: int32 */
+      durationSeconds: null | number | string;
+      isArchived: boolean;
+    };
+    ProgramBookListResponse: {
+      items: components["schemas"]["ProgramBookResponse"][];
+      nextCursor: null | string;
+      /** Format: int32 */
+      totalCount: null | number | string;
+    };
+    ProgramBookResponse: {
+      /** Format: uuid */
+      bookId: string;
+      title: string;
+      subtitle: null | string;
+      authors: string[];
+      translators: string[];
+      isbn: null | string;
+      format: string;
+      /** Format: uuid */
+      libraryId: string;
+    };
+    ProgramProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+      code: string;
+      traceId: string;
+    };
+    ProgramProgressChangeResponse: {
+      changed: boolean;
+      reading: components["schemas"]["ProgramReadingResponse"];
+    };
+    ProgramProgressResponse: {
+      /** Format: double */
+      value: number | string;
+      unit: string;
+      /** Format: date-time */
+      at: string;
+    };
+    ProgramReadingListResponse: {
+      items: components["schemas"]["ProgramReadingResponse"][];
+    };
+    ProgramReadingResponse: {
+      /** Format: uuid */
+      bookId: null | string;
+      title: string;
+      authors: string[];
+      status: string;
+      /** Format: date */
+      startedOn: null | string;
+      progress: null | components["schemas"]["ProgramProgressResponse"];
+    };
+    ProgramRunningSessionResponse: {
+      session: null | components["schemas"]["ProgramSessionResponse"];
+    };
+    ProgramSessionChangeResponse: {
+      changed: boolean;
+      session: components["schemas"]["ProgramSessionResponse"];
+    };
+    ProgramSessionResponse: {
+      /** Format: uuid */
+      sessionId: string;
+      /** Format: uuid */
+      bookId: null | string;
+      bookTitle: null | string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endedAt: null | string;
+      /** Format: int64 */
+      durationSeconds: null | number | string;
+    };
+    ProgramToReadEntryResponse: {
+      /** Format: uuid */
+      bookId: null | string;
+      title: string;
+      author: null | string;
+      readingNow: null | boolean;
+    };
+    ProgramToReadListResponse: {
+      /** Format: int32 */
+      totalCount: number | string;
+      items: components["schemas"]["ProgramToReadEntryResponse"][];
+      /** Format: int32 */
+      nextSkip: null | number | string;
+    };
     ReadingAttemptResponse: {
       /** Format: uuid */
       id: string;
@@ -2830,6 +3117,22 @@ export interface components {
       hasCompleted: boolean;
       rating?: null | components["schemas"]["WorkRatingResponse"];
     };
+    RecordProgramProgressRequest: {
+      /** Format: int32 */
+      page?: null | number | string;
+      /** Format: double */
+      percent?: null | number | string;
+    };
+    RecordProgramSessionRequest: {
+      /** Format: uuid */
+      sessionId: string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endedAt: string;
+      /** Format: uuid */
+      bookId?: null | string;
+    };
     RecordReadingSessionRequest: {
       /** Format: uuid */
       sessionId: string;
@@ -2928,6 +3231,14 @@ export interface components {
     SharedCatalogEditionSearchResponse: {
       items: components["schemas"]["SharedCatalogEditionSearchItem"][];
     };
+    StartProgramSessionRequest: {
+      /** Format: uuid */
+      bookId?: null | string;
+      /** Format: uuid */
+      sessionId?: null | string;
+      /** Format: date-time */
+      startedAt?: null | string;
+    };
     StartReadingRequest: {
       /** @enum {string} */
       targetKind: "LibraryCatalogEntry" | "SharedEdition";
@@ -2943,6 +3254,10 @@ export interface components {
       finishedOn?: null | string;
       /** Format: int32 */
       finishedYear?: null | number | string;
+      /** Format: uuid */
+      readingId?: null | string;
+      /** Format: uuid */
+      attemptId?: null | string;
     };
     StartReadingSessionRequest: {
       /** Format: uuid */
@@ -2951,11 +3266,23 @@ export interface components {
       /** Format: int16 */
       utcOffsetMinutes: number | string;
       note?: null | string;
+      /** Format: uuid */
+      sessionId?: null | string;
+      /** Format: date-time */
+      startedAt?: null | string;
+    };
+    StopProgramSessionRequest: {
+      /** Format: uuid */
+      sessionId?: null | string;
+      /** Format: date-time */
+      endedAt?: null | string;
     };
     StopReadingSessionRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
       note?: null | string;
+      /** Format: date-time */
+      endedAt?: null | string;
     };
     SyncProblemDetails: {
       type?: null | string;
@@ -7559,6 +7886,15 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
       /** @description Created */
       201: {
         headers: {
@@ -9664,6 +10000,620 @@ export interface operations {
         };
         content: {
           "application/problem+json": components["schemas"]["SyncProblemDetails"];
+        };
+      };
+    };
+  };
+  listProgramBooks: {
+    parameters: {
+      query?: {
+        query?: string;
+        libraryId?: string;
+        sort?: string;
+        limit?: number | string;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramBookListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  getProgramBook: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bookId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramBookDetailResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  listProgramReadings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramReadingListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  listProgramToRead: {
+    parameters: {
+      query?: {
+        skip?: number | string;
+        limit?: number | string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramToReadListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  getProgramSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramRunningSessionResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  startProgramSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartProgramSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramSessionChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  stopProgramSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StopProgramSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramSessionChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  recordProgramSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordProgramSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramSessionChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+    };
+  };
+  recordProgramProgress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bookId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordProgramProgressRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProgramProgressChangeResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProgramProblemDetails"];
         };
       };
     };

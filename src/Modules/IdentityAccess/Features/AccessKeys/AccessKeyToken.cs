@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Legivum.Modules.IdentityAccess.Contracts;
 
 namespace Legivum.Modules.IdentityAccess.Features.AccessKeys;
 
@@ -8,7 +9,7 @@ namespace Legivum.Modules.IdentityAccess.Features.AccessKeys;
 // key is refused without asking the database.
 internal static class AccessKeyToken
 {
-    internal const string Prefix = "legivum_key_";
+    internal const string Prefix = AccessKeyCredential.Prefix;
     internal const int SealBytes = 8;
     private const int PublicIdBytes = 8;
     private const int SecretBytes = 32;

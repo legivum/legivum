@@ -20,15 +20,17 @@ internal sealed class ReadingRecord
         Guid accountId,
         Guid workId,
         string titleSnapshot,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? id = null)
     {
+        EnsureOptionalIdentity(id, nameof(id));
         EnsureIdentity(accountId, nameof(accountId));
         EnsureIdentity(workId, nameof(workId));
         EnsureUtc(now, nameof(now));
 
         return new ReadingRecord
         {
-            Id = Guid.CreateVersion7(),
+            Id = id ?? Guid.CreateVersion7(),
             AccountId = accountId,
             WorkId = workId,
             TitleSnapshot = ReadingText.RequiredSingleLine(
@@ -44,8 +46,14 @@ internal sealed class ReadingRecord
         Guid? editionId,
         Guid? copyId,
         DateOnly? startedOn,
-        DateTimeOffset now) =>
-        AddAttempt(editionId, copyId, startedOn ?? DateOnly.FromDateTime(now.UtcDateTime), now);
+        DateTimeOffset now,
+        Guid? attemptId = null) =>
+        AddAttempt(
+            editionId,
+            copyId,
+            startedOn ?? DateOnly.FromDateTime(now.UtcDateTime),
+            now,
+            attemptId);
 
     // A book the reader is in, by a list that does not say since when.
     internal ReadingAttempt RecordOpen(Guid? editionId, Guid? copyId, DateTimeOffset now) =>
@@ -55,9 +63,11 @@ internal sealed class ReadingRecord
         Guid? editionId,
         Guid? copyId,
         DateOnly? startedOn,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? attemptId = null)
     {
         EnsureUtcAfterCurrent(now);
+        EnsureOptionalIdentity(attemptId, nameof(attemptId));
         EnsureOptionalIdentity(editionId, nameof(editionId));
         EnsureOptionalIdentity(copyId, nameof(copyId));
         if (attempts.Any(attempt => attempt.IsOpen))
@@ -74,7 +84,8 @@ internal sealed class ReadingRecord
             editionId,
             copyId,
             startedOn,
-            now);
+            now,
+            attemptId);
         attempts.Add(attempt);
         UpdatedAt = now;
         return attempt;
@@ -89,9 +100,10 @@ internal sealed class ReadingRecord
         DateOnly? startedOn,
         DateOnly? finishedOn,
         int? finishedYear,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? attemptId = null)
     {
-        ReadingAttempt attempt = AddAttempt(editionId, copyId, startedOn, now);
+        ReadingAttempt attempt = AddAttempt(editionId, copyId, startedOn, now, attemptId);
         attempt.RecordEnded(status, finishedOn, finishedYear, now);
         return attempt;
     }

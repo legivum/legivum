@@ -309,7 +309,7 @@
     "/api/v1/account/access-keys": {
       "get": {
         "tags": ["Identity"],
-        "summary": "List the account's assistant access keys",
+        "summary": "List the account's access keys",
         "description": "Returns at most 50 keys, working ones first, and what a new key can be allowed to do. A key's secret is never returned.",
         "operationId": "listAccessKeys",
         "responses": {
@@ -342,8 +342,8 @@
       },
       "post": {
         "tags": ["Identity"],
-        "summary": "Create an assistant access key",
-        "description": "Requires the account password. The secret is in this response only; the server keeps a keyed hash. The key works on the assistant endpoint, not on this API.",
+        "summary": "Create an access key",
+        "description": "Requires the account password. The secret is in this response only; the server keeps a keyed hash. The key works on the assistant endpoint and on the operations that name accessKey.",
         "operationId": "createAccessKey",
         "requestBody": {
           "content": {
@@ -417,7 +417,7 @@
     "/api/v1/account/access-keys/{keyId}": {
       "delete": {
         "tags": ["Identity"],
-        "summary": "Revoke an assistant access key",
+        "summary": "Revoke an access key",
         "description": "Takes effect at the key's next call. Revoking twice is not an error.",
         "operationId": "revokeAccessKey",
         "parameters": [
@@ -1461,7 +1461,7 @@
       "get": {
         "tags": ["Libraries"],
         "summary": "List accessible libraries",
-        "description": "Returns only libraries for which the current account has a membership.",
+        "description": "Returns only libraries for which the current account has a membership. Access key permissions: books:read.",
         "operationId": "listLibraries",
         "parameters": [
           {
@@ -1522,6 +1522,9 @@
         "security": [
           {
             "cookieAuth": []
+          },
+          {
+            "accessKey": []
           }
         ]
       }
@@ -6217,6 +6220,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingDetailResponse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -9351,6 +9364,810 @@
         "security": [
           {
             "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/books": {
+      "get": {
+        "tags": ["Programs"],
+        "summary": "List or search the books",
+        "description": "Books of every library the key's account can open, or of one. query looks at title, author, translator and ISBN; sort is newest (default) or title. Access key permissions: books:read.",
+        "operationId": "listProgramBooks",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramBookListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/books/{bookId}": {
+      "get": {
+        "tags": ["Programs"],
+        "summary": "Get a book",
+        "description": "The published details of one book. Access key permissions: books:read.",
+        "operationId": "getProgramBook",
+        "parameters": [
+          {
+            "name": "bookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramBookDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/readings": {
+      "get": {
+        "tags": ["Programs"],
+        "summary": "List the books being read",
+        "description": "Books being read now or paused, the latest touched first. Access key permissions: reading:read.",
+        "operationId": "listProgramReadings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramReadingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/to-read": {
+      "get": {
+        "tags": ["Programs"],
+        "summary": "List the books to read",
+        "description": "The list in the reader's own order, without the notes on it. Access key permissions: lists:read.",
+        "operationId": "listProgramToRead",
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": ["integer", "string"],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramToReadListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/session": {
+      "get": {
+        "tags": ["Programs"],
+        "summary": "Get the session that runs",
+        "description": "The reading session whose timer runs now, or null. Access key permissions: reading:read.",
+        "operationId": "getProgramSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramRunningSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/session/start": {
+      "post": {
+        "tags": ["Programs"],
+        "summary": "Start the timer",
+        "description": "Starts a session for a book being read, or for none. One runs at a time: if one runs already, nothing starts and the answer shows that one. With a sessionId of the program's own it can be repeated; startedAt tells when the reader began if the request comes late. Access key permissions: sessions:write, reading:read.",
+        "operationId": "startProgramSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartProgramSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramSessionChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/session/stop": {
+      "post": {
+        "tags": ["Programs"],
+        "summary": "Stop the timer",
+        "description": "With a sessionId it stops only that one and can be repeated. endedAt tells when the reader stopped if the request comes late. Access key permissions: sessions:write, reading:read.",
+        "operationId": "stopProgramSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopProgramSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramSessionChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/sessions": {
+      "post": {
+        "tags": ["Programs"],
+        "summary": "Hand in a session that has ended",
+        "description": "Records a session of at most 24 hours that took place without a connection. The program makes the ID, so sending it again records nothing new. Access key permissions: sessions:write, reading:read.",
+        "operationId": "recordProgramSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordProgramSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramSessionChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/books/{bookId}/progress": {
+      "post": {
+        "tags": ["Programs"],
+        "summary": "Note the page",
+        "description": "Notes the page or the percentage reached in a book being read. Access key permissions: reading:write, reading:read.",
+        "operationId": "recordProgramProgress",
+        "parameters": [
+          {
+            "name": "bookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordProgramProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProgressChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessKey": []
           }
         ]
       }
@@ -12525,6 +13342,369 @@
           }
         }
       },
+      "ProgramBookDetailResponse": {
+        "required": [
+          "bookId",
+          "title",
+          "subtitle",
+          "authors",
+          "translators",
+          "isbn",
+          "format",
+          "libraryId",
+          "publisher",
+          "publicationYear",
+          "language",
+          "pageCount",
+          "durationSeconds",
+          "isArchived"
+        ],
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "format": {
+            "type": "string"
+          },
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publisher": {
+            "type": ["null", "string"]
+          },
+          "publicationYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "language": {
+            "type": ["null", "string"]
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "isArchived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProgramBookListResponse": {
+        "required": ["items", "nextCursor", "totalCount"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramBookResponse"
+            }
+          },
+          "nextCursor": {
+            "type": ["null", "string"]
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          }
+        }
+      },
+      "ProgramBookResponse": {
+        "required": [
+          "bookId",
+          "title",
+          "subtitle",
+          "authors",
+          "translators",
+          "isbn",
+          "format",
+          "libraryId"
+        ],
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "translators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isbn": {
+            "type": ["null", "string"]
+          },
+          "format": {
+            "type": "string"
+          },
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ProgramProblemDetails": {
+        "required": ["code", "traceId"],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "ProgramProgressChangeResponse": {
+        "required": ["changed", "reading"],
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ProgramReadingResponse"
+          }
+        }
+      },
+      "ProgramProgressResponse": {
+        "required": ["value", "unit", "at"],
+        "type": "object",
+        "properties": {
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["number", "string"],
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ProgramReadingListResponse": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramReadingResponse"
+            }
+          }
+        }
+      },
+      "ProgramReadingResponse": {
+        "required": [
+          "bookId",
+          "title",
+          "authors",
+          "status",
+          "startedOn",
+          "progress"
+        ],
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "startedOn": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProgramProgressResponse"
+              }
+            ]
+          }
+        }
+      },
+      "ProgramRunningSessionResponse": {
+        "required": ["session"],
+        "type": "object",
+        "properties": {
+          "session": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProgramSessionResponse"
+              }
+            ]
+          }
+        }
+      },
+      "ProgramSessionChangeResponse": {
+        "required": ["changed", "session"],
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "session": {
+            "$ref": "#/components/schemas/ProgramSessionResponse"
+          }
+        }
+      },
+      "ProgramSessionResponse": {
+        "required": [
+          "sessionId",
+          "bookId",
+          "bookTitle",
+          "startedAt",
+          "endedAt",
+          "durationSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "bookTitle": {
+            "type": ["null", "string"]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          },
+          "durationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int64"
+          }
+        }
+      },
+      "ProgramToReadEntryResponse": {
+        "required": ["bookId", "title", "author", "readingNow"],
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": ["null", "string"]
+          },
+          "readingNow": {
+            "type": ["null", "boolean"]
+          }
+        }
+      },
+      "ProgramToReadListResponse": {
+        "required": ["totalCount", "items", "nextSkip"],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramToReadEntryResponse"
+            }
+          },
+          "nextSkip": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          }
+        }
+      },
       "ReadingAttemptResponse": {
         "required": [
           "id",
@@ -13077,6 +14257,47 @@
           }
         }
       },
+      "RecordProgramProgressRequest": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int32"
+          },
+          "percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": ["null", "number", "string"],
+            "format": "double"
+          }
+        }
+      },
+      "RecordProgramSessionRequest": {
+        "required": ["sessionId", "startedAt", "endedAt"],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bookId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          }
+        }
+      },
       "RecordReadingSessionRequest": {
         "required": [
           "sessionId",
@@ -13387,6 +14608,23 @@
           }
         }
       },
+      "StartProgramSessionRequest": {
+        "type": "object",
+        "properties": {
+          "bookId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
       "StartReadingRequest": {
         "required": ["targetKind", "targetId"],
         "type": "object",
@@ -13419,6 +14657,14 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["null", "integer", "string"],
             "format": "int32"
+          },
+          "readingId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "attemptId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },
@@ -13445,6 +14691,27 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "sessionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
+      "StopProgramSessionRequest": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": ["null", "string"],
+            "format": "uuid"
+          },
+          "endedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
           }
         }
       },
@@ -13460,6 +14727,10 @@
           "note": {
             "maxLength": 2000,
             "type": ["null", "string"]
+          },
+          "endedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
           }
         }
       },
@@ -13962,6 +15233,11 @@
         "type": "http",
         "description": "Native access token with the legivum.api scope and an active device session.",
         "scheme": "bearer"
+      },
+      "accessKey": {
+        "type": "http",
+        "description": "Access key of an account, for its own programs and devices. Works only on the operations that name it, with the permissions they list.",
+        "scheme": "bearer"
       }
     }
   },
@@ -13995,6 +15271,9 @@
     },
     {
       "name": "Sync"
+    },
+    {
+      "name": "Programs"
     }
   ]
 }

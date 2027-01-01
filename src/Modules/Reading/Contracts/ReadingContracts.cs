@@ -8,7 +8,12 @@ public sealed record StartReadingRequest(
     string? Status = null,
     // For a finished book: the date, only the year, or neither when unknown.
     DateOnly? FinishedOn = null,
-    int? FinishedYear = null);
+    int? FinishedYear = null,
+    // Made by a client that started the reading without a connection. Repeating
+    // the attempt returns what it began; a work that already has a reading keeps
+    // the ID of that one.
+    Guid? ReadingId = null,
+    Guid? AttemptId = null);
 
 public sealed record ChangeReadingStatusRequest(
     long ExpectedRevision,
@@ -119,11 +124,17 @@ public sealed record StartReadingSessionRequest(
     Guid? ReadingId,
     string TimeZoneId,
     short UtcOffsetMinutes,
-    string? Note = null);
+    string? Note = null,
+    // For a timer that was started without a connection: its own ID, so that
+    // repeating the request cannot start a second one, and when it began.
+    Guid? SessionId = null,
+    DateTimeOffset? StartedAt = null);
 
 public sealed record StopReadingSessionRequest(
     long ExpectedRevision,
-    string? Note = null);
+    string? Note = null,
+    // When it was stopped, if the server hears of it only later.
+    DateTimeOffset? EndedAt = null);
 
 // A session entered after the reading took place. The client creates the ID, so
 // repeating the request returns the first record.

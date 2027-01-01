@@ -22,7 +22,7 @@ public static class AccessKeyEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapGet("/api/v1/account/access-keys", ListAsync)
             .WithName("listAccessKeys")
-            .WithSummary("List the account's assistant access keys")
+            .WithSummary("List the account's access keys")
             .WithDescription(
                 "Returns at most 50 keys, working ones first, and what a new key can be allowed to do. " +
                 "A key's secret is never returned.")
@@ -31,10 +31,10 @@ public static class AccessKeyEndpointRouteBuilderExtensions
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status401Unauthorized, ProblemContentType);
         endpoints.MapPost("/api/v1/account/access-keys", CreateAsync)
             .WithName("createAccessKey")
-            .WithSummary("Create an assistant access key")
+            .WithSummary("Create an access key")
             .WithDescription(
                 "Requires the account password. The secret is in this response only; the server " +
-                "keeps a keyed hash. The key works on the assistant endpoint, not on this API.")
+                "keeps a keyed hash. The key works on the assistant endpoint and on the operations that name accessKey.")
             .WithTags("Identity")
             .Produces<CreatedAccessKeyResponse>(StatusCodes.Status201Created)
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status400BadRequest, ProblemContentType)
@@ -43,7 +43,7 @@ public static class AccessKeyEndpointRouteBuilderExtensions
             .Produces<IdentityAccessProblemDetails>(StatusCodes.Status429TooManyRequests, ProblemContentType);
         endpoints.MapDelete("/api/v1/account/access-keys/{keyId:guid}", RevokeAsync)
             .WithName("revokeAccessKey")
-            .WithSummary("Revoke an assistant access key")
+            .WithSummary("Revoke an access key")
             .WithDescription("Takes effect at the key's next call. Revoking twice is not an error.")
             .WithTags("Identity")
             .Produces(StatusCodes.Status204NoContent)

@@ -61,14 +61,26 @@ export function choose(
     );
 }
 
-const presetNames = ["read", "helper", "everything"] as const;
+const presetNames = ["read", "helper", "bookmark", "everything"] as const;
 export type PresetName = (typeof presetNames)[number];
 export type Preset = Readonly<{ name: PresetName; permissions: Permissions }>;
+
+// A device in a book: the two lists it chooses from, and the timer.
+const bookmark = ["reading:read", "sessions:write", "lists:read"];
 
 function preset(
   name: PresetName,
   areas: readonly PermissionArea[],
 ): Permissions {
+  if (name === "bookmark") {
+    const offered = areas.flatMap((area) => [...area.see, ...area.change]);
+    // Without the timer, on an older server, it would be no bookmark.
+    return new Set(
+      bookmark.every((permission) => offered.includes(permission))
+        ? bookmark
+        : [],
+    );
+  }
   return new Set(
     areas
       .filter((area) => name === "everything" || !area.isSensitive)
@@ -83,10 +95,24 @@ export function readOnly(areas: readonly PermissionArea[]): Permissions {
   return preset("read", namedAreas(areas));
 }
 
+/** A bookmark, also one that may write down the page. */
+export function isBookmark(permissions: Permissions): boolean {
+  return (
+    bookmark.every((name) => permissions.has(name)) &&
+    [...permissions].every(
+      (name) => bookmark.includes(name) || name === "reading:write",
+    )
+  );
+}
+
 /** The ready-made choices that differ here; none when there is nothing to choose. */
-export function presetsOf(areas: readonly PermissionArea[]): readonly Preset[] {
+export function presetsOf(
+  areas: readonly PermissionArea[],
+  forDevices: boolean,
+): readonly Preset[] {
   const different: Preset[] = [];
   for (const name of presetNames) {
+    if (name === "bookmark" && !forDevices) continue;
     const permissions = preset(name, areas);
     if (
       permissions.size > 0 &&

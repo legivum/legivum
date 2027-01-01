@@ -39,19 +39,20 @@ Each line is **Off**, **See** or, where there is something to change,
 | Categories           | The names your books are sorted by. Every member of the library sees them       | Give, take, make and move categories              | See      |
 | Places               | Where a copy stands in your home. _Private_                                     | Say where a copy stands                           | Off      |
 | Readings and ratings | What you are reading, what you finished and when, sessions and your own ratings | Start, note progress, finish, add past ones, rate | See      |
-| Reading timer        | Seen with the readings                                                          | Start and stop a session                          | Off      |
+| Reading timer        | Seen with the readings                                                          | Start, stop and hand in a session                 | Off      |
 | To read              | Your list of books to read                                                      | Add, correct, move and take off books             | See      |
 | Reading goal         | Your goal for the year and how far you are                                      | Set the goal                                      | See      |
 | Notes and quotes     | What you wrote about copies, sessions and your list, and quotes. _Private_      | Add and change quotes and reading notes           | Off      |
 
 The ready-made choices set all lines at once: **Read only** is what you see at
 first, **My helper** also lets it change things, and **Everything** adds the
-private lines.
+private lines. **Bookmark** is for a small device, not for an assistant.
 
 A key works for 90 days unless you choose 7, 30 or 365. It opens what your
 account can open at that moment, including libraries others share with you: if
-you leave a library, the key can no longer see it. A key works only at `/mcp`,
-not in the rest of Legivum.
+you leave a library, the key can no longer see it. Beside `/mcp`, a key works at the
+few addresses made for [your own programs and devices](api.md), with the same
+permissions, and nowhere else in Legivum.
 
 ## Let it change your list
 
@@ -78,7 +79,8 @@ With **Change**, an assistant can do these things, one at a time:
 - **Readings and ratings:** start a book, note the page, finish, pause or give it
   up, add one you read years ago, and rate it. What you say twice is written once.
 - **Reading timer:** start and stop a session. A key with this line alone, beside
-  seeing the readings, is enough for a small device such as a bookmark.
+  seeing the readings, is enough for [a small
+  device](api.md).
 - **Notes and quotes:** keep a quote or a thought and change one. The notes on a
   copy and on a session stay out of reach.
 - **Reading goal:** set how many books you want to finish in a year.
