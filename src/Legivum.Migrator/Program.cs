@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.Intake;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Media;
 using Legivum.Modules.Planning;
@@ -19,6 +20,7 @@ builder.Services.AddMediaModule();
 builder.Services.AddReadingModule();
 builder.Services.AddPlanningModule();
 builder.Services.AddSyncModule();
+builder.Services.AddIntakePersistence();
 
 using var host = builder.Build();
 var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();

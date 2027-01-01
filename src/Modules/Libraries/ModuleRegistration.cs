@@ -52,11 +52,13 @@ public static class ModuleRegistration
         services.AddScoped<IAccountCategoryReader, AccountCategoryReader>();
         services.AddScoped<IAssistantCategoryPlanner, AssistantCategoryPlanner>();
         services.AddScoped<ILibraryBookImporter, LibraryBookImporter>();
+        services.AddScoped<ILibraryBookImportUndo, LibraryBookImportUndo>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ILibraryReadingBookLocator, LibraryReadingBookLocator>();
         services.AddScoped<ILibraryTitleMatchReader, LibraryTitleMatchReader>();
-        // Media replaces this when it is registered.
+        // Media replaces these when it is registered.
         services.TryAddScoped<ILibraryBookLookReader, NoLibraryBookLooks>();
+        services.TryAddScoped<ILibraryBookCoverUse, NoLibraryBookCovers>();
         services.AddScoped<ILibraryBookAccessReader, LibraryBookAccessReader>();
         services.AddScoped<ListLibrariesService>();
         services.AddScoped<LibraryInvitationManagementService>();

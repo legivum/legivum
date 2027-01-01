@@ -79,8 +79,8 @@ With **Change**, an assistant can do these things, one at a time:
 - **Readings and ratings:** start a book, note the page, finish, pause or give it
   up, add one you read years ago, and rate it. What you say twice is written once.
 - **Reading timer:** start and stop a session. A key with this line alone, beside
-  seeing the readings, is enough for a small device such as
-  [a bookmark](api.md).
+  seeing the readings, is enough for [a small
+  device](api.md).
 - **Notes and quotes:** keep a quote or a thought and change one. The notes on a
   copy and on a session stay out of reach.
 - **Reading goal:** set how many books you want to finish in a year.

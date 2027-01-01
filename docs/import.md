@@ -42,6 +42,38 @@ You can import the same file again at any time, for example after the connection
 broke. A book that was imported before is left as it is, also when you changed it since.
 A newer file therefore adds new books but does not update earlier ones.
 
+## Undo an import
+
+Right after an import, choose **Undo this import**. Later you find your imports on
+the same page where you choose the file, each with its date and number of books. There
+is no time limit.
+
+Legivum first shows what would be removed and what stays. Nothing happens until you
+confirm, and what is removed then is gone for good.
+
+**Removed** is only what the import added and nobody has changed or used since: books
+with their readings, stars and notes, entries of your list of books to read, and
+categories that no other book needs and nobody has renamed or moved, or put another
+category under. Readings, stars and notes that the import added to
+a book you already had go too; the book stays. If such a reading had taken the book off
+your list of books to read, it goes back on it, as long as that was no more than 30 days
+ago.
+
+**Kept** is every book that somebody changed or used after the import: edited details, a
+cover or spine, a copy that was moved, changed, archived or taken out of the archive, a
+second copy, another category, a reading session or progress, a changed or further note,
+changed stars, or a changed entry on your list. It stays whole, with everything the
+import said about it. So does a book another member has read, rated, noted or listed, and
+one another library uses. Legivum names these books and the reason, but not the
+member.
+
+Two things do not count as a change: another order of your list of books to read, and
+taking something away, such as stars you deleted. Nothing is left there to keep.
+
+Only the person who imported can undo, while they may still add books to that library. An
+import can be undone once. After that the same file can be imported again. Imports made
+with version 0.3.0 or earlier were not remembered and are not listed.
+
 ## What the file cannot say
 
 - **Only the year.** If you gave Goodreads only the year, its file says 1 January. Legivum

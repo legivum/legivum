@@ -346,13 +346,41 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * List the account's imports into a library
+     * @description The newest 50, also those that were undone. Imports of other members are not listed.
+     */
+    get: operations["listBookImports"];
     put?: never;
     /**
      * Add rows of a book list to a library
-     * @description Adds at most 50 rows, each whole or not at all. Sending a row again adds nothing twice. Readings, ratings and notes belong to the account and never replace what is there.
+     * @description Adds at most 50 rows, each whole or not at all. Sending a row again adds nothing twice. Readings, ratings and notes belong to the account and never replace what is there. Parts with the same import ID are remembered as one import, which can be undone.
      */
     post: operations["addImportedBooks"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/book-imports/{importId}/undo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Say what undoing an import would remove
+     * @description Counts what the import added and nobody has changed or used since, and names the books that stay. Changes nothing.
+     */
+    get: operations["previewBookImportUndo"];
+    put?: never;
+    /**
+     * Undo an import for good
+     * @description Removes exactly what the confirmation token of the preview stands for, all or nothing. If that has changed, nothing is removed and the answer is 409. Repeating the request changes nothing more.
+     */
+    post: operations["undoBookImport"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2074,6 +2102,46 @@ export interface components {
       items: components["schemas"]["ExportedBookResponse"][];
       nextCursor: null | string;
     };
+    BookImportListResponse: {
+      items: components["schemas"]["BookImportResponse"][];
+    };
+    BookImportRemovalResponse: {
+      /** Format: int32 */
+      books: number | string;
+      /** Format: int32 */
+      readings: number | string;
+      /** Format: int32 */
+      ratings: number | string;
+      /** Format: int32 */
+      notes: number | string;
+      /** Format: int32 */
+      toRead: number | string;
+      /** Format: int32 */
+      categories: number | string;
+      /** Format: int32 */
+      returnsToList: number | string;
+    };
+    BookImportResponse: {
+      /** Format: uuid */
+      id: string;
+      source: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int32 */
+      bookCount: number | string;
+      /** Format: date-time */
+      undoneAt: null | string;
+      /** Format: int32 */
+      keptCount: null | number | string;
+    };
+    BookImportUndoPreviewResponse: {
+      import: components["schemas"]["BookImportResponse"];
+      removes: components["schemas"]["BookImportRemovalResponse"];
+      /** Format: int32 */
+      keptCount: number | string;
+      kept: components["schemas"]["KeptImportedBookResponse"][];
+      confirmationToken: string;
+    };
     BookListItemResponse: {
       /** Format: uuid */
       id: string;
@@ -2485,6 +2553,8 @@ export interface components {
     ImportBooksRequest: {
       source: string;
       rows: components["schemas"]["ImportBookRow"][];
+      /** Format: uuid */
+      importId?: null | string;
     };
     ImportBooksResponse: {
       items: components["schemas"]["ImportRowResponse"][];
@@ -2590,6 +2660,18 @@ export interface components {
     IsbnIntakeLookupResponse: {
       status: string;
       candidate: null | components["schemas"]["IsbnIntakeCandidate"];
+    };
+    KeptImportedBookResponse: {
+      title: string;
+      /** @enum {string} */
+      reason:
+        | "Details"
+        | "Copy"
+        | "Cover"
+        | "Categories"
+        | "Reading"
+        | "ToRead"
+        | "InUse";
     };
     LibrariesProblemDetails: {
       type?: null | string;
@@ -3273,6 +3355,9 @@ export interface components {
     ToReadWorksResponse: {
       works: components["schemas"]["ToReadWorkResponse"][];
       recentlyFinished: components["schemas"]["ToReadFinishedResponse"][];
+    };
+    UndoBookImportRequest: {
+      confirmationToken: string;
     };
     UpdateBookMetadataRequest: {
       /** Format: int64 */
@@ -4121,6 +4206,64 @@ export interface operations {
       };
     };
   };
+  listBookImports: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookImportListResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
   addImportedBooks: {
     parameters: {
       query?: never;
@@ -4177,6 +4320,158 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  previewBookImportUndo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        libraryId: string;
+        importId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookImportUndoPreviewResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  undoBookImport: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+        importId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UndoBookImportRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BookImportResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };

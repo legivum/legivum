@@ -1,5 +1,6 @@
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Intake.Contracts;
+using Legivum.Modules.Intake.Domain;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Reading.Contracts;
 
@@ -30,6 +31,10 @@ internal sealed class RowPlan
     /// <summary>The book as readings and lists know it, for one that is here.</summary>
     internal CatalogReadingTarget? Target { get; set; }
     internal Guid? WorkId { get; set; }
+
+    /// <summary>What was added, once the row is carried out.</summary>
+    internal ImportedBook? Created { get; set; }
+    internal StagedReadingImport? Staged { get; set; }
 
     private bool IsHere => status == "Existing" && Row.Place != ImportPlace.None;
 
@@ -88,6 +93,28 @@ internal sealed class RowPlan
                 Match.Authors,
                 Match.Isbn,
                 Match.Kind == BookImportMatchKind.Imported));
+
+    internal BookImportRow ToRecord(Guid importId, Guid? listEntryId)
+    {
+        var record = BookImportRow.Create(
+            importId,
+            Created?.Title ?? Target?.Title ?? Row.Book.Book.Title.Trim(),
+            WorkId);
+        if (Created is not null)
+        {
+            record.WithBook(
+                Created.EditionId,
+                Created.CatalogEntryId,
+                Created.CopyId,
+                Created.CategoryIds,
+                Created.NewCategoryIds);
+        }
+        if (Staged is not null)
+        {
+            record.WithReading(Staged.ReadingId, Staged.RatingId, Staged.NoteIds);
+        }
+        return record.WithListEntry(listEntryId);
+    }
 
     private RowPlan With(ImportAddition addition)
     {

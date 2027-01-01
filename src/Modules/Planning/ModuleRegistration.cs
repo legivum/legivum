@@ -23,6 +23,7 @@ public static class ModuleRegistration
         services.AddScoped<ToReadProjector>();
         services.AddScoped<ToReadService>();
         services.AddScoped<IToReadImporter, ToReadImporter>();
+        services.AddScoped<IToReadImportUndo, ToReadImportUndo>();
         services.AddScoped<YearlyGoalService>();
         services.AddScoped<IAccountGoalReader>(provider => provider.GetRequiredService<YearlyGoalService>());
         services.AddScoped<IAssistantToReadList, AssistantToReadList>();

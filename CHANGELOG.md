@@ -18,10 +18,12 @@ What changed for people who use or run Legivum, newest version first.
 - Use Legivum from a program or device of your own. An access key can now list your
   books, what you are reading and your list, and run the reading timer, with only the
   permissions you give it. [How it works](docs/api.md).
-- Build a bookmark that starts the timer when you open the book: there is an
-  [example for an ESP32](examples/esp32-bookmark/README.md), and "Bookmark" is a
-  ready-made choice for its key. Keys you made earlier also work at the new addresses,
-  with the permissions they have.
+  "Bookmark" is a ready-made choice for a small device that runs the timer. Keys you
+  made earlier also work at the new addresses, with the permissions they have.
+- Undo an import of a book list. Legivum shows first what would go and what stays:
+  books you changed or used since are kept, and nothing that was there before is
+  touched. Imports made with an earlier version cannot be undone.
+  [How it works](docs/import.md#undo-an-import).
 
 The database changes. `./legivum update` makes a backup first.
 

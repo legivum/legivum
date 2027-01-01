@@ -1,9 +1,11 @@
+using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Intake.Contracts;
 using Legivum.Modules.Intake.Features;
 using Legivum.Modules.Intake.Features.Imports;
 using Legivum.Modules.Intake.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Legivum.Modules.Intake;
@@ -16,6 +18,8 @@ public static class ModuleRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        services.AddIntakePersistence();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<OpenLibraryOptions>()
             .Bind(configuration.GetSection(OpenLibraryOptions.SectionName))
             .Validate(
@@ -28,6 +32,7 @@ public static class ModuleRegistration
         services.AddSingleton(KygmCatalogRequestGate.OneRequestPerSecond());
         services.AddScoped<IsbnIntakeLookupService>();
         services.AddScoped<BookImportService>();
+        services.AddScoped<BookImportUndoService>();
         services.AddScoped<IIsbnMetadataProvider, CompositeIsbnMetadataProvider>();
         services.AddHttpClient<OpenLibraryIsbnMetadataProvider>(client =>
             {
@@ -68,6 +73,18 @@ public static class ModuleRegistration
         AddTextSearch(services, configuration);
         return services;
     }
+
+    /// <summary>Only the tables, for a program that asks no outside catalogue.</summary>
+    public static IServiceCollection AddIntakePersistence(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ILegivumModelConfiguration, IntakeModelConfiguration>());
+        return services;
+    }
+
+    public static ILegivumModelConfiguration CreateModelConfiguration() =>
+        new IntakeModelConfiguration();
 
     private static void AddTurkishUnionCatalog(
         IServiceCollection services,

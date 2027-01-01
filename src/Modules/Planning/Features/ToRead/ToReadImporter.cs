@@ -48,7 +48,7 @@ internal sealed class ToReadImporter(
             .ToHashSet();
     }
 
-    public async Task<IReadOnlySet<string>> StageAsync(
+    public async Task<IReadOnlyDictionary<string, Guid>> StageAsync(
         Guid accountId,
         IReadOnlyList<ToReadImport> books,
         CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ internal sealed class ToReadImporter(
         ArgumentNullException.ThrowIfNull(books);
         if (books.Count == 0)
         {
-            return new HashSet<string>();
+            return new Dictionary<string, Guid>();
         }
         await store.LockAsync(accountId, cancellationToken);
         BookList? list = await store.LoadAsync(accountId, null, cancellationToken);
@@ -64,7 +64,7 @@ internal sealed class ToReadImporter(
             [.. Missing(books, list, await FindImportedAsync(accountId, books, cancellationToken))];
         if (missing.Length == 0)
         {
-            return new HashSet<string>();
+            return new Dictionary<string, Guid>();
         }
         DateTimeOffset now = timeProvider.GetUtcNow();
         if (list is null)
@@ -72,17 +72,19 @@ internal sealed class ToReadImporter(
             list = BookList.CreateToRead(accountId, now);
             database.Add(list);
         }
+        var entries = new Dictionary<string, Guid>(missing.Length, StringComparer.Ordinal);
         foreach (ToReadImport book in missing)
         {
-            list.Add(
+            BookListEntry entry = list.Add(
                 ToBook(book),
                 book.Note,
                 new BookListRequest(
                     RequestId(accountId, book.Key),
                     SHA256.HashData(Encoding.UTF8.GetBytes(book.Key))),
                 now);
+            entries.Add(book.Key, entry.Id);
         }
-        return missing.Select(book => book.Key).ToHashSet();
+        return entries;
     }
 
     // Leaves out what was brought in before, also when the reader has taken it

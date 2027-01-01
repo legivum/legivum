@@ -188,7 +188,14 @@ internal sealed class LibraryBookImporter(
             catalog.EditionId.Value,
             copy.Id,
             catalog.CatalogEntryId.Value,
-            draft.CatalogDraft.Title);
+            draft.CatalogDraft.Title,
+            // Staged just now, in this transaction.
+            [.. database.ChangeTracker.Entries<BookCategoryAssignment>()
+                .Where(entry => entry.Entity.CatalogEntryId == catalog.CatalogEntryId.Value)
+                .Select(entry => entry.Entity.CategoryId)],
+            [.. database.ChangeTracker.Entries<BookCategory>()
+                .Where(entry => entry.State == EntityState.Added)
+                .Select(entry => entry.Entity.Id)]);
     }
 
     private static Guid RequestId(Guid libraryId, string key) =>

@@ -60,7 +60,7 @@ internal sealed class ReadingImporter(
                 NoteIds(accountId, book.Import).All(written.Contains)))];
     }
 
-    public async Task<ReadingImportParts> StageAsync(
+    public async Task<StagedReadingImport> StageAsync(
         Guid accountId,
         ReadingImportBook book,
         ReadingImport import,
@@ -72,23 +72,28 @@ internal sealed class ReadingImporter(
             ? Parts(import, isRead: false, isRated: false, hasNotes: false)
             : (await FindMissingAsync(accountId, [(book.WorkId, import)], cancellationToken))[0];
         DateTimeOffset now = timeProvider.GetUtcNow();
+        Guid? readingId = null;
+        Guid? ratingId = null;
+        IReadOnlyList<Guid> noteIds = [];
         if (parts.HasFlag(ReadingImportParts.Reading))
         {
-            await StageReadingAsync(accountId, book, import.Reading!, now, cancellationToken);
+            readingId = await StageReadingAsync(accountId, book, import.Reading!, now, cancellationToken);
         }
         if (parts.HasFlag(ReadingImportParts.Rating) &&
             WorkRating.TryParseStars(import.Stars!.Value, out short quarterStars))
         {
-            database.Add(WorkRating.Create(accountId, book.WorkId, quarterStars, now));
+            var rating = WorkRating.Create(accountId, book.WorkId, quarterStars, now);
+            database.Add(rating);
+            ratingId = rating.Id;
         }
         if (parts.HasFlag(ReadingImportParts.Notes))
         {
-            await StageNotesAsync(accountId, book, import, now, cancellationToken);
+            noteIds = await StageNotesAsync(accountId, book, import, now, cancellationToken);
         }
-        return parts;
+        return new(readingId, ratingId, noteIds);
     }
 
-    private async Task StageReadingAsync(
+    private async Task<Guid> StageReadingAsync(
         Guid accountId,
         ReadingImportBook book,
         ImportedReading imported,
@@ -100,7 +105,7 @@ internal sealed class ReadingImporter(
         if (imported.Status == ImportedReadingStatus.Reading)
         {
             reading.RecordOpen(book.EditionId, book.CopyId, now);
-            return;
+            return reading.Id;
         }
         bool isFinished = imported.Status == ImportedReadingStatus.Finished;
         ReadingAttempt attempt = reading.RecordEnded(
@@ -115,16 +120,17 @@ internal sealed class ReadingImporter(
         {
             // Nothing else can refer to a work this transaction makes, and a
             // book set aside is not finished.
-            return;
+            return reading.Id;
         }
         var completed = new ReadingCompleted(accountId, book.WorkId, attempt.Id, now);
         foreach (IReadingCompletionHandler handler in completionHandlers)
         {
             await handler.StageAsync(completed, cancellationToken);
         }
+        return reading.Id;
     }
 
-    private async Task StageNotesAsync(
+    private async Task<IReadOnlyList<Guid>> StageNotesAsync(
         Guid accountId,
         ReadingImportBook book,
         ReadingImport import,
@@ -135,6 +141,7 @@ internal sealed class ReadingImporter(
         HashSet<Guid> written = book.IsNew
             ? []
             : await FindNotesAsync(accountId, ids, cancellationToken);
+        var staged = new List<Guid>(ids.Length);
         for (int index = 0; index < ids.Length; index++)
         {
             if (!written.Contains(ids[index]) &&
@@ -147,8 +154,10 @@ internal sealed class ReadingImporter(
                     book.Title,
                     content!,
                     now));
+                staged.Add(ids[index]);
             }
         }
+        return staged;
     }
 
     private Task<HashSet<Guid>> FindNotesAsync(

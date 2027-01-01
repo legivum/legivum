@@ -3,6 +3,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.Intake;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Libraries.Features.Search;
 using Legivum.Modules.Planning;
@@ -185,6 +186,7 @@ public sealed class AccessibleBookSearchQueryPlanIntegrationTests(ITestOutputHel
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddPlanningModule();
+        services.AddIntakePersistence();
         services.AddSyncModule();
         services.AddMediaModule();
         return services.BuildServiceProvider();

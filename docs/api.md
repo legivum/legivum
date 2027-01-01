@@ -1,9 +1,8 @@
 # Use Legivum from your own program or device
 
 With an access key, a program of your own can list your books, see what you are
-reading and run the reading timer. A small device can do the same: the
-[ESP32 bookmark](../examples/esp32-bookmark/README.md) starts the timer when you
-open the book and stops it when you close it.
+reading and run the reading timer. A small device needs no more than Wi-Fi, HTTPS with
+certificate checking, and a place to keep its key.
 
 An AI assistant has a better way in: [connect it](assistants.md) instead.
 
