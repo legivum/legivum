@@ -82,6 +82,19 @@ it("brings every id, record and picture to another phone", async () => {
   expect(fresh.booksSinceBackup).toBe(0);
 });
 
+it("takes the place of other books, and leaves none of their photos", async () => {
+  const { disk, backend } = await fullPhone();
+  const { bytes } = await savedFile(backend);
+  const { disk: other, backend: mine } = await fullPhone();
+  expect([...other.pictures.keys()]).not.toEqual([...disk.pictures.keys()]);
+  await mine.restore(await checkBackup(sourceOf(bytes)));
+  expect(await contentOf(other)).toEqual(await contentOf(disk));
+  // And again from the disk, as after closing the app.
+  const reopened = await LocalBackend.open(createMemoryStore(other));
+  expect(reopened.profile?.id).toBe(backend.profile?.id);
+  expect(reopened.counts).toEqual(backend.counts);
+});
+
 it("refuses a file with any damage, and a later version", async () => {
   const { backend } = await fullPhone();
   const { bytes } = await savedFile(backend);
