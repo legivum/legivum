@@ -30,11 +30,11 @@ the Wi-Fi on.
 - The Arduino IDE with the boards package "esp32" by Espressif, version 3. No other
   library is needed without a display.
 
-| Part                             | Pin (change it in `hardware.h`)                             |
-| -------------------------------- | ----------------------------------------------------------- |
-| Button up, down, select          | 32, 33, 25, each to ground                                  |
-| Reed switch, closed with the book | 34 to ground, and 10 kΩ from 34 to 3.3 V                    |
-| or a light sensor                | 34; set `BOOK_SENSOR_IS_LIGHT` to 1 and the two light limits |
+| Part                              | Pin (change it in `hardware.h`)                              |
+| --------------------------------- | ------------------------------------------------------------ |
+| Button up, down, select           | 32, 33, 25, each to ground                                   |
+| Reed switch, closed with the book | 34 to ground, and 10 kΩ from 34 to 3.3 V                     |
+| or a light sensor                 | 34; set `BOOK_SENSOR_IS_LIGHT` to 1 and the two light limits |
 
 The pins are for the first ESP32. Other boards, such as the C3, have other numbers.
 
@@ -62,6 +62,7 @@ short lines, and only when something changed.
 ## Keep it safe
 
 Somebody who holds the bookmark can read the key and your Wi-Fi password out of its
-flash. With the key they see what you are reading and your list, and can run the
-timer, until you choose **Revoke** in Legivum. They cannot see your notes, change or
-delete a book, or reach your account.
+flash. Until you choose **Revoke** in Legivum, the key shows them what you read and
+have read, with your ratings, and your list of books to read, and lets them run the
+timer and add sessions. It does not show your notes, cannot change or delete a book,
+and does not reach your account.

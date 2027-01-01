@@ -41,7 +41,11 @@ curl --fail-with-body "$LEGIVUM/api/v1/programs/readings" \
       "authors": ["Ursula K. Le Guin"],
       "status": "Reading",
       "startedOn": "2027-01-01",
-      "progress": { "value": 84, "unit": "Page", "at": "2027-01-01T18:30:00+00:00" }
+      "progress": {
+        "value": 84,
+        "unit": "Page",
+        "at": "2027-01-01T18:30:00+00:00"
+      }
     }
   ]
 }
@@ -56,18 +60,18 @@ Everything else in Legivum is closed to keys, whatever they may do. In the
 [OpenAPI document](../contracts/openapi/v1.json) the open operations name
 `accessKey`; your own Legivum serves it at `/openapi/v1.json`.
 
-| Request                                           | What it does                                     | Permissions                      |
-| ------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
-| `GET /api/v1/libraries`                           | The libraries you can open                       | `books:read`                     |
-| `GET /api/v1/programs/books`                      | Your books, or a search in them                  | `books:read`                     |
-| `GET /api/v1/programs/books/{bookId}`             | One book with publisher, year and pages          | `books:read`                     |
-| `GET /api/v1/programs/readings`                   | The books you are reading now or have paused     | `reading:read`                   |
-| `GET /api/v1/programs/to-read`                    | Your list of books to read, in your order        | `lists:read`                     |
-| `GET /api/v1/programs/session`                    | The reading session that runs now, or `null`     | `reading:read`                   |
-| `POST /api/v1/programs/session/start`             | Starts the timer                                 | `sessions:write`, `reading:read` |
-| `POST /api/v1/programs/session/stop`              | Stops it                                         | `sessions:write`, `reading:read` |
-| `POST /api/v1/programs/sessions`                  | Hands in a session that was timed while offline  | `sessions:write`, `reading:read` |
-| `POST /api/v1/programs/books/{bookId}/progress`   | Notes the page or the percentage you have reached | `reading:write`, `reading:read`  |
+| Request                                         | What it does                                      | Permissions                      |
+| ----------------------------------------------- | ------------------------------------------------- | -------------------------------- |
+| `GET /api/v1/libraries`                         | The libraries you can open                        | `books:read`                     |
+| `GET /api/v1/programs/books`                    | Your books, or a search in them                   | `books:read`                     |
+| `GET /api/v1/programs/books/{bookId}`           | One book with publisher, year and pages           | `books:read`                     |
+| `GET /api/v1/programs/readings`                 | The books you are reading now or have paused      | `reading:read`                   |
+| `GET /api/v1/programs/to-read`                  | Your list of books to read, in your order         | `lists:read`                     |
+| `GET /api/v1/programs/session`                  | The reading session that runs now, or `null`      | `reading:read`                   |
+| `POST /api/v1/programs/session/start`           | Starts the timer                                  | `sessions:write`, `reading:read` |
+| `POST /api/v1/programs/session/stop`            | Stops it                                          | `sessions:write`, `reading:read` |
+| `POST /api/v1/programs/sessions`                | Hands in a session that was timed while offline   | `sessions:write`, `reading:read` |
+| `POST /api/v1/programs/books/{bookId}/progress` | Notes the page or the percentage you have reached | `reading:write`, `reading:read`  |
 
 On the page for keys, `books:read` is **Books: See**, `reading:read` and
 `reading:write` are **Readings and ratings: See** and **Change**, `lists:read` is
@@ -209,19 +213,19 @@ book.
 Errors are [problem details](https://www.rfc-editor.org/rfc/rfc9457) in JSON. Go by
 `code`; the words of `title` may change.
 
-| Status | `code`                                                   | Meaning                                                            |
-| ------ | -------------------------------------------------------- | ------------------------------------------------------------------ |
-| 400    | `legivum.programs.invalid`                               | A value is not possible; `title` says which                        |
-| 400    | `legivum.programs.two_identities`                        | The request carries a browser session beside the key               |
-| 401    | `legivum.programs.key_invalid`                           | The key is wrong, has ended or was revoked                         |
-| 401    | `legivum.programs.key_required`                          | There is no key in the `Authorization` header                      |
-| 403    | `legivum.programs.permission_missing`                    | The key lacks a permission; `title` names them                     |
-| 403    | `legivum.programs.closed_to_keys`                        | This address is not open to keys                                   |
-| 404    | `legivum.programs.book_not_found`                        | No library of yours has this book                                  |
-| 409    | `legivum.programs.not_reading`                           | You are not reading this book now; begin it in Legivum             |
-| 409    | `legivum.programs.no_session`                            | No such session runs                                               |
-| 409    | `legivum.programs.changed_meanwhile`                     | Somebody changed it in this very moment; look again                |
-| 429    | `legivum.programs.rate_limited`, `legivum.programs.change_limit` | Too much at once; wait for `Retry-After` seconds           |
+| Status | `code`                                                           | Meaning                                                |
+| ------ | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| 400    | `legivum.programs.invalid`                                       | A value is not possible; `title` says which            |
+| 400    | `legivum.programs.two_identities`                                | The request carries a browser session beside the key   |
+| 401    | `legivum.programs.key_invalid`                                   | The key is wrong, has ended or was revoked             |
+| 401    | `legivum.programs.key_required`                                  | There is no key in the `Authorization` header          |
+| 403    | `legivum.programs.permission_missing`                            | The key lacks a permission; `title` names them         |
+| 403    | `legivum.programs.closed_to_keys`                                | This address is not open to keys                       |
+| 404    | `legivum.programs.book_not_found`                                | No library of yours has this book                      |
+| 409    | `legivum.programs.not_reading`                                   | You are not reading this book now; begin it in Legivum |
+| 409    | `legivum.programs.no_session`                                    | No such session runs                                   |
+| 409    | `legivum.programs.changed_meanwhile`                             | Somebody changed it in this very moment; look again    |
+| 429    | `legivum.programs.rate_limited`, `legivum.programs.change_limit` | Too much at once; wait for `Retry-After` seconds       |
 
 After `401` and `403` stop and tell the person: repeating the request does not help.
 After no answer, `429` or `5xx`, try again later.

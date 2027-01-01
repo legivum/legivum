@@ -39,7 +39,7 @@ export function PermissionFields({
       </legend>
       {presets.length === 0 ? null : (
         <div
-          className="segmented mt-1.5 justify-self-start"
+          className="segmented mt-1.5 flex-wrap justify-self-start"
           role="group"
           aria-label={t("assistants.permissions.quick")}
         >
