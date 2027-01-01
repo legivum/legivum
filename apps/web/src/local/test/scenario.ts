@@ -9,6 +9,12 @@ export interface Answer {
 const PICTURE =
   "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";
 
+function localDay(): string {
+  const now = new Date();
+  const two = (number: number) => number.toString().padStart(2, "0");
+  return `${now.getFullYear().toString()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
 export async function runScenario(
   send: (
     method: string,
@@ -18,15 +24,21 @@ export async function runScenario(
 ): Promise<Answer[]> {
   const answers: Answer[] = [];
   const ids = new Map<string, string>();
+  const days = new Set([new Date().toISOString().slice(0, 10), localDay()]);
   const plain = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(plain);
     if (value !== null && typeof value === "object")
       return Object.fromEntries(
         Object.entries(value)
           .sort(([a], [b]) => a.localeCompare(b))
-          .map(([name, item]) => [name, plain(item)]),
+          .map(([name, item]) => [
+            name,
+            // Each side writes its cursors its own way.
+            name === "nextCursor" && item !== null ? "more" : plain(item),
+          ]),
       );
     if (typeof value !== "string") return value;
+    if (days.has(value)) return "today";
     if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value)) {
       if (!ids.has(value)) ids.set(value, `id ${(ids.size + 1).toString()}`);
       return ids.get(value);
@@ -42,11 +54,11 @@ export async function runScenario(
     const body = (
       type.includes("json") ? await response.json() : type
     ) as Record<string, unknown>;
-    // The words of a refusal are for people; the number is what screens use.
+    // The words of a refusal are for people; screens use its number and name.
     answers.push({
       step,
       status: response.status,
-      body: response.ok ? plain(body) : null,
+      body: response.ok ? plain(body) : (body.code ?? null),
     });
     return body;
   };
@@ -178,5 +190,218 @@ export async function runScenario(
     "GET",
     "/libraries/01989d56-e1db-7d8f-8f38-4f4b5ec04de7",
   );
+
+  await changeBooks({ ask, at, entry, copyId: String(copy.id), key });
   return answers;
+}
+
+type Ask = (
+  step: string,
+  method: string,
+  path: string,
+  options?: { body?: unknown; png?: Uint8Array<ArrayBuffer>; key?: string },
+) => Promise<Record<string, unknown>>;
+
+const UNKNOWN = "01989d56-e1db-7d8f-8f38-4f4b5ec04de7";
+
+/** Editing, places, archive and the orders of the shelf. */
+async function changeBooks({
+  ask,
+  at,
+  entry,
+  copyId,
+  key,
+}: {
+  readonly ask: Ask;
+  readonly at: string;
+  readonly entry: string;
+  readonly copyId: string;
+  readonly key: (index: number) => string;
+}) {
+  const edition = {
+    expectedRevision: 1,
+    title: " Işık Bahçesi, gözden geçirilmiş ",
+    titleLanguage: "TR-tr",
+    originalTitle: "The Garden of Light",
+    originalTitleLanguage: "en",
+    subtitle: "Bir deneme",
+    isbn: "0-306-40615-2",
+    authors: ["Ülkü Öztürk"],
+    translators: [],
+    publisher: "Çınar",
+    publicationPlace: "İzmir",
+    publicationYear: 2001,
+    editionNumber: 3,
+    editionStatement: "Genişletilmiş",
+    pageCount: 333,
+    seriesTitle: "Bahçeler",
+    seriesNumber: "10",
+    heightMillimetres: 195,
+  };
+  await ask("edit the book", "PUT", entry, { body: edition });
+  await ask("edit it from an old page", "PUT", entry, { body: edition });
+  const edit = (step: string, changes: object) =>
+    ask(step, "PUT", entry, {
+      body: { ...edition, expectedRevision: 2, ...changes },
+    });
+  await edit("an unknown language", { titleLanguage: "turkish-of-old" });
+  await edit("the language of no title", { originalTitle: null });
+  await edit("a number in no series", { seriesTitle: null });
+  await edit("a printed book that lasts", { durationSeconds: 60 });
+  await edit("a book as small as a stamp", { heightMillimetres: 19 });
+  await edit("a year without a book", { publicationYear: 0 });
+  await edit("seventeen authors", {
+    authors: Array.from({ length: 17 }, (_, index) => `Yazar ${String(index)}`),
+  });
+  await edit("nothing changed, still a revision", {});
+  await ask("edit an unknown book", "PUT", `${at}/catalog-entries/${UNKNOWN}`, {
+    body: edition,
+  });
+
+  const place = (step: string, index: number, body: object) =>
+    ask(step, "POST", `${at}/locations`, { body, key: key(index) });
+  const room = await place("a room", 20, {
+    name: " Salon ",
+    type: "Room",
+    description: "",
+    sortOrder: 2,
+  });
+  await place("the room again", 20, {
+    name: "Salon",
+    type: "Room",
+    description: null,
+    sortOrder: 2,
+  });
+  await place("same key, other room", 20, { name: "Mutfak" });
+  const shelf = await place("a shelf in it", 21, {
+    name: "Üst raf",
+    type: "Shelf",
+    parentLocationId: room.id,
+  });
+  await place("a room before it", 22, { name: "Çalışma odası", sortOrder: 1 });
+  await place("a shelf in nothing", 23, {
+    name: "Raf",
+    parentLocationId: UNKNOWN,
+  });
+  await place("a place without a name", 24, { name: " " });
+  await place("a place with an empty kind", 25, { name: "Raf", type: "" });
+  await ask("all places", "GET", `${at}/locations`);
+
+  const copy = `${at}/copies/${copyId}`;
+  const details = {
+    expectedRevision: 1,
+    locationId: shelf.id,
+    binding: "HardcoverWithJacket",
+    condition: " İyi ",
+    acquiredOn: "2020-02-29",
+    acquisitionSource: "Sahaf",
+    note: "İki satır\nnot",
+    hideFromPublic: true,
+  };
+  await ask("put the book on the shelf", "PUT", copy, { body: details });
+  await ask("the same from an old page", "PUT", copy, { body: details });
+  await ask("nothing changed, no revision", "PUT", copy, {
+    body: { ...details, expectedRevision: 2 },
+  });
+  await ask("no word about binding keeps it", "PUT", copy, {
+    body: { expectedRevision: 2 },
+  });
+  await ask("an empty binding clears it", "PUT", copy, {
+    body: { expectedRevision: 3, binding: "", locationId: shelf.id },
+  });
+  await ask("an unknown binding", "PUT", copy, {
+    body: { expectedRevision: 4, binding: "Silk" },
+  });
+  await ask("an unknown place", "PUT", copy, {
+    body: { expectedRevision: 4, locationId: UNKNOWN },
+  });
+  const state = (step: string, what: string, expectedRevision: number) =>
+    ask(step, "POST", `${copy}/${what}`, { body: { expectedRevision } });
+  await state("archive from an old page", "archive", 1);
+  await state("restore what is not archived", "restore", 4);
+  await state("archive it", "archive", 4);
+  await state("archive it twice", "archive", 5);
+  await ask("edit an archived copy", "PUT", copy, {
+    body: { expectedRevision: 5, condition: "Kötü" },
+  });
+  await ask(
+    "the archive with a book",
+    "GET",
+    `${at}/books?limit=50&state=Archived&sort=Title`,
+  );
+  await state("restore it", "restore", 5);
+
+  const design = (step: string, index: number, body: object, revision = 3) =>
+    ask(
+      step,
+      "PUT",
+      `${entry}/cover/design?expectedRevision=${revision.toString()}`,
+      { body, key: key(index) },
+    );
+  await design("a drawn cover", 30, { design: "band:12" });
+  await design("the same again", 30, { design: "band:12" });
+  await design("an unknown drawing", 31, { design: "band:16" }, 4);
+  await design("a drawing from an old page", 32, { design: null });
+  await ask("the page with its new look", "GET", copy);
+
+  const more = [
+    { title: "zebra", authors: ["Ali Çelik"], publicationYear: 1950 },
+    { title: "Ağaç", authors: ["Zeynep Ak"], publisher: "ada" },
+    { title: "Agac 2", authors: ["Ak"], seriesTitle: "Bahçeler" },
+    { title: "Ada", seriesTitle: "bahceler", seriesNumber: "9b" },
+    { title: "Ada", publisher: "Çınar", publicationYear: 2001 },
+    { title: "'Alıntı'", authors: ["İnci Öz", "Ali Çelik"] },
+    {
+      title: "Sesli",
+      format: "Audiobook",
+      copyMedium: "Digital",
+      durationSeconds: 3600,
+    },
+  ];
+  for (const [index, book] of more.entries())
+    await ask(`one more book, ${book.title}`, "POST", `${at}/books`, {
+      body: {
+        format: "Print",
+        copyMedium: "Physical",
+        hideFromPublic: false,
+        ...book,
+      },
+      key: key(40 + index),
+    });
+  await ask("a recording on a shelf", "POST", `${at}/books`, {
+    body: {
+      title: "Sesli",
+      format: "Audiobook",
+      copyMedium: "Digital",
+      hideFromPublic: false,
+      locationId: shelf.id,
+    },
+    key: key(50),
+  });
+  for (const sort of [
+    "Newest",
+    "Title",
+    "Author",
+    "Publisher",
+    "Year",
+    "Series",
+  ]) {
+    const path = `${at}/books?limit=4&state=Active&sort=${sort}`;
+    const first = await ask(`by ${sort}, the first page`, "GET", path);
+    const cursor = encodeURIComponent(String(first.nextCursor));
+    const second = await ask(
+      `by ${sort}, the second page`,
+      "GET",
+      `${path}&cursor=${cursor}`,
+    );
+    await ask(
+      `by ${sort}, the last page`,
+      "GET",
+      `${path}&cursor=${encodeURIComponent(String(second.nextCursor))}`,
+    );
+  }
+  await ask("an unknown order", "GET", `${at}/books?sort=Colour`);
+  await ask("an unknown state", "GET", `${at}/books?state=Lost`);
+  await ask("too many at once", "GET", `${at}/books?limit=51`);
+  await ask("a made-up cursor", "GET", `${at}/books?sort=Title&cursor=abc`);
 }

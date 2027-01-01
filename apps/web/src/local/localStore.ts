@@ -1,6 +1,15 @@
 /** What the phone keeps when there is no server: small records and pictures. */
 export type LocalCollection =
-  "profile" | "library" | "book" | "location" | "cover" | "request";
+  | "profile"
+  | "library"
+  | "book"
+  | "location"
+  | "cover"
+  | "request"
+  | "reading"
+  | "rating"
+  | "list"
+  | "wanted";
 
 export interface LocalRecord {
   readonly collection: LocalCollection;
