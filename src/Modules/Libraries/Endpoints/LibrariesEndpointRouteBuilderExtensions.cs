@@ -828,6 +828,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
         [FromQuery] string? state,
         [FromQuery] string? sort,
         [FromQuery] Guid? category,
+        [FromQuery] bool? withoutCategory,
         HttpContext context,
         [FromServices] IAuthenticatedRequestActorAccessor actorAccessor,
         [FromServices] ListLibraryBooksService service,
@@ -913,6 +914,14 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 "legivum.libraries.book_state_invalid");
         }
 
+        if (category is not null && withoutCategory == true)
+        {
+            return Problem(
+                StatusCodes.Status400BadRequest,
+                "Give either a category or withoutCategory.",
+                "legivum.libraries.book_category_invalid");
+        }
+
         ListLibraryBooksResult result = requestedSort == BookListSort.Newest
             ? await service.ListAsync(
                 actor.AccountId,
@@ -921,6 +930,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 position,
                 requestedState,
                 category,
+                withoutCategory == true,
                 cancellationToken)
             : await service.ListSortedAsync(
                 actor.AccountId,
@@ -929,6 +939,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
                 afterCopyId,
                 requestedState,
                 category,
+                withoutCategory == true,
                 requestedSort,
                 cancellationToken);
         return result.Status switch

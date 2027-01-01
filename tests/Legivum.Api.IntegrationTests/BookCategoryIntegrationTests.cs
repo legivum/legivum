@@ -190,6 +190,112 @@ public sealed class BookCategoryIntegrationTests(AssistantTestInstance instance)
         await SendAsync(HttpMethod.Post, categories, new { name = " " }, HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task BooksWithoutACategory_AreListedInEveryOrder_AndCounted()
+    {
+        using JsonDocument made = await SendAsync(
+            HttpMethod.Post, "/api/v1/libraries", new { name = "Kategorisiz" }, HttpStatusCode.Created);
+        Guid library = made.RootElement.GetProperty("id").GetGuid();
+        string books = $"/api/v1/libraries/{library:D}/books";
+        string categories = $"/api/v1/libraries/{library:D}/categories";
+        Assert.Equal(0, await WithoutAsync(categories));
+        Guid sorted = await AddBookAsync(library, "Sıralı");
+        Guid[] unsorted =
+        [
+            await AddBookAsync(library, "Birinci"),
+            await AddBookAsync(library, "İkinci"),
+            await AddBookAsync(library, "Üçüncü"),
+        ];
+        Guid archived = await AddBookAsync(library, "Kaldırılan");
+        Guid archivedSorted = await AddBookAsync(library, "Kaldırılan Sıralı");
+        Guid parent = await CreateAsync(categories, "Üst", null);
+        await CreateAsync(categories, "Alt", parent);
+        foreach (Guid entry in (Guid[])[sorted, archivedSorted])
+        {
+            await SetAsync($"/api/v1/libraries/{library:D}/catalog-entries/{entry:D}/categories", "Alt");
+        }
+        foreach (Guid entry in (Guid[])[archived, archivedSorted])
+        {
+            await ArchiveAsync(library, entry);
+        }
+
+        // Only books with a copy in use count.
+        Assert.Equal(3, await WithoutAsync(categories));
+        foreach (string sort in Of("Newest", "Title", "Author", "Publisher", "Year", "Series"))
+        {
+            string path = $"{books}?sort={sort}&withoutCategory=true";
+            Assert.Equal(unsorted.Order(), (await WalkAsync(path)).Order());
+            Assert.Equal([archived], await WalkAsync($"{path}&state=Archived"));
+            await SendAsync(HttpMethod.Get, $"{path}&category={parent:D}", null, HttpStatusCode.BadRequest);
+            await SendAsync(HttpMethod.Get, path, null, HttpStatusCode.NotFound, instance.Guest);
+        }
+        Assert.Equal([sorted], await WalkAsync($"{books}?withoutCategory=false&category={parent:D}"));
+
+        // A book leaves with its first category and comes back without the last.
+        string first = $"/api/v1/libraries/{library:D}/catalog-entries/{unsorted[0]:D}/categories";
+        await SetAsync(first, "Üst");
+        Assert.Equal(2, await WithoutAsync(categories));
+        Assert.Equal(unsorted[1..].Order(), (await WalkAsync($"{books}?withoutCategory=true")).Order());
+        await SetAsync(first);
+        Assert.Equal(3, await WithoutAsync(categories));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task BooksWithoutACategory_AreSeenByEveryMember_AndOnlyOfTheLibrary()
+    {
+        Guid library = instance.SharedLibraryId;
+        Guid entry = await AddBookAsync(library, "Herkesin");
+        string path = $"/api/v1/libraries/{library:D}/books?withoutCategory=true&sort=Title";
+        string categories = $"/api/v1/libraries/{library:D}/categories";
+
+        Guid[] seen = await WalkAsync(path, instance.Guest);
+        Assert.Contains(entry, seen);
+        Assert.Equal(await WalkAsync(path), seen);
+        Assert.Equal(seen.Length, await WithoutAsync(categories, instance.Guest));
+    }
+
+    // All pages of a list, one book at a time.
+    private async Task<Guid[]> WalkAsync(string path, TestAccount? account = null)
+    {
+        var found = new List<Guid>();
+        string? cursor = null;
+        do
+        {
+            using JsonDocument page = await SendAsync(
+                HttpMethod.Get,
+                $"{path}&limit=1" + (cursor is null ? string.Empty : $"&cursor={Uri.EscapeDataString(cursor)}"),
+                null,
+                HttpStatusCode.OK,
+                account);
+            found.AddRange(page.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("catalogEntryId").GetGuid()));
+            cursor = page.RootElement.GetProperty("nextCursor").GetString();
+        }
+        while (cursor is not null && found.Count < 20);
+        return [.. found];
+    }
+
+    private async Task ArchiveAsync(Guid library, Guid entry)
+    {
+        using JsonDocument page = await SendAsync(
+            HttpMethod.Get, $"/api/v1/libraries/{library:D}/books?limit=50", null, HttpStatusCode.OK);
+        JsonElement copy = page.RootElement.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("catalogEntryId").GetGuid() == entry);
+        await SendAsync(
+            HttpMethod.Post,
+            $"/api/v1/libraries/{library:D}/copies/{copy.GetProperty("id").GetGuid():D}/archive",
+            new { expectedRevision = copy.GetProperty("revision").GetInt64() },
+            HttpStatusCode.OK);
+    }
+
+    private async Task<int> WithoutAsync(string categories, TestAccount? account = null)
+    {
+        using JsonDocument found = await SendAsync(HttpMethod.Get, categories, null, HttpStatusCode.OK, account);
+        return found.RootElement.GetProperty("booksWithoutCategory").GetInt32();
+    }
+
     private async Task<Guid> CreateAsync(string categories, string name, Guid? parentId)
     {
         using JsonDocument created = await SendAsync(

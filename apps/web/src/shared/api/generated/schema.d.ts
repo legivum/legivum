@@ -2785,6 +2785,8 @@ export interface components {
     };
     LibraryCategoryListResponse: {
       items: components["schemas"]["LibraryCategoryResponse"][];
+      /** Format: int32 */
+      booksWithoutCategory: number | string;
     };
     LibraryCategoryResponse: {
       /** Format: uuid */
@@ -5879,6 +5881,8 @@ export interface operations {
         sort?: "Newest" | "Title" | "Author" | "Publisher" | "Year" | "Series";
         /** @description Only books in this category of the library or in one below it. */
         category?: string;
+        /** @description Only books in no category of the library. Cannot be used together with category. */
+        withoutCategory?: boolean;
       };
       header?: never;
       path: {

@@ -53,7 +53,7 @@ export function CategoryDialog({
       setChoices(
         all === null || own === null
           ? "error"
-          : inTreeOrder(all).map(
+          : inTreeOrder(all.items).map(
               ({ category: { id: categoryId, name }, depth }) => ({
                 name,
                 depth,

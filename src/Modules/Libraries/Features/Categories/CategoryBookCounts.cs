@@ -1,4 +1,5 @@
 using Legivum.BuildingBlocks.Persistence;
+using Legivum.Modules.Libraries.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -43,6 +44,21 @@ internal static class CategoryBookCounts
         database.Database
             .SqlQueryRaw<CategoryBookCount>(Sql, new NpgsqlParameter("library_ids", libraryIds))
             .ToDictionaryAsync(count => count.CategoryId, cancellationToken);
+
+    // Books with a copy in use that are in no category of their library.
+    internal static Task<int> ReadWithoutAsync(
+        LegivumDbContext database,
+        Guid libraryId,
+        CancellationToken cancellationToken) =>
+        database.Set<Copy>()
+            .Where(copy => copy.LibraryId == libraryId &&
+                copy.State == CopyState.Active &&
+                !database.Set<BookCategoryAssignment>().Any(assignment =>
+                    assignment.LibraryId == libraryId &&
+                    assignment.CatalogEntryId == copy.CatalogEntryId))
+            .Select(copy => copy.CatalogEntryId)
+            .Distinct()
+            .CountAsync(cancellationToken);
 }
 
 internal sealed record CategoryBookCount(Guid CategoryId, int Own, int Total);

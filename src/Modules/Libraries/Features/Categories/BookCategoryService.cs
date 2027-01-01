@@ -29,8 +29,10 @@ internal sealed class BookCategoryService(
             .ToListAsync(cancellationToken);
         Dictionary<Guid, CategoryBookCount> counts =
             await CategoryBookCounts.ReadAsync(database, [libraryId], cancellationToken);
+        int without = await CategoryBookCounts.ReadWithoutAsync(database, libraryId, cancellationToken);
         return new(BookCategoryStatus.Ok, Library: new LibraryCategoryListResponse(
-            [.. categories.Select(category => Describe(category, counts.GetValueOrDefault(category.Id)))]));
+            [.. categories.Select(category => Describe(category, counts.GetValueOrDefault(category.Id)))],
+            without));
     }
 
     internal static LibraryCategoryResponse Describe(BookCategory category, CategoryBookCount? count) =>

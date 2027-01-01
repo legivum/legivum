@@ -50,6 +50,7 @@ import {
 import {
   bookListSorts,
   listLibraryBooks,
+  WITHOUT_CATEGORY,
   type BookListItem,
   type BookListSort,
   type CopyLifecycleState,
@@ -387,13 +388,21 @@ export function AuthenticatedLibraryBooks({
   ]);
 
   const [categories, setCategories] = useState<readonly LibraryCategory[]>([]);
+  const [booksWithout, setBooksWithout] = useState<number | null>(null);
   const loadCategories = useCallback(async () => {
     const found = await listLibraryCategories(client, libraryId);
-    if (found !== null) setCategories(found);
+    if (found === null) return;
+    setCategories(found.items);
+    setBooksWithout(found.booksWithout);
   }, [client, libraryId]);
   useEffect(() => {
     if (!offline) queueMicrotask(() => void loadCategories());
   }, [loadCategories, offline]);
+  const afterAdding = () => {
+    // The new book has no category yet, and is counted there.
+    void loadCategories();
+    return load();
+  };
   const chooseCategory = (next: string | null) => {
     setSelection(null);
     setSearch(next === null ? {} : { category: next }, {
@@ -522,13 +531,13 @@ export function AuthenticatedLibraryBooks({
             <ManualBookForm
               client={client}
               libraryId={libraryId}
-              onCreated={load}
+              onCreated={afterAdding}
             />
           ) : (
             <SharedCatalogForm
               client={client}
               libraryId={libraryId}
-              onCreated={load}
+              onCreated={afterAdding}
             />
           )}
         </Dialog>
@@ -719,6 +728,14 @@ export function AuthenticatedLibraryBooks({
                   }}
                 >
                   <option value="">{t("categories.all")}</option>
+                  {booksWithout === null &&
+                  categoryId !== WITHOUT_CATEGORY ? null : (
+                    <option value={WITHOUT_CATEGORY}>
+                      {booksWithout === null
+                        ? t("categories.without")
+                        : `${t("categories.without")} (${String(booksWithout)})`}
+                    </option>
+                  )}
                   {inTreeOrder(categories).map((place) => (
                     <option key={place.category.id} value={place.category.id}>
                       {`${indented(place)} (${String(place.category.totalBookCount)})`}
@@ -757,7 +774,11 @@ export function AuthenticatedLibraryBooks({
           />
         ) : items.length === 0 && categoryId !== null && !offline ? (
           <div className="empty">
-            <h2>{t("categories.emptyTitle")}</h2>
+            <h2>
+              {categoryId === WITHOUT_CATEGORY
+                ? t("categories.allHaveOne")
+                : t("categories.emptyTitle")}
+            </h2>
             <button
               type="button"
               className="btn btn--secondary mt-3"

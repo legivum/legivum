@@ -519,6 +519,8 @@ const en = {
     tooMany: "A book can have at most {{maximum}} categories.",
     filter: "Category",
     all: "All categories",
+    without: "Without a category",
+    allHaveOne: "Every book here has a category",
     emptyTitle: "No books here in this category",
     showAll: "Show all books",
     select: "Choose several books",

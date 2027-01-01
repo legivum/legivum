@@ -13,7 +13,10 @@ public sealed record LibraryCategoryResponse(
     // Together with the books of all categories below it, each counted once.
     int TotalBookCount = 0);
 
-public sealed record LibraryCategoryListResponse(IReadOnlyList<LibraryCategoryResponse> Items);
+public sealed record LibraryCategoryListResponse(
+    IReadOnlyList<LibraryCategoryResponse> Items,
+    // Books in none of them, counted as above.
+    int BooksWithoutCategory);
 
 // Replaces both; without a subject the category is no longer tied to one. It
 // stays where it is unless a parent is given: an app that does not know of

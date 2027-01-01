@@ -14,6 +14,11 @@ export type LibraryCategory = Readonly<{
   /** With the books of all categories below it, each counted once. */
   totalBookCount: number;
 }>;
+export type LibraryCategories = Readonly<{
+  items: readonly LibraryCategory[];
+  /** Books in none of them; null when the server does not say. */
+  booksWithout: number | null;
+}>;
 export type BookCategory = Readonly<{ id: string; name: string }>;
 
 /** As many as the server lets one book have. */
@@ -34,20 +39,24 @@ const csrf = { "X-CSRF-Token": "managed-by-auth-provider" } as const;
 export async function listLibraryCategories(
   client: LegivumApiClient,
   libraryId: string,
-): Promise<readonly LibraryCategory[] | null> {
+): Promise<LibraryCategories | null> {
   try {
     const { data } = await client.GET(
       "/api/v1/libraries/{libraryId}/categories",
       { params: { path: { libraryId } } },
     );
-    return (
-      data?.items.map((item) => ({
+    if (data === undefined) return null;
+    // A server before 0.4.0 and a phone without one leave the number out.
+    const without = data.booksWithoutCategory as number | string | undefined;
+    return {
+      items: data.items.map((item) => ({
         ...item,
         bookCount: Number(item.bookCount),
         parentId: item.parentId ?? null,
         totalBookCount: Number(item.totalBookCount),
-      })) ?? null
-    );
+      })),
+      booksWithout: without === undefined ? null : Number(without),
+    };
   } catch {
     return null;
   }

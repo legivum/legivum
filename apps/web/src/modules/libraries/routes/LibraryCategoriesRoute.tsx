@@ -16,6 +16,7 @@ import {
   type CategoryFailure,
   type LibraryCategory,
 } from "../api/categoryApi";
+import { WITHOUT_CATEGORY } from "../api/libraryApi";
 import { indented, inTreeOrder, possibleParents } from "../categoryTree";
 import { commonSubjects, subjectLabel, subjectNamed } from "../commonSubjects";
 import {
@@ -65,10 +66,13 @@ function LibraryCategories({
   const [items, setItems] = useState<
     readonly LibraryCategory[] | "loading" | "error"
   >("loading");
+  const [booksWithout, setBooksWithout] = useState<number | null>(null);
   const [editing, setEditing] = useState<LibraryCategory | "new" | null>(null);
 
   const load = useCallback(async () => {
-    setItems((await listLibraryCategories(client, libraryId)) ?? "error");
+    const found = await listLibraryCategories(client, libraryId);
+    setItems(found?.items ?? "error");
+    setBooksWithout(found?.booksWithout ?? null);
   }, [client, libraryId]);
   useEffect(() => {
     queueMicrotask(() => void load());
@@ -138,6 +142,19 @@ function LibraryCategories({
         <>
           <p className="field__hint mb-3">{t("categories.hint")}</p>
           <ul className="item-list">
+            {booksWithout === null || booksWithout === 0 ? null : (
+              <li className="py-3">
+                <Link
+                  to={`${books}?category=${WITHOUT_CATEGORY}`}
+                  className="link"
+                >
+                  {t("categories.without")}
+                </Link>{" "}
+                <span className="t-caption t-muted whitespace-nowrap">
+                  {t("categories.books", { count: booksWithout })}
+                </span>
+              </li>
+            )}
             {inTreeOrder(items).map(({ category, depth }) => {
               const offered =
                 category.subject === null ? subjectNamed(category.name) : null;
