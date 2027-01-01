@@ -1362,6 +1362,228 @@
         ]
       }
     },
+    "/api/v1/libraries/{libraryId}/take-back/preview": {
+      "post": {
+        "tags": ["Intake"],
+        "summary": "Say what taking back a copied library would remove",
+        "description": "For the owner of a library that was created with a phoneCopyId. The caller names what its copying made and at which revision; everything else stays. Changes nothing.",
+        "operationId": "previewLibraryTakeBack",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopiedLibraryRecords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTakeBackPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{libraryId}/take-back": {
+      "post": {
+        "tags": ["Intake"],
+        "summary": "Take back a library copied from a phone, for good",
+        "description": "Removes exactly what the confirmation token of the preview stands for, all or nothing. If that has changed, nothing is removed and the answer is 409. Repeating the request changes nothing more; once the library itself is gone, the answer is 404.",
+        "operationId": "takeBackLibrary",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeBackLibraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTakeBackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/libraries": {
       "post": {
         "tags": ["Libraries"],
@@ -6478,6 +6700,92 @@
         ]
       }
     },
+    "/api/v1/readings/{readingId}/times": {
+      "put": {
+        "tags": ["Reading"],
+        "summary": "Give a copied reading its original times",
+        "description": "For a reading that was recorded elsewhere first, such as on a phone without a server: when it was begun and last changed there. A time in the future counts as now.",
+        "operationId": "setReadingTimes",
+        "parameters": [
+          {
+            "name": "readingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Antiforgery request token issued for the current session.",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReadingTimesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/reading-states": {
       "get": {
         "tags": ["Reading"],
@@ -10547,6 +10855,10 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["null", "integer", "string"],
             "format": "int32"
+          },
+          "addedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
           }
         }
       },
@@ -11761,6 +12073,86 @@
           }
         }
       },
+      "CopiedBookRecords": {
+        "required": ["copyId", "copyRevision", "detailsRevision"],
+        "type": "object",
+        "properties": {
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "copyRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "detailsRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          },
+          "coverRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64",
+            "default": 0
+          },
+          "ratingRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["null", "integer", "string"],
+            "format": "int64"
+          },
+          "toReadEntry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordRevision"
+              }
+            ]
+          },
+          "attempts": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/RecordRevision"
+            }
+          },
+          "sessions": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/RecordRevision"
+            }
+          },
+          "notes": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/RecordRevision"
+            }
+          }
+        }
+      },
+      "CopiedLibraryRecords": {
+        "required": ["books"],
+        "type": "object",
+        "properties": {
+          "books": {
+            "maxItems": 10000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CopiedBookRecords"
+            }
+          },
+          "locationIds": {
+            "maxItems": 10000,
+            "type": ["null", "array"],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "CopyDetailResponse": {
         "required": [
           "id",
@@ -12122,6 +12514,10 @@
           "isVisibleOnProfile": {
             "type": "boolean",
             "default": false
+          },
+          "phoneCopyId": {
+            "type": ["null", "string"],
+            "format": "uuid"
           }
         }
       },
@@ -12796,6 +13192,28 @@
           }
         }
       },
+      "KeptCopiedBookResponse": {
+        "required": ["title", "reason"],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "New",
+              "Details",
+              "Copy",
+              "Cover",
+              "Categories",
+              "Reading",
+              "ToRead",
+              "InUse"
+            ],
+            "type": "string"
+          }
+        }
+      },
       "KeptImportedBookResponse": {
         "required": ["title", "reason"],
         "type": "object",
@@ -13159,6 +13577,114 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "LibraryTakeBackCountResponse": {
+        "required": [
+          "books",
+          "photos",
+          "readings",
+          "sessions",
+          "ratings",
+          "notes",
+          "toRead",
+          "places"
+        ],
+        "type": "object",
+        "properties": {
+          "books": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "photos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "readings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "sessions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "ratings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "notes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "toRead": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "places": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          }
+        }
+      },
+      "LibraryTakeBackPreviewResponse": {
+        "required": ["outcome", "confirmationToken"],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/LibraryTakeBackResponse"
+          },
+          "confirmationToken": {
+            "type": "string"
+          }
+        }
+      },
+      "LibraryTakeBackResponse": {
+        "required": [
+          "removes",
+          "removesLibrary",
+          "libraryStaysBecause",
+          "keptCount",
+          "kept"
+        ],
+        "type": "object",
+        "properties": {
+          "removes": {
+            "$ref": "#/components/schemas/LibraryTakeBackCountResponse"
+          },
+          "removesLibrary": {
+            "type": "boolean"
+          },
+          "libraryStaysBecause": {
+            "enum": [
+              "Books",
+              "Places",
+              "Categories",
+              "Members",
+              "Invitations",
+              null
+            ],
+            "type": ["null", "string"]
+          },
+          "keptCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int32"
+          },
+          "kept": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeptCopiedBookResponse"
+            }
           }
         }
       },
@@ -14347,6 +14873,21 @@
           }
         }
       },
+      "RecordRevision": {
+        "required": ["id", "revision"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": ["integer", "string"],
+            "format": "int64"
+          }
+        }
+      },
       "RemoveToReadEntryRequest": {
         "required": ["expectedRevision"],
         "type": "object",
@@ -14497,6 +15038,24 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": ["null", "integer", "string"],
             "format": "int64"
+          },
+          "writtenAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
+      "SetReadingTimesRequest": {
+        "required": ["createdAt", "updatedAt"],
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -14758,6 +15317,19 @@
             "type": "string"
           },
           "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "TakeBackLibraryRequest": {
+        "required": ["copied", "confirmationToken"],
+        "type": "object",
+        "properties": {
+          "copied": {
+            "$ref": "#/components/schemas/CopiedLibraryRecords"
+          },
+          "confirmationToken": {
+            "pattern": "^[0-9a-f]{64}$",
             "type": "string"
           }
         }

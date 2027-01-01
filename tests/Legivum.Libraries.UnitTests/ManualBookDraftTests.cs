@@ -62,8 +62,12 @@ public sealed class ManualBookDraftTests
         ManualBookDraft with = ManualBookDraft.Create(libraryId, request with { PublicationPlace = " Ankara " });
         ManualBookDraft inSeries = ManualBookDraft.Create(libraryId, request with { SeriesTitle = "Ankara" });
         ManualBookDraft tall = ManualBookDraft.Create(libraryId, request with { HeightMillimetres = 210 });
+        DateTimeOffset then = new(2024, 3, 5, 21, 0, 0, TimeSpan.FromHours(3));
+        ManualBookDraft earlier = ManualBookDraft.Create(libraryId, request with { AddedAt = then });
+        ManualBookDraft sameMoment = ManualBookDraft.Create(libraryId, request with { AddedAt = then.ToUniversalTime() });
+        Assert.Equal(earlier.Fingerprint, sameMoment.Fingerprint);
 
-        Assert.Equal(4, new[] { without, with, inSeries, tall }
+        Assert.Equal(5, new[] { without, with, inSeries, tall, earlier }
             .Select(draft => Convert.ToHexStringLower(draft.Fingerprint)).Distinct().Count());
 
         Assert.Equal("Ankara", with.CatalogDraft.PublicationPlace);

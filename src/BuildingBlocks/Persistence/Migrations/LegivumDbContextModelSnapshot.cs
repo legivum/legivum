@@ -1932,6 +1932,10 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("PhoneCopyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("phone_copy_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1948,6 +1952,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_libraries_description", "description IS NULL OR char_length(description) <= 2000");
 
                             t.HasCheckConstraint("ck_libraries_name", "char_length(name) BETWEEN 1 AND 120 AND btrim(name) <> '' AND name !~ E'[\\r\\n]'");
+
+                            t.HasCheckConstraint("ck_libraries_phone_copy", "phone_copy_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_libraries_timestamps", "created_at <= updated_at");
                         });

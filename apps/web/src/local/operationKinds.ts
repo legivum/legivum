@@ -132,6 +132,10 @@ export const operationKinds = {
   getYearlyReadingGoal: "personal",
   setYearlyReadingGoal: "personal",
   removeYearlyReadingGoal: "personal",
+  // Only the move from a phone asks these, and it talks to the server itself.
+  previewLibraryTakeBack: "server",
+  takeBackLibrary: "server",
+  setReadingTimes: "server",
 } as const satisfies Readonly<Record<keyof operations, OperationKind>>;
 
 export type Operation = keyof typeof operationKinds;

@@ -28,7 +28,10 @@ public sealed record AddBookRequest(
     string? Note = null,
     string? SeriesTitle = null,
     string? SeriesNumber = null,
-    int? HeightMillimetres = null);
+    int? HeightMillimetres = null,
+    // When the book was added elsewhere, for one copied from a phone. A time in
+    // the future counts as now.
+    DateTimeOffset? AddedAt = null);
 
 public sealed record BookCopyResponse(
     Guid Id,

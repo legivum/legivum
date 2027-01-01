@@ -387,6 +387,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/libraries/{libraryId}/take-back/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say what taking back a copied library would remove
+     * @description For the owner of a library that was created with a phoneCopyId. The caller names what its copying made and at which revision; everything else stays. Changes nothing.
+     */
+    post: operations["previewLibraryTakeBack"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/libraries/{libraryId}/take-back": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take back a library copied from a phone, for good
+     * @description Removes exactly what the confirmation token of the preview stands for, all or nothing. If that has changed, nothing is removed and the answer is 409. Repeating the request changes nothing more; once the library itself is gone, the answer is 404.
+     */
+    post: operations["takeBackLibrary"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/libraries": {
     parameters: {
       query?: never;
@@ -1111,6 +1151,26 @@ export interface paths {
     /** Get personal reading history */
     get: operations["getReading"];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/readings/{readingId}/times": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Give a copied reading its original times
+     * @description For a reading that was recorded elsewhere first, such as on a phone without a server: when it was begun and last changed there. A time in the future counts as now.
+     */
+    put: operations["setReadingTimes"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1957,6 +2017,8 @@ export interface components {
       seriesNumber?: null | string;
       /** Format: int32 */
       heightMillimetres?: null | number | string;
+      /** Format: date-time */
+      addedAt?: null | string;
     };
     AddToReadEntryRequest: {
       /** @enum {null|string} */
@@ -2347,6 +2409,29 @@ export interface components {
       /** Format: uuid */
       targetId: string;
     };
+    CopiedBookRecords: {
+      /** Format: uuid */
+      copyId: string;
+      /** Format: int64 */
+      copyRevision: number | string;
+      /** Format: int64 */
+      detailsRevision: number | string;
+      /**
+       * Format: int64
+       * @default 0
+       */
+      coverRevision: number | string;
+      /** Format: int64 */
+      ratingRevision?: null | number | string;
+      toReadEntry?: null | components["schemas"]["RecordRevision"];
+      attempts?: null | components["schemas"]["RecordRevision"][];
+      sessions?: null | components["schemas"]["RecordRevision"][];
+      notes?: null | components["schemas"]["RecordRevision"][];
+    };
+    CopiedLibraryRecords: {
+      books: components["schemas"]["CopiedBookRecords"][];
+      locationIds?: null | string[];
+    };
     CopyDetailResponse: {
       /** Format: uuid */
       id: string;
@@ -2462,6 +2547,8 @@ export interface components {
       description?: null | string;
       /** @default false */
       isVisibleOnProfile: boolean;
+      /** Format: uuid */
+      phoneCopyId?: null | string;
     };
     CreateLocationRequest: {
       name: string;
@@ -2661,6 +2748,19 @@ export interface components {
       status: string;
       candidate: null | components["schemas"]["IsbnIntakeCandidate"];
     };
+    KeptCopiedBookResponse: {
+      title: string;
+      /** @enum {string} */
+      reason:
+        | "New"
+        | "Details"
+        | "Copy"
+        | "Cover"
+        | "Categories"
+        | "Reading"
+        | "ToRead"
+        | "InUse";
+    };
     KeptImportedBookResponse: {
       title: string;
       /** @enum {string} */
@@ -2784,6 +2884,38 @@ export interface components {
       role: string;
       /** Format: date-time */
       createdAt: string;
+    };
+    LibraryTakeBackCountResponse: {
+      /** Format: int32 */
+      books: number | string;
+      /** Format: int32 */
+      photos: number | string;
+      /** Format: int32 */
+      readings: number | string;
+      /** Format: int32 */
+      sessions: number | string;
+      /** Format: int32 */
+      ratings: number | string;
+      /** Format: int32 */
+      notes: number | string;
+      /** Format: int32 */
+      toRead: number | string;
+      /** Format: int32 */
+      places: number | string;
+    };
+    LibraryTakeBackPreviewResponse: {
+      outcome: components["schemas"]["LibraryTakeBackResponse"];
+      confirmationToken: string;
+    };
+    LibraryTakeBackResponse: {
+      removes: components["schemas"]["LibraryTakeBackCountResponse"];
+      removesLibrary: boolean;
+      /** @enum {null|string} */
+      libraryStaysBecause:
+        "Books" | "Places" | "Categories" | "Members" | "Invitations" | null;
+      /** Format: int32 */
+      keptCount: number | string;
+      kept: components["schemas"]["KeptCopiedBookResponse"][];
     };
     LocationListResponse: {
       items: components["schemas"]["LocationResponse"][];
@@ -3149,6 +3281,12 @@ export interface components {
       /** @default true */
       timesKnown: boolean;
     };
+    RecordRevision: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      revision: number | string;
+    };
     RemoveToReadEntryRequest: {
       /** Format: int64 */
       expectedRevision: number | string;
@@ -3199,6 +3337,14 @@ export interface components {
       page?: null | number | string;
       /** Format: int64 */
       expectedRevision?: null | number | string;
+      /** Format: date-time */
+      writtenAt?: null | string;
+    };
+    SetReadingTimesRequest: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
     };
     SetupStatusResponse: {
       setupRequired: boolean;
@@ -3293,6 +3439,10 @@ export interface components {
       instance?: null | string;
       code: string;
       traceId: string;
+    };
+    TakeBackLibraryRequest: {
+      copied: components["schemas"]["CopiedLibraryRecords"];
+      confirmationToken: string;
     };
     ToReadBookResponse: {
       /** Format: uuid */
@@ -4486,6 +4636,163 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  previewLibraryTakeBack: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CopiedLibraryRecords"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTakeBackPreviewResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+    };
+  };
+  takeBackLibrary: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        libraryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TakeBackLibraryRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTakeBackResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["IntakeProblemDetails"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -8002,6 +8309,62 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
+        };
+      };
+    };
+  };
+  setReadingTimes: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Antiforgery request token issued for the current session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        readingId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetReadingTimesRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ReadingProblemDetails"];
         };
       };
       /** @description Unauthorized */

@@ -164,7 +164,8 @@ internal sealed class ReadingNoteService(
             {
                 return ReadingNoteResult.LimitReached;
             }
-            note = ReadingNote.Create(noteId, accountId, request.WorkId, title, content!, now);
+            note = ReadingNote.Create(noteId, accountId, request.WorkId, title, content!,
+                OriginalTime.Of(request.WrittenAt, now));
             database.Add(note);
         }
         else

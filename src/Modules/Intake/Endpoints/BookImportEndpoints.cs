@@ -42,7 +42,7 @@ internal static class BookImportEndpoints
     private static RouteHandlerBuilder Describe(RouteHandlerBuilder builder) =>
         Describe<ImportBooksResponse>(builder);
 
-    private static RouteHandlerBuilder Describe<TResponse>(RouteHandlerBuilder builder) =>
+    internal static RouteHandlerBuilder Describe<TResponse>(RouteHandlerBuilder builder) =>
         builder
             .WithTags("Intake")
             .Produces<TResponse>()
@@ -126,7 +126,7 @@ internal static class BookImportEndpoints
             return Answer(result.Status, result.Response);
         }, cancellationToken);
 
-    private static async Task<IResult> WriteAsync(
+    internal static async Task<IResult> WriteAsync(
         HttpContext context,
         IAntiforgery antiforgery,
         IAuthenticatedRequestActorAccessor actorAccessor,

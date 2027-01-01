@@ -21,6 +21,10 @@ internal sealed class Library
 
     internal Guid CreationRequestId { get; private set; }
 
+    // Set when the library was made by copying the books of a phone: the proof
+    // that what the copying added may be taken back for good.
+    internal Guid? PhoneCopyId { get; private set; }
+
     internal DateTimeOffset CreatedAt { get; private set; }
 
     internal DateTimeOffset UpdatedAt { get; private set; }
@@ -31,9 +35,10 @@ internal sealed class Library
         Guid createdByAccountId,
         Guid creationRequestId,
         DateTimeOffset now,
-        bool isVisibleOnProfile = false)
+        bool isVisibleOnProfile = false,
+        Guid? phoneCopyId = null)
     {
-        if (createdByAccountId == Guid.Empty || creationRequestId == Guid.Empty)
+        if (createdByAccountId == Guid.Empty || creationRequestId == Guid.Empty || phoneCopyId == Guid.Empty)
         {
             throw new ArgumentException("Library creation identity is invalid.");
         }
@@ -53,6 +58,7 @@ internal sealed class Library
             IsVisibleOnProfile = isVisibleOnProfile,
             CreatedByAccountId = createdByAccountId,
             CreationRequestId = creationRequestId,
+            PhoneCopyId = phoneCopyId,
             CreatedAt = now,
             UpdatedAt = now,
         };

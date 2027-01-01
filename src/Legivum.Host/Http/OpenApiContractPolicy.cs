@@ -94,6 +94,8 @@ internal static class OpenApiContractPolicy
                 "listBookImports" or
                 "previewBookImportUndo" or
                 "undoBookImport" or
+                "previewLibraryTakeBack" or
+                "takeBackLibrary" or
                 "getLibraryBookMetadata" or
                 "updateLibraryBookMetadata" or
                 "getLibraryBookCover" or
@@ -120,6 +122,7 @@ internal static class OpenApiContractPolicy
                 "listBookNotes" or
                 "listReadingNotes" or
                 "setReadingNote" or
+                "setReadingTimes" or
                 "removeReadingNote" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
@@ -200,6 +203,8 @@ internal static class OpenApiContractPolicy
                 "previewBookImport" or
                 "addImportedBooks" or
                 "undoBookImport" or
+                "previewLibraryTakeBack" or
+                "takeBackLibrary" or
                 "updateLibraryBookMetadata" or
                 "uploadLibraryBookSpine" or
                 "removeLibraryBookSpine" or
@@ -213,6 +218,7 @@ internal static class OpenApiContractPolicy
                 "setWorkRating" or
                 "removeWorkRating" or
                 "setReadingNote" or
+                "setReadingTimes" or
                 "removeReadingNote" or
                 "changeReadingStatus" or
                 "appendReadingProgress" or
@@ -937,6 +943,20 @@ internal static class OpenApiContractPolicy
             case ("Legivum.Modules.Intake.Contracts.BookImportUndoPreviewResponse", "Kept"):
                 schema.MaxItems = 100;
                 break;
+            case ("Legivum.Modules.Intake.Contracts.KeptCopiedBookResponse", "Reason"):
+                SetStringEnum(schema, "New", "Details", "Copy", "Cover", "Categories", "Reading", "ToRead", "InUse");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.LibraryTakeBackResponse", "LibraryStaysBecause"):
+                SetNullableStringEnum(schema, "Books", "Places", "Categories", "Members", "Invitations");
+                break;
+            case ("Legivum.Modules.Intake.Contracts.LibraryTakeBackResponse", "Kept"):
+                schema.MaxItems = 100;
+                break;
+            case ("Legivum.Modules.Intake.Contracts.CopiedLibraryRecords", "Books"):
+            case ("Legivum.Modules.Intake.Contracts.CopiedLibraryRecords", "LocationIds"):
+                schema.MaxItems = 10_000;
+                break;
+            case ("Legivum.Modules.Intake.Contracts.TakeBackLibraryRequest", "ConfirmationToken"):
             case ("Legivum.Modules.Intake.Contracts.UndoBookImportRequest", "ConfirmationToken"):
                 schema.Pattern = "^[0-9a-f]{64}$";
                 break;
