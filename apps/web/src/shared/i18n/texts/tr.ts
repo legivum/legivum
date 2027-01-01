@@ -238,7 +238,7 @@ const tr: SameTexts<typeof en> = {
     place: {
       title: "Kitapların nerede dursun?",
       subtitle:
-        "Telefonda hemen başlayabilirsin. İstersen kitaplarını bir sunucuya kopyalamak sonraki bir sürümle gelecek.",
+        "Telefonda hemen başlayabilirsin. İstersen kitaplarını sonra bir sunucuya kopyalayabilirsin.",
       phone: "Bu telefonda",
       phoneHint: "Hesap gerekmez, internet olmadan da çalışır.",
       server: "Kendi sunucumda",

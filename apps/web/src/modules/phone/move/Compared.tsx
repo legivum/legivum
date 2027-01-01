@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LocalBackend } from "../../../local/localBackend";
-import type { Comparison } from "../../../local/move/compare";
+import type { Comparison } from "../../../local/move/moveComparison";
 import type { Mover } from "../../../local/move/mover";
 
 const SHOWN = 8;

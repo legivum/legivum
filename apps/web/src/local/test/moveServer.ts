@@ -15,7 +15,10 @@ export const PICTURE = {
 };
 
 type Body = Readonly<Record<string, unknown>>;
-type Named = { readonly id: string; readonly revision: number };
+interface Named {
+  readonly id: string;
+  readonly revision: number;
+}
 
 /**
  * The phone's own rules stand in for the server: they are proven equal to it.

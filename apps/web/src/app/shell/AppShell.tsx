@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -17,9 +24,10 @@ import {
   useHasServer,
 } from "../../modules/identity-access";
 import { keepPicturesFor } from "../../modules/media";
-import { PhoneNotices, serverOnlyPaths } from "../../modules/phone";
+import { loadPhoneNotices, serverOnlyPaths } from "../../modules/phone";
 import { ServerLayerProvider } from "../../local/layer/ServerLayerProvider";
 import { useServerLayer } from "../../local/layer/serverLayerContext";
+import { useKeptCopy, useMove } from "../../local/move/moveContext";
 import { OfflineDataProvider, useLocalDataStore } from "../../offline";
 import {
   LanguageMenuItems,
@@ -180,7 +188,7 @@ function AuthenticatedAppShell() {
             {signedIn ? (
               <>
                 <SessionBanner />
-                <PhoneNotices />
+                <MoveNotices />
                 <WaitingChanges
                   offline={sessionVerification === "offline-unverified"}
                 />
@@ -209,6 +217,21 @@ function AuthenticatedAppShell() {
         </ServerLayerProvider>
       </OfflineDataProvider>
     </ToastProvider>
+  );
+}
+
+const PhoneNotices = lazy(async () => ({
+  default: (await loadPhoneNotices()).PhoneNotices,
+}));
+
+/** Loaded only on a phone that moves its books to a server, or has. */
+function MoveNotices() {
+  const mover = useMove()?.mover ?? null;
+  const keptCopy = useKeptCopy();
+  return mover === null && keptCopy === null ? null : (
+    <Suspense>
+      <PhoneNotices />
+    </Suspense>
   );
 }
 

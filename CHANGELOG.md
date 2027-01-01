@@ -8,6 +8,11 @@ What changed for people who use or run Legivum, newest version first.
   books with photos, places, readings, stars, notes, a yearly goal and the list of books
   to read, without an account or the internet. Save everything into one backup file and bring it back on
   another phone. [How it works](docs/phone-only.md).
+- Move from the phone to a server of your own later. The app copies your books, readings,
+  notes and photos, goes on after a lost connection, and compares every count before it
+  changes over. You can take the copy back from the server, and the books on the phone stay
+  for 30 days. The server needs this version too.
+  [How it works](docs/phone-only.md#moving-to-a-server).
 - Read without a connection, also when your library is on a server: start the timer,
   stop it, note the page and change a reading's status in the metro. The changes stay on
   the phone, even when the app is closed, and are sent when the server answers again. If

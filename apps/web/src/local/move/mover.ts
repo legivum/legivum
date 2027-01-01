@@ -1,7 +1,7 @@
 import { createUuidV7 } from "../../offline/uuidV7";
 import type { LocalBackend } from "../localBackend";
 import type { LocalData } from "../localData";
-import { compareWithServer, type Comparison } from "./compare";
+import { compareWithServer, type Comparison } from "./moveComparison";
 import type { MovedKind, Step, StoredMove, StoredSent } from "./moveRecords";
 import { sentId } from "./moveRecords";
 import { fingerprint, KINDS, Steps } from "./steps";
@@ -757,7 +757,11 @@ export class Mover {
   planTakeBack(): Promise<TakeBackPlan> {
     return this.#withServer(async () => {
       await this.#settle();
-      return takeBack.plan(this.#data, this.ask);
+      const plan = await takeBack.plan(this.#data, this.ask);
+      // Who changes their mind finds it stopped, and can go on.
+      if (this.#state.phase.kind !== "compared")
+        this.#say({ phase: { kind: "stopped" } });
+      return plan;
     });
   }
 

@@ -158,6 +158,10 @@ it("brings everything over and then says that the counts are equal", async () =>
   expect(phone.profile?.moved?.instanceOrigin).toBe(ORIGIN);
   expect(phone.data.all("sent")).toEqual([]);
   expect(phone.counts.books).toBe(40);
+
+  // Whoever gives the server up finds the old copy again.
+  await phone.begin();
+  expect(phone.profile?.moved).toBeUndefined();
 });
 
 it("goes on wherever it broke off, and adds nothing twice", async () => {
@@ -316,6 +320,8 @@ it("takes back only its own, also in the middle", async () => {
   server.left = Infinity;
   const plan = await mover.planTakeBack();
   expect(plan.libraries).toHaveLength(2);
+  expect(mover.state.phase.kind).toBe("stopped");
+  expect(phone.isHeld).toBe(false);
   const result = await mover.takeBack(plan);
   expect(result).toEqual({ kept: [], keptCount: 0, stays: [] });
   expect(contentOf(server.backend)).toEqual(before);

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LocalBackend } from "../../../local/localBackend";
-import { countOnPhone } from "../../../local/move/compare";
+import { countOnPhone } from "../../../local/move/moveComparison";
 import type {
   GoalQuestion,
   Mover,

@@ -1,3 +1,4 @@
+import { createRandomId } from "../../shared/platform/randomId";
 import type { LocalBackend } from "../localBackend";
 import type { StoredCover } from "../localData";
 
@@ -12,7 +13,7 @@ export const askerOf =
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       headers: {
         "Content-Type": "application/json",
-        "Idempotency-Key": crypto.randomUUID(),
+        "Idempotency-Key": createRandomId(),
       },
     });
     const text = await response.text();
@@ -154,7 +155,7 @@ export async function fillPhone(
         (item) => item.workId === workId,
       );
       const session = await ask("POST", "/reading-sessions/completed", {
-        sessionId: crypto.randomUUID(),
+        sessionId: createRandomId(),
         readingId: reading?.id,
         startedAt: "2025-05-02T18:00:00.000Z",
         endedAt: "2025-05-02T18:40:00.000Z",
@@ -172,7 +173,7 @@ export async function fillPhone(
         stars: 1 + (index % 16) / 4,
       });
     if (index % 9 === 0)
-      await ask("PUT", `/reading-notes/${crypto.randomUUID()}`, {
+      await ask("PUT", `/reading-notes/${createRandomId()}`, {
         workId,
         text: `Not ${number}`,
         quote: index % 18 === 0 ? "Uydurma bir alıntı" : null,
@@ -221,7 +222,7 @@ export async function fillPhone(
   for (const title of ["Alınacak bir kitap", "Arkadaşın önerdiği"])
     await ask("POST", "/to-read/entries", { title, author: "Birisi" });
   await ask("POST", "/reading-sessions/completed", {
-    sessionId: crypto.randomUUID(),
+    sessionId: createRandomId(),
     readingId: null,
     startedAt: "2025-05-03T18:00:00.000Z",
     endedAt: "2025-05-03T18:20:00.000Z",

@@ -180,7 +180,7 @@ it("leads through the four pages to equal counts", async () => {
   expect(await button("Go on with the server")).toBeEnabled();
   expect(server.backend.data.goalOf(year)?.target).toBe(24);
 
-  await userEvent.click(await button("Stop and take back"));
+  await userEvent.click(await button("Take back what is at the server"));
   const dialog = await screen.findByRole("dialog");
   await userEvent.click(
     within(dialog).getByRole("button", { name: "Take back" }),

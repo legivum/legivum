@@ -229,7 +229,7 @@ const en = {
     place: {
       title: "Where should your books live?",
       subtitle:
-        "On the phone you can start now. A later version will copy your books to a server if you want one.",
+        "On the phone you can start now. You can copy your books to a server later if you want one.",
       phone: "On this phone",
       phoneHint: "No account needed. Works without the internet.",
       server: "On my own server",

@@ -150,7 +150,9 @@ Times in the future are refused. Somebody else's id is a conflict.
 
 Adding and editing books without a connection comes after 0.4. The queue knows nothing
 about readings in particular, and books already have ids, revisions and idempotency keys,
-so it needs no other format. Moving from a phone to a server will fill the same queue.
+so it needs no other format. Moving from a phone to a server does not use it: the queue
+keeps every record before and after a change, which is too much for all books at once. It has
+[steps of its own](phone-only.md#moving-to-a-server).
 
 ## What is built so far
 
