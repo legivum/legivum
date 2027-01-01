@@ -413,7 +413,7 @@ const tr: SameTexts<typeof en> = {
       subtitle:
         "Kitapların yalnız bu telefonda duruyor. Telefon kaybolursa ya da uygulama silinirse yedek dosyası her şeyi geri getirir.",
       save: "Yedek kaydet",
-      what: "Kitapların, fotoğrafların, okumaların, puanların ve listen tek dosyada. Onu bu telefondan başka bir yerde sakla: bulut klasörün ya da bilgisayarın olabilir. Dosyayı açan herkes içindekileri okuyabilir.",
+      what: "Kitapların, fotoğrafların, okumaların, notların, puanların, listen ve hedeflerin tek dosyada. Onu bu telefondan başka bir yerde sakla: bulut klasörün ya da bilgisayarın olabilir. Dosyayı açan herkes içindekileri okuyabilir.",
       never: "Henüz yedek yok.",
       last_one: "Son yedek: {{date}}. O günden beri {{count}} kitap eklendi.",
       last_other: "Son yedek: {{date}}. O günden beri {{count}} kitap eklendi.",
@@ -471,10 +471,6 @@ const tr: SameTexts<typeof en> = {
           title: "Kategoriler ve düzgün adlar",
           text: "Kitapları kategorilere ayır, bir yazarın adını her yerde birden düzelt.",
         },
-        notes: {
-          title: "Notlar ve hedefler",
-          text: "Alıntılar, düşünceler ve yıllık hedef.",
-        },
         assistants: {
           title: "Asistanlar",
           text: "Rafını bir asistana sor; neye izin vereceğini sen seçersin.",
@@ -506,6 +502,9 @@ const tr: SameTexts<typeof en> = {
     title: "Henüz sunucuda olmayanlar",
     explain:
       "Bu arada başka bir cihazda ya da tarayıcıda burası değişmiş. Hangisi geçerli olsun?",
+    stars: "{{stars}} yıldız",
+    books_one: "{{count}} kitap",
+    books_other: "{{count}} kitap",
     places:
       "Sen “{{mine}}” yazdın. Bu arada başka bir cihazda ya da tarayıcıda “{{theirs}}” yazılmış. Hangisi geçerli olsun?",
     followers_one: "Sonraki {{count}} değişiklik buna bağlı.",
@@ -529,6 +528,19 @@ const tr: SameTexts<typeof en> = {
       correctReadingSession: "Bir seansı değiştirdin",
       trashReadingSession: "Bir seansı sildin",
       restoreReadingSession: "Bir seansı geri getirdin",
+      setWorkRating: "Bir kitaba puan verdin",
+      removeWorkRating: "Bir puanı geri aldın",
+      setReadingNote: "Bir not yazdın",
+      removeReadingNote: "Bir notu sildin",
+      setYearlyReadingGoal: "Okuma hedefi koydun",
+      removeYearlyReadingGoal: "Okuma hedefini kaldırdın",
+      addToReadEntry: "Okuyacaklarına bir kitap ekledin",
+      changeToReadNote: "Okuyacaklarındaki bir notu değiştirdin",
+      moveToReadEntry: "Okuyacaklarının sırasını değiştirdin",
+      connectToReadEntry: "Okuyacaklarındaki bir satırı kitabına bağladın",
+      declineToReadMatch: "Okuyacaklarındaki bir satır için başka kitap dedin",
+      removeToReadEntry: "Okuyacaklarından bir kitap çıkardın",
+      restoreToReadEntry: "Okuyacaklarına bir kitabı geri koydun",
       other: "Başka bir değişiklik",
     },
     signOut: {

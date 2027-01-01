@@ -104,6 +104,12 @@ function serve(...initial: ReadingNote[]) {
       };
       server.writes += 1;
       const found = server.notes.find(({ id }) => id === params.id);
+      if (
+        found?.text === body.text &&
+        found.quote === body.quote &&
+        found.page === body.page
+      )
+        return HttpResponse.json(found);
       if ((found?.revision ?? null) !== body.expectedRevision)
         return HttpResponse.json(
           { code: "legivum.reading.revision_conflict" },
@@ -195,7 +201,7 @@ describe("notes on a book", () => {
     expect(third).toContain("Thought 2");
   });
 
-  it("are written once when the answer is lost, with the last words", async () => {
+  it("are written once when the answer is lost", async () => {
     const server = serve();
     await open();
     await press("Add a note");
@@ -203,13 +209,18 @@ describe("notes on a book", () => {
     await userEvent.fill(field, "Half");
     server.loseNextAnswer = true;
     await press("Save the note");
-    expect(await screen.findByText(/Check your connection/)).toBeVisible();
-    await userEvent.fill(field, "Half and whole");
-    await press("Save the note");
+    // It is kept here and sent again; nobody has to do anything.
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(server.notes.map(({ text }) => text)).toEqual(["Half and whole"]);
+    expect(await screen.findByText("Half")).toBeVisible();
+    await waitFor(
+      () => {
+        expect(server.writes).toBe(2);
+      },
+      { timeout: 5_000 },
+    );
+    expect(server.notes.map(({ text }) => text)).toEqual(["Half"]);
   });
 
   it("keep what somebody typed until they say otherwise", async () => {

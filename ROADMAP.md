@@ -19,7 +19,7 @@ in the [changelog](CHANGELOG.md).
 
 ## Next
 
-- Do more offline: a book's own page and the reading screens.
+- Do more offline: a book's own page, and adding and editing books.
 - More lists besides the one of books to read.
 - Tags for notes, and sharing a note if you want to.
 

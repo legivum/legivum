@@ -70,6 +70,12 @@ export function createToRead(data: LocalData): {
     listed: ReadonlySet<string | null>,
   ): Schemas["ToReadMatchResponse"] | null => {
     if (entry.workId !== null) return null;
+    if (entry.match !== undefined)
+      return entry.match === null ||
+        listed.has(entry.match.workId) ||
+        entry.declinedWorkIds.includes(entry.match.workId)
+        ? null
+        : entry.match;
     const title = foldText(entry.title);
     const author = entry.author === null ? null : foldText(entry.author);
     const isBy = ({ edition }: StoredBook) =>
@@ -116,6 +122,13 @@ export function createToRead(data: LocalData): {
         ? undefined
         : data.all("reading").find(({ workId }) => workId === entry.workId);
     const open = openAttemptOf(reading);
+    const row =
+      entry.workId === null
+        ? undefined
+        : data.all("row").find(({ item }) => item.workId === entry.workId);
+    const current = open?.status ?? row?.item.currentAttempt?.status;
+    const status =
+      current === "Reading" || current === "Paused" ? current : undefined;
     return {
       id: entry.id,
       workId: entry.workId,
@@ -125,12 +138,12 @@ export function createToRead(data: LocalData): {
       addedAt: entry.createdAt,
       revision: entry.revision,
       reading:
-        reading === undefined || open === undefined
+        status === undefined
           ? null
-          : { readingId: reading.id, status: open.status },
+          : { readingId: reading?.id ?? row?.id ?? "", status },
       book:
         book === undefined
-          ? null
+          ? (entry.book ?? null)
           : {
               libraryId: book.libraryId,
               copyId: book.id,
@@ -152,7 +165,7 @@ export function createToRead(data: LocalData): {
   };
 
   const works = () => {
-    const since = new Date(Date.parse(data.time()) - UNDO_MILLISECONDS);
+    const since = new Date(data.now().getTime() - UNDO_MILLISECONDS);
     return json({
       works: inOrder().flatMap(({ workId, id, revision: entryRevision }) =>
         workId === null ? [] : [{ workId, entryId: id, entryRevision }],
@@ -216,7 +229,7 @@ export function createToRead(data: LocalData): {
 
   const keep = async (changes: readonly LocalChange[]) => {
     const expired = new Date(
-      Date.parse(data.time()) - UNDO_MILLISECONDS,
+      data.now().getTime() - UNDO_MILLISECONDS,
     ).toISOString();
     await data.save([
       ...changes,
@@ -240,10 +253,36 @@ export function createToRead(data: LocalData): {
         );
   };
 
+  /** A book of which a server told something before. */
+  const toldBook = (catalogEntryId: string) => {
+    const match = inOrder().find(
+      (entry) => entry.match?.catalogEntryId === catalogEntryId,
+    )?.match;
+    const work = data
+      .all("work")
+      .find((known) => known.book?.catalogEntryId === catalogEntryId);
+    const book = match ?? work?.book;
+    return book === undefined || book === null
+      ? undefined
+      : {
+          workId: match?.workId ?? work?.id ?? null,
+          title: match?.title ?? work?.title ?? "",
+          author: joinAuthors(match?.authors ?? []),
+          book: {
+            libraryId: book.libraryId,
+            copyId: book.copyId,
+            catalogEntryId,
+            coverDesign: work?.book?.coverDesign ?? null,
+            hasCover: false,
+            coverRevision: 0,
+          },
+        };
+  };
+
   const knownBook = (
     kind: unknown,
     target: unknown,
-  ): Pick<StoredWanted, "workId" | "title" | "author"> | undefined => {
+  ): Pick<StoredWanted, "workId" | "title" | "author" | "book"> | undefined => {
     const shared =
       oneOf(kind, ["LibraryCatalogEntry", "SharedEdition"]) === "SharedEdition";
     const entryId = requiredId(target);
@@ -252,8 +291,9 @@ export function createToRead(data: LocalData): {
       : data
           .all("book")
           .find(({ edition }) => edition.catalogEntryId === entryId);
+    if (shared) return undefined;
     return book === undefined
-      ? undefined
+      ? toldBook(entryId)
       : {
           workId: book.edition.workId,
           title: book.edition.title,

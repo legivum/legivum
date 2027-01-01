@@ -361,16 +361,16 @@ describe("the list of books to read", () => {
     );
     const save = within(dialog).getByRole("button", { name: "Add to my list" });
     await userEvent.click(save);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "Check your connection",
-    );
-    await userEvent.click(save);
-
     await waitFor(() => {
       expect(titles()).toEqual(["A", "Tutunamayanlar"]);
     });
-    // The retry is the same request.
-    expect(server.added).toHaveLength(2);
+    // It is kept here and sent again, as the same request.
+    await waitFor(
+      () => {
+        expect(server.added).toHaveLength(2);
+      },
+      { timeout: 5_000 },
+    );
     expect(server.added[1]?.key).toBe(server.added[0]?.key);
 
     await choose("Tutunamayanlar", "Add a note");
@@ -543,8 +543,11 @@ describe("the list of books to read", () => {
 
   it("says so when the list cannot be loaded, and tries again", async () => {
     serveList([entry(1, "A")]);
+    let isAway = true;
     apiWorker.use(
-      http.get("/api/v1/to-read", () => HttpResponse.error(), { once: true }),
+      http.get("/api/v1/to-read", () =>
+        isAway ? HttpResponse.error() : undefined,
+      ),
     );
     const i18n = await createAppI18n({ storage: window.localStorage });
     render(
@@ -559,6 +562,7 @@ describe("the list of books to read", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your list could not be loaded.",
     );
+    isAway = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("list", { name: "To read" })).toBeVisible();
   });

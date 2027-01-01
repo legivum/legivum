@@ -593,11 +593,7 @@ export function readingRoutes(
     )
       throw new InvalidRequest();
     const before = data.get("rating", workId);
-    if (
-      before === undefined &&
-      data.bookOfWork(workId) === undefined &&
-      !data.all("reading").some((reading) => reading.workId === workId)
-    )
+    if (before === undefined && data.titleOfWork(workId) === undefined)
       return missing();
     // The rating that is asked for is already there: nothing to do.
     if (before?.quarterStars === quarterStars)

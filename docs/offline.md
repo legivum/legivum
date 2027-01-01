@@ -43,11 +43,18 @@ and the list of the others. A change is made on the device first and sent when t
 answers; the app says how many wait and shows them. If the same was changed elsewhere
 meanwhile, it asks which one counts. See [one layer](one-layer.md) for how this works.
 
+So do your ratings, notes, the list of books to read and the goal for a year. All notes
+are kept, so that you can also search them on the way. A book of which the device knows
+neither a reading nor an entry of the list needs a connection to be rated or written on;
+so does starting to read it.
+
 ![Reading without a connection: what waits, the running timer, the question about two pages, and the kept page](images/one-layer.webp)
 
+![Without a connection: a note, the list of books to read with a goal, what waits, and the question about two goals](images/personal-layer.webp)
+
 Book-intake review drafts are also stored locally until submitted. Creating or editing
-libraries and books, the page of a single book, ratings, reading notes, goals and the
-to-read list still require the server; adding a reviewed book requires a connection.
+libraries and books and the page of a single book still require the server; adding a
+reviewed book requires a connection.
 
 Each local database is partitioned by normalized instance origin and account
 ID. Credentials, CSRF values, passwords, invitation links, and setup tokens are
@@ -141,5 +148,5 @@ Offline data remains browser-managed cache, not a backup. The browser may evict
 it, private-browsing modes may discard it, and clearing site data removes it.
 Native SQLite feed application, incremental book-catalog pull, and broader conflict-aware
 mutation sync for books belong to later milestones. A library cache resync preserves
-waiting changes to readings and intake drafts, including their operation
+waiting changes and intake drafts, including their operation
 and idempotency IDs.

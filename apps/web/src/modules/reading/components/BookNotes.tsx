@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { listBookNotes, type ReadingNote } from "../api/readingNoteApi";
@@ -28,6 +29,7 @@ export function BookNotes({
   currentPage?: number | null;
 }>) {
   const { t } = useTranslation();
+  const { decisions } = useServerLayer();
   const [notes, setNotes] = useState<readonly ReadingNote[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<OpenDialog | null>(null);
@@ -46,7 +48,7 @@ export function BookNotes({
     return () => {
       requestVersion.current += 1;
     };
-  }, [load]);
+  }, [decisions, load]);
 
   const done = () => {
     setOpen(null);

@@ -95,7 +95,10 @@ it("takes the place of other books, and leaves none of their photos", async () =
   expect(reopened.counts).toEqual(backend.counts);
 });
 
-it("still reads a file from before there were sessions", async () => {
+it.each([
+  { version: 1, without: ["session", "note", "goal"] },
+  { version: 2, without: ["note", "goal"] },
+])("still reads a file of version $version", async ({ version, without }) => {
   const { backend } = await fullPhone();
   const zip = await ZipReader.open(sourceOf((await savedFile(backend)).bytes));
   const list = JSON.parse(
@@ -105,10 +108,13 @@ it("still reads a file from before there were sessions", async () => {
     records: { collection: string }[];
     counts: Record<string, number>;
   };
-  expect(list.counts.session).toBeGreaterThan(3);
-  list.version = 1;
-  list.records = list.records.filter((r) => r.collection !== "session");
-  delete list.counts.session;
+  for (const collection of without)
+    expect(list.counts[collection]).toBeGreaterThan(0);
+  list.version = version;
+  list.records = list.records.filter((r) => !without.includes(r.collection));
+  list.counts = Object.fromEntries(
+    Object.entries(list.counts).filter(([name]) => !without.includes(name)),
+  );
   const parts: Uint8Array<ArrayBuffer>[] = [];
   const writer = new ZipWriter((part) => {
     parts.push(part);
@@ -173,7 +179,7 @@ it("refuses a file with any damage, and a later version", async () => {
   await expect(
     checkBackup(
       sourceOf(
-        await rewritten((list) => list.replace('"version":2', '"version":3')),
+        await rewritten((list) => list.replace('"version":3', '"version":4')),
       ),
     ),
   ).rejects.toBeInstanceOf(NewerBackup);

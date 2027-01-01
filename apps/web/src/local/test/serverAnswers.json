@@ -6437,5 +6437,1112 @@
     "step": "bring it back twice",
     "status": 409,
     "body": "legivum.reading.session_conflict"
+  },
+  {
+    "step": "what there is to write about",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": {
+            "copyId": "id 13",
+            "createdAt": "time",
+            "editionId": "id 36",
+            "finishedOn": null,
+            "finishedYear": null,
+            "id": "id 37",
+            "isProgressTruncated": false,
+            "latestProgress": {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            "progress": [],
+            "revision": 9,
+            "startedOn": "2019-05-01",
+            "status": "Paused",
+            "trashedAt": null,
+            "updatedAt": "time"
+          },
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 38",
+          "rating": null,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 49",
+          "rating": null,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": null,
+          "finishedYear": 2010,
+          "id": "id 45",
+          "rating": null,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "no note yet",
+    "status": 200,
+    "body": {
+      "items": []
+    }
+  },
+  {
+    "step": "no note at all",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "write a quote",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 60",
+      "page": 12,
+      "quote": "İlk\ncümle",
+      "revision": 1,
+      "text": null,
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "write it again",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 60",
+      "page": 12,
+      "quote": "İlk\ncümle",
+      "revision": 1,
+      "text": null,
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "write over it",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "change it from an old page",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "change it",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 60",
+      "page": 12,
+      "quote": "İlk\ncümle",
+      "revision": 2,
+      "text": "Çok güzel.",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "say the same from an old page",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 60",
+      "page": 12,
+      "quote": "İlk\ncümle",
+      "revision": 2,
+      "text": "Çok güzel.",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "move it to another book",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "a page alone",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "no such page",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "too long a quote",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "about no book",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "change what is not there",
+    "status": 404,
+    "body": "legivum.reading.not_found"
+  },
+  {
+    "step": "a thought without a page",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 61",
+      "page": null,
+      "quote": null,
+      "revision": 1,
+      "text": "ışık ve gölge",
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "an earlier page",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 62",
+      "page": 3,
+      "quote": "Başlangıç",
+      "revision": 1,
+      "text": null,
+      "updatedAt": "time",
+      "workId": "id 32"
+    }
+  },
+  {
+    "step": "about another book",
+    "status": 200,
+    "body": {
+      "createdAt": "time",
+      "id": "id 63",
+      "page": null,
+      "quote": null,
+      "revision": 1,
+      "text": "İLK izlenim",
+      "updatedAt": "time",
+      "workId": "id 27"
+    }
+  },
+  {
+    "step": "the notes of a book in its order",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "createdAt": "time",
+          "id": "id 62",
+          "page": 3,
+          "quote": "Başlangıç",
+          "revision": 1,
+          "text": null,
+          "updatedAt": "time",
+          "workId": "id 32"
+        },
+        {
+          "createdAt": "time",
+          "id": "id 60",
+          "page": 12,
+          "quote": "İlk\ncümle",
+          "revision": 2,
+          "text": "Çok güzel.",
+          "updatedAt": "time",
+          "workId": "id 32"
+        },
+        {
+          "createdAt": "time",
+          "id": "id 61",
+          "page": null,
+          "quote": null,
+          "revision": 1,
+          "text": "ışık ve gölge",
+          "updatedAt": "time",
+          "workId": "id 32"
+        }
+      ]
+    }
+  },
+  {
+    "step": "the notes of no book",
+    "status": 200,
+    "body": {
+      "items": []
+    }
+  },
+  {
+    "step": "every note",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 63",
+            "page": null,
+            "quote": null,
+            "revision": 1,
+            "text": "İLK izlenim",
+            "updatedAt": "time",
+            "workId": "id 27"
+          },
+          "title": "'Alıntı'"
+        },
+        {
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 62",
+            "page": 3,
+            "quote": "Başlangıç",
+            "revision": 1,
+            "text": null,
+            "updatedAt": "time",
+            "workId": "id 32"
+          },
+          "title": "zebra"
+        },
+        {
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 61",
+            "page": null,
+            "quote": null,
+            "revision": 1,
+            "text": "ışık ve gölge",
+            "updatedAt": "time",
+            "workId": "id 32"
+          },
+          "title": "zebra"
+        },
+        {
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 60",
+            "page": 12,
+            "quote": "İlk\ncümle",
+            "revision": 2,
+            "text": "Çok güzel.",
+            "updatedAt": "time",
+            "workId": "id 32"
+          },
+          "title": "zebra"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "the first page of notes",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 63",
+            "page": null,
+            "quote": null,
+            "revision": 1,
+            "text": "İLK izlenim",
+            "updatedAt": "time",
+            "workId": "id 27"
+          },
+          "title": "'Alıntı'"
+        },
+        {
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 62",
+            "page": 3,
+            "quote": "Başlangıç",
+            "revision": 1,
+            "text": null,
+            "updatedAt": "time",
+            "workId": "id 32"
+          },
+          "title": "zebra"
+        }
+      ],
+      "nextCursor": "more"
+    }
+  },
+  {
+    "step": "notes with a word",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 63",
+            "page": null,
+            "quote": null,
+            "revision": 1,
+            "text": "İLK izlenim",
+            "updatedAt": "time",
+            "workId": "id 27"
+          },
+          "title": "'Alıntı'"
+        },
+        {
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 60",
+            "page": 12,
+            "quote": "İlk\ncümle",
+            "revision": 2,
+            "text": "Çok güzel.",
+            "updatedAt": "time",
+            "workId": "id 32"
+          },
+          "title": "zebra"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "notes with two words",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "note": {
+            "createdAt": "time",
+            "id": "id 60",
+            "page": 12,
+            "quote": "İlk\ncümle",
+            "revision": 2,
+            "text": "Çok güzel.",
+            "updatedAt": "time",
+            "workId": "id 32"
+          },
+          "title": "zebra"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "notes with words nobody wrote",
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "too many notes",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "too long a question",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "remove it from an old page",
+    "status": 409,
+    "body": "legivum.reading.revision_conflict"
+  },
+  {
+    "step": "remove it",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "step": "remove it twice",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "step": "remove it from no page",
+    "status": 400,
+    "body": "legivum.reading.invalid_request"
+  },
+  {
+    "step": "what is left",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "createdAt": "time",
+          "id": "id 62",
+          "page": 3,
+          "quote": "Başlangıç",
+          "revision": 1,
+          "text": null,
+          "updatedAt": "time",
+          "workId": "id 32"
+        },
+        {
+          "createdAt": "time",
+          "id": "id 61",
+          "page": null,
+          "quote": null,
+          "revision": 1,
+          "text": "ışık ve gölge",
+          "updatedAt": "time",
+          "workId": "id 32"
+        }
+      ]
+    }
+  },
+  {
+    "step": "what was read",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 12",
+            "copyId": "id 13",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": {
+            "copyId": "id 13",
+            "createdAt": "time",
+            "editionId": "id 36",
+            "finishedOn": null,
+            "finishedYear": null,
+            "id": "id 37",
+            "isProgressTruncated": false,
+            "latestProgress": {
+              "id": "id 41",
+              "occurredAt": "time",
+              "ordinal": 3,
+              "recordedAt": "time",
+              "unit": "Page",
+              "value": 40
+            },
+            "progress": [],
+            "revision": 9,
+            "startedOn": "2019-05-01",
+            "status": "Paused",
+            "trashedAt": null,
+            "updatedAt": "time"
+          },
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 38",
+          "rating": null,
+          "title": "zebra",
+          "workId": "id 32"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 22",
+            "copyId": "id 23",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 49",
+          "rating": null,
+          "title": "'Alıntı'",
+          "workId": "id 27"
+        },
+        {
+          "activityAt": "time",
+          "book": {
+            "catalogEntryId": "id 14",
+            "copyId": "id 15",
+            "coverDesign": null,
+            "libraryId": "id 1"
+          },
+          "currentAttempt": null,
+          "finishedOn": null,
+          "finishedYear": 2010,
+          "id": "id 45",
+          "rating": null,
+          "title": "Ağaç",
+          "workId": "id 31"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  {
+    "step": "no book in a year",
+    "status": 200,
+    "body": {
+      "finishedBooks": 0,
+      "revision": null,
+      "targetBooks": null,
+      "year": 2020
+    }
+  },
+  {
+    "step": "read on a day",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2020-12-31",
+          "finishedYear": null,
+          "id": "id 64",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 48",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "2000-01-01",
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 22",
+        "copyId": "id 23",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 49",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "'Alıntı'",
+      "updatedAt": "time",
+      "workId": "id 27"
+    }
+  },
+  {
+    "step": "read again in that year",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": null,
+          "finishedYear": 2020,
+          "id": "id 65",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2020-12-31",
+          "finishedYear": null,
+          "id": "id 64",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 48",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "2000-01-01",
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 22",
+        "copyId": "id 23",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 49",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "'Alıntı'",
+      "updatedAt": "time",
+      "workId": "id 27"
+    }
+  },
+  {
+    "step": "read some time",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 66",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": null,
+          "finishedYear": 2020,
+          "id": "id 65",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2020-12-31",
+          "finishedYear": null,
+          "id": "id 64",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 48",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "2000-01-01",
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 22",
+        "copyId": "id 23",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 49",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "'Alıntı'",
+      "updatedAt": "time",
+      "workId": "id 27"
+    }
+  },
+  {
+    "step": "read on the first day of the next",
+    "status": 201,
+    "body": {
+      "attempts": [
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2021-01-01",
+          "finishedYear": null,
+          "id": "id 67",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": null,
+          "finishedYear": null,
+          "id": "id 66",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": null,
+          "finishedYear": 2020,
+          "id": "id 65",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2020-12-31",
+          "finishedYear": null,
+          "id": "id 64",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": null,
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        },
+        {
+          "copyId": null,
+          "createdAt": "time",
+          "editionId": "id 47",
+          "finishedOn": "2000-02-01",
+          "finishedYear": null,
+          "id": "id 48",
+          "isProgressTruncated": false,
+          "latestProgress": null,
+          "progress": [],
+          "revision": 2,
+          "startedOn": "2000-01-01",
+          "status": "Completed",
+          "trashedAt": null,
+          "updatedAt": "time"
+        }
+      ],
+      "book": {
+        "catalogEntryId": "id 22",
+        "copyId": "id 23",
+        "coverDesign": null,
+        "libraryId": "id 1"
+      },
+      "createdAt": "time",
+      "id": "id 49",
+      "isHistoryTruncated": false,
+      "rating": null,
+      "title": "'Alıntı'",
+      "updatedAt": "time",
+      "workId": "id 27"
+    }
+  },
+  {
+    "step": "two books in a year",
+    "status": 200,
+    "body": {
+      "finishedBooks": 2,
+      "revision": null,
+      "targetBooks": null,
+      "year": 2020
+    }
+  },
+  {
+    "step": "one book in the next",
+    "status": 200,
+    "body": {
+      "finishedBooks": 1,
+      "revision": null,
+      "targetBooks": null,
+      "year": 2021
+    }
+  },
+  {
+    "step": "delete that reading",
+    "status": 200,
+    "body": {
+      "copyId": null,
+      "createdAt": "time",
+      "editionId": "id 47",
+      "finishedOn": "2021-01-01",
+      "finishedYear": null,
+      "id": "id 67",
+      "isProgressTruncated": false,
+      "latestProgress": null,
+      "progress": [],
+      "revision": 3,
+      "startedOn": null,
+      "status": "Completed",
+      "trashedAt": "time",
+      "updatedAt": "time"
+    }
+  },
+  {
+    "step": "none any more",
+    "status": 200,
+    "body": {
+      "finishedBooks": 0,
+      "revision": null,
+      "targetBooks": null,
+      "year": 2021
+    }
+  },
+  {
+    "step": "a year too early",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "a year too late",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "set a goal",
+    "status": 200,
+    "body": {
+      "finishedBooks": 2,
+      "revision": 1,
+      "targetBooks": 12,
+      "year": 2020
+    }
+  },
+  {
+    "step": "set it again",
+    "status": 200,
+    "body": {
+      "finishedBooks": 2,
+      "revision": 1,
+      "targetBooks": 12,
+      "year": 2020
+    }
+  },
+  {
+    "step": "set it from an old page",
+    "status": 409,
+    "body": "legivum.planning.revision_conflict"
+  },
+  {
+    "step": "set another one over it",
+    "status": 409,
+    "body": "legivum.planning.revision_conflict"
+  },
+  {
+    "step": "change the goal",
+    "status": 200,
+    "body": {
+      "finishedBooks": 2,
+      "revision": 2,
+      "targetBooks": 24,
+      "year": 2020
+    }
+  },
+  {
+    "step": "no book at all",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "too many books",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "a goal too late",
+    "status": 400,
+    "body": "legivum.planning.invalid_request"
+  },
+  {
+    "step": "the goal",
+    "status": 200,
+    "body": {
+      "finishedBooks": 2,
+      "revision": 2,
+      "targetBooks": 24,
+      "year": 2020
+    }
+  },
+  {
+    "step": "remove the goal from an old page",
+    "status": 409,
+    "body": "legivum.planning.revision_conflict"
+  },
+  {
+    "step": "remove the goal",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "step": "remove the goal twice",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "step": "no goal any more",
+    "status": 200,
+    "body": {
+      "finishedBooks": 2,
+      "revision": null,
+      "targetBooks": null,
+      "year": 2020
+    }
+  },
+  {
+    "step": "a goal that stays",
+    "status": 200,
+    "body": {
+      "finishedBooks": 0,
+      "revision": 1,
+      "targetBooks": 30,
+      "year": 2021
+    }
   }
 ]

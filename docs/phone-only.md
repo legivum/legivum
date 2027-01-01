@@ -19,7 +19,8 @@ Books waiting in the review queue are not in a backup until they are added.
 
 The screens do not know whether there is a server. They send the same requests, and
 `apps/web/src/local/localBackend.ts` answers them inside the app. The files beside it
-hold one area each: books, places, covers, reading, the list of books to read, search.
+hold one area each: books, places, covers, reading, notes, goals, the list of books to
+read, search.
 
 Every answer must be the one the server gives, with the same rules, refusals and orders.
 `src/local/test/scenario.ts` proves it: its steps run against a real server and against
@@ -61,7 +62,7 @@ A change that older apps would misread needs a higher `VERSION` in
 ## Not there yet
 
 - Moving the books to a server.
-- Categories, notes and quotes, goals, the Goodreads import, tidying names and
+- Categories, the Goodreads import, tidying names and
   the table files of _Download your data_.
 - Looking up a book on the internet. Today the server asks the catalogues. For the phone
   to do it alone:

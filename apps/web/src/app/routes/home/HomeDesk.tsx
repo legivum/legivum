@@ -39,7 +39,7 @@ function HomeDesk() {
         <ContinueReading client={apiClient} />
       </section>
 
-      {mode === "local" ? null : <ReadingGoals client={apiClient} />}
+      <ReadingGoals client={apiClient} />
 
       <section className="section" aria-labelledby="libraries-title">
         <div className="section__head">

@@ -35,10 +35,12 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // gets of it (its texts, the reminder, menus for web views without popovers) the
 // total measures 375.1 KiB. Answering from the phone when the server does not, and
 // sending changes later, brings it to 390.3 KiB: 13 KiB of rules and the queue, in
-// chunks that are fetched after the first screen, and the words for it. Allow a
-// bounded 2 KiB increase in total while preserving the per-asset and native-only
-// gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 392;
+// chunks that are fetched after the first screen, and the words for it. Notes,
+// ratings, goals and the list of books to read in the same way measure 398.4 KiB:
+// 2 KiB of it moved here from the phone-only chunks, as both ways now use it, and
+// the largest asset stays at 93.2 KiB. Allow a bounded 2 KiB increase in total while
+// preserving the per-asset and native-only gates below.
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 400;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

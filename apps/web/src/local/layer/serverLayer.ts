@@ -3,8 +3,9 @@ import { json, match, problem, type Call, type Route } from "../http";
 import {
   LocalData,
   type Schemas,
+  type Said,
   type StoredChange,
-  type StoredProgress,
+  type StoredNote,
   type StoredSession,
 } from "../localData";
 import type {
@@ -14,15 +15,20 @@ import type {
   RecordStore,
 } from "../localStore";
 import { readingRoutes } from "../reading";
-import { InvalidRequest } from "../rules";
+import { finishedIn, goalRoutes } from "../goals";
+import { noteRoutes } from "../notes";
+import { InvalidRequest, isId } from "../rules";
 import { sessionRoutes } from "../sessions";
+import { createToRead } from "../toRead";
 import { Absorber } from "./absorb";
 import {
+  ABOUT_LIST,
   aboutReading,
   aboutSession,
   asFinishedSession,
   coveredChanges,
   coveredQuestions,
+  LIST_RECORDS,
   recordIn,
   type Outgoing,
 } from "./outgoing";
@@ -33,9 +39,16 @@ const PATIENCE = 4_000;
 const FIRST_DELAY = 2_000;
 const LONGEST_DELAY = 5 * 60_000;
 const FRESH_FOR = 15 * 60_000;
+/** When the readings, the notes and the list were last fetched whole. */
 const SYNC = "00000000-0000-7000-8000-000000000001";
+const SYNC_NOTES = "00000000-0000-7000-8000-000000000002";
+const SYNC_LIST = "00000000-0000-7000-8000-000000000003";
 
 type Remote = typeof globalThis.fetch;
+
+type Question = Route & {
+  readonly touchedBy: readonly string[];
+};
 
 type ChangeRoute = Route & {
   readonly outgoing: (typeof coveredChanges)[number]["outgoing"];
@@ -50,12 +63,10 @@ export interface WaitingChange {
   readonly state: StoredChange["state"];
   /** Later changes to the same record; they go with it. */
   readonly followers: number;
-  /** The page somebody noted, and the one everybody else sees. */
-  readonly place: Place | null;
-  readonly placeThere: Place | null;
+  /** What somebody noted, and what everybody else sees. */
+  readonly place: Said | null;
+  readonly placeThere: Said | null;
 }
-
-export type Place = Pick<StoredProgress, "unit" | "value">;
 
 export interface ServerLayerOptions {
   readonly store: RecordStore;
@@ -82,7 +93,7 @@ export class ServerLayer {
   readonly #now: () => Date;
   readonly #random: () => number;
   readonly #exclusively: <T>(work: () => Promise<T>) => Promise<T>;
-  readonly #questions: readonly Route[];
+  readonly #questions: readonly Question[];
   readonly #changes: readonly ChangeRoute[];
   readonly #listeners = new Set<() => void>();
   /** The server's word on changes somebody still waits for. */
@@ -90,6 +101,11 @@ export class ServerLayer {
   /** The changes whose screen still waits for the server's answer. */
   readonly #awaited = new Set<string>();
   #decisions = 0;
+  /**
+   * Ids the server replaced by its own. A screen that was opened before that
+   * still says the old one.
+   */
+  readonly #renamed = new Map<string, string>();
   #remote: Remote | null = null;
   #maySend = false;
   #last: Promise<unknown> = Promise.resolve();
@@ -116,13 +132,18 @@ export class ServerLayer {
     this.#now = now;
     this.#random = random;
     this.#exclusively = exclusively;
+    const toRead = createToRead(this.#data);
     const routes = [
-      ...readingRoutes(this.#data, () => []),
+      ...readingRoutes(this.#data, toRead.onFinished),
       ...sessionRoutes(this.#data),
+      ...noteRoutes(this.#data),
+      ...goalRoutes(this.#data, (year) => this.#finishedIn(year)),
+      ...toRead.routes,
     ];
-    this.#questions = coveredQuestions.map(({ path }) =>
-      routeOf(routes, "GET", path),
-    );
+    this.#questions = coveredQuestions.map(({ path, touchedBy }) => ({
+      ...routeOf(routes, "GET", path),
+      touchedBy,
+    }));
     this.#changes = coveredChanges.map((covered) => ({
       ...routeOf(routes, covered.method, covered.path),
       outgoing: covered.outgoing,
@@ -190,11 +211,18 @@ export class ServerLayer {
     return this.#decisions;
   }
 
-  #placesOf({ operation, body, placeThere }: StoredChange) {
-    if (operation !== "applySyncReadingProgress" || body === null)
-      return { place: null, placeThere: null };
-    const { unit, value } = body as unknown as Place;
-    return { place: { unit, value }, placeThere: placeThere ?? null };
+  #placesOf(change: StoredChange) {
+    return { place: saidIn(change), placeThere: change.placeThere ?? null };
+  }
+
+  /** What the server counted, and what the changes add that it has not got. */
+  #finishedIn(year: number): number {
+    return this.#data
+      .all("change")
+      .reduce(
+        (count, change) => count + finishedBy(change, year),
+        this.#data.goalOf(year)?.counted ?? 0,
+      );
   }
 
   /** Something changed for the better: try again at once. */
@@ -204,7 +232,7 @@ export class ServerLayer {
   };
 
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
-    const request = new Request(input, init);
+    const request = await this.#withNewIds(new Request(input, init));
     const url = new URL(request.url);
     const find = <R extends Route>(routes: readonly R[]) => {
       for (const route of routes) {
@@ -234,6 +262,23 @@ export class ServerLayer {
       await this.#keepAnswer(url, body, this.#version).catch(() => undefined);
   }
 
+  async #withNewIds(request: Request): Promise<Request> {
+    if (this.#renamed.size === 0) return request;
+    const renamed = (text: string) => {
+      let now = text;
+      for (const [from, to] of this.#renamed) now = now.replaceAll(from, to);
+      return now;
+    };
+    const { method, headers, signal } = request;
+    const text = await request.clone().text();
+    return new Request(renamed(request.url), {
+      method,
+      headers,
+      signal,
+      ...(text === "" ? {} : { body: renamed(text) }),
+    });
+  }
+
   #toServer(request: Request): Promise<Response> {
     return this.#remote === null
       ? Promise.reject(new TypeError("The server did not answer."))
@@ -242,8 +287,9 @@ export class ServerLayer {
 
   // --- Questions -----------------------------------------------------------
 
-  async #ask(request: Request, route: Route, call: Call): Promise<Response> {
+  async #ask(request: Request, route: Question, call: Call): Promise<Response> {
     request.signal.throwIfAborted();
+    if (route.path === "/reading-states") return this.#states(request, route);
     const own = async () => {
       await this.#renew();
       return this.#knows(route, call) ? await this.#answer(route, call) : null;
@@ -273,7 +319,9 @@ export class ServerLayer {
       // Nobody knows: the screen shows that it has no connection.
       return answer?.ok === true ? answer : asked;
     }
-    if (!first.ok || !this.#isTouchedBy(call)) return first;
+    // Something in front of the server, such as a tunnel, says it is away.
+    const isAway = first.status >= 502;
+    if (!isAway && (!first.ok || !this.#isTouched(route, call))) return first;
     const answer = await own();
     return answer?.ok === true ? answer : first;
   }
@@ -290,16 +338,76 @@ export class ServerLayer {
         this.#data.get("row", readingId) !== undefined
       );
     }
-    return this.#data.get("sync", SYNC) !== undefined;
+    if (route.path === "/reading-goals/:year")
+      return this.#data.goalOf(Number(path.year))?.counted !== undefined;
+    const sync = route.path.startsWith("/to-read")
+      ? SYNC_LIST
+      : route.path.endsWith("/reading-notes")
+        ? SYNC_NOTES
+        : SYNC;
+    return this.#data.get("sync", sync) !== undefined;
   }
 
   /** The server does not know yet what a waiting change makes of this. */
-  #isTouchedBy({ path }: Call): boolean {
-    const changes = this.#data.all("change");
-    const { reading } = path;
-    return reading === undefined
-      ? changes.length > 0
-      : changes.some(({ about }) => about.includes(aboutReading(reading)));
+  #isTouched({ touchedBy }: Question, { path }: Call): boolean {
+    const reading = this.#data.get("reading", path.reading);
+    return this.#data.all("change").some(({ about }) =>
+      about.some((known) => {
+        const [kind = "", id] = known.split(" ");
+        return (
+          touchedBy.includes(kind) &&
+          (path.reading === undefined ||
+            id === path.reading ||
+            id === reading?.workId)
+        );
+      }),
+    );
+  }
+
+  /** The works that were changed here as the phone has them, no others. */
+  async #states(request: Request, route: Question): Promise<Response> {
+    const response = await this.#toServer(request);
+    const changed = new Map<string, "rating" | "reading">();
+    for (const { about } of this.#data.all("change"))
+      for (const known of about) {
+        const [kind, id = ""] = known.split(" ");
+        const workId = this.#data.get("reading", id)?.workId;
+        if (kind === "reading" && workId !== undefined)
+          changed.set(workId, kind);
+        if (kind === "rating" && !changed.has(id)) changed.set(id, kind);
+      }
+    const asked = new URL(request.url).searchParams.get("workIds") ?? "";
+    const mine = asked.split(",").filter((workId) => changed.has(workId));
+    if (!response.ok || mine.length === 0) return response;
+    type States = Schemas["ReadingStateListResponse"];
+    const own = (await (
+      await this.#answer(route, {
+        path: {},
+        query: new URLSearchParams({ workIds: mine.join(",") }),
+        request,
+      })
+    ).json()) as States;
+    const theirs = (await response.json()) as States;
+    const unread = {
+      readingId: null,
+      currentStatus: null,
+      hasCompleted: false,
+    };
+    return json({
+      items: [
+        ...theirs.items.filter(({ workId }) => !changed.has(workId)),
+        ...mine.flatMap((workId) => {
+          const here = own.items.find((item) => item.workId === workId);
+          if (changed.get(workId) === "reading") return here ?? [];
+          // The phone may know of this reading only that it is there.
+          const there = theirs.items.find((item) => item.workId === workId);
+          const rating = here?.rating ?? null;
+          return there === undefined && rating === null
+            ? []
+            : { ...unread, ...there, workId, rating };
+        }),
+      ],
+    } satisfies States);
   }
 
   async #answer(route: Route, call: Call): Promise<Response> {
@@ -318,24 +426,43 @@ export class ServerLayer {
     await this.#alone(async () => {
       // Somebody changed something while the answer was on its way.
       if (version !== this.#version) return;
-      await this.#data.save(
-        path === "/readings"
-          ? this.#absorber.list((body as Schemas["ReadingListResponse"]).items)
-          : path === "/reading-sessions"
-            ? this.#absorber.sessions(
-                body as Schemas["ReadingSessionListResponse"],
-                {
-                  readingId: searchParams.get("readingId"),
-                  trashed: searchParams.get("trashed") === "true",
-                  isWhole:
-                    !searchParams.has("cursor") &&
-                    (body as Schemas["ReadingSessionListResponse"])
-                      .nextCursor === null,
-                },
-              )
-            : this.#absorber.reading(body as Schemas["ReadingDetailResponse"]),
-      );
+      await this.#data.save(this.#told(path, searchParams, body));
     });
+  }
+
+  /** The records that the answer to a question tells of. */
+  #told(path: string, query: URLSearchParams, body: unknown): LocalChange[] {
+    const work = /^\/works\/([^/]+)\/reading-notes$/u.exec(path)?.[1];
+    if (work !== undefined)
+      return this.#absorber.notesOf(work, body as Schemas["BookNotesResponse"]);
+    if (path.startsWith("/reading-goals/"))
+      return this.#absorber.goal(body as Schemas["YearlyGoalResponse"]);
+    switch (path) {
+      case "/readings":
+        return this.#absorber.list(
+          (body as Schemas["ReadingListResponse"]).items,
+        );
+      case "/reading-sessions": {
+        const list = body as Schemas["ReadingSessionListResponse"];
+        return this.#absorber.sessions(list, {
+          readingId: query.get("readingId"),
+          trashed: query.get("trashed") === "true",
+          isWhole: !query.has("cursor") && list.nextCursor === null,
+        });
+      }
+      case "/reading-notes":
+        return this.#absorber.notes(
+          (body as Schemas["ReadingNoteListResponse"]).items,
+        );
+      case "/reading-states":
+        return [];
+      case "/to-read":
+        return this.#absorber.wanted(body as Schemas["ToReadListResponse"]);
+      case "/to-read/works":
+        return this.#absorber.takenOff(body as Schemas["ToReadWorksResponse"]);
+      default:
+        return this.#absorber.reading(body as Schemas["ReadingDetailResponse"]);
+    }
   }
 
   // --- Changes -------------------------------------------------------------
@@ -346,9 +473,13 @@ export class ServerLayer {
     call: Call,
   ): Promise<Response> {
     request.signal.throwIfAborted();
-    const text = await request.clone().text();
+    const text =
+      request.method === "DELETE"
+        ? JSON.stringify(Object.fromEntries(call.query))
+        : await request.clone().text();
+    const key = request.headers.get("Idempotency-Key")?.toLowerCase();
     const done = await this.#alone(() =>
-      this.#carryOut(route, call.path, text),
+      this.#carryOut(route, call.path, text, isId(key) ? { id: key } : {}),
     ).catch((error: unknown) => {
       // The phone has no room or its records are closed: the server still can.
       if (!this.#maySend) throw error;
@@ -371,7 +502,7 @@ export class ServerLayer {
           if (version === this.#version)
             await this.#data.save(this.#absorber.reading(reading));
         }).catch(() => undefined);
-      } else if (response.ok) void this.#refresh();
+      } else if (response.ok) void this.#refreshAfter(route.operation);
       return response;
     }
     if (this.#maySend) this.#awaited.add(id);
@@ -394,22 +525,30 @@ export class ServerLayer {
     text: string,
     given: Partial<Pick<StoredChange, "id" | "state" | "createdAt">> = {},
   ): Promise<{ readonly answer: Response; readonly id: string | null }> {
+    const body = JSON.parse(text) as Record<string, unknown>;
+    const changeId = given.id ?? path.operation ?? createUuidV7();
     const call = {
       path,
-      query: new URLSearchParams(),
+      // What a request without a body says stands in its address.
+      query: new URLSearchParams(
+        route.method === "DELETE" ? asQuery(body) : undefined,
+      ),
       request: new Request(`${this.#origin}${ROOT}`, {
         method: "POST",
+        headers: { "Idempotency-Key": changeId },
         body: text,
       }),
     };
+    // Finishing a book also takes it off the list. That is the server's doing:
+    // it is not taken back with the change but asked for afterwards.
+    const isOwn = ({ collection }: LocalChange) =>
+      route.path.startsWith("/to-read") || !LIST_RECORDS.includes(collection);
     const made: { id: string | null } = { id: null };
     this.#data.alsoSave = (changes) => {
-      const after = changes.map((change) => ({ ...change }));
-      const before = changes.map(({ collection, id: recordId }) =>
+      const after = changes.filter(isOwn).map((change) => ({ ...change }));
+      const before = after.map(({ collection, id: recordId }) =>
         this.#snapshot(collection, recordId),
       );
-      const body = JSON.parse(text) as Record<string, unknown>;
-      const changeId = given.id ?? path.operation ?? createUuidV7();
       made.id = changeId;
       const outgoing = route.outgoing(
         { call: { path }, body, before, after },
@@ -421,7 +560,7 @@ export class ServerLayer {
           id: changeId,
           operation: route.operation,
           ...outgoing,
-          title: this.#titleOf(outgoing),
+          title: this.#titleOf(outgoing, [...after, ...before]),
           createdAt: given.createdAt ?? this.#data.time(),
           state: given.state ?? "waiting",
           attempts: 0,
@@ -450,10 +589,24 @@ export class ServerLayer {
     };
   }
 
-  #titleOf({ about }: Outgoing): string | null {
+  /** What the change is about, in the words of its reader. */
+  #titleOf(
+    { about, path, body }: Outgoing,
+    records: readonly LocalChange[],
+  ): string | null {
     for (const known of about) {
       const [kind, id = ""] = known.split(" ");
       if (kind === "reading") return this.#data.readingTitle(id);
+      if (kind === "rating") return this.#data.titleOfWork(id) ?? null;
+      if (kind === "note") return recordIn(records, "note")?.title ?? null;
+      if (kind === "goal") return id;
+      if (known === ABOUT_LIST) {
+        const entry = this.#data.get("wanted", path.split("/")[3]);
+        const added = typeof body?.title === "string" ? body.title : null;
+        return (
+          entry?.title ?? added ?? recordIn(records, "wanted")?.title ?? null
+        );
+      }
     }
     return null;
   }
@@ -540,20 +693,28 @@ export class ServerLayer {
     method: string,
     path: string,
     body?: Readonly<Record<string, unknown>> | null,
+    key?: string,
   ): Promise<Response> {
     let response: Response;
+    const inAddress = method === "DELETE" && body != null;
     try {
       response = await Promise.race([
         this.#toServer(
-          new Request(`${this.#origin}${ROOT}${path}`, {
-            method,
-            ...(body === undefined || body === null
-              ? {}
-              : {
-                  body: JSON.stringify(body),
-                  headers: { "Content-Type": "application/json" },
-                }),
-          }),
+          new Request(
+            `${this.#origin}${ROOT}${path}${inAddress ? `?${new URLSearchParams(asQuery(body)).toString()}` : ""}`,
+            {
+              method,
+              ...(body === undefined || body === null || inAddress
+                ? {}
+                : {
+                    body: JSON.stringify(body),
+                    headers: {
+                      "Content-Type": "application/json",
+                      ...(key === undefined ? {} : { "Idempotency-Key": key }),
+                    },
+                  }),
+            },
+          ),
         ),
         after(20_000).then(() => {
           throw new Unanswered();
@@ -570,7 +731,12 @@ export class ServerLayer {
   }
 
   async #sendOne(change: StoredChange): Promise<void> {
-    const response = await this.#tell(change.method, change.path, change.body);
+    const response = await this.#tell(
+      change.method,
+      change.path,
+      change.body,
+      change.operation === "addToReadEntry" ? change.id : undefined,
+    );
     const body = (await response
       .clone()
       .json()
@@ -601,7 +767,7 @@ export class ServerLayer {
         const attempt =
           reading.attempts.find(({ id }) => id === change.body?.attemptId) ??
           reading.attempts[0];
-        await this.#data.save([gone]);
+        await this.#data.save([gone, ...this.#counted(change)]);
         await this.#rename(change.body?.readingId, reading.id);
         await this.#rename(change.body?.attemptId, attempt?.id);
         await this.#data.save(this.#absorber.reading(reading));
@@ -613,8 +779,19 @@ export class ServerLayer {
         }
         await this.#data.save([gone]);
         await this.#rename(change.body?.sessionId, session.id);
+      } else if (change.operation === "addToReadEntry") {
+        const { entry } = body as unknown as Schemas["ToReadChangeResponse"];
+        const added = change.before.find(
+          (record) => record.collection === "wanted" && record.body === null,
+        );
+        await this.#data.save([
+          gone,
+          { collection: "request", id: change.id, body: null },
+        ]);
+        await this.#rename(added?.id, entry.id);
       } else {
-        await this.#data.save([gone]);
+        await this.#data.save([gone, ...this.#counted(change)]);
+        await this.#data.save(this.#said(change, body));
         if (typeof body?.startedAt === "string" && "timeZoneId" in body)
           await this.#data.save(
             this.#isSessionTouched(String(body.id))
@@ -634,6 +811,34 @@ export class ServerLayer {
       this.#changed();
     });
     for (const about of change.about) await this.#refetch(about);
+    if (isFinish(change)) await this.#refetchList();
+  }
+
+  /** The server counts what this change finished, so the phone stops to. */
+  #counted(change: StoredChange): LocalChange[] {
+    return this.#data.all("goal").flatMap((goal) => {
+      const more = finishedBy(change, goal.year);
+      return goal.counted === undefined || more === 0
+        ? []
+        : [this.#data.put("goal", { ...goal, counted: goal.counted + more })];
+    });
+  }
+
+  /** What the server answers to a change of a single record. */
+  #said(change: StoredChange, body: unknown): LocalChange[] {
+    switch (change.operation) {
+      case "setWorkRating":
+        return this.#absorber.rating(
+          change.path.split("/")[2] ?? "",
+          body as Schemas["WorkRatingResponse"],
+        );
+      case "setReadingNote":
+        return this.#absorber.note(body as Schemas["ReadingNoteResponse"]);
+      case "setYearlyReadingGoal":
+        return this.#absorber.goal(body as Schemas["YearlyGoalResponse"]);
+      default:
+        return [];
+    }
   }
 
   #isSessionTouched(id: string): boolean {
@@ -645,7 +850,14 @@ export class ServerLayer {
   /** An older server gives ids of its own; every record learns the new one. */
   async #rename(from: unknown, to: string | undefined) {
     if (typeof from !== "string" || to === undefined || from === to) return;
-    const collections = ["reading", "session", "row", "change"] as const;
+    this.#renamed.set(from, to);
+    const collections = [
+      "reading",
+      "session",
+      "row",
+      "wanted",
+      "change",
+    ] as const;
     await this.#data.save(
       collections.flatMap((collection) =>
         this.#data.all(collection).flatMap((record) => {
@@ -894,31 +1106,105 @@ export class ServerLayer {
     });
     if (this.#data.get("change", change.id) === undefined)
       for (const about of change.about) await this.#refetch(about);
-    else if (change.operation === "applySyncReadingProgress")
+    else if (saidIn(change) !== null)
       await this.#learnPlaceThere(change).catch(() => undefined);
   }
 
-  /** The person has to see both pages to say which one counts. */
+  /** The person has to see what is there to say which one counts. */
   async #learnPlaceThere(refused: StoredChange) {
-    const { id, body } = refused;
-    const readingId = idIn(refused, "reading");
-    if (readingId === undefined) return;
-    const reading = await this.#fetchReading(readingId);
-    const progress = reading?.attempts.find(
-      (attempt) => attempt.id === body?.readingAttemptId,
-    )?.latestProgress;
-    if (progress == null) return;
+    const { id, about, body } = refused;
+    // As if nothing waited: what the server has, whatever waits here.
+    const untouched = new Absorber(this.#data, () => false);
+    const present = await this.#present(about[0] ?? "", refused, untouched);
+    const records = present?.() ?? [];
+    const attempt = recordIn(records, "reading")?.attempts.find(
+      (known) => known.id === body?.readingAttemptId,
+    );
+    const rating = recordIn(records, "rating");
+    const goal = recordIn(records, "goal");
+    const note = recordIn(records, "note");
+    const progress = attempt?.progress.at(-1);
+    const placeThere: Said | undefined =
+      progress !== undefined
+        ? { unit: progress.unit, value: progress.value }
+        : rating !== undefined
+          ? { unit: "Stars", value: rating.quarterStars / 4 }
+          : goal?.target != null
+            ? { unit: "Books", value: goal.target }
+            : note !== undefined
+              ? wordsOf(note)
+              : undefined;
+    if (placeThere === undefined) return;
     await this.#alone(async () => {
       const change = this.#data.get("change", id);
       if (change === undefined) return;
       await this.#data.save([
-        this.#data.put("change", {
-          ...change,
-          placeThere: { unit: progress.unit, value: Number(progress.value) },
-        }),
+        this.#data.put("change", { ...change, placeThere }),
       ]);
       this.#announce();
     });
+  }
+
+  /**
+   * The server's present record, to be learned once the changes about it are
+   * taken back; `null` when it is gone.
+   */
+  async #present(
+    about: string,
+    change: StoredChange,
+    absorber: Absorber,
+  ): Promise<(() => LocalChange[]) | null> {
+    const [kind, id = ""] = about.split(" ");
+    const ask = async <T>(question: string) => {
+      const response = await this.#tell("GET", question);
+      if (!response.ok) throw new Unanswered();
+      return (await response.json()) as T;
+    };
+    switch (kind) {
+      case "reading": {
+        const reading = await this.#fetchReading(id);
+        return reading === null ? null : () => absorber.reading(reading);
+      }
+      case "session": {
+        const readingId = idIn(change, "reading");
+        const { active, items } = await ask<
+          Schemas["ReadingSessionListResponse"]
+        >(
+          `/reading-sessions?limit=50${readingId === undefined ? "" : `&readingId=${readingId}`}`,
+        );
+        const theirs = [active, ...items].find((session) => session?.id === id);
+        return theirs == null
+          ? null
+          : () => [this.#data.put("session", absorber.session(theirs))];
+      }
+      case "rating": {
+        const { items } = await ask<Schemas["ReadingStateListResponse"]>(
+          `/reading-states?workIds=${id}`,
+        );
+        return () => absorber.rating(id, items[0]?.rating);
+      }
+      case "note": {
+        const mine = recordIn([...change.after, ...change.before], "note");
+        const { items } = await ask<Schemas["BookNotesResponse"]>(
+          `/works/${mine?.workId ?? ""}/reading-notes`,
+        );
+        const theirs = items.find((note) => note.id === id);
+        return () =>
+          theirs === undefined
+            ? [{ collection: "note", id, body: null }]
+            : absorber.note(theirs);
+      }
+      case "goal": {
+        const goal = await ask<Schemas["YearlyGoalResponse"]>(
+          `/reading-goals/${id}`,
+        );
+        return () => absorber.goal(goal);
+      }
+      default: {
+        const list = await ask<Schemas["ToReadListResponse"]>("/to-read");
+        return () => absorber.wanted(list);
+      }
+    }
   }
 
   #answerWith(id: string, response: Response) {
@@ -940,6 +1226,7 @@ export class ServerLayer {
       this.#changed();
     });
     for (const about of change.about) await this.#refetch(about);
+    if (isFinish(change)) await this.#refetchList();
     this.askAgain();
     void this.#send(true);
   }
@@ -955,39 +1242,20 @@ export class ServerLayer {
       change,
       this.#inOrder().filter(isAfter(change)),
     );
-    const readingId = idIn(change, "reading");
-    const sessionId = idIn(change, "session");
     try {
-      const reading =
-        readingId === undefined ? null : await this.#fetchReading(readingId);
-      const sessions =
-        sessionId === undefined
-          ? null
-          : await this.#tell(
-              "GET",
-              `/reading-sessions?limit=50${readingId === undefined ? "" : `&readingId=${readingId}`}`,
-            );
-      if (readingId !== undefined && reading === null) return false;
-      const listed =
-        sessions?.ok === true
-          ? ((await sessions.json()) as Schemas["ReadingSessionListResponse"])
-          : null;
-      const theirs = [listed?.active, ...(listed?.items ?? [])].find(
-        (session) => session?.id === sessionId,
-      );
-      if (sessionId !== undefined && theirs === undefined) return false;
+      const present: (() => LocalChange[])[] = [];
+      for (const about of change.about) {
+        const record = await this.#present(about, change, this.#absorber);
+        if (record === null) return false;
+        present.push(record);
+      }
       await this.#alone(async () => {
         const all = [change, ...followers];
         await this.#data.together(async () => {
           // Back to before the first of them. What they made would otherwise
           // look as if it had been done already, and never be sent.
           await this.#data.save(takenBack(all));
-          if (reading !== null)
-            await this.#data.save(this.#absorber.reading(reading));
-          if (theirs != null)
-            await this.#data.save([
-              this.#data.put("session", this.#absorber.session(theirs)),
-            ]);
+          for (const record of present) await this.#data.save(record());
           for (const again of all) await this.#repeat(again);
         });
         this.#changed();
@@ -1001,6 +1269,28 @@ export class ServerLayer {
     return true;
   }
 
+  /** The revision of the record a change is made on; none for a new one. */
+  #revisionOf(
+    path: Readonly<Record<string, string>>,
+    { body }: StoredChange,
+  ): number | undefined {
+    if (path.session !== undefined)
+      return this.#data.get("session", path.session)?.revision;
+    if (path.work !== undefined)
+      return this.#data.get("rating", path.work)?.revision;
+    if (path.note !== undefined)
+      return this.#data.get("note", path.note)?.revision;
+    if (path.year !== undefined)
+      return this.#data.goalOf(Number(path.year))?.revision ?? undefined;
+    if (path.entry !== undefined)
+      return this.#data.get("wanted", path.entry)?.revision;
+    const attemptId = path.attempt ?? body?.readingAttemptId;
+    return this.#data
+      .all("reading")
+      .flatMap(({ attempts }) => attempts)
+      .find(({ id }) => id === attemptId)?.revision;
+  }
+
   /** One change once more, on the record as it is now. */
   async #repeat(change: StoredChange) {
     const found = this.#changes.find(
@@ -1008,18 +1298,20 @@ export class ServerLayer {
     );
     if (found === undefined) return;
     const path = match(found.path, change.path) ?? {};
-    const attemptId = path.attempt ?? change.body?.readingAttemptId;
-    const revision =
-      path.session === undefined
-        ? this.#data
-            .all("reading")
-            .flatMap(({ attempts }) => attempts)
-            .find(({ id }) => id === attemptId)?.revision
-        : this.#data.get("session", path.session)?.revision;
-    const body =
-      change.body === null || !("expectedRevision" in change.body)
-        ? change.body
-        : { ...change.body, expectedRevision: revision };
+    const revision = this.#revisionOf(path, change);
+    // Somebody took it away already, which is all this one wanted.
+    if (revision === undefined && found.method === "DELETE") return;
+    // A first rating, note or goal may have named no revision at all.
+    const namesRevision =
+      (change.body !== null && "expectedRevision" in change.body) ||
+      (path.work ?? path.note ?? path.year) !== undefined;
+    const body = {
+      ...change.body,
+      ...(namesRevision ? { expectedRevision: revision ?? null } : {}),
+      ...(change.operation === "moveToReadEntry"
+        ? { expectedListRevision: this.#data.all("list")[0]?.revision ?? 0 }
+        : {}),
+    };
     const isProgress = change.operation === "applySyncReadingProgress";
     const id = createUuidV7();
     const { answer } = await this.#carryOut(
@@ -1089,12 +1381,113 @@ export class ServerLayer {
   // --- Keeping fresh -------------------------------------------------------
 
   async #refreshWhenOld() {
-    const syncedAt = this.#data.get("sync", SYNC)?.syncedAt;
-    if (
-      syncedAt === undefined ||
-      this.#now().getTime() - Date.parse(syncedAt) > FRESH_FOR
-    )
+    const isOld = (sync: string) => {
+      const syncedAt = this.#data.get("sync", sync)?.syncedAt;
+      return (
+        syncedAt === undefined ||
+        this.#now().getTime() - Date.parse(syncedAt) > FRESH_FOR
+      );
+    };
+    if (isOld(SYNC)) await this.#refresh();
+    if (isOld(SYNC_LIST)) await this.#refetchList();
+    if (isOld(SYNC_NOTES)) {
+      await this.#refreshNotes();
+      await this.#refreshGoals();
+    }
+  }
+
+  /** After a change that only the server could make. */
+  async #refreshAfter(operation: StoredChange["operation"]) {
+    if (operation === "setReadingNote") await this.#refreshNotes();
+    else if (operation.includes("ToRead")) await this.#refetchList();
+    else if (!operation.includes("Rating") && !operation.includes("Goal"))
       await this.#refresh();
+  }
+
+  #synced = (id: string) =>
+    this.#data.put("sync", { id, syncedAt: this.#now().toISOString() });
+
+  /** The list of books to read, and what finishing took off it. */
+  async #refetchList() {
+    if (!this.#maySend) return;
+    try {
+      const version = this.#version;
+      // First what was taken off: the list alone would only miss it.
+      const works = await this.#tell("GET", "/to-read/works");
+      const list = await this.#tell("GET", "/to-read");
+      if (!works.ok || !list.ok) return;
+      const off = (await works.json()) as Schemas["ToReadWorksResponse"];
+      const wanted = (await list.json()) as Schemas["ToReadListResponse"];
+      await this.#alone(async () => {
+        if (version !== this.#version) return;
+        await this.#data.save(this.#absorber.takenOff(off));
+        await this.#data.save([
+          ...this.#absorber.wanted(wanted),
+          this.#synced(SYNC_LIST),
+        ]);
+      });
+    } catch {
+      // The next question or start brings it.
+    }
+  }
+
+  /** Every note: any of them may be searched for without a connection. */
+  async #refreshNotes() {
+    try {
+      const version = this.#version;
+      const shown = new Set<string>();
+      let cursor: string | null = null;
+      do {
+        const query: string =
+          cursor === null ? "" : `&cursor=${encodeURIComponent(cursor)}`;
+        const response = await this.#tell(
+          "GET",
+          `/reading-notes?limit=50${query}`,
+        );
+        if (!response.ok) return;
+        const page =
+          (await response.json()) as Schemas["ReadingNoteListResponse"];
+        for (const { note } of page.items) shown.add(note.id);
+        cursor = page.nextCursor;
+        // A note written meanwhile may stand on a page that was here before.
+        const isWhole = cursor === null && version === this.#version;
+        await this.#alone(() =>
+          this.#data.save([
+            ...this.#absorber.notes(page.items),
+            ...(isWhole
+              ? [
+                  ...this.#absorber.notesWithout(shown),
+                  this.#synced(SYNC_NOTES),
+                ]
+              : []),
+          ]),
+        );
+      } while (cursor !== null);
+    } catch {
+      // The next start tries again.
+    }
+  }
+
+  /** This year's goal, and in December the one of the year to come. */
+  async #refreshGoals() {
+    const now = this.#now();
+    const year = now.getFullYear();
+    for (const wanted of now.getMonth() === 11 ? [year, year + 1] : [year])
+      try {
+        const version = this.#version;
+        const response = await this.#tell(
+          "GET",
+          `/reading-goals/${wanted.toString()}`,
+        );
+        if (!response.ok) return;
+        const goal = (await response.json()) as Schemas["YearlyGoalResponse"];
+        await this.#alone(async () => {
+          if (version === this.#version)
+            await this.#data.save(this.#absorber.goal(goal));
+        });
+      } catch {
+        return;
+      }
   }
 
   /** The list of readings, and everything about the open ones. */
@@ -1140,6 +1533,7 @@ export class ServerLayer {
 
   async #refetch(about: string): Promise<void> {
     const [kind, id = ""] = about.split(" ");
+    if (about === ABOUT_LIST) return this.#refetchList();
     if (
       kind !== "reading" ||
       !this.#maySend ||
@@ -1276,6 +1670,49 @@ const takenBack = (changes: readonly StoredChange[]): LocalChange[] => [
     body: null,
   })),
 ];
+
+/** What a change says, for changes that say one thing. */
+function saidIn({ operation, body }: StoredChange): Said | null {
+  switch (body === null ? null : operation) {
+    case "applySyncReadingProgress": {
+      const { unit, value } = body as unknown as Said;
+      return { unit, value };
+    }
+    case "setWorkRating":
+      return { unit: "Stars", value: Number(body?.stars) };
+    case "setYearlyReadingGoal":
+      return { unit: "Books", value: Number(body?.targetBooks) };
+    case "setReadingNote":
+      return wordsOf(body as Pick<StoredNote, "quote" | "text">);
+    default:
+      return null;
+  }
+}
+
+/** Enough of a note to tell it from another one. */
+function wordsOf({ quote, text }: Pick<StoredNote, "quote" | "text">): Said {
+  const words = Array.from([quote, text].filter(Boolean).join(" — "));
+  return {
+    unit: "Words",
+    value:
+      words.length > 160 ? `${words.slice(0, 160).join("")}…` : words.join(""),
+  };
+}
+
+/** How many more books were finished in a year through this change. */
+const finishedBy = ({ before, after }: StoredChange, year: number) =>
+  finishedIn(year, recordIn(after, "reading")) -
+  finishedIn(year, recordIn(before, "reading"));
+
+/** Finishing takes a book off the list of books to read. */
+const isFinish = ({ operation, body }: StoredChange) =>
+  (operation === "changeReadingStatus" || operation === "startReading") &&
+  body?.status === "Completed";
+
+const asQuery = (body: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(
+    Object.entries(body).map(([name, value]) => [name, String(value)]),
+  );
 
 const idIn = (change: StoredChange, kind: "reading" | "session") =>
   change.about.find((known) => known.startsWith(`${kind} `))?.split(" ")[1];

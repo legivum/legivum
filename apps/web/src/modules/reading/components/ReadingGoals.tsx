@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { getYearlyGoal, type YearlyGoal } from "../api/readingGoalApi";
 import { goalYears } from "../state/goalYears";
@@ -12,6 +13,7 @@ export function ReadingGoals({
   client,
 }: Readonly<{ client: LegivumApiClient }>) {
   const { t } = useTranslation();
+  const { decisions } = useServerLayer();
   const [years] = useState(() => goalYears(new Date()));
   const [goals, setGoals] = useState<readonly YearlyGoal[]>([]);
   const [editing, setEditing] = useState<YearlyGoal | null>(null);
@@ -31,7 +33,7 @@ export function ReadingGoals({
     return () => {
       requestVersion.current += 1;
     };
-  }, [load]);
+  }, [decisions, load]);
 
   // A goal is an extra: without an answer the page simply goes without it.
   if (goals.length === 0) return null;

@@ -13,7 +13,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
 import { Breadcrumbs, PageHeader } from "../../../shared/ui/PageHeader";
-import { useAuth, useHasServer } from "../../identity-access";
+import { useAuth } from "../../identity-access";
 import { PrivateBookCover } from "../../media";
 import { getReading, type ReadingDetail } from "../api/readingApi";
 import { BookNotes } from "../components/BookNotes";
@@ -41,7 +41,6 @@ function AuthenticatedReadingDetail({
   client,
   readingId,
 }: Readonly<{ client: LegivumApiClient; readingId: string }>) {
-  const hasServer = useHasServer();
   const { t, i18n } = useTranslation();
   const [reading, setReading] = useState<ReadingDetail | null>(null);
   const [state, setState] = useState<
@@ -284,20 +283,18 @@ function AuthenticatedReadingDetail({
           onChanged={load}
         />
       </div>
-      {hasServer ? (
-        <BookNotes
-          key={reading.workId}
-          client={client}
-          workId={reading.workId}
-          title={reading.title}
-          book={reading.book ?? null}
-          currentPage={
-            currentAttempt?.latestProgress?.unit === "Page"
-              ? Number(currentAttempt.latestProgress.value)
-              : null
-          }
-        />
-      ) : null}
+      <BookNotes
+        key={reading.workId}
+        client={client}
+        workId={reading.workId}
+        title={reading.title}
+        book={reading.book ?? null}
+        currentPage={
+          currentAttempt?.latestProgress?.unit === "Page"
+            ? Number(currentAttempt.latestProgress.value)
+            : null
+        }
+      />
       {reading.isHistoryTruncated ? (
         <p className="status-text mt-5">{t("reading.detail.truncated")}</p>
       ) : null}

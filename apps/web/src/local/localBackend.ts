@@ -8,10 +8,12 @@ import {
 import type { BackupFile } from "./backup/backupFile";
 import { bookRoutes } from "./books";
 import { coverRoutes } from "./covers";
+import { finishedIn, goalRoutes } from "./goals";
 import { match, problem, type Route } from "./http";
 import { libraryRoutes } from "./libraries";
 import { LocalData, type LocalProfile } from "./localData";
 import type { LocalStore } from "./localStore";
+import { noteRoutes } from "./notes";
 import { routesWithoutContent } from "./notOnPhone";
 import { placeRoutes } from "./places";
 import { readingRoutes } from "./reading";
@@ -42,6 +44,12 @@ export class LocalBackend {
       ...coverRoutes(data),
       ...readingRoutes(data, toRead.onFinished),
       ...sessionRoutes(data),
+      ...noteRoutes(data),
+      ...goalRoutes(data, (year) =>
+        data
+          .all("reading")
+          .reduce((count, reading) => count + finishedIn(year, reading), 0),
+      ),
       ...toRead.routes,
       ...searchRoutes(data),
       ...routesWithoutContent(data),

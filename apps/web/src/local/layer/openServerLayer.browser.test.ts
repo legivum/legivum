@@ -39,6 +39,12 @@ it("takes progress over that waited before there was a layer", async () => {
     http.get("/api/v1/readings", () =>
       HttpResponse.json({ items: [], nextCursor: null }),
     ),
+    ...["reading-notes", "reading-goals/:year", "to-read", "to-read/works"].map(
+      (path) =>
+        http.get(`/api/v1/${path}`, () =>
+          HttpResponse.json({ status: 503 }, { status: 503 }),
+        ),
+    ),
     http.get("/api/v1/readings/:id", () =>
       HttpResponse.json({ status: 404 }, { status: 404 }),
     ),

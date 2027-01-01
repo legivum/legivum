@@ -11,6 +11,8 @@ export type LocalCollection =
   | "list"
   | "wanted"
   | "session"
+  | "note"
+  | "goal"
   // Only on a phone or in a browser that has a server.
   | "work"
   | "row"

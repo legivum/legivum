@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useToast } from "../../../shared/ui/toastContext";
 import {
@@ -36,6 +37,7 @@ export function ToReadSection({
 }: Readonly<{ client: LegivumApiClient; onReadingStarted: () => void }>) {
   const { t } = useTranslation();
   const notify = useToast();
+  const { decisions } = useServerLayer();
   const startReading = useStartReading(client);
   const { remove, fail } = useToReadActions(client);
   const [entries, setEntries] = useState<readonly ToReadEntry[] | null>(null);
@@ -71,7 +73,7 @@ export function ToReadSection({
       requested.current += 1;
       unsubscribe();
     };
-  }, [load]);
+  }, [decisions, load]);
 
   // A row that moved or went away took the focus with it.
   useEffect(() => {

@@ -14,6 +14,9 @@ const handlers = [
   http.get("/api/v1/works/:workId/reading-notes", () =>
     HttpResponse.json({ items: [] }),
   ),
+  http.get("/api/v1/reading-notes", () =>
+    HttpResponse.json({ items: [], nextCursor: null }),
+  ),
   http.get("/api/v1/to-read", () =>
     HttpResponse.json({ revision: 0, items: [] }),
   ),

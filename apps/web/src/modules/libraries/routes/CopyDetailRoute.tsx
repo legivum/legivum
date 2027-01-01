@@ -388,7 +388,7 @@ export function AuthenticatedCopyDetail({
         </div>
       </div>
 
-      {metadata === null || !hasServer ? null : (
+      {metadata === null ? null : (
         <BookNotes
           key={metadata.workId}
           client={client}

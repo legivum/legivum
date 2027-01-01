@@ -31,10 +31,5 @@ export function routesWithoutContent(data: LocalData): readonly Route[] {
           candidate: null,
         } satisfies Schemas["IsbnIntakeLookupResponse"]),
     },
-    {
-      method: "GET",
-      path: "/works/:work/reading-notes",
-      answer: () => json({ items: [] } satisfies Schemas["BookNotesResponse"]),
-    },
   ];
 }

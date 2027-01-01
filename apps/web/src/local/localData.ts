@@ -135,6 +135,12 @@ export interface StoredSync {
   readonly syncedAt: string;
 }
 
+/** What a change says, in a form that can be shown beside another one. */
+export interface Said {
+  readonly unit: StoredProgress["unit"] | "Stars" | "Books" | "Words";
+  readonly value: number | string;
+}
+
 /** A change on its way to the server; see docs/one-layer.md. */
 export interface StoredChange {
   readonly id: string;
@@ -151,8 +157,8 @@ export interface StoredChange {
   readonly attempts: number;
   readonly nextAttemptAt: string;
   readonly refusal: string | null;
-  /** The page the server had when it refused this one. */
-  readonly placeThere?: Pick<StoredProgress, "unit" | "value">;
+  /** What the server had when it refused this one. */
+  readonly placeThere?: Said;
   /** The changed records before and after; `null` for one that did not exist. */
   readonly before: readonly LocalChange[];
   readonly after: readonly LocalChange[];
@@ -171,6 +177,33 @@ export interface StoredSession {
   readonly timesKnown: boolean;
   readonly trashedAt: string | null;
   readonly revision: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** A quote, the reader's own words, or both. */
+export interface StoredNote {
+  readonly id: string;
+  readonly workId: string;
+  /** Names the book once it is gone. */
+  readonly title: string;
+  readonly quote: string | null;
+  readonly text: string | null;
+  readonly page: number | null;
+  readonly revision: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** What somebody wants to read in a year. */
+export interface StoredGoal {
+  readonly id: string;
+  readonly year: number;
+  /** `null`, and no revision, when a server only told what was read. */
+  readonly target: number | null;
+  readonly revision: number | null;
+  /** The finished readings a server counted; a phone alone counts its own. */
+  readonly counted?: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -205,6 +238,9 @@ export interface StoredWanted {
   readonly revision: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** What a server said about its book; a phone alone looks at its own. */
+  readonly book?: Schemas["ToReadEntryResponse"]["book"];
+  readonly match?: Schemas["ToReadEntryResponse"]["match"];
 }
 
 export interface Stored {
@@ -219,6 +255,8 @@ export interface Stored {
   list: StoredList;
   wanted: StoredWanted;
   session: StoredSession;
+  note: StoredNote;
+  goal: StoredGoal;
   work: StoredWork;
   row: StoredRow;
   sync: StoredSync;
@@ -248,6 +286,8 @@ export class LocalData {
     list: new Map(),
     wanted: new Map(),
     session: new Map(),
+    note: new Map(),
+    goal: new Map(),
     work: new Map(),
     row: new Map(),
     sync: new Map(),
@@ -294,6 +334,9 @@ export class LocalData {
     );
     return new Date(this.#lastTime).toISOString();
   }
+
+  /** Now, for looking only: whatever is recorded takes its `time`. */
+  now = (): Date => this.#now();
 
   /** Ids made later also sort later, as those of the server do. */
   newId = () => createUuidV7(Date.parse(this.time()));
@@ -403,6 +446,14 @@ export class LocalData {
           },
         };
   }
+
+  /** `undefined` when the phone knows nothing of the work. */
+  titleOfWork = (workId: string): string | undefined =>
+    this.workOf(workId)?.title ??
+    this.all("reading").find((reading) => reading.workId === workId)?.title;
+
+  goalOf = (year: number): StoredGoal | undefined =>
+    this.all("goal").find((goal) => goal.year === year);
 
   /** The book somebody starts to read. */
   targetOf(catalogEntryId: string):

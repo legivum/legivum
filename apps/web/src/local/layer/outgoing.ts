@@ -1,6 +1,6 @@
 import type { Call } from "../http";
-import type { Schemas, StoredReading, StoredSession } from "../localData";
-import type { LocalChange } from "../localStore";
+import type { Schemas, Stored, StoredSession } from "../localData";
+import type { LocalChange, LocalCollection } from "../localStore";
 import type { Operation } from "../operationKinds";
 
 type Body = Readonly<Record<string, unknown>>;
@@ -20,6 +20,8 @@ export interface Outgoing {
   readonly about: readonly string[];
 }
 
+type Kind = "reading" | "session" | "rating" | "note" | "goal" | "list";
+
 interface Covered {
   readonly operation: Operation;
   readonly method: "POST" | "PUT" | "DELETE";
@@ -28,17 +30,19 @@ interface Covered {
   readonly outgoing: (done: Done, id: string) => Outgoing;
 }
 
-interface Recorded {
-  readonly reading: StoredReading;
-  readonly session: StoredSession;
-}
+type Recorded = Pick<
+  Stored,
+  "reading" | "session" | "rating" | "note" | "goal" | "wanted"
+>;
 
 /** What became of the one reading or session among the changed records. */
 export function recordIn<K extends keyof Recorded>(
   changes: readonly LocalChange[],
   collection: K,
 ): Recorded[K] | undefined {
-  const body = changes.find((change) => change.collection === collection)?.body;
+  const body = changes.find(
+    (change) => change.collection === collection && change.body !== null,
+  )?.body;
   return body === null || body === undefined
     ? undefined
     : (JSON.parse(body) as Recorded[K]);
@@ -46,6 +50,21 @@ export function recordIn<K extends keyof Recorded>(
 
 export const aboutReading = (id: string) => `reading ${id}`;
 export const aboutSession = (id: string) => `session ${id}`;
+export const aboutRating = (workId: string) => `rating ${workId}`;
+export const aboutNote = (id: string) => `note ${id}`;
+export const aboutGoal = (year: number | string) => `goal ${String(year)}`;
+/**
+ * The list of books to read is one thing: its order and its revision are of
+ * all of it.
+ */
+export const ABOUT_LIST = "list all";
+
+/** What a change of the list alters; nothing else takes these back. */
+export const LIST_RECORDS: readonly LocalCollection[] = [
+  "list",
+  "wanted",
+  "request",
+];
 
 const ATTEMPT = "/reading-attempts/:attempt";
 const SESSION = "/reading-sessions/:session";
@@ -83,6 +102,41 @@ const sessionChange = (
     about: aboutOf(done),
   }),
 });
+
+/** A change that says all there is to say in its request. */
+const plainChange = (
+  operation: Operation,
+  method: Covered["method"],
+  path: string,
+  about: (path: Call["path"]) => string,
+): Covered => ({
+  operation,
+  method,
+  path,
+  outgoing: (done) => ({
+    method,
+    path: path.replace(
+      /:([a-z]+)/u,
+      (_, name: string) => done.call.path[name] ?? "",
+    ),
+    body: done.body,
+    about: [about(done.call.path)],
+  }),
+});
+
+const listChange = (
+  operation: Operation,
+  method: Covered["method"],
+  path: string,
+) => plainChange(operation, method, path, () => ABOUT_LIST);
+
+const RATING = "/work-ratings/:work";
+const NOTE = "/reading-notes/:note";
+const GOAL = "/reading-goals/:year";
+const WANTED = "/to-read/entries/:entry";
+const ofRating = ({ work = "" }: Call["path"]) => aboutRating(work);
+const ofNote = ({ note = "" }: Call["path"]) => aboutNote(note);
+const ofGoal = ({ year = "" }: Call["path"]) => aboutGoal(year);
 
 /** A session also waits for the reading it belongs to. */
 function aboutOf({ after, before }: Done): string[] {
@@ -203,16 +257,77 @@ export const coveredChanges: readonly Covered[] = [
   sessionChange("correctReadingSession", "", undefined, "PUT"),
   sessionChange("trashReadingSession", "/trash"),
   sessionChange("restoreReadingSession", "/restore"),
+  plainChange("setWorkRating", "PUT", RATING, ofRating),
+  plainChange("removeWorkRating", "DELETE", RATING, ofRating),
+  plainChange("setReadingNote", "PUT", NOTE, ofNote),
+  plainChange("removeReadingNote", "DELETE", NOTE, ofNote),
+  plainChange("setYearlyReadingGoal", "PUT", GOAL, ofGoal),
+  plainChange("removeYearlyReadingGoal", "DELETE", GOAL, ofGoal),
+  listChange("addToReadEntry", "POST", "/to-read/entries"),
+  listChange("changeToReadNote", "PUT", `${WANTED}/note`),
+  listChange("moveToReadEntry", "PUT", `${WANTED}/position`),
+  listChange("connectToReadEntry", "PUT", `${WANTED}/book`),
+  listChange("declineToReadMatch", "POST", `${WANTED}/decline-match`),
+  listChange("removeToReadEntry", "POST", `${WANTED}/remove`),
+  listChange("restoreToReadEntry", "POST", `${WANTED}/restore`),
 ];
 
-/** The questions the phone can answer when the server does not. */
+/**
+ * The questions the phone can answer when the server does not, and what a
+ * waiting change has to be about to give them another answer.
+ */
 export const coveredQuestions = [
-  { operation: "listReadings", path: "/readings" },
-  { operation: "getReading", path: "/readings/:reading" },
-  { operation: "listReadingSessions", path: "/reading-sessions" },
+  {
+    operation: "listReadings",
+    path: "/readings",
+    touchedBy: ["reading", "session", "rating"],
+  },
+  {
+    operation: "getReading",
+    path: "/readings/:reading",
+    touchedBy: ["reading", "rating"],
+  },
+  {
+    operation: "listReadingSessions",
+    path: "/reading-sessions",
+    touchedBy: ["reading", "session"],
+  },
+  {
+    operation: "listBookNotes",
+    path: "/works/:work/reading-notes",
+    touchedBy: ["note"],
+  },
+  {
+    operation: "listReadingNotes",
+    path: "/reading-notes",
+    touchedBy: ["note"],
+  },
+  {
+    operation: "getToReadList",
+    path: "/to-read",
+    touchedBy: ["list", "reading"],
+  },
+  {
+    operation: "getToReadWorks",
+    path: "/to-read/works",
+    touchedBy: ["list", "reading"],
+  },
+  {
+    operation: "getYearlyReadingGoal",
+    path: GOAL,
+    touchedBy: ["goal", "reading"],
+  },
+  // Only the works that were changed here are answered by the phone: it does
+  // not know of every other one how it was rated.
+  {
+    operation: "getReadingStates",
+    path: "/reading-states",
+    touchedBy: ["reading", "rating"],
+  },
 ] as const satisfies readonly {
   readonly operation: Operation;
   readonly path: string;
+  readonly touchedBy: readonly Kind[];
 }[];
 
 /** One finished session in the place of a timer and its end. */
