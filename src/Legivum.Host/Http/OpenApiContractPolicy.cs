@@ -333,6 +333,8 @@ internal static class OpenApiContractPolicy
                 SetStringEnum(GetMutableSchema(sort), "Newest", "Title", "Author", "Publisher", "Year", "Series");
                 GetParameter(operation, "category").Description =
                     "Only books in this category of the library or in one below it.";
+                GetParameter(operation, "withoutCategory").Description =
+                    "Only books in no category of the library. Cannot be used together with category.";
             }
 
             if (operation.OperationId is "exportLibraryBooks" or "exportReadings")

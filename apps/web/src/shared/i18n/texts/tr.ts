@@ -527,6 +527,8 @@ const tr: SameTexts<typeof en> = {
     tooMany: "Bir kitabın en çok {{maximum}} kategorisi olabilir.",
     filter: "Kategori",
     all: "Bütün kategoriler",
+    without: "Kategorisiz",
+    allHaveOne: "Buradaki her kitabın bir kategorisi var",
     emptyTitle: "Bu kategoride burada kitap yok",
     showAll: "Bütün kitapları göster",
     select: "Birden çok kitap seç",

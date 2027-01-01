@@ -21,6 +21,7 @@ internal sealed class ListLibraryBooksService(
         BookCursor? cursor,
         BookListState state,
         Guid? categoryId,
+        bool withoutCategory,
         CancellationToken cancellationToken)
     {
         CopyState copyState = state == BookListState.Archived
@@ -35,6 +36,12 @@ internal sealed class ListLibraryBooksService(
             copies = copies.Where(copy => database.Set<BookCategoryAssignment>().Any(assignment =>
                 assignment.LibraryId == libraryId &&
                 categoryIds.Contains(assignment.CategoryId) &&
+                assignment.CatalogEntryId == copy.CatalogEntryId));
+        }
+        if (withoutCategory)
+        {
+            copies = copies.Where(copy => !database.Set<BookCategoryAssignment>().Any(assignment =>
+                assignment.LibraryId == libraryId &&
                 assignment.CatalogEntryId == copy.CatalogEntryId));
         }
         if (cursor is { } position)
@@ -117,6 +124,7 @@ internal sealed class ListLibraryBooksService(
         Guid? afterCopyId,
         BookListState state,
         Guid? categoryId,
+        bool withoutCategory,
         BookListSort sort,
         CancellationToken cancellationToken)
     {
@@ -154,6 +162,7 @@ internal sealed class ListLibraryBooksService(
                         ? await ReadWithDescendantsAsync(libraryId, category, cancellationToken)
                         : DBNull.Value,
                 },
+                new NpgsqlParameter("without_category", withoutCategory),
                 new NpgsqlParameter("take", limit + 1))
             .ToListAsync(cancellationToken);
         bool hasMore = order.Count > limit;
@@ -328,6 +337,11 @@ internal static class LibraryBookOrder
                   WHERE assignment.library_id = copy.library_id
                     AND assignment.catalog_entry_id = copy.catalog_entry_id
                     AND assignment.category_id = ANY(@category_ids)))
+              AND (NOT @without_category OR NOT EXISTS (
+                  SELECT 1
+                  FROM libraries.book_categories assignment
+                  WHERE assignment.library_id = copy.library_id
+                    AND assignment.catalog_entry_id = copy.catalog_entry_id))
         )
         SELECT id AS "Value"
         FROM keyed

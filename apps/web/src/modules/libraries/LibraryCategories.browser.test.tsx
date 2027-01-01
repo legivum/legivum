@@ -27,7 +27,12 @@ interface Category {
 }
 
 // A library that keeps its categories the way the server does.
-async function open(path: string, titles: string[], categories: Category[]) {
+async function open(
+  path: string,
+  titles: string[],
+  categories: Category[],
+  search = "",
+) {
   const entry = (index: number) => `entry-${String(index)}`;
   const give = (entryId: string, names: readonly string[]) => {
     for (const name of names) {
@@ -52,7 +57,9 @@ async function open(path: string, titles: string[], categories: Category[]) {
   apiWorker.use(
     authenticatedMe(),
     http.get(`${base}/books`, ({ request }) => {
-      const wanted = new URL(request.url).searchParams.get("category");
+      const query = new URL(request.url).searchParams;
+      const wanted = query.get("category");
+      const without = query.get("withoutCategory") === "true";
       const inIt = new Set(
         categories
           .filter((category) => wanted !== null && isBelow(category, wanted))
@@ -60,7 +67,8 @@ async function open(path: string, titles: string[], categories: Category[]) {
       );
       return HttpResponse.json({
         items: titles.flatMap((title, index) =>
-          wanted !== null && !inIt.has(entry(index))
+          (wanted !== null && !inIt.has(entry(index))) ||
+          (without && categories.some(({ books }) => books.has(entry(index))))
             ? []
             : [
                 {
@@ -106,6 +114,9 @@ async function open(path: string, titles: string[], categories: Category[]) {
               .flatMap((other) => [...other.books]),
           ).size,
         })),
+        booksWithoutCategory: titles.filter(
+          (_, index) => !categories.some(({ books }) => books.has(entry(index))),
+        ).length,
       }),
     ),
     http.get(`${base}/catalog-entries/:entryId/categories`, ({ params }) =>
@@ -191,6 +202,7 @@ async function open(path: string, titles: string[], categories: Category[]) {
           initialEntries: [
             {
               pathname: `/libraries/${libraryId}/${path}`,
+              search,
               state: { libraryName: "Home", libraryRole: "Owner" },
             },
           ],
@@ -368,5 +380,72 @@ describe("categories in a library", () => {
     expect(
       await screen.findByRole("heading", { name: "The Republic" }),
     ).toBeVisible();
+  });
+  it("leave the books without one to choose, until each has one", async () => {
+    await open("books", ["One", "Two", "Three"], [category("Novels", 1)]);
+    const filter = await screen.findByLabelText("Category");
+    await expect.element(filter).toHaveTextContent(/Without a category \(2\)/);
+    expect(
+      [...filter.querySelectorAll("option")].map((option) => option.text),
+    ).toEqual(["All categories", "Without a category (2)", "Novels (1)"]);
+    await userEvent.selectOptions(filter, "Without a category (2)");
+    await expect
+      .poll(() => screen.queryByRole("heading", { name: "Two" }))
+      .toBeNull();
+    expect(screen.getByRole("heading", { name: "One" })).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Library actions" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Choose several books" }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "One" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Three" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Give categories" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Novels" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Every book here has a category",
+      }),
+    ).toBeVisible();
+    expect(filter).toHaveTextContent(/Without a category \(0\)/);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show all books" }),
+    );
+    expect(await screen.findByRole("heading", { name: "Two" })).toBeVisible();
+  });
+
+  it("are not offered as a choice while the library has none", async () => {
+    await open("books", ["One"], []);
+    await screen.findByRole("heading", { name: "One" });
+    expect(screen.queryByLabelText("Category")).toBeNull();
+  });
+
+  it("open the books without one from their page", async () => {
+    await open("categories", ["One", "Two"], [category("Novels", 1)]);
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Without a category" }),
+    );
+    expect(await screen.findByRole("heading", { name: "One" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Two" })).toBeNull();
+    expect(screen.getByLabelText("Category")).toHaveValue("none");
+  });
+
+  it("show the books without one at their own address", async () => {
+    await open(
+      "books",
+      ["One", "Two"],
+      [category("Novels", 1)],
+      "?category=none",
+    );
+    expect(await screen.findByRole("heading", { name: "One" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Two" })).toBeNull();
   });
 });

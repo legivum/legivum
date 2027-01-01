@@ -12,6 +12,8 @@ What changed for people who use or run Legivum, newest version first.
   Philosophy. A category also shows the books of those below it. You make, move and
   rename them on the page of categories; when you remove one, its books stay and what
   lay under it moves one level up.
+- Find the books that are in no category yet: **Without a category** in the choice above
+  the books and on the page of categories, with their number.
 - Let an assistant write down your reading: start, pause and finish a book, note the
   page, add books you read years ago, rate, keep quotes, set the yearly goal and run
   the timer. It can also correct a book's details, say where it stands and archive it.

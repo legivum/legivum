@@ -432,6 +432,9 @@ export const bookListSorts = [
 ] as const;
 export type BookListSort = (typeof bookListSorts)[number];
 
+/** Stands where the ID of a category does, for the books that are in none. */
+export const WITHOUT_CATEGORY = "none";
+
 export async function listLibraryBooks(
   client: LegivumApiClient,
   libraryId: string,
@@ -451,7 +454,11 @@ export async function listLibraryBooks(
             state,
             sort,
             ...(cursor === undefined ? {} : { cursor }),
-            ...(categoryId === null ? {} : { category: categoryId }),
+            ...(categoryId === null
+              ? {}
+              : categoryId === WITHOUT_CATEGORY
+                ? { withoutCategory: true }
+                : { category: categoryId }),
           },
         },
       },
