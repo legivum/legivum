@@ -1,4 +1,5 @@
 using System.Globalization;
+using Legivum.BuildingBlocks.Security;
 using Legivum.Modules.Assistants.Contracts;
 using Legivum.Modules.Assistants.Features;
 using Legivum.Modules.IdentityAccess.Contracts;
@@ -100,7 +101,7 @@ public static class ProgramEndpoints
             .WithSummary(summary)
             .WithDescription(description)
             .WithTags("Programs")
-            .OpenToAccessKeys(permissions)
+            .WithMetadata(new AccessKeyOpening(permissions))
             .AddEndpointFilter(RequireKeyAsync)
             .Produces<TResponse>()
             .Produces<ProgramProblemDetails>(StatusCodes.Status400BadRequest, ProgramProblems.ContentType)

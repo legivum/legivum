@@ -20,16 +20,18 @@ const optionsOf = (area: PermissionArea) =>
 export function PermissionFields({
   areas,
   selected,
+  forDevices,
   onChange,
 }: Readonly<{
   areas: readonly PermissionArea[];
+  forDevices: boolean;
   selected: Permissions;
   onChange: (selected: Permissions) => void;
 }>) {
   const { t } = useTranslation();
   const id = useId();
   const offered = namedAreas(areas);
-  const presets = presetsOf(offered);
+  const presets = presetsOf(offered, forDevices);
   return (
     <fieldset className="field m-0 min-w-0 border-0 p-0">
       <legend className="field__label p-0">

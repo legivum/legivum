@@ -171,7 +171,11 @@ public sealed class ApiContractIntegrationTests(
         JsonElement listLibraries = paths
             .GetProperty("/api/v1/libraries")
             .GetProperty("get");
-        AssertCookieSecurity(listLibraries);
+        // Also open to access keys.
+        Assert.Equal(
+            ["cookieAuth", "accessKey"],
+            listLibraries.GetProperty("security").EnumerateArray()
+                .Select(requirement => Assert.Single(requirement.EnumerateObject()).Name));
         JsonElement[] listParameters = listLibraries
             .GetProperty("parameters")
             .EnumerateArray()

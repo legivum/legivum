@@ -15,7 +15,7 @@ const tr: SameTexts<typeof en> = {
   assistants: {
     title: "Asistanlar",
     intro:
-      "Claude veya başka bir yapay zekâ asistanı kitaplarına bakabilsin. Yalnızca izin verdiklerini görür ve değiştirir.",
+      "Claude veya başka bir yapay zekâ asistanı, kendi programın ya da bir cihazın kitaplarına bakabilsin. Yalnızca izin verdiklerini görür ve değiştirir.",
     loading: "Anahtarların yükleniyor…",
     copy: "Kopyala",
     copyLabel: "Kopyala: {{label}}",
@@ -32,6 +32,7 @@ const tr: SameTexts<typeof en> = {
       presets: {
         read: "Yalnız okusun",
         helper: "Yardımcım",
+        bookmark: "Kitap ayracı",
         everything: "Hepsi",
       },
       off: "Kapalı",
@@ -82,7 +83,8 @@ const tr: SameTexts<typeof en> = {
         places: "Kitabın nerede durduğunu değiştirir. Yeni yer açamaz.",
         readings:
           "Başladığını, kaldığın yeri, bitirdiğini ve puanını tek tek yazar. Silemez.",
-        timer: "Sayacı başlatır ve durdurur.",
+        timer:
+          "Sayacı başlatır ve durdurur. Bağlantısı yokken süre tutan bir cihaz o seansı sonradan ekler.",
         "to-read":
           "Kitapları tek tek ekler, düzeltir, taşır ve çıkarır. Çıkan kitap geri konabilir.",
         goal: "Yıllık hedefini belirler.",
@@ -221,6 +223,10 @@ const tr: SameTexts<typeof en> = {
       once: "Şimdi kopyala. Yalnızca bu kez gösteriliyor.",
       command: "Claude Code komutu",
       commandHint: "Terminalde çalıştır, sonra Claude’a kitaplarını sor.",
+      address: "Legivum’un adresi",
+      addressHint: "Cihazın ayar dosyasına yaz.",
+      deviceKeyHint:
+        "Bunu da aynı dosyaya yaz. Süresi dolunca yeni bir anahtar oluşturman gerekir.",
       key: "Yalnızca anahtar",
       keyHint:
         "Başka programlar için. “Authorization: Bearer” ve anahtar olarak gönderilir.",
