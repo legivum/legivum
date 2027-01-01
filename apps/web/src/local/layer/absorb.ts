@@ -121,7 +121,9 @@ export class Absorber {
   ): StoredSession {
     const startedAt = instant(session.startedAt);
     const endedAt = optionalInstant(session.endedAt);
+    const lag = this.#data.get("session", session.id)?.lag;
     return {
+      ...(lag === undefined ? {} : { lag }),
       id: session.id,
       readingId: session.readingId,
       startedAt,
