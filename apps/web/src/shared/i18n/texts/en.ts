@@ -209,6 +209,7 @@ const en = {
       phoneHint: "No account needed. Works without the internet.",
       server: "On my own server",
       serverHint: "For a server that is already running.",
+      restoreHint: "If you saved your books from another phone.",
       failed: "The phone could not make room. Try again.",
     },
     instance: {
@@ -1788,6 +1789,8 @@ const en = {
       value: "Progress",
       unit: "Unit",
       save: "Save progress",
+      saved: "Saved.",
+      notSaved: "That could not be saved. Open the reading again and retry.",
       invalid: "Enter a valid progress value.",
       current: "Current progress",
       sync: {

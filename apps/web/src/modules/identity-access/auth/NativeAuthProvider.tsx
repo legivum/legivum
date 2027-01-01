@@ -511,6 +511,7 @@ function NativeInstanceScreen({
           </button>
           <p className="field__hint">{t("auth.place.serverHint")}</p>
           {restoreOnPhone}
+          <p className="field__hint">{t("auth.place.restoreHint")}</p>
         </div>
       </AuthScreen>
     );

@@ -71,6 +71,11 @@ export function ReadingProgressForm({
     if (outcome.kind === "enqueued") {
       setValue("");
       setMessage(t("reading.progress.sync.queued"));
+    } else if (outcome.kind === "saved") {
+      setValue("");
+      setMessage(t("reading.progress.saved"));
+    } else if (outcome.kind === "not-saved") {
+      setMessage(t("reading.progress.notSaved"));
     } else if (outcome.kind === "already-unresolved") {
       setMessage(t("reading.progress.sync.alreadyPending"));
     } else if (outcome.kind === "full") {

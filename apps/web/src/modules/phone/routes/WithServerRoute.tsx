@@ -46,7 +46,9 @@ export function WithServerRoute() {
       <ul className="item-list">
         {gains.map(([name, icon]) => (
           <li key={name} className="flex items-start gap-3 py-3">
-            <Icon name={icon} />
+            <span className="mt-0.5 flex-none text-muted">
+              <Icon name={icon} />
+            </span>
             <span>
               <strong className="block">
                 {t(`phone.server.gains.${name}.title`)}

@@ -218,6 +218,7 @@ const tr: SameTexts<typeof en> = {
       phoneHint: "Hesap gerekmez, internet olmadan da çalışır.",
       server: "Kendi sunucumda",
       serverHint: "Zaten çalışan bir Legivum sunucun varsa.",
+      restoreHint: "Kitaplarını başka bir telefondan kaydettiysen.",
       failed: "Telefonda yer açılamadı. Yeniden dene.",
     },
     instance: {
@@ -1784,6 +1785,8 @@ const tr: SameTexts<typeof en> = {
       value: "İlerleme",
       unit: "Birim",
       save: "İlerlemeyi kaydet",
+      saved: "Kaydedildi.",
+      notSaved: "Kaydedilemedi. Okumayı yeniden açıp tekrar dene.",
       invalid: "Geçerli bir ilerleme değeri gir.",
       current: "Güncel ilerleme",
       sync: {

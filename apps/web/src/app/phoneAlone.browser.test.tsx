@@ -208,6 +208,7 @@ it("keeps reading progress at once, without a network", async () => {
     "42",
   );
   await userEvent.click(screen.getByRole("button", { name: "Save progress" }));
+  await screen.findByText("Saved.");
   await expect
     .poll(async () =>
       (await phone.store.load()).some(
