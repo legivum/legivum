@@ -1144,8 +1144,8 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasColumnName("anonymous_subject_digest");
 
                     b.Property<string>("AuthorizationSummary")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
                         .HasColumnName("authorization_summary");
 
                     b.Property<string>("CorrelationId")
@@ -1353,6 +1353,138 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                             t.HasCheckConstraint("ck_web_sessions_token_hash", "octet_length(token_hash) = 32");
 
                             t.HasCheckConstraint("ck_web_sessions_token_version", "token_version > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Intake.Domain.BookImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("BookCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("book_count");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("KeptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("kept_count");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_imports");
+
+                    b.HasIndex("AccountId", "LibraryId", "CreatedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_imports_account_library_created_desc");
+
+                    b.ToTable("imports", "intake", t =>
+                        {
+                            t.HasCheckConstraint("ck_imports_book_count", "book_count >= 1");
+
+                            t.HasCheckConstraint("ck_imports_identity", "id <> '00000000-0000-0000-0000-000000000000'::uuid AND library_id <> '00000000-0000-0000-0000-000000000000'::uuid AND account_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_imports_source", "source ~ '^[a-z-]{1,40}$'");
+
+                            t.HasCheckConstraint("ck_imports_undone", "(undone_at IS NULL AND kept_count IS NULL) OR (undone_at >= created_at AND kept_count IS NOT NULL AND kept_count BETWEEN 0 AND book_count)");
+                        });
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Intake.Domain.BookImportRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CatalogEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_entry_id");
+
+                    b.PrimitiveCollection<Guid[]>("CategoryIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("category_ids");
+
+                    b.Property<Guid?>("CopyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copy_id");
+
+                    b.Property<Guid?>("EditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_id");
+
+                    b.Property<Guid>("ImportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_id");
+
+                    b.Property<Guid?>("ListEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_entry_id");
+
+                    b.PrimitiveCollection<Guid[]>("NewCategoryIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("new_category_ids");
+
+                    b.PrimitiveCollection<Guid[]>("NoteIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("note_ids");
+
+                    b.Property<Guid?>("RatingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rating_id");
+
+                    b.Property<Guid?>("ReadingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reading_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid?>("WorkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_import_rows");
+
+                    b.HasIndex("ImportId")
+                        .HasDatabaseName("ix_import_rows_import_id");
+
+                    b.ToTable("import_rows", "intake", t =>
+                        {
+                            t.HasCheckConstraint("ck_import_rows_adds", "copy_id IS NOT NULL OR reading_id IS NOT NULL OR rating_id IS NOT NULL OR cardinality(note_ids) > 0 OR list_entry_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_import_rows_book", "(copy_id IS NULL AND edition_id IS NULL AND catalog_entry_id IS NULL AND cardinality(category_ids) = 0 AND cardinality(new_category_ids) = 0) OR (copy_id IS NOT NULL AND edition_id IS NOT NULL AND catalog_entry_id IS NOT NULL AND work_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_import_rows_reading", "work_id IS NOT NULL OR (reading_id IS NULL AND rating_id IS NULL AND cardinality(note_ids) = 0)");
+
+                            t.HasCheckConstraint("ck_import_rows_title", "char_length(title) BETWEEN 1 AND 500");
                         });
                 });
 
@@ -3536,6 +3668,16 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
                         .HasConstraintName("fk_web_sessions_accounts_account_id");
                 });
 
+            modelBuilder.Entity("Legivum.Modules.Intake.Domain.BookImportRow", b =>
+                {
+                    b.HasOne("Legivum.Modules.Intake.Domain.BookImport", null)
+                        .WithMany("Rows")
+                        .HasForeignKey("ImportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_import_rows_imports_import_id");
+                });
+
             modelBuilder.Entity("Legivum.Modules.Libraries.Domain.BookCategory", b =>
                 {
                     b.HasOne("Legivum.Modules.Libraries.Domain.Library", null)
@@ -3818,6 +3960,11 @@ namespace Legivum.BuildingBlocks.Persistence.Migrations
             modelBuilder.Entity("Legivum.Modules.Catalog.Domain.Work", b =>
                 {
                     b.Navigation("Titles");
+                });
+
+            modelBuilder.Entity("Legivum.Modules.Intake.Domain.BookImport", b =>
+                {
+                    b.Navigation("Rows");
                 });
 
             modelBuilder.Entity("Legivum.Modules.Planning.Domain.BookList", b =>

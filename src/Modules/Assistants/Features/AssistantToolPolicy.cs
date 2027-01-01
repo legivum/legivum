@@ -22,7 +22,15 @@ internal sealed class RequiresPermissionAttribute(params string[] permissions) :
 internal static partial class AssistantToolPolicy
 {
     internal static readonly Type[] ToolTypes =
-        [typeof(BookTools), typeof(CategoryTools), typeof(ReadingTools), typeof(ToReadTools)];
+    [
+        typeof(BookTools),
+        typeof(BookChangeTools),
+        typeof(CategoryTools),
+        typeof(ReadingTools),
+        typeof(ReadingChangeTools),
+        typeof(NoteTools),
+        typeof(ToReadTools),
+    ];
 
     private static readonly FrozenDictionary<string, string[]> PermissionsByTool = ToolTypes
         .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))

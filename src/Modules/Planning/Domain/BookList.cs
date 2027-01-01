@@ -119,6 +119,15 @@ internal sealed class BookList
         Advance(now);
     }
 
+    // For good, unlike TakeOff. The other entries keep their order.
+    internal void Delete(IReadOnlySet<Guid> entryIds, DateTimeOffset now)
+    {
+        if (entries.RemoveAll(entry => entryIds.Contains(entry.Id)) > 0)
+        {
+            Advance(now);
+        }
+    }
+
     internal void Connect(BookListEntry entry, BookListBook book, DateTimeOffset now)
     {
         if (book.WorkId is Guid workId && FindWork(workId) is not null)

@@ -28,12 +28,14 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // release 0.3.0 (import, export, assistants, goals, notes) fits below 358 KiB.
 // Sharing a quote as a picture measures 363.9 KiB; 6.5 KiB of that is a chunk
 // which is fetched only when somebody shares, but it is counted here like every
-// lazy chunk. Categories under each other bring it to 366.1 KiB. The app on a phone
-// without a server has a budget of its own; with what everybody gets of it (its
-// texts in two languages, the reminder, menus for web views without popovers) the
-// total measures 372.0 KiB. Allow a bounded 2 KiB increase in total while
+// lazy chunk. Categories under each other bring it to 366.1 KiB, and undoing an
+// import to 368.8 KiB: 1.8 KiB in the chunk of the import page and 1.0 KiB of texts
+// in each language, of which a reader fetches one; nothing of it is in the entry.
+// The app on a phone without a server has a budget of its own; with what everybody
+// gets of it (its texts, the reminder, menus for web views without popovers) the
+// total measures 375.1 KiB. Allow a bounded 2 KiB increase in total while
 // preserving the per-asset and native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 374;
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 377;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;

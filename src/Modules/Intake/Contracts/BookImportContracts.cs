@@ -7,7 +7,10 @@ namespace Legivum.Modules.Intake.Contracts;
 // rows come from, such as "goodreads".
 public sealed record ImportBooksRequest(
     string Source,
-    IReadOnlyList<ImportBookRow> Rows);
+    IReadOnlyList<ImportBookRow> Rows,
+    // Chosen by the client and the same for every part of one list. With it the
+    // import is remembered and can be undone.
+    Guid? ImportId = null);
 
 public sealed record ImportBookRow(
     // The entry's ID in its source. It makes repeating an import harmless.

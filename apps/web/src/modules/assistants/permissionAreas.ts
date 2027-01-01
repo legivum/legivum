@@ -10,6 +10,7 @@ const areaNames = [
   "categories",
   "places",
   "readings",
+  "timer",
   "to-read",
   "goal",
   "notes",

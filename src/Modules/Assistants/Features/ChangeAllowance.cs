@@ -13,6 +13,19 @@ internal sealed record ChangeKind(string Name, int PerMinute, int PerDay)
     // Counts whole plans, each of which a person agreed to: enough to sort a
     // large library in small portions.
     internal static readonly ChangeKind CategoryPlans = new("category-plans", 10, 40);
+
+    // Readings, progress and ratings: a past year can be written down in one
+    // evening, book by book.
+    internal static readonly ChangeKind Readings = new("readings", 30, 300);
+
+    // A bookmark that is opened and closed all day stays far below.
+    internal static readonly ChangeKind Timer = new("timer", 10, 200);
+
+    internal static readonly ChangeKind Notes = new("notes", 20, 200);
+    internal static readonly ChangeKind Goal = new("goal", 5, 20);
+
+    // Seen by everyone in the library, so fewer at a time.
+    internal static readonly ChangeKind Books = new("books", 20, 200);
 }
 
 // How often one credential may change something. It keeps the times of the last

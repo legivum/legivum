@@ -79,7 +79,7 @@ internal sealed class SecurityAuditEventConfiguration : IEntityTypeConfiguration
             .HasColumnName("library_id");
         builder.Property(auditEvent => auditEvent.AuthorizationSummary)
             .HasColumnName("authorization_summary")
-            .HasMaxLength(32);
+            .HasMaxLength(128);
         builder.Property(auditEvent => auditEvent.AnonymousSubjectDigest)
             .HasColumnName("anonymous_subject_digest");
         builder.Property(auditEvent => auditEvent.OccurredAt)

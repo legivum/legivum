@@ -169,6 +169,8 @@ it.each([
   "/export",
   "/reading/notes",
   "/libraries/01989d56-e1db-7d8f-8f38-4f4b5ec04de7/invitations",
+  // With it the list of earlier imports and how to undo them.
+  "/libraries/01989d56-e1db-7d8f-8f38-4f4b5ec04de7/import",
 ])("explains instead of opening %s", async (path) => {
   await keepABook();
   const router = await open(path);

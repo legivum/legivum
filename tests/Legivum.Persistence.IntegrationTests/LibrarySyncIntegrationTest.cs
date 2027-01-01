@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.Intake;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
@@ -41,6 +42,7 @@ public abstract class LibrarySyncIntegrationTest : IAsyncLifetime
         collection.AddLibrariesModule();
         collection.AddReadingModule();
         collection.AddPlanningModule();
+        collection.AddIntakePersistence();
         collection.AddSyncModule();
         collection.AddMediaModule();
         services = collection.BuildServiceProvider();

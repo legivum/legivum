@@ -1,6 +1,7 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.Intake;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
@@ -23,6 +24,7 @@ public sealed class CatalogModelTests
         services.AddSyncModule();
         services.AddMediaModule();
         services.AddPlanningModule();
+        services.AddIntakePersistence();
 
         var options = new DbContextOptionsBuilder<LegivumDbContext>()
             .UseNpgsql("Host=localhost;Database=legivum")
@@ -31,7 +33,7 @@ public sealed class CatalogModelTests
         ILegivumModelConfiguration[] configurations = provider
             .GetServices<ILegivumModelConfiguration>()
             .ToArray();
-        Assert.Equal([100, 200, 300, 400, 500, 600, 700], configurations.Select(value => value.Order));
+        Assert.Equal([100, 200, 300, 400, 500, 600, 700, 800], configurations.Select(value => value.Order));
 
         using var context = new LegivumDbContext(
             options,

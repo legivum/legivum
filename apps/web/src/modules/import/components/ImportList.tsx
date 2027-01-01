@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
+import { createRandomId } from "../../../shared/platform/randomId";
 import { useToast } from "../../../shared/ui/toastContext";
 import type { BookList, ListedBook } from "../bookList";
 import { addRows, compareRows, type ImportFailure } from "../importApi";
@@ -33,9 +34,11 @@ export function ImportList({
 }>) {
   const { t } = useTranslation();
   const notify = useToast();
+  // One import, however many parts it is sent in: it can be undone as a whole.
+  const [importId] = useState(createRandomId);
   const target = useMemo(
-    () => ({ client, libraryId, source: list.source }),
-    [client, libraryId, list.source],
+    () => ({ client, libraryId, source: list.source, importId }),
+    [client, libraryId, list.source, importId],
   );
   const books = useMemo(() => inImportOrder(list.books), [list.books]);
   const [step, setStep] = useState<Step>("questions");
@@ -159,7 +162,9 @@ export function ImportList({
   if (step === "done")
     return (
       <ImportResult
+        client={client}
         libraryId={libraryId}
+        importId={importId}
         books={books}
         outcomes={added}
         onRestart={onRestart}

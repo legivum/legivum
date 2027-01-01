@@ -14,6 +14,7 @@ internal sealed class BookTools(
     AssistantRequest request,
     IAccountBookReader books,
     IAccountCategoryReader categories,
+    IAssistantBookEditor editor,
     IAccountReadingReader readings)
 {
     [McpServerTool(
@@ -267,6 +268,16 @@ internal sealed class BookTools(
                 cancellationToken);
             withoutCategory = unsorted?.TotalCount ?? 0;
         }
+        Dictionary<Guid, IReadOnlyList<PlaceData>>? places = null;
+        if (actor.Can(AccessPermissions.LocationsWrite))
+        {
+            places = [];
+            foreach (LibraryListItemResponse library in libraries.Items)
+            {
+                places.Add(library.Id, [.. (await editor.ListPlacesAsync(actor.AccountId, library.Id, cancellationToken))
+                    .Select(place => new PlaceData(place.Id, place.Name, place.ParentLocationId))]);
+            }
+        }
         ReadingCountsData? counts = null;
         if (mayReadReadings)
         {
@@ -291,7 +302,8 @@ internal sealed class BookTools(
                 editable?.Contains(library.Id),
                 sorted is null
                     ? null
-                    : ToData(sorted.GetValueOrDefault(library.Id) ?? [])))],
+                    : ToData(sorted.GetValueOrDefault(library.Id) ?? []),
+                places?.GetValueOrDefault(library.Id)))],
             libraries.Items.Sum(library => library.ActiveBookCount ?? 0),
             withoutCategory,
             counts,

@@ -1,21 +1,35 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import type { ListedBook } from "../bookList";
 import type { ImportOutcome } from "../importRows";
+import type { PastImport } from "../undoApi";
+import { UndoImportDialog } from "./UndoImportDialog";
+import { usePastImportTexts } from "./usePastImportTexts";
 
 export function ImportResult({
+  client,
   libraryId,
+  importId,
   books,
   outcomes,
   onRestart,
 }: Readonly<{
+  client: LegivumApiClient;
   libraryId: string;
+  importId: string;
   books: readonly ListedBook[];
   outcomes: ReadonlyMap<string, ImportOutcome>;
   onRestart: () => void;
 }>) {
   const { t } = useTranslation();
+  const { done } = usePastImportTexts();
+  const [undoing, setUndoing] = useState(false);
+  const [undone, setUndone] = useState<{ import: PastImport | null } | null>(
+    null,
+  );
   const all = [...outcomes.values()];
   const count = (test: (outcome: ImportOutcome) => boolean) =>
     all.filter(test).length;
@@ -36,6 +50,25 @@ export function ImportResult({
     return status === "Doubtful" || status === "Invalid" || status === "Failed";
   });
   const tooMany = all.some(({ problem }) => problem === "TooManyCategories");
+  const links = (
+    <div className="flex flex-wrap gap-2">
+      <Link to={`/libraries/${libraryId}/books`} className="btn btn--primary">
+        {t("import.toLibrary")}
+      </Link>
+      <button type="button" className="btn btn--ghost" onClick={onRestart}>
+        {t("import.otherFile")}
+      </button>
+    </div>
+  );
+  if (undone !== null)
+    return (
+      <div className="stack">
+        <p role="status" className="notice notice--success m-0">
+          {done(undone.import)}
+        </p>
+        {links}
+      </div>
+    );
   return (
     <div className="stack">
       <div role="status" className="notice notice--success">
@@ -58,14 +91,34 @@ export function ImportResult({
         </div>
       )}
       <p className="field__hint m-0">{t("import.noCovers")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Link to={`/libraries/${libraryId}/books`} className="btn btn--primary">
-          {t("import.toLibrary")}
-        </Link>
-        <button type="button" className="btn btn--ghost" onClick={onRestart}>
-          {t("import.otherFile")}
-        </button>
-      </div>
+      {links}
+      {all.some(({ adds }) => adds.length > 0) ? (
+        <div>
+          <button
+            type="button"
+            className="btn btn--danger"
+            onClick={() => {
+              setUndoing(true);
+            }}
+          >
+            {t("import.undo.offer")}
+          </button>
+        </div>
+      ) : null}
+      {undoing ? (
+        <UndoImportDialog
+          client={client}
+          libraryId={libraryId}
+          importId={importId}
+          onClose={() => {
+            setUndoing(false);
+          }}
+          onUndone={(past) => {
+            setUndoing(false);
+            setUndone({ import: past });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

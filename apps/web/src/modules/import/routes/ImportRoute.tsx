@@ -13,6 +13,7 @@ import {
 import type { BookList } from "../bookList";
 import { ChooseFile } from "../components/ChooseFile";
 import { ImportList } from "../components/ImportList";
+import { PastImports } from "../components/PastImports";
 
 export function ImportRoute() {
   const { status, apiClient } = useAuth();
@@ -67,7 +68,10 @@ function ImportPage({
           {t("import.failure.forbidden")}
         </p>
       ) : list === null ? (
-        <ChooseFile onRead={setList} />
+        <>
+          <ChooseFile onRead={setList} />
+          <PastImports client={client} libraryId={libraryId} />
+        </>
       ) : (
         <ImportList
           client={client}

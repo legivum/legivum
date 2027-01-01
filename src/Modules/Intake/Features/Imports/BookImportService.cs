@@ -1,6 +1,7 @@
 using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Catalog.Contracts;
 using Legivum.Modules.Intake.Contracts;
+using Legivum.Modules.Intake.Domain;
 using Legivum.Modules.Libraries.Contracts;
 using Legivum.Modules.Planning.Contracts;
 using Legivum.Modules.Reading.Contracts;
@@ -18,11 +19,11 @@ internal sealed class BookImportService(
     ILibraryBookImporter books,
     IReadingImporter readings,
     IToReadImporter toRead,
-    ICatalogReadingTargetReader catalogTargets)
+    ICatalogReadingTargetReader catalogTargets,
+    TimeProvider timeProvider)
 {
     internal const int MaximumPreviewRows = 200;
     internal const int MaximumAddedRows = 50;
-    private const int MaximumSourceLength = 40;
 
     /// <summary>Says what adding the rows would do. Writes nothing.</summary>
     internal async Task<BookImportResult> PreviewAsync(
@@ -57,18 +58,31 @@ internal sealed class BookImportService(
         {
             return new(status);
         }
+        if (request.ImportId is Guid importId &&
+            await database.Set<BookImport>().AsNoTracking()
+                .SingleOrDefaultAsync(known => known.Id == importId, cancellationToken) is { } import)
+        {
+            if (!import.BelongsTo(accountId, libraryId) || import.Source != request.Source)
+            {
+                return new(BookImportStatus.Invalid);
+            }
+            if (import.UndoneAt is not null)
+            {
+                return new(BookImportStatus.Undone);
+            }
+        }
         Dictionary<string, ImportRow> rows = ReadRows(libraryId, request);
         var added = new Dictionary<string, ImportRowResponse>(StringComparer.Ordinal);
         foreach (ImportRow row in rows.Values.Where(row => row.Place != ImportPlace.None))
         {
-            await RunAsync(accountId, libraryId, [row], added, cancellationToken);
+            await RunAsync(accountId, libraryId, request, [row], added, cancellationToken);
         }
         // Every change of the list of books to read loads all of it, so the
         // rows that only go there are added together.
         ImportRow[] listed = [.. rows.Values.Where(row => row.Place == ImportPlace.None)];
         if (listed.Length > 0)
         {
-            await RunAsync(accountId, libraryId, listed, added, cancellationToken);
+            await RunAsync(accountId, libraryId, request, listed, added, cancellationToken);
         }
         return Answer(request, sourceId => added.GetValueOrDefault(sourceId) ?? Invalid(sourceId));
     }
@@ -76,6 +90,7 @@ internal sealed class BookImportService(
     private async Task RunAsync(
         Guid accountId,
         Guid libraryId,
+        ImportBooksRequest request,
         ImportRow[] rows,
         Dictionary<string, ImportRowResponse> added,
         CancellationToken cancellationToken)
@@ -91,12 +106,17 @@ internal sealed class BookImportService(
             {
                 await StageBookAsync(accountId, libraryId, plan, cancellationToken);
             }
-            await toRead.StageAsync(
+            IReadOnlyDictionary<string, Guid> entries = await toRead.StageAsync(
                 accountId,
                 [.. plans.Values
                     .Where(plan => plan.Adds.Contains(ImportAddition.ToRead))
                     .Select(plan => plan.Row.ToRead(plan.WorkId))],
                 cancellationToken);
+            if (request.ImportId is Guid importId)
+            {
+                await RememberAsync(
+                    importId, accountId, libraryId, request.Source, plans.Values, entries, cancellationToken);
+            }
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             foreach (RowPlan plan in plans.Values)
@@ -128,6 +148,46 @@ internal sealed class BookImportService(
         }
     }
 
+    // In the transaction that adds the books, so nothing is added and forgotten.
+    private async Task RememberAsync(
+        Guid importId,
+        Guid accountId,
+        Guid libraryId,
+        string source,
+        IEnumerable<RowPlan> plans,
+        IReadOnlyDictionary<string, Guid> entries,
+        CancellationToken cancellationToken)
+    {
+        BookImportRow[] rows =
+        [
+            .. plans
+                .Select(plan => plan.ToRecord(
+                    importId,
+                    entries.TryGetValue(plan.Row.Book.Key, out Guid entryId) ? entryId : null))
+                .Where(row => row.AddsSomething),
+        ];
+        if (rows.Length == 0)
+        {
+            return;
+        }
+        // The lock of the library keeps two parts of one list from making it twice.
+        BookImport? import = await database.Set<BookImport>()
+            .SingleOrDefaultAsync(known => known.Id == importId, cancellationToken);
+        if (import is null)
+        {
+            import = BookImport.Create(importId, libraryId, accountId, source, timeProvider.GetUtcNow());
+            database.Add(import);
+        }
+        else if (!import.BelongsTo(accountId, libraryId) || import.UndoneAt is not null)
+        {
+            throw new DbUpdateException("The import was undone in this very moment.");
+        }
+        foreach (BookImportRow row in rows)
+        {
+            import.Add(row);
+        }
+    }
+
     private async Task StageBookAsync(
         Guid accountId,
         Guid libraryId,
@@ -145,6 +205,7 @@ internal sealed class BookImportService(
                 plan.Row.Categories,
                 cancellationToken);
             plan.WorkId = created.WorkId;
+            plan.Created = created;
             book = new(created.WorkId, created.EditionId, created.CopyId, created.Title, IsNew: true);
         }
         else if (plan is { Target: { } target, Match: { } match } &&
@@ -157,7 +218,7 @@ internal sealed class BookImportService(
         {
             return;
         }
-        await readings.StageAsync(accountId, book, plan.Row.Reading, cancellationToken);
+        plan.Staged = await readings.StageAsync(accountId, book, plan.Row.Reading, cancellationToken);
     }
 
     private async Task<Dictionary<string, RowPlan>> PlanAsync(
@@ -226,7 +287,8 @@ internal sealed class BookImportService(
         return request.Rows is null or { Count: 0 } ||
             request.Rows.Count > maximumRows ||
             string.IsNullOrEmpty(request.Source) ||
-            request.Source.Length > MaximumSourceLength ||
+            request.Source.Length > BookImport.MaximumSourceLength ||
+            request.ImportId == Guid.Empty ||
             !request.Source.All(character => char.IsAsciiLetterLower(character) || character == '-') ||
             request.Rows.Any(row => row is null ||
                 string.IsNullOrWhiteSpace(row.SourceId) ||
@@ -272,4 +334,8 @@ internal enum BookImportStatus
     Invalid,
     NotFound,
     Forbidden,
+    // The import was undone, so nothing may be added to it any more.
+    Undone,
+    // What the reader agreed to is no longer what would happen.
+    Changed,
 }

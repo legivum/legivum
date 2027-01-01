@@ -35,7 +35,10 @@ public sealed record ImportedBook(
     Guid EditionId,
     Guid CopyId,
     Guid CatalogEntryId,
-    string Title);
+    string Title,
+    IReadOnlyList<Guid> CategoryIds,
+    // Those of them that the library did not have.
+    IReadOnlyList<Guid> NewCategoryIds);
 
 public sealed class TooManyCategoriesException()
     : InvalidOperationException("A book has at most 10 categories and a library 200.");

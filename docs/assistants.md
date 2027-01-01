@@ -4,8 +4,7 @@ An assistant such as Claude can look at your Legivum library: which books you
 own, what you are reading and what you have read. You can then ask it for the
 next book to read from your own shelf, or how your reading year went.
 
-An assistant sees and changes only what you allow. It can change two things so
-far: your **To read** list and the **categories** of your books. Whatever you
+An assistant sees and changes only what you allow, area by area. Whatever you
 choose, it can never delete for good, touch accounts, members, invitations or
 passwords, or restore a backup.
 
@@ -34,15 +33,16 @@ the **Assistants** page.
 Each line is **Off**, **See** or, where there is something to change,
 **Change**:
 
-| Line                 | See                                                                             | Change                                      | At first |
-| -------------------- | ------------------------------------------------------------------------------- | ------------------------------------------- | -------- |
-| Books                | Titles, authors, publisher, series and other details of your books              |                                             | See      |
-| Categories           | The names your books are sorted by. Every member of the library sees them       | Give, take, make and move categories        | See      |
-| Places               | Where a copy stands in your home. _Private_                                     |                                             | Off      |
-| Readings and ratings | What you are reading, what you finished and when, sessions and your own ratings |                                             | See      |
-| To read              | Your list of books to read                                                      | Add, correct, move and take off books       | See      |
-| Reading goal         | Your goal for the year and how far you are                                      |                                             | See      |
-| Notes and quotes     | What you wrote about copies, sessions and your list, and quotes. _Private_      |                                             | Off      |
+| Line                 | See                                                                             | Change                                            | At first |
+| -------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------- | -------- |
+| Books                | Titles, authors, publisher, series and other details of your books              | Correct details, archive a copy and bring it back | See      |
+| Categories           | The names your books are sorted by. Every member of the library sees them       | Give, take, make and move categories              | See      |
+| Places               | Where a copy stands in your home. _Private_                                     | Say where a copy stands                           | Off      |
+| Readings and ratings | What you are reading, what you finished and when, sessions and your own ratings | Start, note progress, finish, add past ones, rate | See      |
+| Reading timer        | Seen with the readings                                                          | Start and stop a session                          | Off      |
+| To read              | Your list of books to read                                                      | Add, correct, move and take off books             | See      |
+| Reading goal         | Your goal for the year and how far you are                                      | Set the goal                                      | See      |
+| Notes and quotes     | What you wrote about copies, sessions and your list, and quotes. _Private_      | Add and change quotes and reading notes           | Off      |
 
 The ready-made choices set all lines at once: **Read only** is what you see at
 first, **My helper** also lets it change things, and **Everything** adds the
@@ -70,6 +70,27 @@ assistant is told when it can go on.
 Programs such as Claude Code normally ask you before each change. Keep it that
 way: a sentence hidden in a book's description or a note could try to talk an
 assistant into something you did not ask for.
+
+## Let it write down your reading
+
+With **Change**, an assistant can do these things, one at a time:
+
+- **Readings and ratings:** start a book, note the page, finish, pause or give it
+  up, add one you read years ago, and rate it. What you say twice is written once.
+- **Reading timer:** start and stop a session. A key with this line alone, beside
+  seeing the readings, is enough for a small device such as a bookmark.
+- **Notes and quotes:** keep a quote or a thought and change one. The notes on a
+  copy and on a session stay out of reach.
+- **Reading goal:** set how many books you want to finish in a year.
+- **Books:** correct title, authors, publisher, pages, ISBN and the like, and
+  archive a copy or bring it back. Everyone in the library sees that.
+- **Places:** say where a copy stands. New places are made in the app.
+
+Nothing here deletes anything. Where something is replaced, such as a rating, a
+note or a title, the answer names what was there before, so you can ask for it
+back. Legivum notes each change with the key or connection that made it, but not
+the book. The same limits protect you if a program runs wild: 30 changes of
+readings a minute and 300 a day, 20 and 200 for notes and for books.
 
 ## Let it sort your books
 
@@ -177,6 +198,9 @@ private network address you allowed.
 - "Put the first of those on my list, right at the top."
 - "Which of my books have no category? Suggest some and show me the plan."
 - "Put Ethics and Metaphysics under Philosophy and show me the plan."
+- "I finished it yesterday, four and a half stars."
+- "I read these five in 2015; write them down."
+- "Keep this sentence from page 84."
 - "How far am I with my reading goal?"
 - "Find the quotes I kept about the sea."
 

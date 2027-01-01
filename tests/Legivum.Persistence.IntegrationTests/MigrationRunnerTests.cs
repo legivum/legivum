@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Migrator;
 using Legivum.Modules.Catalog;
 using Legivum.Modules.IdentityAccess;
+using Legivum.Modules.Intake;
 using Legivum.Modules.Libraries;
 using Legivum.Modules.Planning;
 using Legivum.Modules.Reading;
@@ -19,7 +20,7 @@ namespace Legivum.Persistence.IntegrationTests;
 public sealed class MigrationRunnerTests
 {
     private const string PostgreSqlImage = "postgres:18.4-alpine";
-    private const int ExpectedMigrationCount = 41;
+    private const int ExpectedMigrationCount = 43;
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -241,6 +242,7 @@ public sealed class MigrationRunnerTests
         services.AddLibrariesModule();
         services.AddReadingModule();
         services.AddPlanningModule();
+        services.AddIntakePersistence();
         services.AddSyncModule();
         services.AddMediaModule();
 
