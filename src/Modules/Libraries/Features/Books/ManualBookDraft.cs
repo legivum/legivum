@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Legivum.Modules.Catalog.Contracts;
@@ -15,7 +16,8 @@ internal sealed record ManualBookDraft(
     bool HideFromPublic,
     Guid? LocationId,
     CopyDetails Details,
-    byte[] Fingerprint)
+    byte[] Fingerprint,
+    DateTimeOffset? AddedAt = null)
 {
     internal static ManualBookDraft Create(Guid libraryId, AddBookRequest request)
     {
@@ -68,7 +70,9 @@ internal sealed record ManualBookDraft(
                 medium,
                 request.HideFromPublic,
                 request.LocationId,
-                details));
+                details,
+                request.AddedAt),
+            request.AddedAt);
     }
 
     private static CatalogEditionFormat ParseFormat(string? value) => value switch
@@ -117,7 +121,8 @@ internal static class BookRequestFingerprint
         CopyMedium medium,
         bool hideFromPublic,
         Guid? locationId,
-        CopyDetails? details = null)
+        CopyDetails? details = null,
+        DateTimeOffset? addedAt = null)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var writer = new ArrayBufferWriter<byte>();
@@ -157,6 +162,11 @@ internal static class BookRequestFingerprint
             WriteNullableInt32(writer, draft.SeriesAndSize.HeightMillimetres);
         }
         writer.Write(EncodeDetails(details));
+        if (addedAt is DateTimeOffset added)
+        {
+            WriteByte(writer, 3);
+            WriteString(writer, added.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        }
         return SHA256.HashData(writer.WrittenSpan);
     }
 

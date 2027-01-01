@@ -4,7 +4,9 @@ namespace Legivum.Modules.Catalog.Contracts;
 public sealed record CatalogAddedDraft(
     Guid CatalogEntryId,
     Guid EditionId,
-    Guid WorkId);
+    Guid WorkId,
+    // Higher when the caller knows of edits that are no change by somebody else.
+    long Revision = 1);
 
 public enum CatalogDraftUse
 {
@@ -34,4 +36,8 @@ public interface ICatalogDraftRemover
         Guid libraryId,
         IReadOnlyCollection<CatalogAddedDraft> drafts,
         CancellationToken cancellationToken);
+
+    // People of the library whom no book names any more, for a library that goes
+    // as a whole.
+    Task RemoveUnusedNamesAsync(Guid libraryId, CancellationToken cancellationToken);
 }

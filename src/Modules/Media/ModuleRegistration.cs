@@ -24,6 +24,8 @@ public static class ModuleRegistration
         services.AddScoped<ILibraryBookLookReader, LibraryBookLookReader>();
         services.RemoveAll<ILibraryBookCoverUse>();
         services.AddScoped<ILibraryBookCoverUse, LibraryBookCoverUse>();
+        services.RemoveAll<ILibraryBookCoverRemover>();
+        services.AddScoped<ILibraryBookCoverRemover, LibraryBookCoverRemover>();
         return services;
     }
 

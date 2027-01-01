@@ -34,6 +34,7 @@ public static class IntakeEndpointRouteBuilderExtensions
             .Produces<IntakeProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<IntakeProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json");
         BookImportEndpoints.Map(endpoints);
+        LibraryTakeBackEndpoints.Map(endpoints);
         return endpoints;
     }
 
