@@ -16,7 +16,7 @@ export default defineConfig({
       resolveDependencies: (_filename, dependencies) =>
         dependencies.filter(
           (dependency) =>
-            !/\/(?:native-auth|NativeAuthProvider|native-barcode)-/u.test(
+            !/\/(?:native-auth|native-barcode|PhoneAuthProvider)-/u.test(
               dependency,
             ),
         ),
@@ -84,7 +84,16 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         globPatterns: ["**/*.{css,html,js,svg,woff2}"],
-        globIgnores: ["ocr/**"],
+        // All but the first are only for the Android app, which has no service
+        // worker.
+        globIgnores: [
+          "ocr/**",
+          "update-webview.html",
+          "assets/PhoneAuthProvider-*.js",
+          "assets/RestoreBackup-*.js",
+          "assets/phoneRoutes-*.js",
+          "assets/nativeLocalStore-*.js",
+        ],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [...PWA_NAVIGATION_FALLBACK_DENYLIST],
         runtimeCaching: [

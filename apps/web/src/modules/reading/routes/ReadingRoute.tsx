@@ -5,7 +5,7 @@ import { Link, Navigate } from "react-router";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { PageHeader } from "../../../shared/ui/PageHeader";
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import { listReadings, type ReadingListItem } from "../api/readingApi";
 import { ReadingGoals } from "../components/ReadingGoals";
 import { ReadingRows } from "../components/ReadingRows";
@@ -24,6 +24,7 @@ export function ReadingRoute() {
 
 function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
   const { t } = useTranslation();
+  const hasServer = useHasServer();
   const [items, setItems] = useState<readonly ReadingListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [state, setState] = useState<LoadState>("loading");
@@ -66,10 +67,12 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
         title={t("reading.title")}
         oneLine
         actions={
-          <Link to="/reading/notes" className="btn btn--secondary btn--sm">
-            <Icon name="edit" size={16} />
-            {t("notes.title")}
-          </Link>
+          hasServer ? (
+            <Link to="/reading/notes" className="btn btn--secondary btn--sm">
+              <Icon name="edit" size={16} />
+              {t("notes.title")}
+            </Link>
+          ) : undefined
         }
       />
 
@@ -91,7 +94,7 @@ function AuthenticatedReading({ client }: { client: LegivumApiClient }) {
         client={client}
         onReadingStarted={() => void load(undefined, true)}
       />
-      <ReadingGoals client={client} />
+      {hasServer ? <ReadingGoals client={client} /> : null}
       {state !== "ready" || items.length === 0 ? null : (
         <ReadingSection
           client={client}

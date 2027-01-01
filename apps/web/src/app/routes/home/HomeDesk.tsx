@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { HomeRoute, useAuth } from "../../../modules/identity-access";
 import { LibraryShortcuts } from "../../../modules/libraries";
+import { BackupReminder } from "../../../modules/phone";
 import { ContinueReading, ReadingGoals } from "../../../modules/reading";
 
 export function AppHome() {
@@ -13,14 +14,18 @@ export function AppHome() {
 // each library.
 function HomeDesk() {
   const { t } = useTranslation();
-  const { account, apiClient } = useAuth();
+  const { account, apiClient, mode } = useAuth();
   return (
     <section className="page page--medium">
       <header className="page-head">
         <h1 className="t-title">
-          {t("home.greeting", { username: account?.username ?? "" })}
+          {mode === "local"
+            ? t("home.greetingAlone")
+            : t("home.greeting", { username: account?.username ?? "" })}
         </h1>
       </header>
+
+      <BackupReminder />
 
       <section className="section mt-2" aria-labelledby="continue-title">
         <div className="section__head">
@@ -34,7 +39,7 @@ function HomeDesk() {
         <ContinueReading client={apiClient} />
       </section>
 
-      <ReadingGoals client={apiClient} />
+      {mode === "local" ? null : <ReadingGoals client={apiClient} />}
 
       <section className="section" aria-labelledby="libraries-title">
         <div className="section__head">

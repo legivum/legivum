@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { useLocalDataStore } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
+import { useHasServer } from "../../identity-access";
 import { listLibraries, type LibraryListItem } from "../api/libraryApi";
 import { canManageMembers } from "../state/useLibrarySummary";
 
@@ -56,6 +57,8 @@ export function EmptyLibraries({
 
 export function LibraryList({ items }: { items: readonly LibraryListItem[] }) {
   const { t } = useTranslation();
+  // Alone there are no roles and nobody to invite.
+  const hasServer = useHasServer();
   return (
     <ul className="item-list">
       {items.map((library) => (
@@ -94,26 +97,28 @@ export function LibraryList({ items }: { items: readonly LibraryListItem[] }) {
                 </p>
               )}
             </div>
-            <div className="item-row__end">
-              <span className="marker">
-                {t(`libraries.roles.${library.role.toLowerCase()}`, {
-                  defaultValue: library.role,
-                })}
-              </span>
-              {canManageMembers(library.role) ? (
-                <Link
-                  to={`/libraries/${library.id}/invitations`}
-                  state={{ libraryName: library.name }}
-                  className="btn btn--ghost btn--icon"
-                  aria-label={t("invitations.manage.openFor", {
-                    name: library.name,
+            {hasServer ? (
+              <div className="item-row__end">
+                <span className="marker">
+                  {t(`libraries.roles.${library.role.toLowerCase()}`, {
+                    defaultValue: library.role,
                   })}
-                  title={t("invitations.manage.open")}
-                >
-                  <Icon name="users" />
-                </Link>
-              ) : null}
-            </div>
+                </span>
+                {canManageMembers(library.role) ? (
+                  <Link
+                    to={`/libraries/${library.id}/invitations`}
+                    state={{ libraryName: library.name }}
+                    className="btn btn--ghost btn--icon"
+                    aria-label={t("invitations.manage.openFor", {
+                      name: library.name,
+                    })}
+                    title={t("invitations.manage.open")}
+                  >
+                    <Icon name="users" />
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </li>
       ))}

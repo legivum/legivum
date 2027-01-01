@@ -4,6 +4,7 @@ export {
   AuthContext,
   useAuth,
   useAuthenticatedApiClient,
+  useHasServer,
   type AuthContextValue,
 } from "./auth/authContext";
 export { HomeRoute } from "./routes/HomeRoute";

@@ -21,6 +21,7 @@ import {
   ReadingRoute,
 } from "../modules/reading";
 import { BookIntakeRoute } from "../modules/intake";
+import { loadPhoneRoutes } from "../modules/phone";
 import { SearchRoute } from "../modules/search";
 import { AppHome } from "./routes/home/HomeDesk";
 import { AppShell } from "./shell/AppShell";
@@ -142,6 +143,20 @@ export const appRoutes = [
         lazy: async () => ({
           Component: (await import("../modules/assistants"))
             .ConnectAssistantRoute,
+        }),
+      },
+      {
+        path: "with-a-server",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadPhoneRoutes()).WithServerRoute,
+        }),
+      },
+      {
+        path: "backup",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadPhoneRoutes()).BackupRoute,
         }),
       },
       {

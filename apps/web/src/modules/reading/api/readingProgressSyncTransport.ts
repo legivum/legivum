@@ -3,18 +3,26 @@ import type { ReadingProgressOutboxOperation } from "../../../offline/localDataS
 import {
   classifyReadingProgressSyncFailure,
   type ReadingProgressSyncOutcome,
-  type ReadingProgressSyncTransport,
 } from "../../../offline/readingProgressOutboxDrain";
+
+/** What is sent of an operation; the rest is about waiting for its turn. */
+type SentProgress = Pick<
+  ReadingProgressOutboxOperation,
+  "operationId" | "readingAttemptId" | "unit" | "value" | "observedAt"
+> & { readonly expectedRevision: number | string };
 
 export function createReadingProgressSyncTransport(
   client: LegivumApiClient,
-): ReadingProgressSyncTransport {
+): (
+  operation: SentProgress,
+  signal?: AbortSignal,
+) => Promise<ReadingProgressSyncOutcome> {
   return (operation, signal) => sendReadingProgress(client, operation, signal);
 }
 
 async function sendReadingProgress(
   client: LegivumApiClient,
-  operation: ReadingProgressOutboxOperation,
+  operation: SentProgress,
   signal?: AbortSignal,
 ): Promise<ReadingProgressSyncOutcome> {
   try {

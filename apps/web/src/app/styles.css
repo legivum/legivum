@@ -1213,6 +1213,11 @@
     box-shadow: var(--shadow-pop);
   }
 
+  /* Popovers are above everything by themselves. */
+  .menu--without-popover {
+    z-index: 60;
+  }
+
   .menu__item {
     display: flex;
     width: 100%;

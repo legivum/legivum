@@ -226,6 +226,17 @@ const en = {
   },
   auth: {
     loading: "Checking your session…",
+    place: {
+      title: "Where should your books live?",
+      subtitle:
+        "On the phone you can start now. A later version will copy your books to a server if you want one.",
+      phone: "On this phone",
+      phoneHint: "No account needed. Works without the internet.",
+      server: "On my own server",
+      serverHint: "For a server that is already running.",
+      restoreHint: "If you saved your books from another phone.",
+      failed: "The phone could not make room. Try again.",
+    },
     instance: {
       title: "Connect your Legivum",
       subtitle: "Enter the address of the Legivum server you want to use.",
@@ -378,8 +389,105 @@ const en = {
     unexpectedDescription:
       "The application could not open this page. Return home and try again.",
   },
+  phone: {
+    books_one: "{{count}} book",
+    books_other: "{{count}} books",
+    pictures_one: "{{count}} photo",
+    pictures_other: "{{count}} photos",
+    reminder: {
+      text_one:
+        "{{count}} book is on this phone only. Save a backup, in case the phone is lost.",
+      text_other:
+        "{{count}} books are on this phone only. Save a backup, in case the phone is lost.",
+      open: "Save a backup",
+    },
+    backup: {
+      title: "Backup",
+      subtitle:
+        "Your books are kept on this phone only. If it is lost or the app is removed, a backup file brings everything back.",
+      save: "Save a backup",
+      what: "One file with your books, photos, readings, ratings and list. Keep it somewhere other than this phone, for example in a cloud folder or on a computer. Anybody who opens the file can read it.",
+      never: "No backup yet.",
+      last_one: "Last backup: {{date}}. {{count}} book added since.",
+      last_other: "Last backup: {{date}}. {{count}} books added since.",
+      working: "Writing the file and checking it. Keep the app open.",
+      saved: "The backup was saved: {{books}}.",
+      savedWithout_one:
+        "The backup was saved, but without {{count}} photo that could not be read.",
+      savedWithout_other:
+        "The backup was saved, but without {{count}} photos that could not be read.",
+      failed:
+        "The backup could not be saved. Your books are unchanged; check the free space and try again.",
+    },
+    restore: {
+      heading: "Bring back a backup",
+      what: "The file is checked completely first, and you see what is in it before anything changes.",
+      choose: "Choose a backup file",
+      checking: "Checking the file…",
+      restoring: "Bringing your books back. Keep the app open.",
+      title: "Bring back this backup?",
+      found: "Saved on {{date}}: {{books}} and {{pictures}}.",
+      replaces:
+        "It takes the place of everything on this phone now ({{books}}). Books and readings added after the backup are gone afterwards.",
+      cancel: "Cancel",
+      confirm: "Bring the books back",
+      confirmReplace: "Replace everything",
+      failed: {
+        damaged:
+          "This file is damaged or is not a Legivum backup. Nothing was changed.",
+        newer:
+          "This backup was made by a newer Legivum. Update the app, then try again. Nothing was changed.",
+        unread: "The file could not be read. Nothing was changed.",
+        unchanged:
+          "The books could not be brought back, perhaps for lack of space. What was on the phone is still there.",
+      },
+    },
+    server: {
+      title: "What a server adds",
+      subtitle:
+        "Your books are on this phone only, and everything here works without the internet. A server of your own adds this:",
+      gains: {
+        details: {
+          title: "Book details filled in",
+          text: "From a barcode, a cover photo or a title, and whole lists from Goodreads.",
+        },
+        together: {
+          title: "A library you share",
+          text: "Family and friends see the same shelf, each with their own reading.",
+        },
+        devices: {
+          title: "More than one device",
+          text: "The same books on a second phone and in the browser of a computer.",
+        },
+        organize: {
+          title: "Categories and tidy names",
+          text: "Sort books into categories and correct an author everywhere at once.",
+        },
+        notes: {
+          title: "Notes, goals and the timer",
+          text: "Quotes and thoughts, a goal for the year, and how long you read.",
+        },
+        assistants: {
+          title: "Assistants",
+          text: "Ask an assistant about your shelf, with the permissions you choose.",
+        },
+      },
+      move: {
+        title: "Moving to a server",
+        later:
+          "Books on this phone cannot be moved to a server yet. A later version will copy them and compare every count before it changes anything.",
+        empty:
+          "There is nothing on this phone yet, so you can still choose a server.",
+        choose: "Use my own server",
+      },
+      install: "How to set up a server:",
+      leaveFailed: "That did not work. Try again.",
+      back: "Back to my books",
+    },
+  },
   home: {
     greeting: "Hello, {{username}}",
+    greetingAlone: "Hello",
     continueTitle: "Continue reading",
     continueEmptyTitle: "Nothing in progress",
     continueEmpty: "Pick a book from one of your libraries to start.",
@@ -1060,6 +1168,7 @@ const en = {
     emptyOfflineDescription: "You can add books when you are back online.",
     first: {
       photo: "Photograph the cover",
+      photoHintAlone: "Legivum reads the title. Your photo becomes the cover.",
       photoHint:
         "Legivum reads the title and finds the book. Your photo becomes its cover.",
       list: "Bring your Goodreads list",
@@ -1309,6 +1418,7 @@ const en = {
     methods: {
       label: "How to add",
       find: "Photo or name",
+      findAlone: "Photo or typing",
       isbn: "Barcode or ISBN",
       manual: "Type it",
       shared: "Catalog",
@@ -1317,6 +1427,8 @@ const en = {
       title: "Photograph the cover",
       description:
         "Legivum reads the title, finds the book and fills in its details. Your photo becomes the cover.",
+      descriptionAlone:
+        "Legivum reads the title from your photo, and the photo becomes the cover. You type the rest.",
       photograph: "Photograph the cover",
       again: "Take another photo",
       words: "Or type the title or author",
@@ -1415,6 +1527,10 @@ const en = {
     },
     isbn: {
       title: "Look up an ISBN",
+      titleAlone: "Scan or type an ISBN",
+      descriptionAlone:
+        "The number is kept with the book and you type the rest. Looking up the details needs a server.",
+      searchAlone: "Continue",
       description:
         "Type or paste the ISBN. We will check your shared catalog first, then configured catalog sources.",
       label: "ISBN",
@@ -1758,6 +1874,8 @@ const en = {
       value: "Progress",
       unit: "Unit",
       save: "Save progress",
+      saved: "Saved.",
+      notSaved: "That could not be saved. Open the reading again and retry.",
       invalid: "Enter a valid progress value.",
       current: "Current progress",
       sync: {

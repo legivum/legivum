@@ -36,7 +36,7 @@ import {
   useLocalDataStore,
   type OfflineBookProjection,
 } from "../../../offline";
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import {
   openReadingId,
   useReadingStates,
@@ -168,12 +168,14 @@ export function AuthenticatedLibraryBooks({
   const requestVersion = useRef(0);
   // The list shown is still the one the reader left.
   const unchanged = useRef(left !== undefined);
+  const hasServer = useHasServer();
   const summary = useLibrarySummary(
     client,
     libraryId,
     libraryName,
     libraryRole,
   );
+  const organizes = hasServer && !offline && mayEditBooks(summary.role);
   const {
     status: localStoreStatus,
     store,
@@ -568,21 +570,25 @@ export function AuthenticatedLibraryBooks({
                 >
                   {t("books.add.modeManual")}
                 </MenuItem>
-                <MenuItem
-                  icon="library"
-                  onSelect={() => {
-                    setAdding("shared");
-                  }}
-                >
-                  {t("books.add.modeShared")}
-                </MenuItem>
-                <MenuLink
-                  icon="list"
-                  to={`/libraries/${libraryId}/import`}
-                  state={navigationState}
-                >
-                  {t("books.add.modeList")}
-                </MenuLink>
+                {hasServer ? (
+                  <>
+                    <MenuItem
+                      icon="library"
+                      onSelect={() => {
+                        setAdding("shared");
+                      }}
+                    >
+                      {t("books.add.modeShared")}
+                    </MenuItem>
+                    <MenuLink
+                      icon="list"
+                      to={`/libraries/${libraryId}/import`}
+                      state={navigationState}
+                    >
+                      {t("books.add.modeList")}
+                    </MenuLink>
+                  </>
+                ) : null}
               </Menu>
             )}
             <Menu label={t("books.libraryActions")}>
@@ -611,7 +617,7 @@ export function AuthenticatedLibraryBooks({
               >
                 {t("books.searchLibrary")}
               </MenuLink>
-              {!offline && mayEditBooks(summary.role) && items.length > 0 ? (
+              {organizes && items.length > 0 ? (
                 <MenuItem
                   icon="check"
                   onSelect={() => {
@@ -622,7 +628,7 @@ export function AuthenticatedLibraryBooks({
                   {t("categories.select")}
                 </MenuItem>
               ) : null}
-              {!offline && mayEditBooks(summary.role) ? (
+              {organizes ? (
                 <MenuLink
                   icon="tag"
                   to={`/libraries/${libraryId}/categories`}
@@ -631,7 +637,7 @@ export function AuthenticatedLibraryBooks({
                   {t("categories.title")}
                 </MenuLink>
               ) : null}
-              {!offline && mayEditBooks(summary.role)
+              {organizes
                 ? (["authors", "publishers"] as const).map((kind) => (
                     <MenuLink
                       key={kind}
@@ -643,7 +649,7 @@ export function AuthenticatedLibraryBooks({
                     </MenuLink>
                   ))
                 : null}
-              {mayManageMembers(summary.role) ? (
+              {hasServer && mayManageMembers(summary.role) ? (
                 <MenuLink
                   icon="users"
                   to={`/libraries/${libraryId}/invitations`}
@@ -942,6 +948,7 @@ function EmptyBooks({
   navigationState: unknown;
 }) {
   const { t } = useTranslation();
+  const hasServer = useHasServer();
   if (archived || onAdd === undefined)
     return (
       <div className="empty">
@@ -972,23 +979,31 @@ function EmptyBooks({
             <Icon name="camera" size={24} />
             <span>
               <strong>{t("books.first.photo")}</strong>
-              <span>{t("books.first.photoHint")}</span>
+              <span>
+                {t(
+                  hasServer
+                    ? "books.first.photoHint"
+                    : "books.first.photoHintAlone",
+                )}
+              </span>
             </span>
           </Link>
         </li>
-        <li>
-          <Link
-            to={`${libraryPath}/import`}
-            state={navigationState}
-            className="first-books__way"
-          >
-            <Icon name="list" size={24} />
-            <span>
-              <strong>{t("books.first.list")}</strong>
-              <span>{t("books.first.listHint")}</span>
-            </span>
-          </Link>
-        </li>
+        {hasServer ? (
+          <li>
+            <Link
+              to={`${libraryPath}/import`}
+              state={navigationState}
+              className="first-books__way"
+            >
+              <Icon name="list" size={24} />
+              <span>
+                <strong>{t("books.first.list")}</strong>
+                <span>{t("books.first.listHint")}</span>
+              </span>
+            </Link>
+          </li>
+        ) : null}
         <li>
           <button type="button" className="first-books__way" onClick={onAdd}>
             <Icon name="edit" size={24} />

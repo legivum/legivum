@@ -20,6 +20,7 @@
     "playwright.config.ts",
     "scripts/**/*.ts",
     "src/app/pwa/pwaCachePolicy.ts",
+    "src/local/test/scenario.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ]

@@ -79,6 +79,7 @@ export function FindBookForm({
   defaults,
   disabled,
   canAdd,
+  canLookUp = true,
   libraryId,
   locations,
   onSave,
@@ -91,6 +92,8 @@ export function FindBookForm({
   disabled: boolean;
   /** The server takes books now. */
   canAdd: boolean;
+  /** There are catalogues to ask; without them the book is described. */
+  canLookUp?: boolean;
   libraryId: string;
   locations: LibraryLocationsState;
   /** Keeps a book for review; its photos stay with it until it is added. */
@@ -112,7 +115,7 @@ export function FindBookForm({
     "idle",
   );
   const [text, setText] = useState("");
-  const [describing, setDescribing] = useState(false);
+  const [describing, setDescribing] = useState(!canLookUp);
   const [typed, setTyped] = useState<Partial<IntakeReviewFields>>({});
   const [state, setState] = useState<SearchState>({ kind: "idle" });
   const [showAll, setShowAll] = useState(false);
@@ -260,7 +263,7 @@ export function FindBookForm({
     setSpine(null);
     setPage(null);
     setBarcode(null);
-    setDescribing(false);
+    setDescribing(!canLookUp);
     setTyped({});
     setPageState("idle");
     setText("");
@@ -401,7 +404,13 @@ export function FindBookForm({
     <section className="panel stack">
       <div>
         <h2 className="t-h3 mb-1">{t("intake.find.title")}</h2>
-        <p className="field__hint m-0">{t("intake.find.description")}</p>
+        <p className="field__hint m-0">
+          {t(
+            canLookUp
+              ? "intake.find.description"
+              : "intake.find.descriptionAlone",
+          )}
+        </p>
       </div>
       <button
         type="button"
@@ -519,16 +528,18 @@ export function FindBookForm({
 
       {describing ? (
         <>
-          <button
-            type="button"
-            className="link self-start"
-            disabled={adding}
-            onClick={() => {
-              setDescribing(false);
-            }}
-          >
-            {t("intake.find.back")}
-          </button>
+          {canLookUp ? (
+            <button
+              type="button"
+              className="link self-start"
+              disabled={adding}
+              onClick={() => {
+                setDescribing(false);
+              }}
+            >
+              {t("intake.find.back")}
+            </button>
+          ) : null}
           <BookDetailsForm
             client={client}
             base={described}
@@ -539,7 +550,7 @@ export function FindBookForm({
             disabled={disabled}
             canAdd={canAdd}
             pending={adding}
-            focusTitle
+            focusTitle={canLookUp || barcode !== null}
             onChange={(change) => {
               setTyped((current) => ({ ...current, ...change }));
             }}

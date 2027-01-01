@@ -12,7 +12,7 @@ import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { BookCover } from "../../../shared/ui/BookCover";
 import { Icon } from "../../../shared/ui/Icon";
 import { Breadcrumbs, PageHeader } from "../../../shared/ui/PageHeader";
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import { PrivateBookCover } from "../../media";
 import { getReading, type ReadingDetail } from "../api/readingApi";
 import { BookNotes } from "../components/BookNotes";
@@ -40,6 +40,7 @@ function AuthenticatedReadingDetail({
   client,
   readingId,
 }: Readonly<{ client: LegivumApiClient; readingId: string }>) {
+  const hasServer = useHasServer();
   const { t, i18n } = useTranslation();
   const [reading, setReading] = useState<ReadingDetail | null>(null);
   const [state, setState] = useState<
@@ -241,14 +242,16 @@ function AuthenticatedReadingDetail({
             <ProgressHistory attempt={currentAttempt} locale={i18n.language} />
           </article>
         )}
-        <ReadingSessionTimer
-          client={client}
-          readingId={reading.id}
-          currentAttempt={currentAttempt}
-          onSessionsChanged={() => {
-            setSessionChanges((count) => count + 1);
-          }}
-        />
+        {hasServer ? (
+          <ReadingSessionTimer
+            client={client}
+            readingId={reading.id}
+            currentAttempt={currentAttempt}
+            onSessionsChanged={() => {
+              setSessionChanges((count) => count + 1);
+            }}
+          />
+        ) : null}
         {currentAttempt === null ? null : (
           <ReadingLifecycleControls
             client={client}
@@ -266,13 +269,15 @@ function AuthenticatedReadingDetail({
         hidden={activeTab !== "history"}
         className="grid gap-8"
       >
-        <ReadingDaysPanel
-          key={reading.id}
-          client={client}
-          readingId={reading.id}
-          locale={i18n.language}
-          refreshKey={sessionChanges}
-        />
+        {hasServer ? (
+          <ReadingDaysPanel
+            key={reading.id}
+            client={client}
+            readingId={reading.id}
+            locale={i18n.language}
+            refreshKey={sessionChanges}
+          />
+        ) : null}
         <ReadingHistoryPanel
           client={client}
           attempts={reading.attempts}
@@ -280,18 +285,20 @@ function AuthenticatedReadingDetail({
           onChanged={load}
         />
       </div>
-      <BookNotes
-        key={reading.workId}
-        client={client}
-        workId={reading.workId}
-        title={reading.title}
-        book={reading.book ?? null}
-        currentPage={
-          currentAttempt?.latestProgress?.unit === "Page"
-            ? Number(currentAttempt.latestProgress.value)
-            : null
-        }
-      />
+      {hasServer ? (
+        <BookNotes
+          key={reading.workId}
+          client={client}
+          workId={reading.workId}
+          title={reading.title}
+          book={reading.book ?? null}
+          currentPage={
+            currentAttempt?.latestProgress?.unit === "Page"
+              ? Number(currentAttempt.latestProgress.value)
+              : null
+          }
+        />
+      ) : null}
       {reading.isHistoryTruncated ? (
         <p className="status-text mt-5">{t("reading.detail.truncated")}</p>
       ) : null}

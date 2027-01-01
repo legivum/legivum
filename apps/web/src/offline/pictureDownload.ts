@@ -1,3 +1,4 @@
+import { anySignal } from "../shared/platform/anySignal";
 import type { LegivumApiClient } from "../shared/api/apiClient";
 import type { LocalDataStore, PictureSide } from "./localDataStore";
 
@@ -87,10 +88,7 @@ async function fetchPicture(
     const { data, response } = await client.GET(paths[side], {
       params: { path: { libraryId, catalogEntryId } },
       parseAs: "arrayBuffer",
-      signal: AbortSignal.any([
-        signal,
-        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      ]),
+      signal: anySignal([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
     });
     // Taken away since the list was saved.
     if (response.status === 404) return null;

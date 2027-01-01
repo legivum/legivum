@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   ScrollRestoration,
+  useLocation,
   useNavigate,
 } from "react-router";
 
@@ -12,8 +14,10 @@ import {
   AuthProvider,
   DeleteLocalDataDialog,
   useAuth,
+  useHasServer,
 } from "../../modules/identity-access";
 import { keepPicturesFor } from "../../modules/media";
+import { serverOnlyPaths } from "../../modules/phone";
 import { ReadingProgressSyncProvider } from "../../modules/reading";
 import { OfflineDataProvider, useLocalDataStore } from "../../offline";
 import {
@@ -84,6 +88,7 @@ function AuthenticatedAppShell() {
     status,
     instanceOrigin,
     apiClient,
+    mode,
     sessionVerification,
     confirmLocalData,
   } = useAuth();
@@ -114,6 +119,7 @@ function AuthenticatedAppShell() {
         scope={scope}
         client={apiClient}
         pullEnabled={sessionVerification === "verified"}
+        serverless={mode === "local"}
         onLost={confirmLocalData}
       >
         <ReadingProgressSyncProvider>
@@ -170,7 +176,7 @@ function AuthenticatedAppShell() {
               className="focus:outline-none"
               tabIndex={-1}
             >
-              <Outlet />
+              <CurrentPage />
             </main>
 
             {signedIn ? (
@@ -187,6 +193,16 @@ function AuthenticatedAppShell() {
         </ReadingProgressSyncProvider>
       </OfflineDataProvider>
     </ToastProvider>
+  );
+}
+
+/** An old link may lead to a page that needs a server. */
+function CurrentPage() {
+  const { pathname } = useLocation();
+  return !useHasServer() && serverOnlyPaths(pathname) ? (
+    <Navigate to="/with-a-server" replace />
+  ) : (
+    <Outlet />
   );
 }
 
@@ -317,19 +333,32 @@ export function AccountMenu() {
         icon="user"
         buttonClassName="btn btn--ghost btn--icon"
       >
-        <MenuLabel>
-          <span className="block font-semibold text-ink">{name}</span>
-          {account?.isInstanceAdmin === true
-            ? t("auth.shell.adminBadge")
-            : null}
-        </MenuLabel>
-        <MenuSeparator />
-        <MenuLink to="/assistants" icon="key">
-          {t("ui.assistants")}
-        </MenuLink>
-        <MenuLink to="/export" icon="arrowDown">
-          {t("ui.export")}
-        </MenuLink>
+        {mode === "local" ? (
+          <>
+            <MenuLink to="/backup" icon="archive">
+              {t("phone.backup.title")}
+            </MenuLink>
+            <MenuLink to="/with-a-server" icon="users">
+              {t("phone.server.title")}
+            </MenuLink>
+          </>
+        ) : (
+          <>
+            <MenuLabel>
+              <span className="block font-semibold text-ink">{name}</span>
+              {account?.isInstanceAdmin === true
+                ? t("auth.shell.adminBadge")
+                : null}
+            </MenuLabel>
+            <MenuSeparator />
+            <MenuLink to="/assistants" icon="key">
+              {t("ui.assistants")}
+            </MenuLink>
+            <MenuLink to="/export" icon="arrowDown">
+              {t("ui.export")}
+            </MenuLink>
+          </>
+        )}
         <MenuSeparator />
         <LanguageMenuItems />
         <MenuSeparator />
@@ -349,7 +378,7 @@ export function AccountMenu() {
             </span>
           </MenuItem>
         ))}
-        <MenuSeparator />
+        {mode === "local" ? null : <MenuSeparator />}
         {mode === "web" ? (
           <MenuItem
             danger
@@ -359,20 +388,22 @@ export function AccountMenu() {
             <span className="ps-7">{t("auth.deleteData.action")}</span>
           </MenuItem>
         ) : null}
-        <MenuItem
-          icon="logout"
-          onSelect={() => {
-            void signOut().then((result) => {
-              // The session was not confirmed revoked; stay signed in so the user
-              // can retry rather than believe a shared device is signed out.
-              if (result === "error") {
-                notify(t("auth.shell.signOutError"), undefined, true);
-              }
-            });
-          }}
-        >
-          {t("auth.shell.signOut")}
-        </MenuItem>
+        {mode === "local" ? null : (
+          <MenuItem
+            icon="logout"
+            onSelect={() => {
+              void signOut().then((result) => {
+                // The session was not confirmed revoked; stay signed in so the user
+                // can retry rather than believe a shared device is signed out.
+                if (result === "error") {
+                  notify(t("auth.shell.signOutError"), undefined, true);
+                }
+              });
+            }}
+          >
+            {t("auth.shell.signOut")}
+          </MenuItem>
+        )}
       </Menu>
       {deletingCount === null ? null : (
         <DeleteLocalDataDialog

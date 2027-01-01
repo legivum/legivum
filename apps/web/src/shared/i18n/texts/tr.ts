@@ -235,6 +235,17 @@ const tr: SameTexts<typeof en> = {
   },
   auth: {
     loading: "Oturumun denetleniyor…",
+    place: {
+      title: "Kitapların nerede dursun?",
+      subtitle:
+        "Telefonda hemen başlayabilirsin. İstersen kitaplarını bir sunucuya kopyalamak sonraki bir sürümle gelecek.",
+      phone: "Bu telefonda",
+      phoneHint: "Hesap gerekmez, internet olmadan da çalışır.",
+      server: "Kendi sunucumda",
+      serverHint: "Zaten çalışan bir Legivum sunucun varsa.",
+      restoreHint: "Kitaplarını başka bir telefondan kaydettiysen.",
+      failed: "Telefonda yer açılamadı. Yeniden dene.",
+    },
     instance: {
       title: "Legivum'una bağlan",
       subtitle: "Kullanmak istediğin Legivum sunucusunun adresini gir.",
@@ -385,8 +396,106 @@ const tr: SameTexts<typeof en> = {
     unexpectedDescription:
       "Uygulama bu sayfayı açamadı. Ana sayfaya dönüp tekrar deneyin.",
   },
+  phone: {
+    books_one: "{{count}} kitap",
+    books_other: "{{count}} kitap",
+    pictures_one: "{{count}} fotoğraf",
+    pictures_other: "{{count}} fotoğraf",
+    reminder: {
+      text_one:
+        "{{count}} kitap yalnız bu telefonda. Telefon kaybolursa diye bir yedek kaydet.",
+      text_other:
+        "{{count}} kitap yalnız bu telefonda. Telefon kaybolursa diye bir yedek kaydet.",
+      open: "Yedek kaydet",
+    },
+    backup: {
+      title: "Yedek",
+      subtitle:
+        "Kitapların yalnız bu telefonda duruyor. Telefon kaybolursa ya da uygulama silinirse yedek dosyası her şeyi geri getirir.",
+      save: "Yedek kaydet",
+      what: "Kitapların, fotoğrafların, okumaların, puanların ve listen tek dosyada. Onu bu telefondan başka bir yerde sakla: bulut klasörün ya da bilgisayarın olabilir. Dosyayı açan herkes içindekileri okuyabilir.",
+      never: "Henüz yedek yok.",
+      last_one: "Son yedek: {{date}}. O günden beri {{count}} kitap eklendi.",
+      last_other: "Son yedek: {{date}}. O günden beri {{count}} kitap eklendi.",
+      working: "Dosya yazılıyor ve denetleniyor. Uygulamayı açık tut.",
+      saved: "Yedek kaydedildi: {{books}}.",
+      savedWithout_one:
+        "Yedek kaydedildi, ama okunamayan {{count}} fotoğraf içinde yok.",
+      savedWithout_other:
+        "Yedek kaydedildi, ama okunamayan {{count}} fotoğraf içinde yok.",
+      failed:
+        "Yedek kaydedilemedi. Kitapların olduğu gibi duruyor; boş yere bakıp yeniden dene.",
+    },
+    restore: {
+      heading: "Yedeği geri getir",
+      what: "Dosya önce baştan sona denetlenir. Bir şey değişmeden önce içinde ne olduğunu görürsün.",
+      choose: "Yedek dosyası seç",
+      checking: "Dosya denetleniyor…",
+      restoring: "Kitapların geri geliyor. Uygulamayı açık tut.",
+      title: "Bu yedek geri gelsin mi?",
+      found:
+        "Kaydedildiği gün: {{date}}. İçinde {{books}} ve {{pictures}} var.",
+      replaces:
+        "Şu an telefonda olan her şeyin ({{books}}) yerine geçer. Yedekten sonra eklenen kitaplar ve okumalar gider.",
+      cancel: "Vazgeç",
+      confirm: "Kitapları geri getir",
+      confirmReplace: "Hepsini değiştir",
+      failed: {
+        damaged:
+          "Bu dosya bozuk ya da bir Legivum yedeği değil. Hiçbir şey değişmedi.",
+        newer:
+          "Bu yedek daha yeni bir Legivum ile yapılmış. Uygulamayı güncelleyip yeniden dene. Hiçbir şey değişmedi.",
+        unread: "Dosya okunamadı. Hiçbir şey değişmedi.",
+        unchanged:
+          "Kitaplar geri getirilemedi, belki yer yoktur. Telefondakiler olduğu gibi duruyor.",
+      },
+    },
+    server: {
+      title: "Sunucu ne kazandırır?",
+      subtitle:
+        "Kitapların yalnız bu telefonda ve buradaki her şey internet olmadan çalışır. Kendi sunucun şunları ekler:",
+      gains: {
+        details: {
+          title: "Kitap bilgileri kendiliğinden gelir",
+          text: "Barkoddan, kapak fotoğrafından ya da adından; Goodreads listeni de aktarabilirsin.",
+        },
+        together: {
+          title: "Ortak kütüphane",
+          text: "Ailen ve arkadaşların aynı rafı görür, herkesin okuması kendine kalır.",
+        },
+        devices: {
+          title: "Birden çok cihaz",
+          text: "Aynı kitaplar ikinci bir telefonda ve bilgisayarın tarayıcısında.",
+        },
+        organize: {
+          title: "Kategoriler ve düzgün adlar",
+          text: "Kitapları kategorilere ayır, bir yazarın adını her yerde birden düzelt.",
+        },
+        notes: {
+          title: "Notlar, hedefler ve okuma sayacı",
+          text: "Alıntılar ve düşünceler, yıllık hedef, ne kadar okuduğun.",
+        },
+        assistants: {
+          title: "Asistanlar",
+          text: "Rafını bir asistana sor; neye izin vereceğini sen seçersin.",
+        },
+      },
+      move: {
+        title: "Sunucuya taşınmak",
+        later:
+          "Bu telefondaki kitaplar henüz bir sunucuya taşınamıyor. Sonraki bir sürüm onları kopyalayacak ve her sayıyı karşılaştırmadan hiçbir şeyi değiştirmeyecek.",
+        empty:
+          "Bu telefonda henüz bir şey yok; istersen şimdi bir sunucu seçebilirsin.",
+        choose: "Kendi sunucumu kullan",
+      },
+      install: "Sunucu nasıl kurulur:",
+      leaveFailed: "Olmadı. Yeniden dene.",
+      back: "Kitaplarıma dön",
+    },
+  },
   home: {
     greeting: "Merhaba {{username}}",
+    greetingAlone: "Merhaba",
     continueTitle: "Okumaya devam",
     continueEmptyTitle: "Şu an okuduğun bir kitap yok",
     continueEmpty: "Başlamak için kütüphanelerinden bir kitap seç.",
@@ -1062,6 +1171,7 @@ const tr: SameTexts<typeof en> = {
     emptyOfflineDescription: "Bağlantı gelince kitap ekleyebilirsin.",
     first: {
       photo: "Kapağın fotoğrafını çek",
+      photoHintAlone: "Legivum başlığı okur. Fotoğrafın kapak olur.",
       photoHint: "Legivum başlığı okur ve kitabı bulur. Fotoğrafın kapak olur.",
       list: "Goodreads listeni getir",
       listHint: "Kitapların puanları, tarihleri ve notlarıyla gelir.",
@@ -1308,6 +1418,7 @@ const tr: SameTexts<typeof en> = {
     methods: {
       label: "Ekleme yolu",
       find: "Fotoğraf / ad",
+      findAlone: "Fotoğraf ya da elle",
       isbn: "Barkod / ISBN",
       manual: "Elle",
       shared: "Katalog",
@@ -1316,6 +1427,8 @@ const tr: SameTexts<typeof en> = {
       title: "Kapağın fotoğrafını çek",
       description:
         "Legivum başlığı okur, kitabı bulur ve bilgilerini doldurur. Çektiğin fotoğraf kapak olur.",
+      descriptionAlone:
+        "Legivum başlığı fotoğraftan okur, fotoğraf kapak olur. Kalanını sen yazarsın.",
       photograph: "Kapağın fotoğrafını çek",
       again: "Yeniden çek",
       words: "Ya da kitap adını veya yazarı yaz",
@@ -1413,6 +1526,10 @@ const tr: SameTexts<typeof en> = {
       createCancel: "Vazgeç",
     },
     isbn: {
+      titleAlone: "ISBN tara ya da yaz",
+      descriptionAlone:
+        "Numara kitapla birlikte saklanır, kalanını sen yazarsın. Bilgileri internetten bulmak için sunucu gerekir.",
+      searchAlone: "Devam et",
       title: "ISBN ile bul",
       description:
         "ISBN'i yaz veya yapıştır. Önce ortak katalogda, sonra yapılandırılmış katalog kaynaklarında arayacağız.",
@@ -1753,6 +1870,8 @@ const tr: SameTexts<typeof en> = {
       value: "İlerleme",
       unit: "Birim",
       save: "İlerlemeyi kaydet",
+      saved: "Kaydedildi.",
+      notSaved: "Kaydedilemedi. Okumayı yeniden açıp tekrar dene.",
       invalid: "Geçerli bir ilerleme değeri gir.",
       current: "Güncel ilerleme",
       sync: {

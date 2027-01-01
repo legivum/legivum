@@ -1,3 +1,4 @@
+import { anySignal } from "../shared/platform/anySignal";
 import type { LegivumApiClient } from "../shared/api/apiClient";
 import {
   LOCAL_BOOK_LIST_LIMIT,
@@ -86,10 +87,7 @@ async function fetchEveryBook(
       const { data, response } = await client.GET(
         "/api/v1/libraries/{libraryId}/books",
         {
-          signal: AbortSignal.any([
-            signal,
-            AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-          ]),
+          signal: anySignal([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
           params: { path: { libraryId }, query },
         },
       );

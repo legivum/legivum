@@ -14,9 +14,10 @@ import {
 } from "../../../offline/localDataStore";
 import { drainReadingProgressOutbox } from "../../../offline/readingProgressOutboxDrain";
 import { createUuidV7 } from "../../../offline/uuidV7";
-import { useAuth } from "../../identity-access";
+import { useAuth, useHasServer } from "../../identity-access";
 import { getReading } from "../api/readingApi";
 import { createReadingProgressSyncTransport } from "../api/readingProgressSyncTransport";
+import { PhoneProgressProvider } from "./PhoneProgressProvider";
 import {
   ReadingProgressSyncContext,
   type QueueReadingProgressInput,
@@ -31,6 +32,11 @@ export function ReadingProgressSyncProvider({
 }: {
   readonly children: ReactNode;
 }) {
+  const Provider = useHasServer() ? OutboxProvider : PhoneProgressProvider;
+  return <Provider>{children}</Provider>;
+}
+
+function OutboxProvider({ children }: { readonly children: ReactNode }) {
   const { apiClient, status: authStatus } = useAuth();
   const { status: localStatus, store, serverMutations } = useLocalDataStore();
   const [operations, setOperations] = useState<

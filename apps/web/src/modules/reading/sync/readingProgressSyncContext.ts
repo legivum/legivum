@@ -18,7 +18,10 @@ export type QueueReadingProgressOutcome =
   | { readonly kind: "enqueued" }
   | { readonly kind: "already-unresolved" }
   | { readonly kind: "full" }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "unavailable" }
+  /** On a phone without a server: with the books already, or not at all. */
+  | { readonly kind: "saved" }
+  | { readonly kind: "not-saved" };
 
 export interface ReadingProgressSyncContextValue {
   readonly available: boolean;

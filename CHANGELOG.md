@@ -4,6 +4,10 @@ What changed for people who use or run Legivum, newest version first.
 
 ## Not released yet
 
+- Use the Android app without a server: at the first start choose **On this phone**. Add
+  books with photos, places, readings, stars and the list of books to read, without an
+  account or the internet. Save everything into one backup file and bring it back on
+  another phone. [How it works](docs/phone-only.md).
 - Put categories under each other, up to four levels, such as Ethics under
   Philosophy. A category also shows the books of those below it. You make, move and
   rename them on the page of categories; when you remove one, its books stay and what
@@ -24,6 +28,12 @@ What changed for people who use or run Legivum, newest version first.
   books you changed or used since are kept, and nothing that was there before is
   touched. Imports made with an earlier version cannot be undone.
   [How it works](docs/import.md#undo-an-import).
+
+Fixed:
+
+- On Android phones with an older web view (before version 116) reading progress was
+  saved on the phone but never reached the server, and menus stayed open. A web view too
+  old for the app now says what to update.
 
 The database changes. `./legivum update` makes a backup first.
 
