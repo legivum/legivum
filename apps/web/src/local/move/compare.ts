@@ -229,8 +229,7 @@ export async function compareWithServer(
       );
       const trashed = attempt.trashedAt !== null;
       const isRight =
-        found !== undefined &&
-        found.status === attempt.status &&
+        found?.status === attempt.status &&
         (found.trashedAt !== null) === trashed;
       count(trashed ? "trash" : "readings", isRight);
       const known = sent?.attempts?.[attempt.id]?.revision;

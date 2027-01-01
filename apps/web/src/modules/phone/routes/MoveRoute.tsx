@@ -41,6 +41,13 @@ function MovePage({
   const [isConnected, setIsConnected] = useState(false);
   const isMoving = state !== null && state.phase.kind !== "none";
 
+  // Each of the four is a page of its own for the reader.
+  const kind = state?.phase.kind;
+  const page = !isMoving ? isConnected : kind === "compared";
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [isMoving, page]);
+
   // Android may have closed the app behind the sign-in page.
   useEffect(() => {
     if (isMoving) return;

@@ -16,8 +16,15 @@ export function GoalQuestions({
 }>) {
   const { t } = useTranslation();
   return questions.map(({ year, phone, server }) => (
-    <fieldset key={year} className="panel mt-5">
-      <legend className="t-h3">{t("phone.move.goal.title", { year })}</legend>
+    <div
+      key={year}
+      role="radiogroup"
+      aria-labelledby={`goal-title-${year.toString()}`}
+      className="panel mt-5"
+    >
+      <h2 id={`goal-title-${year.toString()}`} className="t-h3">
+        {t("phone.move.goal.title", { year })}
+      </h2>
       <p className="mt-2 mb-3">{t("phone.move.goal.text")}</p>
       {(["server", "phone"] as const).map((side) => (
         <label key={side} className="choice">
@@ -36,6 +43,6 @@ export function GoalQuestions({
           </span>
         </label>
       ))}
-    </fieldset>
+    </div>
   ));
 }

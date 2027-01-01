@@ -598,6 +598,7 @@ const en = {
       },
       takeBack: {
         open: "Stop and take back",
+        openDone: "Take back what is at the server",
         looking: "Looking…",
         title: "Take it back from the server?",
         what: "What this copying added is removed from the server for good. The books on this phone, and what was at the server before, are not touched.",

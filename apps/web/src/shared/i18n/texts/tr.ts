@@ -603,6 +603,7 @@ const tr: SameTexts<typeof en> = {
       },
       takeBack: {
         open: "Durdur ve geri al",
+        openDone: "Sunucudakileri geri al",
         looking: "Bakılıyor…",
         title: "Sunucudan geri alınsın mı?",
         what: "Bu kopyalamanın ekledikleri sunucudan kalıcı olarak silinir. Telefondaki kitaplarına ve sunucuda önceden olanlara dokunulmaz.",

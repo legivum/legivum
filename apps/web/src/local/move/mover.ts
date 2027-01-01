@@ -378,36 +378,39 @@ export class Mover {
         await this.#send(step, false);
         step = this.#steps.next(kind, record, photos);
       }
-      if (hadSteps) this.#advance(kind, photos);
+      if (hadSteps) this.#advance(kind);
     }
   }
 
-  #advance(kind: MovedKind, photos: "with-photos" | "without-photos"): void {
-    const field =
-      kind === "cover" && photos === "with-photos" ? "photos" : "records";
-    const count = this.#state[field];
-    if (kind !== "cover" || photos === "with-photos")
-      this.#say({
-        [field]: { ...count, done: Math.min(count.all, count.done + 1) },
-      });
+  #advance(kind: MovedKind): void {
+    const { records } = this.#state;
+    this.#say(
+      kind === "cover"
+        ? { photos: this.#steps.photos() }
+        : {
+            records: {
+              ...records,
+              done: Math.min(records.all, records.done + 1),
+            },
+          },
+    );
   }
 
   #counts(): Pick<MoveState, "records" | "photos"> {
-    const count = (kinds: readonly MovedKind[]): Count => {
-      if (this.move === null) return { done: 0, all: 0 };
-      const all = kinds.flatMap((kind) =>
-        this.#steps.records(kind).map((record) => ({ kind, record })),
-      );
-      return {
-        all: all.length,
-        done: all.filter(
-          ({ kind, record }) =>
-            this.#data.get("sent", sentId(kind, record)) !== undefined &&
-            this.#steps.next(kind, record) === null,
-        ).length,
-      };
+    const nothing = { done: 0, all: 0 };
+    if (this.move === null) return { records: nothing, photos: nothing };
+    const all = KINDS.flatMap((kind) =>
+      this.#steps.records(kind).map((record) => ({ kind, record })),
+    );
+    const done = all.filter(
+      ({ kind, record }) =>
+        this.#steps.sent(kind, record) !== undefined &&
+        this.#steps.next(kind, record) === null,
+    );
+    return {
+      records: { done: done.length, all: all.length },
+      photos: this.#steps.photos(),
     };
-    return { records: count(KINDS), photos: count(["cover"]) };
   }
 
   /** The request whose answer the app did not live to see. */

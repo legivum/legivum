@@ -78,7 +78,9 @@ export function TakeBack({
         {t(
           state === "looking"
             ? "phone.move.takeBack.looking"
-            : "phone.move.takeBack.open",
+            : mover.move?.state === "copying"
+              ? "phone.move.takeBack.open"
+              : "phone.move.takeBack.openDone",
         )}
       </button>
       {plan === null ? null : (

@@ -44,7 +44,10 @@ async function signIn(
     } catch {
       return "no-server";
     }
-  const { authenticated } = await NativeAuth.authorize();
+  // Somebody who closes the page has not signed in; nothing is wrong.
+  const { authenticated } = await NativeAuth.authorize().catch(() => ({
+    authenticated: false,
+  }));
   if (!authenticated) return "signed-out";
   const connection = await connect();
   if (typeof connection === "string") return connection;

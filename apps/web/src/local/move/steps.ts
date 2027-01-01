@@ -793,6 +793,19 @@ export class Steps {
     return withAttempt(told(answer));
   }
 
+  /** Covers and spines: how many there are, and how many the server has. */
+  photos(): { readonly done: number; readonly all: number } {
+    const sides = this.#data.all("cover").flatMap((cover) => {
+      const sent = this.sent("cover", cover.id);
+      return (["front", "spine"] as const).flatMap((side) =>
+        cover[side] === null
+          ? []
+          : [sent?.theirs === true || sent?.[side] === cover[side].name],
+      );
+    });
+    return { done: sides.filter(Boolean).length, all: sides.length };
+  }
+
   /** The entries of the list in the phone's order, by the server's IDs. */
   listOrder(): readonly string[] {
     return this.#present("wanted").flatMap((record) => {
