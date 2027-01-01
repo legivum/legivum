@@ -433,3 +433,32 @@ it("says what is missing and sends it again", async () => {
   await mover.settled();
   expect(comparisonOf(mover).missing).toEqual([]);
 });
+
+it("keeps the length of a session when the phone's clock is fast", async () => {
+  const ahead = 10 * 60_000;
+  const server = await Server.start(() => new Date(Date.now() - ahead));
+  const { phone } = await phoneWith(2);
+  const end = Date.now();
+  await askerOf(phone.fetch)("POST", "/reading-sessions/completed", {
+    sessionId: "01989d56-e1db-7d8f-8f38-4f4b5ec04003",
+    readingId: null,
+    startedAt: new Date(end - 45 * 60_000).toISOString(),
+    endedAt: new Date(end).toISOString(),
+    timeZoneId: "UTC",
+    utcOffsetMinutes: 0,
+    timesKnown: true,
+  });
+  const mover = new Mover(phone, () => Promise.resolve(access(server)));
+  await mover.start(access(server), {});
+  await mover.settled();
+  expect(comparisonOf(mover).missing).toEqual([]);
+  const there = server.backend.data.get(
+    "session",
+    "01989d56-e1db-7d8f-8f38-4f4b5ec04003",
+  );
+  const endedAt = Date.parse(there?.endedAt ?? "");
+  expect(endedAt - Date.parse(there?.startedAt ?? "")).toBe(45 * 60_000);
+  expect(endedAt).toBeLessThanOrEqual(Date.now() - ahead);
+  // It is not sent again and again while the server's clock goes on.
+  expect(mover.hasMoreToSend).toBe(false);
+});

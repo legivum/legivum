@@ -6,6 +6,7 @@ import type {
   StoredCover,
   StoredReading,
 } from "../localData";
+import { beyond, earlier, ServerClock } from "../serverClock";
 import {
   sentId,
   type MovedKind,
@@ -45,8 +46,8 @@ export class Steps {
   readonly #move: () => StoredMove;
   /** Pictures the phone can no longer read. */
   readonly lost = new Set<string>();
-  /** How far the server's clock is from this one; it refuses the future. */
-  clockDifference = 0;
+  /** The server refuses its future, where a phone with a fast clock lives. */
+  readonly clock = new ServerClock();
   #bookOfWork = new Map<string, StoredBook>();
 
   constructor(data: LocalData, move: () => StoredMove) {
@@ -55,11 +56,11 @@ export class Steps {
     this.refresh();
   }
 
-  #now = () => new Date(Date.now() + this.clockDifference).toISOString();
+  #now = () => Date.now() - this.clock.ahead;
 
-  #past(moment: string): string {
-    const now = this.#now();
-    return moment > now ? now : moment;
+  /** Times that the server takes; what lies between them stays as long. */
+  #past(times: Fields): Fields {
+    return earlier(times, beyond(times, this.#now()));
   }
 
   refresh(): void {
@@ -211,8 +212,8 @@ export class Steps {
           return null;
         const fields = {
           readingId: reading?.serverId ?? null,
-          startedAt: this.#past(session.startedAt),
-          endedAt: this.#past(session.endedAt ?? session.startedAt),
+          startedAt: session.startedAt,
+          endedAt: session.endedAt,
           timeZoneId: session.timeZoneId,
           utcOffsetMinutes: session.utcOffsetMinutes,
           note: session.note,
@@ -222,7 +223,8 @@ export class Steps {
         const one = `/reading-sessions/${record}`;
         if (sent === undefined)
           return step("add", "POST", "/reading-sessions/completed", {
-            body: { sessionId: record, ...fields },
+            body: { sessionId: record, ...this.#past(fields) },
+            fields,
           });
         const expectedRevision = sent.revision;
         const differs = !same(sent.fields, fields);
@@ -232,7 +234,8 @@ export class Steps {
           });
         if (differs)
           return step("change", "PUT", one, {
-            body: { expectedRevision, ...fields },
+            body: { expectedRevision, ...this.#past(fields) },
+            fields,
           });
         return trashed && sent.trashed !== true
           ? step("trash", "POST", `${one}/trash`, {
@@ -509,7 +512,7 @@ export class Steps {
     readonly path: string;
     readonly body: Fields;
   } | null {
-    const today = this.#now().slice(0, 10);
+    const today = new Date(this.#now()).toISOString().slice(0, 10);
     // The server counts days in world time and refuses tomorrow.
     const day = (value: string | null) =>
       value !== null && value > today ? today : value;
@@ -568,7 +571,7 @@ export class Steps {
           expectedRevision,
           unit: progress.unit,
           value: progress.value,
-          observedAt: this.#past(progress.occurredAt),
+          ...this.#past({ observedAt: progress.occurredAt }),
         },
       };
     if (ended && !thereEnded)
@@ -693,14 +696,11 @@ export class Steps {
       case "session": {
         if (name === "trash" || name === "untrash")
           return has({ trashed: name === "trash", revision });
-        const fields: Record<string, unknown> = { ...body };
-        delete fields.sessionId;
-        delete fields.expectedRevision;
         // One that an earlier copying brought lies in the trash there since it
         // was taken back, and may say something older.
         const isOld = name === "add" && revision > 1;
         return has({
-          fields: isOld ? {} : fields,
+          fields: isOld ? {} : (step.fields ?? {}),
           revision,
           ...(name === "add" ? { trashed: isOld } : {}),
         });
@@ -779,9 +779,6 @@ export class Steps {
         (item) => item.id === id,
       );
       if (made === undefined) throw new Error("The reading was not begun.");
-      const difference = Date.parse(String(made.createdAt)) - Date.now();
-      // What the way there took is no difference; an old answer neither.
-      if (Math.abs(difference) > 30_000) this.clockDifference = difference;
       return withAttempt(told(made), { serverId: String(answer.id) });
     }
     if (step.name === "progress" && attempt !== undefined)

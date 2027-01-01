@@ -89,6 +89,8 @@ export interface Step {
   readonly key?: string;
   /** The picture to send in the place of a body. */
   readonly picture?: string;
+  /** What the phone says, where the body has its times moved back. */
+  readonly fields?: Fields;
   /** The attempt of a reading it is about. */
   readonly attempt?: string;
 }

@@ -34,16 +34,20 @@ export class MoveTestServer {
   readonly #marked = new Set<string>();
   readonly backend: LocalBackend;
 
-  constructor(backend: LocalBackend) {
+  readonly #now: () => Date;
+
+  constructor(backend: LocalBackend, now: () => Date) {
     this.backend = backend;
+    this.#now = now;
   }
 
-  static async start() {
+  static async start(now = () => new Date()) {
     const backend = await LocalBackend.open(
       createMemoryStore(createMemoryDisk()),
+      now,
     );
     await backend.begin();
-    return new MoveTestServer(backend);
+    return new MoveTestServer(backend, now);
   }
 
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
@@ -52,6 +56,7 @@ export class MoveTestServer {
     this.asked += 1;
     if (this.isSignedOut) return new Response("{}", { status: 401 });
     const answer = await this.#answer(new Request(input, init));
+    answer.headers.set("Date", this.#now().toUTCString());
     if (this.losesNext) {
       this.losesNext = false;
       throw new TypeError("Failed to fetch");

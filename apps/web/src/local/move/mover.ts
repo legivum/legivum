@@ -319,6 +319,7 @@ export class Mover {
     if (server === null) throw new SignedOut();
     let response: Response;
     let answer: unknown = null;
+    const askedAt = Date.now();
     try {
       response = await server.fetch(`${server.origin}/api/v1${path}`, {
         method,
@@ -333,6 +334,7 @@ export class Mover {
           ...(key === undefined ? {} : { "Idempotency-Key": key }),
         },
       });
+      this.#steps.clock.learn(response, askedAt, Date.now());
       if (response.status !== 204) answer = await response.json();
     } catch (error) {
       if (error instanceof Error && /authentication/iu.test(error.message))
