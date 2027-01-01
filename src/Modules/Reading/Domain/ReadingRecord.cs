@@ -114,6 +114,16 @@ internal sealed class ReadingRecord
         UpdatedAt = now;
     }
 
+    // For a reading copied from elsewhere, whose parts were all recorded just now.
+    internal void RestoreTimes(DateTimeOffset createdAt, DateTimeOffset updatedAt)
+    {
+        EnsureUtc(createdAt, nameof(createdAt));
+        EnsureUtc(updatedAt, nameof(updatedAt));
+        ArgumentOutOfRangeException.ThrowIfLessThan(updatedAt, createdAt);
+        CreatedAt = createdAt;
+        UpdatedAt = updatedAt;
+    }
+
     private void EnsureUtcAfterCurrent(DateTimeOffset now)
     {
         EnsureUtc(now, nameof(now));

@@ -107,8 +107,9 @@ internal sealed class LibraryBookImporter(
         try
         {
             ManualBookDraft.Create(libraryId, book);
-            // A list knows nothing about this library's shelves.
-            return book.LocationId is null && BookCategoryService.AreValid(categories);
+            // A list knows nothing about this library's shelves, and its books are
+            // added now.
+            return book.LocationId is null && book.AddedAt is null && BookCategoryService.AreValid(categories);
         }
         catch (ArgumentException)
         {

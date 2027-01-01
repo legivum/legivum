@@ -19,6 +19,9 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
             table.HasCheckConstraint(
                 "ck_libraries_timestamps",
                 "created_at <= updated_at");
+            table.HasCheckConstraint(
+                "ck_libraries_phone_copy",
+                "phone_copy_id <> '00000000-0000-0000-0000-000000000000'::uuid");
         });
         builder.HasKey(library => library.Id)
             .HasName("pk_libraries");
@@ -39,6 +42,8 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
             .HasColumnName("created_by_account_id");
         builder.Property(library => library.CreationRequestId)
             .HasColumnName("creation_request_id");
+        builder.Property(library => library.PhoneCopyId)
+            .HasColumnName("phone_copy_id");
         builder.Property(library => library.CreatedAt)
             .HasColumnName("created_at");
         builder.Property(library => library.UpdatedAt)

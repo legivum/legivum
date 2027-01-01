@@ -21,6 +21,7 @@ internal sealed class CreateLibraryService(
         string name,
         string? description,
         bool isVisibleOnProfile,
+        Guid? phoneCopyId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -34,7 +35,8 @@ internal sealed class CreateLibraryService(
                 actor.AccountId,
                 requestId,
                 timeProvider.GetUtcNow(),
-                isVisibleOnProfile);
+                isVisibleOnProfile,
+                phoneCopyId);
         }
         catch (ArgumentException)
         {
@@ -103,7 +105,8 @@ internal sealed class CreateLibraryService(
             existing.Description,
             requested.Description,
             StringComparison.Ordinal) &&
-        existing.IsVisibleOnProfile == requested.IsVisibleOnProfile;
+        existing.IsVisibleOnProfile == requested.IsVisibleOnProfile &&
+        existing.PhoneCopyId == requested.PhoneCopyId;
 
     private static LibraryResponse ToResponse(Library library) =>
         new(

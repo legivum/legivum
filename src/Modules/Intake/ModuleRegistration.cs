@@ -2,6 +2,7 @@ using Legivum.BuildingBlocks.Persistence;
 using Legivum.Modules.Intake.Contracts;
 using Legivum.Modules.Intake.Features;
 using Legivum.Modules.Intake.Features.Imports;
+using Legivum.Modules.Intake.Features.PhoneCopies;
 using Legivum.Modules.Intake.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,7 @@ public static class ModuleRegistration
         services.AddScoped<IsbnIntakeLookupService>();
         services.AddScoped<BookImportService>();
         services.AddScoped<BookImportUndoService>();
+        services.AddScoped<LibraryTakeBackService>();
         services.AddScoped<IIsbnMetadataProvider, CompositeIsbnMetadataProvider>();
         services.AddHttpClient<OpenLibraryIsbnMetadataProvider>(client =>
             {
