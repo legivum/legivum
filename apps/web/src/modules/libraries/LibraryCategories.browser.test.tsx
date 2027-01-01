@@ -115,7 +115,8 @@ async function open(
           ).size,
         })),
         booksWithoutCategory: titles.filter(
-          (_, index) => !categories.some(({ books }) => books.has(entry(index))),
+          (_, index) =>
+            !categories.some(({ books }) => books.has(entry(index))),
         ).length,
       }),
     ),
@@ -392,7 +393,7 @@ describe("categories in a library", () => {
     await expect
       .poll(() => screen.queryByRole("heading", { name: "Two" }))
       .toBeNull();
-    expect(screen.getByRole("heading", { name: "One" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "One" })).toBeVisible();
 
     await userEvent.click(
       screen.getByRole("button", { name: "Library actions" }),
