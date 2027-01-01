@@ -165,7 +165,9 @@ export interface StoredChange {
   readonly attempts: number;
   readonly nextAttemptAt: string;
   readonly refusal: string | null;
-  /** Its times were moved from a fast clock to the server's. */
+  /** How far the phone's clock was ahead when it was made, if that was known. */
+  readonly ahead?: number;
+  /** Its times are as the server has to take them. */
   readonly isMoved?: boolean;
   /** What the server had when it refused this one. */
   readonly placeThere?: Said;
@@ -189,6 +191,8 @@ export interface StoredSession {
   readonly revision: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** By how much its start was written too early, by a clock that was behind. */
+  readonly lag?: number;
 }
 
 /** A quote, the reader's own words, or both. */
