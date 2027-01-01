@@ -15,7 +15,7 @@ import type {
 } from "../localStore";
 import { readingRoutes } from "../reading";
 import { InvalidRequest } from "../rules";
-import { beyond, earlier, ServerClock } from "../serverClock";
+import { beyond, earlier, ServerClock, taken } from "../serverClock";
 import { sessionRoutes } from "../sessions";
 import { Absorber } from "./absorb";
 import {
@@ -708,6 +708,10 @@ export class ServerLayer {
           "null",
       ) as StoredSession | null;
       const finished = asFinishedSession(ended ?? session);
+      const moved = (
+        name: "startedAt" | "endedAt",
+        { ahead = this.#clock.difference }: StoredChange,
+      ) => earlier({ [name]: finished[name] }, ahead);
       // Begun and ended in two steps, it arrives in one: one revision less.
       await this.#data.save([
         { collection: "change", id: stop.id, body: null },
@@ -717,14 +721,8 @@ export class ServerLayer {
           path: "/reading-sessions/completed",
           body: {
             ...finished,
-            ...earlier(
-              { startedAt: finished.startedAt },
-              start.ahead ?? this.#clock.difference,
-            ),
-            ...earlier(
-              { endedAt: finished.endedAt },
-              stop.ahead ?? this.#clock.difference,
-            ),
+            ...moved("startedAt", start),
+            ...moved("endedAt", stop),
           },
           state: "waiting",
           after: stop.after,
@@ -799,13 +797,12 @@ export class ServerLayer {
     )
       await this.#tell("GET", "/reading-sessions?limit=1");
     const ahead = change.ahead ?? this.#clock.difference;
+    const isStart = operation === "startReadingSession";
     const session = this.#data.get(
       "session",
-      operation === "startReadingSession"
-        ? String(body.sessionId)
-        : change.path.split("/")[2],
+      isStart ? String(body.sessionId) : change.path.split("/")[2],
     );
-    if (operation === "startReadingSession") {
+    if (isStart) {
       if (ahead > 0) return this.#retime(change, earlier(body, ahead));
       // In the past it is taken as it is; its end then has to be as early.
       if (ahead < 0 && session !== undefined)
@@ -816,15 +813,14 @@ export class ServerLayer {
         );
       return change;
     }
-    const by = ahead + (session?.lag ?? 0);
-    const end = Date.parse(String(body.endedAt)) - by;
-    const begin = Date.parse(session?.startedAt ?? "");
-    return by === 0 && !(end < begin)
+    const written = Date.parse(String(body.endedAt));
+    const end = Math.max(
+      written - ahead - (session?.lag ?? 0),
+      Date.parse(session?.startedAt ?? "") || 0,
+    );
+    return end === written
       ? change
-      : this.#retime(change, {
-          ...body,
-          endedAt: new Date(end < begin ? begin : end).toISOString(),
-        });
+      : this.#retime(change, earlier(body, written - end));
   }
 
   /** Kept before it is sent, so that after a lost answer the same goes again. */
@@ -832,25 +828,7 @@ export class ServerLayer {
     change: StoredChange,
     body: Readonly<Record<string, unknown>>,
   ): Promise<StoredChange> {
-    const { endedAt } = body;
-    const retimed: StoredChange = {
-      ...change,
-      isMoved: true,
-      body,
-      after: change.after.map((record) =>
-        record.collection === "session" &&
-        record.body !== null &&
-        typeof endedAt === "string"
-          ? {
-              ...record,
-              body: JSON.stringify({
-                ...(JSON.parse(record.body) as StoredSession),
-                endedAt,
-              }),
-            }
-          : record,
-      ),
-    };
+    const retimed: StoredChange = { ...change, isMoved: true, body };
     await this.#alone(() =>
       this.#data.save([this.#data.put("change", retimed)]),
     );
@@ -872,23 +850,7 @@ export class ServerLayer {
         ? 0
         : beyond(change.body ?? {}, said);
     if (by > 0) {
-      const { body: times, operation } = change;
-      const moved = await this.#retime(
-        change,
-        operation === "recordReadingSession" ||
-          operation === "correctReadingSession"
-          ? earlier(times ?? {}, by)
-          : // It was only now, and the clocks are hardly apart: the server's
-            // present can never lie before what it took a moment ago.
-            {
-              ...times,
-              ...(operation === "startReadingSession"
-                ? { startedAt: null }
-                : operation === "stopReadingSession"
-                  ? { endedAt: null }
-                  : { observedAt: null }),
-            },
-      );
+      const moved = await this.#retime(change, taken(change.body ?? {}, by));
       const again = await this.#tell(moved.method, moved.path, moved.body);
       if (again.ok) {
         await this.#settle(
@@ -959,6 +921,9 @@ export class ServerLayer {
   async #hasArrived(change: StoredChange): Promise<boolean> {
     const wanted = recordIn(change.after, "session");
     if (wanted !== undefined) {
+      // As it was sent: null stands for the present of the server.
+      const { endedAt: end = wanted.endedAt } = (change.body ??
+        {}) as Partial<StoredSession>;
       for (const trashed of [false, true]) {
         const response = await this.#tell(
           "GET",
@@ -973,9 +938,8 @@ export class ServerLayer {
             Number(found.revision) === wanted.revision &&
             trashed === (wanted.trashedAt !== null) &&
             found.note === wanted.note &&
-            (change.body?.endedAt === null ||
-              Date.parse(found.endedAt ?? "") ===
-                Date.parse(wanted.endedAt ?? ""))
+            (end === null ||
+              Date.parse(found.endedAt ?? "") === Date.parse(end))
           );
       }
       return false;
