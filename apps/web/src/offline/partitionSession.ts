@@ -49,6 +49,8 @@ export interface PartitionSessionOptions {
   readonly client: LegivumApiClient;
   /** `false` while the server has not confirmed the session. */
   readonly verified: boolean;
+  /** `false` without a server: there is no second copy to fetch. */
+  readonly pulls?: boolean;
   readonly now: () => number;
   readonly onState: (state: PartitionState) => void;
   /**
@@ -79,6 +81,7 @@ export function startPartitionSession({
   scope,
   client,
   verified: initiallyVerified,
+  pulls = true,
   now,
   onState,
   onLost,
@@ -121,7 +124,8 @@ export function startPartitionSession({
   };
 
   const startPull = () => {
-    if (!verified || paused || pull !== null || opened === null) return;
+    if (!pulls || !verified || paused || pull !== null || opened === null)
+      return;
     const { store, authorityGeneration } = opened;
     const downloadBooks = (signal: AbortSignal) => {
       if (downloading) return;

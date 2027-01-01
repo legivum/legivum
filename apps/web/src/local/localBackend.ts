@@ -260,6 +260,7 @@ export class LocalBackend {
             })),
         } satisfies Schemas["ReadingStateListResponse"]),
     ],
+    ["GET", "/api/v1/search/metadata-suggestions", () => json({ items: [] })],
     [
       "GET",
       "/api/v1/to-read",

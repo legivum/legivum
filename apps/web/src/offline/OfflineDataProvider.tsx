@@ -23,6 +23,8 @@ interface OfflineDataProviderProps {
   readonly client: LegivumApiClient;
   /** `false` keeps the partition read-by-lease and starts no library pull. */
   readonly pullEnabled?: boolean;
+  /** The books are on this phone only; nothing is fetched or confirmed. */
+  readonly serverless?: boolean;
   readonly now?: () => number;
   readonly onLost?: () => Promise<"reopen" | "closed">;
   /** Bounds how long an open or blocked deletion keeps other tabs waiting. */
@@ -55,6 +57,7 @@ function OpenedOfflineDataProvider({
   scope,
   client,
   pullEnabled = true,
+  serverless = false,
   now = Date.now,
   onLost,
   holdLimitMs,
@@ -84,6 +87,7 @@ function OpenedOfflineDataProvider({
           scope,
           client,
           verified: latest.current.pullEnabled,
+          pulls: !serverless,
           now,
           onState: (next) => {
             if (isActive()) setCurrent({ scope, state: next });
@@ -102,7 +106,7 @@ function OpenedOfflineDataProvider({
       started?.stop();
       if (session.current === started) session.current = null;
     };
-  }, [client, holdLimitMs, now, scope]);
+  }, [client, holdLimitMs, now, scope, serverless]);
 
   const eraseLocalData = useCallback(
     (confirmedCount: number): Promise<EraseLocalDataOutcome> =>

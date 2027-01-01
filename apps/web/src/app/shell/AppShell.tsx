@@ -114,7 +114,8 @@ function AuthenticatedAppShell() {
       <OfflineDataProvider
         scope={scope}
         client={apiClient}
-        pullEnabled={sessionVerification === "verified" && mode !== "local"}
+        pullEnabled={sessionVerification === "verified"}
+        serverless={mode === "local"}
         onLost={confirmLocalData}
       >
         <ReadingProgressSyncProvider>
