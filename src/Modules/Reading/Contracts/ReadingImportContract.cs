@@ -40,6 +40,12 @@ public enum ReadingImportParts
     Notes = 4,
 }
 
+// The records a staged import is made of; null or empty for what it does not add.
+public sealed record StagedReadingImport(
+    Guid? ReadingId,
+    Guid? RatingId,
+    IReadOnlyList<Guid> NoteIds);
+
 /// <summary>
 /// Adds readings, ratings and notes of another list to the account. What the
 /// reader recorded here always stays as it is. The caller owns the transaction
@@ -55,7 +61,7 @@ public interface IReadingImporter
         IReadOnlyList<(Guid WorkId, ReadingImport Import)> books,
         CancellationToken cancellationToken);
 
-    Task<ReadingImportParts> StageAsync(
+    Task<StagedReadingImport> StageAsync(
         Guid accountId,
         ReadingImportBook book,
         ReadingImport import,

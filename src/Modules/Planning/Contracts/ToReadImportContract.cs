@@ -24,9 +24,9 @@ public interface IToReadImporter
         IReadOnlyCollection<ToReadImport> books,
         CancellationToken cancellationToken);
 
-    // Adds the missing ones at the end, in the given order, and returns their
-    // keys.
-    Task<IReadOnlySet<string>> StageAsync(
+    // Adds the missing ones at the end, in the given order, and returns the
+    // entries they became, by key.
+    Task<IReadOnlyDictionary<string, Guid>> StageAsync(
         Guid accountId,
         IReadOnlyList<ToReadImport> books,
         CancellationToken cancellationToken);

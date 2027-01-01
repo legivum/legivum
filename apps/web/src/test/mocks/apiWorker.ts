@@ -27,6 +27,9 @@ const handlers = [
     "/api/v1/libraries/:libraryId/catalog-entries/:entryId/categories",
     () => HttpResponse.json({ items: [] }),
   ),
+  http.get("/api/v1/libraries/:libraryId/book-imports", () =>
+    HttpResponse.json({ items: [] }),
+  ),
   http.get("/api/v1/reading-goals/:year", ({ params }) =>
     HttpResponse.json({
       year: Number(params.year),

@@ -195,6 +195,65 @@ public sealed class AssistantChangeIntegrationTests(AssistantTestInstance instan
             entry => entry.Contains("Kuzey", StringComparison.Ordinal));
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task WhatAnAssistantChanged_StaysWhenTheImportIsUndone()
+    {
+        string imports = $"/api/v1/libraries/{instance.PrivateLibraryId:D}/book-imports";
+        var importId = Guid.NewGuid();
+        // By title: what the assistant does with the book, and why it stays.
+        (string Title, string? Reason, string? Tool, Dictionary<string, object?> Arguments)[] books =
+        [
+            ("Imported and corrected", "Details", "edit_book", new() { ["pageCount"] = 210 }),
+            ("Imported and archived", "Copy", "archive_book", new() { ["archived"] = true }),
+            ("Imported and rated", "Reading", "rate_book", new() { ["stars"] = 5 }),
+            ("Imported and noted", "Reading", "add_reading_note", new() { ["text"] = "Güzel" }),
+            ("Imported and read on", "Reading", "record_reading_progress", new() { ["page"] = 42 }),
+            ("Imported and read before", "Reading", "add_past_reading", new() { ["finishedYear"] = 2010 }),
+            ("Imported and left alone", null, null, []),
+        ];
+        using HttpClient http = instance.CreateClient();
+        Task<JsonDocument> SendAsync(HttpMethod method, string path, object? body = null) => AssistantTestInstance.SendAsync(
+            http, AssistantTestInstance.Mutation(instance.Owner, method, path, body), HttpStatusCode.OK, Cancellation);
+        (await SendAsync(HttpMethod.Post, imports, new
+        {
+            source = "goodreads",
+            importId,
+            rows = books.Select((book, index) => new
+            {
+                sourceId = $"assistant-{index}",
+                book = new { title = book.Title, authors = Somebody, format = "Print", copyMedium = "Physical" },
+                place = "Shelf",
+                // An earlier reading is refused while the book is being read.
+                status = book.Tool == "add_past_reading" ? "Finished" : "Reading",
+            }),
+        })).Dispose();
+
+        (_, McpClient client) = await ConnectAsync(instance.Owner, Everything);
+        await using (client)
+        {
+            foreach (var book in books.Where(book => book.Tool is not null))
+            {
+                book.Arguments["bookId"] = await instance.ScalarAsync<Guid>(
+                    "SELECT copy_id FROM intake.import_rows WHERE import_id = @id AND title = @title",
+                    ("id", importId), ("title", book.Title));
+                JsonElement answer = await CallAsync(client, book.Tool!, book.Arguments);
+                Assert.True(answer.GetProperty("changed").GetBoolean(), book.Title);
+            }
+        }
+
+        using JsonDocument preview = await SendAsync(HttpMethod.Get, $"{imports}/{importId:D}/undo");
+        Assert.Equal(
+            books.Where(book => book.Reason is not null).Select(book => $"{book.Title}: {book.Reason}"),
+            preview.RootElement.GetProperty("kept").EnumerateArray().Select(item =>
+                $"{item.GetProperty("title").GetString()}: {item.GetProperty("reason").GetString()}"));
+        using JsonDocument undone = await SendAsync(HttpMethod.Post, $"{imports}/{importId:D}/undo",
+            new { confirmationToken = preview.RootElement.GetProperty("confirmationToken").GetString() });
+        Assert.Equal(6, undone.RootElement.GetProperty("keptCount").GetInt32());
+        Assert.Equal(6, await instance.ScalarAsync<long>(
+            "SELECT count(*) FROM catalog.editions WHERE printed_title LIKE 'Imported and %'"));
+    }
+
     private static string[] Details(JsonElement change) =>
     [
         .. change.GetProperty("details").EnumerateArray().Select(detail =>

@@ -3,6 +3,7 @@ using Legivum.Modules.IdentityAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Catalog = Legivum.Modules.Catalog;
+using Intake = Legivum.Modules.Intake;
 using Libraries = Legivum.Modules.Libraries;
 using Media = Legivum.Modules.Media;
 using Planning = Legivum.Modules.Planning;
@@ -31,6 +32,7 @@ public sealed class LegivumDbContextFactory
                 Sync.ModuleRegistration.CreateModelConfiguration(),
                 Media.ModuleRegistration.CreateModelConfiguration(),
                 Planning.ModuleRegistration.CreateModelConfiguration(),
+                Intake.ModuleRegistration.CreateModelConfiguration(),
             ]);
     }
 }

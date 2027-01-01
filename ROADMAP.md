@@ -26,7 +26,7 @@ in the [changelog](CHANGELOG.md).
 ## Later
 
 - Keep track of books you lend.
-- Import from other programs than Goodreads, and a way to undo an import.
+- Import from other programs than Goodreads.
 - Profiles that show only what you choose to show.
 
 To suggest something, [open an idea](https://github.com/legivum/legivum/issues/new/choose).
