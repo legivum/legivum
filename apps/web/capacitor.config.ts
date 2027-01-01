@@ -8,8 +8,12 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: "https",
     hostname: "localhost",
+    // What the app shows instead of itself on an older web view than below.
+    errorPath: "update-webview.html",
   },
   android: {
+    // The styles use cascade layers and color-mix(), which version 111 has.
+    minWebViewVersion: 111,
     allowMixedContent: false,
   },
 };

@@ -9,10 +9,20 @@ export function handleNativeBack(event: Event): void {
   try {
     menu = document.querySelector(":popover-open");
   } catch {
-    // A WebView without popover support has no open menus.
+    // A WebView without popover support; its menus are looked for below.
   }
   if (menu instanceof HTMLElement) {
     menu.hidePopover();
+    event.preventDefault();
+    return;
+  }
+  const plainMenu = document.querySelector(
+    ".menu--without-popover:not([hidden])",
+  );
+  if (plainMenu !== null) {
+    plainMenu.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
     event.preventDefault();
     return;
   }

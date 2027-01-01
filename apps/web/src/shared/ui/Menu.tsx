@@ -1,10 +1,14 @@
 import {
+  useCallback,
   useId,
+  useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type ToggleEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 
 import { Icon, type IconName } from "./Icon";
@@ -12,6 +16,10 @@ import { Icon, type IconName } from "./Icon";
 // An actions menu built on the native Popover API: the browser provides the
 // top layer, light dismiss, Escape handling and focus return. This component
 // adds placement next to its button and arrow-key movement between items.
+// Android phones whose web view is older than version 114 have no popovers;
+// there the menu opens and closes with the few lines marked "without popovers".
+const supportsPopover = () => "popover" in HTMLElement.prototype;
+
 export function Menu({
   label,
   icon = "more",
@@ -30,8 +38,10 @@ export function Menu({
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const [hasPopover] = useState(supportsPopover);
+  const [openWithout, setOpenWithout] = useState(false);
 
-  const place = () => {
+  const place = useCallback(() => {
     const anchor = button.current?.getBoundingClientRect();
     const element = menu.current;
     if (anchor === undefined || element === null) return;
@@ -45,7 +55,37 @@ export function Menu({
     }
     element.style.left = `${String(left)}px`;
     element.style.top = `${String(top)}px`;
-  };
+  }, [align]);
+
+  // Without popovers.
+  useLayoutEffect(() => {
+    if (!openWithout) return;
+    const anchor = button.current;
+    const list = menu.current;
+    const hide = () => {
+      setOpenWithout(false);
+    };
+    const hideOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (list?.contains(target) !== true && !anchor?.contains(target)) hide();
+    };
+    place();
+    list
+      ?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')
+      ?.focus();
+    window.addEventListener("resize", hide);
+    window.addEventListener("scroll", hide, true);
+    document.addEventListener("pointerdown", hideOutside);
+    return () => {
+      window.removeEventListener("resize", hide);
+      window.removeEventListener("scroll", hide, true);
+      document.removeEventListener("pointerdown", hideOutside);
+      // As popovers do, unless the reader has gone on to something else.
+      const active = document.activeElement;
+      if (active === document.body || list?.contains(active) === true)
+        anchor?.focus();
+    };
+  }, [openWithout, place]);
 
   const onToggle = (event: ToggleEvent<HTMLDivElement>) => {
     if (event.newState !== "open") {
@@ -62,6 +102,10 @@ export function Menu({
   };
 
   function close() {
+    if (!hasPopover) {
+      setOpenWithout(false);
+      return;
+    }
     if (menu.current?.matches(":popover-open") === true) {
       menu.current.hidePopover();
     }
@@ -88,12 +132,34 @@ export function Menu({
               ? list.length - 1
               : null;
     if (next === null) {
-      if (event.key === "Tab") close();
+      if (event.key === "Tab" || (event.key === "Escape" && !hasPopover))
+        close();
       return;
     }
     event.preventDefault();
     list[next]?.focus();
   };
+
+  const list = (
+    <div
+      ref={menu}
+      id={id}
+      {...(hasPopover
+        ? { popover: "auto" as const, onToggle }
+        : { hidden: !openWithout })}
+      role="menu"
+      aria-label={label}
+      className={hasPopover ? "menu" : "menu menu--without-popover"}
+      onKeyDown={onKeyDown}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('[role="menuitem"]')) {
+          close();
+        }
+      }}
+    >
+      {children}
+    </div>
+  );
 
   return (
     <>
@@ -101,32 +167,23 @@ export function Menu({
         ref={button}
         type="button"
         className={buttonClassName}
-        popoverTarget={id}
+        {...(hasPopover
+          ? { popoverTarget: id, "aria-expanded": "false" as const }
+          : {
+              "aria-expanded": openWithout,
+              onClick: () => {
+                setOpenWithout((open) => !open);
+              },
+            })}
         aria-haspopup="menu"
-        aria-expanded="false"
         aria-label={text === undefined ? label : undefined}
         title={text === undefined ? label : undefined}
       >
         <Icon name={icon} />
         {text}
       </button>
-      <div
-        ref={menu}
-        id={id}
-        popover="auto"
-        role="menu"
-        aria-label={label}
-        className="menu"
-        onToggle={onToggle}
-        onKeyDown={onKeyDown}
-        onClick={(event) => {
-          if ((event.target as HTMLElement).closest('[role="menuitem"]')) {
-            close();
-          }
-        }}
-      >
-        {children}
-      </div>
+      {/* At the end of the page nothing can cut it off or cover it. */}
+      {hasPopover ? list : createPortal(list, document.body)}
     </>
   );
 }
