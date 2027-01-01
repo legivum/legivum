@@ -91,7 +91,10 @@ export async function writeBackup(
   savedAt: string,
   onProgress: Progress = () => undefined,
 ): Promise<WrittenBackup> {
-  const all = await store.load();
+  // How far a copying to a server has come says nothing about the books.
+  const all = (await store.load()).filter(({ collection }) =>
+    COLLECTIONS.includes(collection),
+  );
   const wanted = pictureNames(all);
   await file.begin();
   const zip = new ZipWriter((bytes) => file.append(bytes));

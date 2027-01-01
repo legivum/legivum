@@ -3,6 +3,7 @@ import type { components } from "../shared/api/generated/schema";
 import type { Call } from "./http";
 import type { LocalChange, LocalCollection, LocalStore } from "./localStore";
 import type { Operation } from "./operationKinds";
+import type { StoredMove, StoredSent } from "./move/moveRecords";
 import { InvalidRequest, isId } from "./rules";
 
 export type Schemas = components["schemas"];
@@ -12,6 +13,13 @@ export interface LocalProfile {
   readonly createdAt: string;
   /** How many books there were when the last backup file was saved. */
   readonly backup?: { readonly savedAt: string; readonly bookCount: number };
+  /** The books are at a server now; these are the old copy. */
+  readonly moved?: {
+    readonly at: string;
+    /** From then on the app asks whether the old copy may go. */
+    readonly keepUntil: string;
+    readonly instanceOrigin: string;
+  };
 }
 
 export interface StoredLibrary {
@@ -257,6 +265,8 @@ export interface Stored {
   session: StoredSession;
   note: StoredNote;
   goal: StoredGoal;
+  move: StoredMove;
+  sent: StoredSent;
   work: StoredWork;
   row: StoredRow;
   sync: StoredSync;
@@ -288,6 +298,8 @@ export class LocalData {
     session: new Map(),
     note: new Map(),
     goal: new Map(),
+    move: new Map(),
+    sent: new Map(),
     work: new Map(),
     row: new Map(),
     sync: new Map(),
