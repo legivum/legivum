@@ -75,9 +75,7 @@ test.describe("without a connection", () => {
     books.available = false;
     await context.setOffline(true);
     await page.goto(`/libraries/${libraryId}/books`);
-    await expect(
-      page.getByText(/this is the copy saved on this device/i),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Offline" })).toBeVisible();
     await expect(page.getByRole("article", { name: book.title })).toBeVisible();
 
     await signOut(page);

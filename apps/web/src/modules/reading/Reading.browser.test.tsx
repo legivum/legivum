@@ -305,20 +305,19 @@ describe("reading", () => {
 
     await renderApplication(`/reading/${readingId}`);
     expect(await screen.findAllByText("Page 55")).not.toHaveLength(0);
-    expect(
-      await screen.findByText(
-        "1 change will be sent once the server answers.",
-        undefined,
-        { timeout: 10_000 },
-      ),
-    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Sync" }));
+    expect(await screen.findByText(/^1 change waits\./u)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
 
     isAway = false;
     window.dispatchEvent(new Event("online"));
     await waitFor(() => {
-      expect(screen.queryByText(/will be sent/u)).not.toBeInTheDocument();
+      expect(sent).toHaveLength(1);
+      expect(
+        screen.queryByRole("button", { name: "Offline" }),
+      ).not.toBeInTheDocument();
     });
-    expect(sent).toHaveLength(1);
     expect(sent[0]).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
     );

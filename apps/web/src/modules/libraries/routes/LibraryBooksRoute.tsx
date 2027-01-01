@@ -31,10 +31,11 @@ import {
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useToast } from "../../../shared/ui/toastContext";
 import {
+  LoadFailure,
   OfflineEmptyState,
   OfflineSavedNotice,
-  useLocalDataStore,
   type OfflineBookProjection,
+  useLocalDataStore,
 } from "../../../offline";
 import { useAuth, useHasServer } from "../../identity-access";
 import {
@@ -1028,13 +1029,11 @@ function EmptyBooks({
 function BooksError({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="error-state">
-      <h2>{t("books.errorTitle")}</h2>
-      <p>{t("books.errorDescription")}</p>
-      <button type="button" onClick={onRetry} className="btn btn--primary mt-3">
-        {t("books.retry")}
-      </button>
-    </div>
+    <LoadFailure
+      title={t("books.errorTitle")}
+      description={t("books.errorDescription")}
+      onRetry={onRetry}
+    />
   );
 }
 

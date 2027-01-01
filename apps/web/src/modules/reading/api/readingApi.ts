@@ -49,6 +49,16 @@ export async function listReadings(
   }
 }
 
+/** The reading of a book on the shelf, if it is among the latest ones. */
+export async function findReadingOfCopy(
+  client: LegivumApiClient,
+  copyId: string,
+): Promise<string | null> {
+  const outcome = await listReadings(client);
+  if (outcome.kind !== "ok") return null;
+  return outcome.items.find(({ book }) => book?.copyId === copyId)?.id ?? null;
+}
+
 export type GetReadingStatesOutcome =
   | { readonly kind: "ok"; readonly items: readonly ReadingState[] }
   | { readonly kind: "unauthorized" | "invalid" | "error" };

@@ -44,6 +44,8 @@ const FRESH_FOR = 15 * 60_000;
 const SYNC = "00000000-0000-7000-8000-000000000001";
 const SYNC_NOTES = "00000000-0000-7000-8000-000000000002";
 const SYNC_LIST = "00000000-0000-7000-8000-000000000003";
+/** When nothing waited and the server had just answered. */
+const IN_STEP = "00000000-0000-7000-8000-000000000004";
 
 type Remote = typeof globalThis.fetch;
 
@@ -62,6 +64,8 @@ export interface WaitingChange {
   readonly title: string | null;
   readonly createdAt: string;
   readonly state: StoredChange["state"];
+  /** In a conflict: nobody changed the same, the server just did not take it. */
+  readonly isRefused: boolean;
   /** Later changes to the same record; they go with it. */
   readonly followers: number;
   /** What somebody noted, and what everybody else sees. */
@@ -203,9 +207,24 @@ export class ServerLayer {
       title: change.title,
       createdAt: change.createdAt,
       state: change.state,
+      isRefused:
+        change.state === "conflict" &&
+        change.refusal?.startsWith("409") === false,
       followers: followersOf(change, changes.slice(index + 1)).length,
       ...this.#placesOf(change),
     }));
+  }
+
+  /** When the phone and the server last had the same; `null` if never. */
+  get inStepAt(): string | null {
+    return this.#data.get("sync", IN_STEP)?.syncedAt ?? null;
+  }
+
+  /** Sends what waits and fetches everything once more, whatever is due. */
+  async tryNow(): Promise<void> {
+    this.#failures = 0;
+    await Promise.race([this.#send(true), after(PATIENCE)]);
+    await this.#refreshWhenOld(0);
   }
 
   /** How often somebody decided what counts; screens ask again then. */
@@ -665,12 +684,17 @@ export class ServerLayer {
   }
 
   async #sendAll(): Promise<void> {
+    let hasSent = false;
     for (;;) {
       await this.#renew();
       const change = this.#next();
-      if (change === undefined || !this.#maySend) return;
+      if (change === undefined || !this.#maySend) {
+        if (hasSent) await this.#noteInStep().catch(() => undefined);
+        return;
+      }
       try {
         await this.#sendOne(change);
+        hasSent = true;
         this.#failures = 0;
       } catch {
         // Whatever it was, the change is still here and is tried again.
@@ -1474,12 +1498,12 @@ export class ServerLayer {
 
   // --- Keeping fresh -------------------------------------------------------
 
-  async #refreshWhenOld() {
+  async #refreshWhenOld(freshFor = FRESH_FOR) {
+    const startedAt = this.#now().getTime();
     const isOld = (sync: string) => {
       const syncedAt = this.#data.get("sync", sync)?.syncedAt;
       return (
-        syncedAt === undefined ||
-        this.#now().getTime() - Date.parse(syncedAt) > FRESH_FOR
+        syncedAt === undefined || startedAt - Date.parse(syncedAt) >= freshFor
       );
     };
     if (isOld(SYNC)) await this.#refresh();
@@ -1488,6 +1512,18 @@ export class ServerLayer {
       await this.#refreshNotes();
       await this.#refreshGoals();
     }
+    const syncedAt = this.#data.get("sync", SYNC)?.syncedAt;
+    if (syncedAt !== undefined && Date.parse(syncedAt) >= startedAt)
+      await this.#noteInStep().catch(() => undefined);
+  }
+
+  /** The server has just answered: if nothing waits, both have the same. */
+  async #noteInStep() {
+    await this.#alone(async () => {
+      if (this.#data.all("change").length > 0) return;
+      await this.#data.save([this.#synced(IN_STEP)]);
+      this.#announce();
+    });
   }
 
   /** After a change that only the server could make. */

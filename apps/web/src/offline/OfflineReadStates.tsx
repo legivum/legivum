@@ -1,26 +1,18 @@
 import { useTranslation } from "react-i18next";
 
-import { useLocalDataStore } from "./offlineDataContext";
+import { useIsOffline, useWhenBack } from "./connection";
 
+/** The sign in the header says that there is no connection. */
 export function OfflineSavedNotice({ fetchedAt }: { fetchedAt: string }) {
   const { t, i18n } = useTranslation();
-  const { serverMutations } = useLocalDataStore();
   const date = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(fetchedAt));
-  // The banner above every page already says that this is the saved copy.
-  if (serverMutations === "blocked")
-    return (
-      <p role="status" className="t-caption t-muted mb-3">
-        {t("offline.savedAt", { date })}
-      </p>
-    );
   return (
-    <div role="status" className="notice notice--warn mb-5">
-      <p>{t("offline.savedTitle")}</p>
-      <p>{t("offline.savedDescription", { date })}</p>
-    </div>
+    <p role="status" className="t-caption t-muted mb-3">
+      {t("offline.savedAt", { date })}
+    </p>
   );
 }
 
@@ -34,13 +26,21 @@ export function OfflineEmptyState({
   readonly title: string;
 }) {
   const { t } = useTranslation();
+  const isOffline = useIsOffline();
+  useWhenBack(onRetry);
   return (
     <div role="alert" className="empty">
       <h2>{title}</h2>
       <p>{description}</p>
-      <button type="button" onClick={onRetry} className="btn btn--primary mt-3">
-        {t("offline.retry")}
-      </button>
+      {isOffline ? null : (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="btn btn--primary mt-3"
+        >
+          {t("offline.retry")}
+        </button>
+      )}
     </div>
   );
 }

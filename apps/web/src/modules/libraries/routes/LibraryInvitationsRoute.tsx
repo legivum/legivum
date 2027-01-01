@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useParams } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useAuth } from "../../identity-access";
@@ -347,28 +348,18 @@ function InvitationPanelFailure({
   onRetry,
 }: Readonly<{ state: ListState; onRetry: () => void }>) {
   const { t } = useTranslation();
-  const denied = state === "forbidden" || state === "unavailable";
+  if (state !== "forbidden" && state !== "unavailable")
+    return (
+      <LoadFailure
+        title={t("invitations.manage.errorTitle")}
+        description={t("invitations.manage.errorDescription")}
+        onRetry={onRetry}
+      />
+    );
   return (
     <div role="alert" className="error-state">
-      <h2>
-        {denied
-          ? t("invitations.manage.unavailableTitle")
-          : t("invitations.manage.errorTitle")}
-      </h2>
-      <p>
-        {denied
-          ? t("invitations.manage.unavailableDescription")
-          : t("invitations.manage.errorDescription")}
-      </p>
-      {denied ? null : (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="btn btn--primary mt-3"
-        >
-          {t("libraries.list.retry")}
-        </button>
-      )}
+      <h2>{t("invitations.manage.unavailableTitle")}</h2>
+      <p>{t("invitations.manage.unavailableDescription")}</p>
     </div>
   );
 }

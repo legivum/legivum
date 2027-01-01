@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { LoadFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import {
   changeLibraryMemberRole,
@@ -128,22 +129,14 @@ export function LibraryMembersPanel({
         <p role="status" className="pending-state">
           {t("invitations.members.loading")}
         </p>
+      ) : state === "error" ? (
+        <LoadFailure
+          title={t("invitations.members.error")}
+          onRetry={() => void load()}
+        />
       ) : state !== "ready" ? (
         <div role="alert" className="error-state">
-          <p>
-            {state === "error"
-              ? t("invitations.members.error")
-              : t("invitations.members.unavailable")}
-          </p>
-          {state === "error" ? (
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="btn btn--primary mt-3"
-            >
-              {t("libraries.list.retry")}
-            </button>
-          ) : null}
+          <p>{t("invitations.members.unavailable")}</p>
         </div>
       ) : (
         <>

@@ -10,6 +10,10 @@ const handlers = [
       apiVersion: "v1",
     }),
   ),
+  // Asked only to hear whether the server is there again.
+  http.get("/api/v1", () =>
+    HttpResponse.json({ name: "Legivum", apiVersion: "v1" }),
+  ),
   http.get("/api/v1/reading-states", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/works/:workId/reading-notes", () =>
     HttpResponse.json({ items: [] }),

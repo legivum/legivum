@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
+import { PartFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { Menu, MenuItem } from "../../../shared/ui/Menu";
@@ -178,16 +179,10 @@ export function ReadingDaysPanel({
           {t("reading.days.loading")}
         </p>
       ) : state === "error" ? (
-        <div className="notice notice--error">
-          <p>{t("reading.days.loadError")}</p>
-          <button
-            type="button"
-            className="link justify-self-start"
-            onClick={() => void load()}
-          >
-            {t("reading.retry")}
-          </button>
-        </div>
+        <PartFailure
+          text={t("reading.days.loadError")}
+          onRetry={() => void load()}
+        />
       ) : days.length === 0 ? (
         <div className="empty">
           <h3 className="t-h3">{t("reading.days.empty")}</h3>

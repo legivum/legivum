@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { normalizeLanguage } from "../../../shared/i18n/languagePreference";
 import { Dialog } from "../../../shared/ui/Dialog";
@@ -119,19 +120,13 @@ function LibraryCategories({
           {t("categories.loading")}
         </div>
       ) : items === "error" ? (
-        <div role="alert" className="error-state">
-          <h2>{t("categories.failed")}</h2>
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => {
-              setItems("loading");
-              void load();
-            }}
-          >
-            {t("books.retry")}
-          </button>
-        </div>
+        <LoadFailure
+          title={t("categories.failed")}
+          onRetry={() => {
+            setItems("loading");
+            void load();
+          }}
+        />
       ) : items.length === 0 ? (
         <p className="status-text">{t("categories.none")}</p>
       ) : (

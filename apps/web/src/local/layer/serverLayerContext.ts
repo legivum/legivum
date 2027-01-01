@@ -8,6 +8,8 @@ export interface ServerLayerValue {
   readonly waiting: readonly WaitingChange[];
   /** Grows when a screen has to ask again, as after a decision on a conflict. */
   readonly decisions: number;
+  /** When the server had everything from here, and this device its answers. */
+  readonly inStepAt?: string | null;
 }
 
 const nothing: ServerLayerValue = {

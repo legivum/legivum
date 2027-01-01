@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
 import { useToast } from "../../../shared/ui/toastContext";
@@ -129,17 +130,11 @@ function Assistants({ client }: Readonly<{ client: LegivumApiClient }>) {
           {t("assistants.loading")}
         </p>
       ) : listing.kind === "error" ? (
-        <div role="alert" className="error-state">
-          <h2>{t("assistants.error.title")}</h2>
-          <p>{t("assistants.error.description")}</p>
-          <button
-            type="button"
-            className="btn btn--primary mt-3"
-            onClick={() => void load()}
-          >
-            {t("assistants.error.retry")}
-          </button>
-        </div>
+        <LoadFailure
+          title={t("assistants.error.title")}
+          description={t("assistants.error.description")}
+          onRetry={() => void load()}
+        />
       ) : (
         <>
           <section className="section" aria-labelledby="assistant-keys-title">

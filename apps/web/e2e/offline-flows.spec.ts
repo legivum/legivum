@@ -85,14 +85,14 @@ test("keeps visited libraries and books readable when the connection drops", asy
   books.available = false;
   await context.setOffline(true);
   await breadcrumb(page, "Libraries").click();
-  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.getByText(/^Saved on /u)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Istanbul" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Create a library" }),
   ).toHaveCount(0);
 
   await page.getByRole("link", { name: "Istanbul", exact: true }).click();
-  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.getByText(/^Saved on /u)).toBeVisible();
   await expect(
     page.getByRole("article", { name: "A History of Philosophy" }),
   ).toBeVisible();
@@ -103,7 +103,7 @@ test("keeps visited libraries and books readable when the connection drops", asy
   // The photo is on the device, so it is there after a new start as well.
   await expect(page.locator("[data-book-cover] img")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Offline saved copy")).toBeVisible();
+  await expect(page.getByText(/^Saved on /u)).toBeVisible();
   await expect(page.locator("[data-book-cover] img")).toHaveAttribute(
     "src",
     /^blob:/u,

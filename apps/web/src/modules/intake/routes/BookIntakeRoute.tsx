@@ -8,6 +8,7 @@ import {
   LocalStorePausedError,
   useLocalDataStore,
   type IntakeDraftV1,
+  useIsOffline,
 } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon, type IconName } from "../../../shared/ui/Icon";
@@ -99,6 +100,8 @@ function AuthenticatedBookIntake({
     window.location.hash === "#isbn" ? "isbn" : "find",
   );
   const { status: storeStatus, store, serverMutations } = useLocalDataStore();
+  const isOffline = useIsOffline();
+  const canAdd = serverMutations !== "blocked" && !isOffline;
   const [storedDrafts, setDrafts] = useState<readonly IntakeDraftV1[]>([]);
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
@@ -274,6 +277,12 @@ function AuthenticatedBookIntake({
         </p>
       ) : null}
 
+      {isOffline ? (
+        <p role="status" className="notice mb-5">
+          <span>{t("intake.offline")}</span>
+        </p>
+      ) : null}
+
       <div className="intake">
         <div className="intake__entry">
           {hasServer || lookups !== "undecided" ? null : (
@@ -315,7 +324,7 @@ function AuthenticatedBookIntake({
               client={client}
               defaults={defaults}
               disabled={store === null}
-              canAdd={serverMutations !== "blocked"}
+              canAdd={canAdd}
               canLookUp={canLookUp}
               libraryId={libraryId}
               locations={locations}
@@ -358,7 +367,7 @@ function AuthenticatedBookIntake({
               client={client}
               defaults={defaults}
               disabled={store === null}
-              canAdd={serverMutations !== "blocked"}
+              canAdd={canAdd}
               libraryId={libraryId}
               locations={locations}
               onSave={save}
@@ -477,7 +486,7 @@ function AuthenticatedBookIntake({
                 readyCount === 0 ||
                 hasUnsavedReviews ||
                 store === null ||
-                serverMutations === "blocked"
+                !canAdd
               }
               aria-describedby={
                 hasUnsavedReviews ? "intake-unsaved-reviews" : undefined

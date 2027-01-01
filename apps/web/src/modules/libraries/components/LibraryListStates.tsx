@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { useLocalDataStore } from "../../../offline";
+import { LoadFailure, PartFailure, useLocalDataStore } from "../../../offline";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { Icon } from "../../../shared/ui/Icon";
 import { useHasServer } from "../../identity-access";
@@ -21,13 +21,11 @@ export function LibrariesPending() {
 export function ListError({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="error-state">
-      <h2>{t("libraries.list.errorTitle")}</h2>
-      <p>{t("libraries.list.errorDescription")}</p>
-      <button type="button" onClick={onRetry} className="btn btn--primary mt-3">
-        {t("libraries.list.retry")}
-      </button>
-    </div>
+    <LoadFailure
+      title={t("libraries.list.errorTitle")}
+      description={t("libraries.list.errorDescription")}
+      onRetry={onRetry}
+    />
   );
 }
 
@@ -184,9 +182,7 @@ export function LibraryShortcuts({
     if (failure === "unavailable" && store !== null && saved?.length)
       return <LibraryList items={saved} />;
     if (!readingSaved)
-      return (
-        <p className="status-text">{t("libraries.list.errorDescription")}</p>
-      );
+      return <PartFailure text={t("libraries.list.errorDescription")} />;
   }
   if (items === null || failure !== null) {
     return (

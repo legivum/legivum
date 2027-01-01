@@ -81,6 +81,8 @@ export interface AuthContextValue {
   ) => Promise<T | { readonly kind: "revocation-pending" }>;
   /** Rechecks the session after the local partition disappeared. */
   readonly confirmLocalData: () => Promise<"reopen" | "closed">;
+  /** Asks the server now about a session that it has not confirmed yet. */
+  readonly recheckSession?: () => Promise<unknown>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router";
 
+import { LoadFailure } from "../../../offline";
 import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { PageHeader } from "../../../shared/ui/PageHeader";
@@ -111,16 +112,10 @@ function AllNotes({ client }: Readonly<{ client: LegivumApiClient }>) {
       {state === "loading" ? (
         <NotesPending />
       ) : state === "error" ? (
-        <div role="alert" className="error-state">
-          <p>{t("notes.loadFailed")}</p>
-          <button
-            type="button"
-            className="btn btn--primary mt-3"
-            onClick={() => void load()}
-          >
-            {t("notes.retry")}
-          </button>
-        </div>
+        <LoadFailure
+          title={t("notes.loadFailed")}
+          onRetry={() => void load()}
+        />
       ) : items.length === 0 ? (
         <div className="empty">
           <h2>{t(query === "" ? "notes.emptyTitle" : "notes.noneFound")}</h2>

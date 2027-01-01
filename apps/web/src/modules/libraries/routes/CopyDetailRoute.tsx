@@ -17,10 +17,12 @@ import { useAuth, useHasServer } from "../../identity-access";
 import {
   BookNotes,
   StartReadingActions,
+  findReadingOfCopy,
   ToReadButton,
   useReadingStates,
   WorkRating,
 } from "../../reading";
+import { LoadFailure } from "../../../offline";
 import {
   changeLibraryCopyState,
   createLibraryLocation,
@@ -207,12 +209,13 @@ export function AuthenticatedCopyDetail({
 
   if (viewState === "loading") return <CopyPending />;
   if (viewState === "unavailable") {
-    return <CopyStatus title={t("copy.unavailableTitle")} onRetry={null} />;
+    return <CopyUnavailable />;
   }
   if (viewState === "error" || copy === null) {
     return (
-      <CopyStatus
-        title={t("copy.errorTitle")}
+      <CopyFailure
+        client={client}
+        copyId={copyId}
         onRetry={() => {
           void load();
         }}
@@ -732,39 +735,60 @@ function CopyPending() {
   );
 }
 
-function CopyStatus({
-  title,
+/** Without a connection the reading is there although the book is not. */
+function CopyFailure({
+  client,
+  copyId,
+  readingId: known,
   onRetry,
-  readingId = null,
-}: {
-  title: string;
-  onRetry: (() => void) | null;
-  /** Without a connection the reading can be there although the book is not. */
-  readingId?: string | null;
-}) {
+}: Readonly<{
+  client: LegivumApiClient;
+  copyId: string;
+  /** The reading this page was opened from. */
+  readingId: string | null;
+  onRetry: () => void;
+}>) {
+  const { t } = useTranslation();
+  const [found, setFound] = useState<string | null>(null);
+  useEffect(() => {
+    if (known !== null) return;
+    let active = true;
+    void findReadingOfCopy(client, copyId).then((reading) => {
+      if (active) setFound(reading);
+    });
+    return () => {
+      active = false;
+    };
+  }, [client, copyId, known]);
+  const readingId = known ?? found;
+  return (
+    <section className="page page--narrow pt-8">
+      <LoadFailure heading="h1" title={t("copy.errorTitle")} onRetry={onRetry}>
+        {readingId === null ? null : (
+          <>
+            <p className="mt-3">{t("copy.readingWorks")}</p>
+            <Link
+              to={`/reading/${readingId}`}
+              className="btn btn--secondary mt-3"
+            >
+              {t("reading.start.open")}
+            </Link>
+          </>
+        )}
+      </LoadFailure>
+    </section>
+  );
+}
+
+function CopyUnavailable() {
   const { t } = useTranslation();
   return (
     <section className="page page--narrow pt-8">
       <div role="alert" className="error-state">
-        <h1 className="t-h2">{title}</h1>
-        {onRetry === null ? (
-          <Link to="/libraries" className="btn btn--secondary mt-3">
-            {t("navigation.libraries")}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="btn btn--primary mt-3"
-          >
-            {t("copy.retry")}
-          </button>
-        )}
-        {readingId === null ? null : (
-          <Link to={`/reading/${readingId}`} className="btn btn--ghost mt-3">
-            {t("reading.start.open")}
-          </Link>
-        )}
+        <h1 className="t-h2">{t("copy.unavailableTitle")}</h1>
+        <Link to="/libraries" className="btn btn--secondary mt-3">
+          {t("navigation.libraries")}
+        </Link>
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PartFailure } from "../../../offline";
 import { useServerLayer } from "../../../local/layer/serverLayerContext";
 import type { LegivumApiClient } from "../../../shared/api/apiClient";
 import { useToast } from "../../../shared/ui/toastContext";
@@ -202,18 +203,10 @@ export function ToReadSection({
       </div>
       {entries === null ? (
         failed ? (
-          <div className="row">
-            <p role="alert" className="status-text">
-              {t("toRead.loadError")}
-            </p>
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              onClick={() => void load()}
-            >
-              {t("reading.retry")}
-            </button>
-          </div>
+          <PartFailure
+            text={t("toRead.loadError")}
+            onRetry={() => void load()}
+          />
         ) : (
           <p role="status" className="status-text">
             {t("toRead.loading")}

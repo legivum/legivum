@@ -40,21 +40,24 @@ clock checks and self-hosted lease settings.
 Readings also work without a connection: progress, their status, the timer and its
 sessions. Legivum keeps the readings that are not finished, with everything about them,
 and the list of the others. A change is made on the device first and sent when the server
-answers; the app says how many wait and shows them. If the same was changed elsewhere
-meanwhile, it asks which one counts. See [one layer](one-layer.md) for how this works.
+answers, without a word about it. **Sync** in the account menu shows what waits and when this
+device was last in step. If the same was changed elsewhere
+meanwhile, the app asks which one stays; if the server refuses a change, it says so. See
+[one layer](one-layer.md) for how this works.
 
 So do your ratings, notes, the list of books to read and the goal for a year. All notes
 are kept, so that you can also search them on the way. A book of which the device knows
 neither a reading nor an entry of the list needs a connection to be rated or written on;
 so does starting to read it.
 
-![Reading without a connection: what waits, the running timer, the question about two pages, and the kept page](images/one-layer.webp)
+![Without a connection: a reading with the sign in the header, what the sign says, the page of a book that needs a connection, and the sync window](images/one-layer.webp)
 
-![Without a connection: a note, the list of books to read with a goal, what waits, and the question about two goals](images/personal-layer.webp)
+![Without a connection: a note, and the list of books to read with a goal](images/personal-layer.webp)
 
 Book-intake review drafts are also stored locally until submitted. Creating or editing
 libraries and books and the page of a single book still require the server; adding a
-reviewed book requires a connection.
+reviewed book requires a connection. These pages say so and open by themselves when the
+connection is back.
 
 Each local database is partitioned by normalized instance origin and account
 ID. Credentials, CSRF values, passwords, invitation links, and setup tokens are
@@ -86,8 +89,8 @@ connection. The app starts from the saved copy only when all of these hold:
 - the server's access lease has not ended, and the device clock was not set
   back.
 
-A banner then says that you are looking at the saved copy. You can read it and
-go on reading, with the timer too, and save book drafts; nothing is sent until the server has
+A small sign in the header then says that you are offline; touch it to see what works. You
+can look at the saved copy and go on reading, with the timer too, and save book drafts; nothing is sent until the server has
 confirmed the session again, which the app keeps trying. If the server answers
 that the session is no longer valid, the app closes it and keeps the saved
 copy. When the lease ends, the app closes the copy too.

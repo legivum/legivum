@@ -214,6 +214,40 @@ it("shows and searches every book without a connection, and comes back with it",
   ).not.toBeInTheDocument();
 });
 
+it("says in the header that it is offline, and on a page that needs the server", async () => {
+  serverAnswers();
+  await openApp("/");
+  await screen.findByRole("link", { name: "Home shelf" });
+  await everythingSaved();
+  expect(
+    screen.queryByRole("button", { name: "Offline" }),
+  ).not.toBeInTheDocument();
+  cleanup();
+
+  serverIsAway();
+  const copyId = book(1, "").id;
+  await openApp(`/libraries/${libraryId}/copies/${copyId}`);
+  expect(
+    await screen.findByRole("heading", {
+      name: "This page needs a connection",
+    }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Try again" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Offline" }));
+  expect(screen.getByText(/You can go on reading/u)).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByRole("button", { name: "Account" }));
+  expect(screen.getByRole("menuitem", { name: "Sync" })).toBeVisible();
+  cleanup();
+
+  await openApp(`/libraries/${libraryId}/intake`);
+  expect(
+    await screen.findByText(/Looking books up and adding them needs/u),
+  ).toBeVisible();
+});
+
 it("says so when nothing was saved to search", async () => {
   serverAnswers();
   await openApp("/search");

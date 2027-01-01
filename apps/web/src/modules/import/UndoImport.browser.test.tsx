@@ -195,7 +195,7 @@ it("says when the server is away, and tries again", async () => {
   // A file can still be chosen.
   expect(screen.getByLabelText("Dosyayı seç")).toBeEnabled();
   away = false;
-  await press("Yeniden dene");
+  await press("Tekrar dene");
   await screen.findByText("Goodreads · 9 kitap");
   away = true;
   const dialog = await openDialog();

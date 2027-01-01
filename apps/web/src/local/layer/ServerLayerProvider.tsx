@@ -2,14 +2,25 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
-import { useLocalDataStore, type LocalDataScope } from "../../offline";
+import {
+  ConnectionContext,
+  useLocalDataStore,
+  type LocalDataScope,
+} from "../../offline";
 import type { ServerDoor } from "./serverDoor";
 import type { ServerLayer, WaitingChange } from "./serverLayer";
 import { ServerLayerContext } from "./serverLayerContext";
+
+/** How often the server is looked for while it does not answer. */
+const LOOK_EVERY = 20_000;
+
+const always = () => () => undefined;
 
 /**
  * Opens the layer with the saved data of an account and closes it with it, so
@@ -32,6 +43,14 @@ export function ServerLayerProvider({
   const [layer, setLayer] = useState<ServerLayer | null>(null);
   const [waiting, setWaiting] = useState<readonly WaitingChange[]>([]);
   const [decisions, setDecisions] = useState(0);
+  const [inStepAt, setInStepAt] = useState<string | null>(null);
+  const isAnswering = useSyncExternalStore(
+    door?.subscribe ?? always,
+    () => door?.isAnswering ?? true,
+  );
+  const origin = scope?.instanceOrigin;
+  const isOffline =
+    door !== null && scope !== null && !(isVerified && isAnswering);
 
   // Before the screens ask for the first time.
   useLayoutEffect(() => {
@@ -61,6 +80,7 @@ export function ServerLayerProvider({
           const show = () => {
             setWaiting(opened.layer.waiting);
             setDecisions(opened.layer.decisions);
+            setInStepAt(opened.layer.inStepAt);
           };
           opened.layer.subscribe(show);
           show();
@@ -99,9 +119,44 @@ export function ServerLayerProvider({
     };
   }, [door, isVerified, layer]);
 
+  // An unconfirmed session is asked about by the sign-in itself.
+  useEffect(() => {
+    if (door === null || origin === undefined || !isVerified) return;
+    const lost = () => {
+      door.heard(false);
+    };
+    const look = () => {
+      if (!door.isAnswering && document.visibilityState === "visible")
+        void door.look(origin);
+    };
+    const timer = isAnswering ? undefined : setInterval(look, LOOK_EVERY);
+    window.addEventListener("offline", lost);
+    window.addEventListener("online", look);
+    window.addEventListener("focus", look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("offline", lost);
+      window.removeEventListener("online", look);
+      window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [door, isAnswering, isVerified, origin]);
+
+  // What waits does not sit out its delay once the server is there again.
+  const wasAway = useRef(false);
+  useEffect(() => {
+    if (isAnswering && wasAway.current && isVerified) layer?.hurry();
+    wasAway.current = !isAnswering;
+  }, [isAnswering, isVerified, layer]);
+
   const value = useMemo(
-    () => ({ layer, waiting, decisions }),
-    [decisions, layer, waiting],
+    () => ({ layer, waiting, decisions, inStepAt }),
+    [decisions, inStepAt, layer, waiting],
   );
-  return <ServerLayerContext value={value}>{children}</ServerLayerContext>;
+  return (
+    <ConnectionContext value={isOffline}>
+      <ServerLayerContext value={value}>{children}</ServerLayerContext>
+    </ConnectionContext>
+  );
 }
