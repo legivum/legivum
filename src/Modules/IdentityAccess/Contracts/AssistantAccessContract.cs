@@ -64,6 +64,7 @@ public enum AssistantDataChange
     BookRated,
     SessionStarted,
     SessionStopped,
+    SessionRecorded,
     NoteAdded,
     NoteChanged,
     GoalSet,
@@ -87,7 +88,7 @@ public interface IAssistantAuditRecorder
 
 public static class AssistantEndpoint
 {
-    // The one path that accepts assistant credentials. The ordinary API never
-    // does, and this path accepts nothing else.
+    // The path for assistants. It accepts their credentials and nothing else. On
+    // the ordinary API an access key works where AccessKeyOpening says so.
     public const string Path = "/mcp";
 }

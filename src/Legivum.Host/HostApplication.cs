@@ -125,6 +125,9 @@ internal static class HostApplication
         // the request. A token from signing in is read by OpenIddict, so this
         // follows the authentication middleware.
         app.UseAssistantAccess();
+        // The same for access keys on the ordinary API, which is closed to them
+        // except where an endpoint says otherwise.
+        app.UseAccessKeyApi();
         // WebApplication inserts UseAuthentication at the very front of the
         // pipeline whenever an authentication scheme is registered and it has
         // not seen the middleware on the outer builder. A branch writes that
@@ -149,6 +152,7 @@ internal static class HostApplication
         app.MapPlanningEndpoints();
         app.MapSyncEndpoints();
         app.MapAssistantEndpoint();
+        app.MapProgramEndpoints();
         return app;
     }
 }

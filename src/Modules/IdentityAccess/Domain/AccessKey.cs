@@ -1,8 +1,8 @@
 namespace Legivum.Modules.IdentityAccess.Domain;
 
-// A personal key an account gives to an assistant. It is accepted on the
-// assistant endpoint only and stores a keyed hash of its secret, never the
-// secret itself.
+// A personal key an account gives to an assistant, a program or a device. It is
+// accepted on the assistant endpoint and on the API endpoints open to keys, and
+// stores a keyed hash of its secret, never the secret itself.
 internal sealed class AccessKey
 {
     internal const int MaximumNameLength = 64;

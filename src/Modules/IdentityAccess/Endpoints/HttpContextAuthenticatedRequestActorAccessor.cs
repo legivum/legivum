@@ -10,10 +10,11 @@ using OpenIddict.Validation.AspNetCore;
 
 namespace Legivum.Modules.IdentityAccess.Endpoints;
 
-// A protected API request is authorized by exactly one of two credentials: the
-// same-origin browser session cookie, or an OpenIddict bearer access token from
-// the native client. A bearer credential is preferred when present so that a
-// stray cookie can never silently upgrade a native request (D-057).
+// A protected API request is authorized by exactly one of three credentials: the
+// same-origin browser session cookie, an OpenIddict bearer access token from
+// the native client, or an access key on an endpoint that is open to keys. A
+// bearer credential is preferred when present so that a stray cookie can never
+// silently upgrade a native request (D-057).
 internal sealed class HttpContextAuthenticatedRequestActorAccessor(
     IHttpContextAccessor httpContextAccessor,
     SessionService sessionService,
@@ -22,6 +23,16 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
     public async ValueTask<AuthenticatedRequestActor?> GetCurrentAsync(
         CancellationToken cancellationToken)
     {
+        HttpContext? context = httpContextAccessor.HttpContext;
+        if (context is not null && AccessKeyCredential.IsPresentedIn(context.Request.Headers.Authorization))
+        {
+            // A key has no session and is never an administrator, whoever owns
+            // it. It counts only where the key check let it through.
+            return context.Features.Get<AcceptedAccessKey>() is { Actor: { } key }
+                ? new AuthenticatedRequestActor(key.AccountId, Guid.Empty, IsInstanceAdmin: false)
+                : null;
+        }
+
         AuthenticatedSession? session = await GetCurrentSessionAsync(cancellationToken);
         return session is null
             ? null
@@ -36,6 +47,13 @@ internal sealed class HttpContextAuthenticatedRequestActorAccessor(
     {
         HttpContext? context = httpContextAccessor.HttpContext;
         if (context is null)
+        {
+            return null;
+        }
+
+        // Accounts, keys and passwords ask for the session itself, which a key
+        // does not have.
+        if (AccessKeyCredential.IsPresentedIn(context.Request.Headers.Authorization))
         {
             return null;
         }

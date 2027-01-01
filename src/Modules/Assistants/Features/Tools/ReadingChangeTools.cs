@@ -190,7 +190,12 @@ internal sealed class ReadingChangeTools(
         {
             return ToolResults.Refused(refusal);
         }
-        AssistantSessionAnswer answer = await changes.StartSessionAsync(request.Actor, book, cancellationToken);
+        AssistantSessionAnswer answer = await changes.StartSessionAsync(
+            request.Actor,
+            book,
+            sessionId: null,
+            startedAt: null,
+            cancellationToken);
         return answer switch
         {
             { Outcome: AssistantReadingOutcome.Done, Session: { } started } =>
@@ -218,7 +223,11 @@ internal sealed class ReadingChangeTools(
         {
             return ToolResults.Refused(refusal);
         }
-        AssistantSessionAnswer answer = await changes.StopSessionAsync(request.Actor, cancellationToken);
+        AssistantSessionAnswer answer = await changes.StopSessionAsync(
+            request.Actor,
+            sessionId: null,
+            endedAt: null,
+            cancellationToken);
         return answer switch
         {
             { Outcome: AssistantReadingOutcome.Done, Session: { } stopped } =>

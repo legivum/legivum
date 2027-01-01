@@ -216,6 +216,64 @@ describe("assistants page", () => {
     expectChoice(dialog, "Books", "See");
   });
 
+  it("makes a key for a bookmark, with the page only when it is added", async () => {
+    const drafts: AccessKeyDraft[] = [];
+    const withPage = areas.map((item) =>
+      item.name === "readings" ? { ...item, change: ["reading:write"] } : item,
+    );
+    apiWorker.use(
+      authenticatedMe(),
+      connections(),
+      http.get(keysPath, () =>
+        HttpResponse.json({
+          endpoint: "https://books.example/mcp",
+          items: [],
+          areas: withPage,
+        }),
+      ),
+      http.post(keysPath, async ({ request }) => {
+        drafts.push((await request.json()) as AccessKeyDraft);
+        return HttpResponse.json(
+          { key: { ...laptop, name: "Bookmark" }, secret },
+          { status: 201 },
+        );
+      }),
+    );
+    await open();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Create key" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByLabelText("Name")).toHaveValue("Claude Code");
+    await userEvent.click(dialog.getByRole("button", { name: "Bookmark" }));
+    expectChoice(dialog, "Reading timer", "Change");
+    expectChoice(dialog, "Readings", "See");
+    expectChoice(dialog, "To read", "See");
+    for (const name of ["Books", "Categories", "Reading goal", "Places"]) {
+      expectChoice(dialog, name, "Off");
+    }
+    expect(dialog.getByLabelText("Name")).toHaveValue("Bookmark");
+
+    await userEvent.click(
+      choices(dialog, "Readings").getByRole("button", { name: "Change" }),
+    );
+    expect(dialog.getByLabelText("Name")).toHaveValue("Bookmark");
+    await userEvent.type(dialog.getByLabelText("Your password"), "my password");
+    await userEvent.click(dialog.getByRole("button", { name: "Create key" }));
+
+    expect(await screen.findByLabelText("Address of Legivum")).toHaveValue(
+      "https://books.example",
+    );
+    expect(screen.getByLabelText("Key alone")).toHaveValue(secret);
+    expect(screen.queryByLabelText("Command for Claude Code")).toBeNull();
+    expect(drafts[0]?.permissions).toEqual([
+      "reading:read",
+      "reading:write",
+      "lists:read",
+      "sessions:write",
+    ]);
+  });
+
   it("explains a wrong password and a choice that opens nothing", async () => {
     apiWorker.use(
       authenticatedMe(),

@@ -6,7 +6,7 @@ const en = {
   assistants: {
     title: "Assistants",
     intro:
-      "Let Claude or another AI assistant look at your books. It sees and changes only what you allow.",
+      "Let Claude or another AI assistant, a program of your own or a device look at your books. It sees and changes only what you allow.",
     loading: "Loading your keys…",
     copy: "Copy",
     copyLabel: "Copy: {{label}}",
@@ -23,6 +23,7 @@ const en = {
       presets: {
         read: "Read only",
         helper: "My helper",
+        bookmark: "Bookmark",
         everything: "Everything",
       },
       off: "Off",
@@ -73,7 +74,8 @@ const en = {
         places: "It can change where a book stands, but make no new places.",
         readings:
           "It can write down what you start, how far you are, what you finish and your rating, one at a time. It cannot delete.",
-        timer: "It can start and stop the timer.",
+        timer:
+          "It can start and stop the timer. A device that timed you while it was offline hands that session in later.",
         "to-read":
           "It can add, correct, move and take off books, one at a time. A book taken off can be put back.",
         goal: "It can set your goal for the year.",
@@ -212,6 +214,10 @@ const en = {
       once: "Copy it now. It is shown only this once.",
       command: "Command for Claude Code",
       commandHint: "Run it in a terminal, then ask Claude about your books.",
+      address: "Address of Legivum",
+      addressHint: "Write it into the settings file of the device.",
+      deviceKeyHint:
+        "Write it into the same file. When it ends, you have to create a new key.",
       key: "Key alone",
       keyHint:
         "For other programs. Send it as “Authorization: Bearer” and the key.",

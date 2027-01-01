@@ -12,10 +12,13 @@ const lifetimes: readonly KeyLifetime[] = [7, 30, 90, 365];
 export function AccessTerms({
   value,
   areas,
+  forDevices = false,
   onChange,
 }: Readonly<{
   value: AccessTermsValue;
   areas: readonly PermissionArea[];
+  /** A key can also go into a device; only assistants sign in. */
+  forDevices?: boolean;
   onChange: (value: AccessTermsValue) => void;
 }>) {
   const { t } = useTranslation();
@@ -25,6 +28,7 @@ export function AccessTerms({
       <PermissionFields
         areas={areas}
         selected={value.permissions}
+        forDevices={forDevices}
         onChange={(permissions) => {
           onChange({ ...value, permissions });
         }}

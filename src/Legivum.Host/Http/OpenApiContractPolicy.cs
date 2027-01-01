@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
+using Legivum.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -9,10 +10,11 @@ namespace Legivum.Host.Http;
 internal static class OpenApiContractPolicy
 {
     private const string CookieAuthenticationScheme = "cookieAuth";
+    private const string AccessKeyScheme = "accessKey";
 
     internal static Task CustomizeDocument(
         OpenApiDocument document,
-        OpenApiDocumentTransformerContext _,
+        OpenApiDocumentTransformerContext context,
         CancellationToken __)
     {
         document.Info.Title = ApiContract.Name;
@@ -41,6 +43,14 @@ internal static class OpenApiContractPolicy
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             Description = "Native access token with the legivum.api scope and an active device session.",
+        };
+
+        document.Components.SecuritySchemes[AccessKeyScheme] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            Description = "Access key of an account, for its own programs and devices. " +
+                "Works only on the operations that name it, with the permissions they list.",
         };
 
         foreach (OpenApiOperation operation in document.Paths.Values
@@ -346,9 +356,52 @@ internal static class OpenApiContractPolicy
                 limitSchema.Minimum = "1";
                 limitSchema.Maximum = "50";
             }
+
+            if (operation.OperationId is "listProgramBooks" or "listProgramToRead")
+            {
+                OpenApiSchema limitSchema = GetMutableSchema(GetParameter(operation, "limit"));
+                limitSchema.Minimum = "1";
+                limitSchema.Maximum = operation.OperationId is "listProgramBooks" ? "50" : "100";
+            }
         }
 
+        DescribeAccessKeys(document, context);
         return Task.CompletedTask;
+    }
+
+    // Read from the endpoints themselves, so the document cannot promise more or
+    // less than the server allows.
+    private static void DescribeAccessKeys(
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context)
+    {
+        Dictionary<string, AccessKeyOpening> openings = context.DescriptionGroups
+            .SelectMany(group => group.Items)
+            .Select(item => item.ActionDescriptor.EndpointMetadata)
+            .Where(metadata => metadata.OfType<AccessKeyOpening>().Any())
+            .ToDictionary(
+                metadata => metadata.OfType<IEndpointNameMetadata>().Last().EndpointName,
+                metadata => metadata.OfType<AccessKeyOpening>().Last(),
+                StringComparer.Ordinal);
+        foreach (OpenApiOperation operation in document.Paths.Values
+            .SelectMany(path => path.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>()))
+        {
+            if (operation.OperationId is null ||
+                !openings.TryGetValue(operation.OperationId, out AccessKeyOpening? opening))
+            {
+                continue;
+            }
+            operation.Security ??= [];
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(AccessKeyScheme, document, externalResource: null)] = [],
+            });
+            operation.Description = string.Concat(
+                operation.Description,
+                " Access key permissions: ",
+                string.Join(", ", opening.Permissions),
+                ".");
+        }
     }
 
     internal static Task CustomizeSchema(

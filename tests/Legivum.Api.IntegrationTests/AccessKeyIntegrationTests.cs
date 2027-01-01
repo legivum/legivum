@@ -224,7 +224,13 @@ public sealed class AccessKeyIntegrationTests(AssistantTestInstance instance)
             // A valid cookie beside it must not rescue the request.
             request.Headers.TryAddWithoutValidation("Cookie", instance.Owner.Cookie);
             using HttpResponseMessage response = await client.SendAsync(request, Cancellation);
-            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        foreach (string path in new[] { "/api/v1/auth/me", "/api/v1/readings", KeysPath })
+        {
+            using HttpRequestMessage request = NativeOAuthFlow.BearerRequest(HttpMethod.Get, path, key.Token);
+            using HttpResponseMessage response = await client.SendAsync(request, Cancellation);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
 
         string verifier = NativeOAuthFlow.CreateCodeVerifier();

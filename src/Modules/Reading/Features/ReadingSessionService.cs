@@ -363,7 +363,7 @@ internal sealed class ReadingSessionService(
         return row is null ? null : (await DescribeAsync(accountId, [row], cancellationToken))[0];
     }
 
-    private async Task<ReadingSessionResponse?> ReadByIdAsync(
+    internal async Task<ReadingSessionResponse?> ReadByIdAsync(
         Guid accountId,
         Guid sessionId,
         CancellationToken cancellationToken)
