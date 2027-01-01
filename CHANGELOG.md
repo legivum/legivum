@@ -15,6 +15,13 @@ What changed for people who use or run Legivum, newest version first.
   [How it works](docs/assistants.md).
 - An assistant that may change categories can also make and move them, as part of the
   plan it shows you. It can be undone for 30 days like the rest.
+- Use Legivum from a program or device of your own. An access key can now list your
+  books, what you are reading and your list, and run the reading timer, with only the
+  permissions you give it. [How it works](docs/api.md).
+- Build a bookmark that starts the timer when you open the book: there is an
+  [example for an ESP32](examples/esp32-bookmark/README.md), and "Bookmark" is a
+  ready-made choice for its key. Keys you made earlier also work at the new addresses,
+  with the permissions they have.
 
 The database changes. `./legivum update` makes a backup first.
 

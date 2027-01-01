@@ -88,6 +88,25 @@ second from the first, or remove and add its migration again after merging.
 5. The API test covers another account, a missing CSRF token, no session, a stale
    revision and values just outside the limits.
 
+## Open an endpoint to access keys
+
+Every endpoint refuses access keys until it carries
+`.WithMetadata(new AccessKeyOpening(...))` with all permissions it takes.
+
+1. Look at every field of its answer. A note, a place or anything else with a
+   permission of its own must not be in it: most answers of the app are too rich, so
+   the endpoints under `/api/v1/programs` have small answers of their own
+   (`ProgramContracts.cs`).
+2. A change takes room from `ChangeAllowance` and leaves an audit entry in the same
+   save, through a contract such as `IAssistantReadings`.
+3. Add the endpoint to the list in `AccessKeyApiIntegrationTests` and its fields to the
+   test of its answer. A test walks over all endpoints and fails for one that is open
+   but not listed.
+4. Describe it in [api.md](api.md). The OpenAPI document reads the permissions itself.
+
+Accounts, members, invitations, keys, passwords, the export of everything, restoring
+and permanent deletion stay closed.
+
 ## A change that several modules store
 
 One module leads and owns the transaction. The others offer a contract whose

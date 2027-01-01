@@ -47,6 +47,9 @@ run Docker, such as a home server or a NAS.
 - **Ask an assistant.** Claude or another AI assistant can suggest the next book
   from your own shelf or sort your books into categories, if you
   [connect it](docs/assistants.md). You choose what it sees and what it may change.
+- **Connect your own program or device.** An access key opens [a small
+  API](docs/api.md), for example to [a bookmark with an
+  ESP32](examples/esp32-bookmark/README.md) that runs the reading timer.
 
 The interface is in English and Turkish, light and dark.
 
