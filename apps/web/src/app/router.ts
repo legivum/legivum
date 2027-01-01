@@ -160,6 +160,13 @@ export const appRoutes = [
         }),
       },
       {
+        path: "move",
+        HydrateFallback: RoutePending,
+        lazy: async () => ({
+          Component: (await loadPhoneRoutes()).MoveRoute,
+        }),
+      },
+      {
         path: "search",
         Component: SearchRoute,
       },

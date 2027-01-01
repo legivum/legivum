@@ -427,6 +427,8 @@ const tr: SameTexts<typeof en> = {
         "Yedek kaydedilemedi. Kitapların olduğu gibi duruyor; boş yere bakıp yeniden dene.",
     },
     restore: {
+      whileMoving:
+        "Kitapların bir sunucuya kopyalanırken yedek geri getirilemez. Önce kopyalamayı bitir ya da geri al.",
       heading: "Yedeği geri getir",
       what: "Dosya önce baştan sona denetlenir. Bir şey değişmeden önce içinde ne olduğunu görürsün.",
       choose: "Yedek dosyası seç",
@@ -448,6 +450,197 @@ const tr: SameTexts<typeof en> = {
         unread: "Dosya okunamadı. Hiçbir şey değişmedi.",
         unchanged:
           "Kitaplar geri getirilemedi, belki yer yoktur. Telefondakiler olduğu gibi duruyor.",
+      },
+    },
+    move: {
+      title: "Kitaplarını sunucuna kopyala",
+      subtitle:
+        "Hiçbir şey telefondan silinmez. Uygulama, her şey sunucuya ulaşıp sayılar tutana kadar telefondaki kitaplarla çalışır.",
+      next: "Devam",
+      nextHint: "Önce sunucuna giriş yap ve bir yedek kaydet.",
+      back: "Geri",
+      again: "Yeniden dene",
+      goOn: "Devam et",
+      stop: "Durdur",
+      held: "Kopyalama sürerken kitaplarına bakabilirsin ama bir şey değiştiremezsin. Durdurursan yeniden değiştirebilirsin.",
+      keepOpen:
+        "Uygulamayı açık tut. Bağlantı kopsa ya da uygulama kapansa da kaldığı yerden sürer; hiçbir şey iki kez eklenmez.",
+      timer: "Okuma sayacı çalışıyor. Önce onu durdur.",
+      server: {
+        title: "Sunucun",
+        signIn: "Giriş yap",
+        connected: "{{server}} adresine {{name}} olarak girdin.",
+        change: "Başka bir sunucu",
+        failed: {
+          "signed-out": "Giriş yapılmadı. Yeniden dene.",
+          unreachable: "Sunucu cevap vermedi. Bağlantına bakıp yeniden dene.",
+          "no-server":
+            "Bu adreste bir Legivum sunucusu bulunamadı. Adresi denetle.",
+          "too-old":
+            "Bu sunucuda eski bir Legivum çalışıyor. Önce sunucuyu 0.4 ya da daha yeni bir sürüme güncelle.",
+        },
+      },
+      backup: {
+        title: "Önce bir yedek",
+        why: "Ne olursa olsun elinde bir dosya kalsın.",
+        saved: "Yedek hazır: {{date}}.",
+      },
+      what: {
+        subtitle: "Bunlar sunucuya kopyalanacak:",
+        libraries_one:
+          "{{names}} sunucuda yeni bir kütüphane olur. Onu yalnız sen görürsün.",
+        libraries_other:
+          "{{names}} sunucuda yeni kütüphaneler olur. Onları yalnız sen görürsün.",
+        untouched: "Sunucuda önceden olan kitaplara dokunulmaz.",
+        list: "Okuyacakların, sunucudaki listenin sonuna eklenir.",
+        stays: "Telefondaki kitapların olduğu gibi kalır.",
+        drafts_one:
+          "İncelemede bekleyen {{count}} kitap kopyalanmaz. İstersen önce onu ekle.",
+        drafts_other:
+          "İncelemede bekleyen {{count}} kitap kopyalanmaz. İstersen önce onları ekle.",
+        start: "Kopyalamaya başla",
+      },
+      kinds: {
+        libraries: "Kütüphane",
+        books: "Kitap",
+        photos: "Fotoğraf",
+        places: "Yer",
+        readings: "Okuma",
+        sessions: "Okuma süresi",
+        ratings: "Puan",
+        notes: "Not",
+        toRead: "Okuyacaklarım",
+        goals: "Yıllık hedef",
+        trash: "Silinen okuma ve süre",
+      },
+      goal: {
+        title: "{{year}} hedefi",
+        text: "Sunucuda başka bir hedef var. Hangisi kalsın?",
+        server_one: "Sunucudaki: {{count}} kitap",
+        server_other: "Sunucudaki: {{count}} kitap",
+        phone_one: "Telefondaki: {{count}} kitap",
+        phone_other: "Telefondaki: {{count}} kitap",
+      },
+      bars: {
+        records: "Kitaplar ve okumalar",
+        photos: "Kapak ve sırt fotoğrafları",
+      },
+      phases: {
+        copying: {
+          title: "Kopyalanıyor",
+          text: "Önce kitaplar ve okumalar gider, sonra fotoğraflar.",
+        },
+        waiting: {
+          title: "Bağlantı bekleniyor",
+          text: "Sunucu cevap vermiyor. Birazdan kendiliğinden yeniden denenir. Bu arada kitaplarını değiştirebilirsin.",
+        },
+        stopped: {
+          title: "Kopyalama durdu",
+          text: "Gidenler sunucuda duruyor. Devam edersen kalanlar ve o günden beri değişenler gider.",
+        },
+        "signed-out": {
+          title: "Yeniden giriş yap",
+          text: "Sunucudaki oturumun bitmiş. {{name}} olarak girince kaldığı yerden sürer.",
+        },
+        "other-account": {
+          title: "Başka bir hesap",
+          text: "Kopyalamaya {{name}} olarak başlamıştın. Aynı hesapla gir.",
+        },
+        timer: {
+          title: "Okuma sayacı çalışıyor",
+          text: "Önce sayacı durdur, sonra devam et.",
+        },
+        goals: {
+          title: "Hangi hedef kalsın?",
+          text: "Bunu seçince kopyalama sürer.",
+        },
+        failed: {
+          title: "Kopyalama durdu",
+          text: "Beklenmeyen bir şey oldu. Telefondaki kitapların olduğu gibi duruyor. Yeniden deneyebilirsin.",
+        },
+        comparing: {
+          title: "Karşılaştırılıyor",
+          text: "Her şey sunucudan geri okunup telefondakiyle karşılaştırılıyor.",
+        },
+        equal: {
+          title: "Hepsi sunucuda",
+          text: "Sayılar tutuyor. İstersen artık sunucuyla devam edebilirsin.",
+        },
+        unequal: {
+          title: "Eksik var",
+          text: "Telefonda kalıyorsun, hiçbir şey kaybolmadı.",
+        },
+        "taking-back": {
+          title: "Geri alınıyor",
+          text: "Bu kopyalamanın ekledikleri sunucudan kaldırılıyor.",
+        },
+        half: {
+          title: "Geri alma yarım kaldı",
+          text: "Sunucuda hâlâ kalan şeyler var. Geri almayı bitir; sonra istersen yeniden kopyalarsın.",
+        },
+      },
+      compared: {
+        phone: "Telefon",
+        server: "Sunucu",
+        photos:
+          "Fotoğrafların yerinde olduğuna ve en-boy oranına bakılır. Sunucu onları yeniden kaydettiği için görüntünün kendisi birebir karşılaştırılmaz.",
+        theirs_one:
+          "{{count}} kayıt bu arada sunucuda değiştirilmiş. Oradaki hâli kalır.",
+        theirs_other:
+          "{{count}} kayıt bu arada sunucuda değiştirilmiş. Oradaki hâli kalır.",
+        lost_one:
+          "{{count}} fotoğraf telefonda da okunamadı, bu yüzden gönderilmedi.",
+        lost_other:
+          "{{count}} fotoğraf telefonda da okunamadı, bu yüzden gönderilmedi.",
+        missing_one: "{{count}} kayıt sunucuda yok ya da farklı.",
+        missing_other: "{{count}} kayıt sunucuda yok ya da farklı.",
+        again: "Eksikleri yeniden gönder",
+        new: "Kopyaladıktan sonra telefonda bir şeyler değişti. Önce onlar da gitsin.",
+        sendNew: "Yenileri de gönder",
+        switch: "Sunucuyla devam et",
+        old: "Telefondaki eski kopya ({{books}}) 30 gün durur. Sonra silinsin mi diye sorulur.",
+        failed: "Geçilemedi. Telefonda kalıyorsun; yeniden dene.",
+      },
+      takeBack: {
+        open: "Durdur ve geri al",
+        looking: "Bakılıyor…",
+        title: "Sunucudan geri alınsın mı?",
+        what: "Bu kopyalamanın ekledikleri sunucudan kalıcı olarak silinir. Telefondaki kitaplarına ve sunucuda önceden olanlara dokunulmaz.",
+        loose:
+          "Kitabı olmayan liste kayıtların da listeden çıkar, okumaya bağlı olmayan süreler çöpe gider, hedef eski hâline döner.",
+        stays_one:
+          "{{count}} kitap sunucuda kalır, çünkü sonradan eklendi, değiştirildi ya da kullanıldı. Kütüphanesi de kalır.",
+        stays_other:
+          "Kopyalamadan sonra kullanıldığı için {{count}} kitap ve kütüphanesi sunucuda kalır.",
+        confirm: "Geri al",
+        done: "Geri alındı. Telefondaki kitapların olduğu gibi duruyor.",
+        doneExcept: "Geri alındı. Sunucuda kalan: {{names}} ({{books}}).",
+        failed:
+          "Olmadı. Bağlantına bakıp yeniden dene; yarım kalan iş kaldığı yerden tamamlanır.",
+      },
+      notice: {
+        open: "Göster",
+        copying:
+          "Kitapların sunucuya kopyalanıyor ({{done}} / {{all}}). Bakabilirsin ama şimdi değiştiremezsin.",
+        waiting: "Kopyalama bağlantı bekliyor ({{done}} / {{all}}).",
+        stopped: "Sunucuya kopyalama yarım duruyor.",
+        "signed-out": "Kopyalamanın sürmesi için sunucuna yeniden giriş yap.",
+        "other-account": "Kopyalama başka bir hesapla başlamıştı.",
+        timer: "Kopyalama, okuma sayacının durmasını bekliyor.",
+        goals: "Kopyalama senin bir seçimini bekliyor.",
+        failed: "Sunucuya kopyalama durdu.",
+        comparing: "Sunucudakiler telefondakiyle karşılaştırılıyor.",
+        compared: "Kopyalama bitti. Sonucuna bak.",
+        "taking-back": "Kopyalananlar sunucudan geri alınıyor.",
+      },
+      old: {
+        text: "Kitapların {{date}} gününden beri sunucuda. Telefondaki eski kopya ({{books}}) silinsin mi?",
+        remove: "Eski kopyayı sil",
+        keep: "30 gün daha kalsın",
+        title: "Eski kopya silinsin mi?",
+        sure: "Telefondaki eski kitaplar ve fotoğraflar kalıcı olarak silinir. Sunucudakilere dokunulmaz.",
+        confirm: "Sil",
+        failed: "Olmadı. Yeniden dene.",
       },
     },
     server: {
@@ -478,8 +671,8 @@ const tr: SameTexts<typeof en> = {
       },
       move: {
         title: "Sunucuya taşınmak",
-        later:
-          "Bu telefondaki kitaplar henüz bir sunucuya taşınamıyor. Sonraki bir sürüm onları kopyalayacak ve her sayıyı karşılaştırmadan hiçbir şeyi değiştirmeyecek.",
+        how: "Kitapların, okumaların, notların ve fotoğrafların sunucuna kopyalanır. Uygulama, bütün sayılar tutmadan sunucuya geçmez; telefondakiler silinmez.",
+        start: "Kitaplarımı kopyala",
         empty:
           "Bu telefonda henüz bir şey yok; istersen şimdi bir sunucu seçebilirsin.",
         choose: "Kendi sunucumu kullan",

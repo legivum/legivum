@@ -220,7 +220,8 @@ export class Mover {
     if (this.#timer !== null) clearTimeout(this.#timer);
     this.#timer = null;
     await this.#running;
-    if (this.#move().state === "copying") await this.#keep({ state: "stopped" });
+    if (this.#move().state === "copying")
+      await this.#keep({ state: "stopped" });
     this.#say({ phase: { kind: "stopped" } });
   }
 
@@ -295,10 +296,7 @@ export class Mover {
     if (server === "unreachable") throw new Unanswered();
     if (server === "signed-out") throw new SignedOut();
     const { accountId, instanceOrigin } = this.#move();
-    if (
-      server.accountId !== accountId ||
-      server.origin !== instanceOrigin
-    ) {
+    if (server.accountId !== accountId || server.origin !== instanceOrigin) {
       this.#say({ phase: { kind: "other-account" } });
       return false;
     }
@@ -385,7 +383,8 @@ export class Mover {
   }
 
   #advance(kind: MovedKind, photos: "with-photos" | "without-photos"): void {
-    const field = kind === "cover" && photos === "with-photos" ? "photos" : "records";
+    const field =
+      kind === "cover" && photos === "with-photos" ? "photos" : "records";
     const count = this.#state[field];
     if (kind !== "cover" || photos === "with-photos")
       this.#say({
@@ -501,8 +500,10 @@ export class Mover {
           JSON.stringify(record[name] ?? null) ===
             JSON.stringify(value === "" ? null : (value ?? null)),
       );
-    const next = (record: Readonly<Record<string, unknown>>, revision?: number) =>
-      record.revision === (revision ?? 0) + 1;
+    const next = (
+      record: Readonly<Record<string, unknown>>,
+      revision?: number,
+    ) => record.revision === (revision ?? 0) + 1;
     const look = async (path: string) => {
       try {
         return await this.ask("GET", path);
@@ -549,8 +550,7 @@ export class Mover {
       }
       case "reading": {
         const id = sent?.serverId;
-        const reading =
-          id === undefined ? null : await look(`/readings/${id}`);
+        const reading = id === undefined ? null : await look(`/readings/${id}`);
         const attempt = (
           (reading?.attempts ?? []) as readonly Readonly<
             Record<string, unknown>
@@ -628,7 +628,9 @@ export class Mover {
       if (index < 0) return;
       // A wrong first one is put right by moving the others behind it.
       const [entry, after] =
-        index === 0 ? [there[0], wanted[0]] : [wanted[index], wanted[index - 1]];
+        index === 0
+          ? [there[0], wanted[0]]
+          : [wanted[index], wanted[index - 1]];
       if (entry === undefined || after === undefined) return;
       try {
         await this.ask("PUT", `/to-read/entries/${entry}/position`, {

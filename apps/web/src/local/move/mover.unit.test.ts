@@ -59,7 +59,10 @@ class Server {
       const reading = data.get("reading", id);
       if (reading === undefined) return new Response("{}", { status: 404 });
       await data.save([
-        data.put("reading", { ...reading, ...((await request.json()) as Body) }),
+        data.put("reading", {
+          ...reading,
+          ...((await request.json()) as Body),
+        }),
       ]);
       return this.backend.fetch(`${ORIGIN}/api/v1/readings/${id}`);
     }
@@ -70,7 +73,11 @@ class Server {
         rest[0] === "preview",
       );
     // Pictures cannot be drawn here, so an upload is written down as it comes.
-    if (rest[1] === "cover" && rest[2] !== "design" && request.method === "PUT") {
+    if (
+      rest[1] === "cover" &&
+      rest[2] !== "design" &&
+      request.method === "PUT"
+    ) {
       const entry = rest[0] ?? "";
       const cover = data.get("cover", entry) ?? {
         id: entry,
@@ -79,14 +86,19 @@ class Server {
         front: null,
         spine: null,
       };
-      const expected = new URL(request.url).searchParams.get("expectedRevision");
+      const expected = new URL(request.url).searchParams.get(
+        "expectedRevision",
+      );
       if (cover.revision !== Number(expected))
         return Response.json({ code: "x" }, { status: 409 });
       await data.save([
         data.put("cover", {
           ...cover,
           revision: cover.revision + 1,
-          [rest[2] === "spine" ? "spine" : "front"]: { ...PICTURE, name: entry },
+          [rest[2] === "spine" ? "spine" : "front"]: {
+            ...PICTURE,
+            name: entry,
+          },
         }),
       ]);
       return Response.json({ revision: cover.revision + 1 });
@@ -118,7 +130,9 @@ class Server {
       const reading = data.all("reading").find((one) => one.workId === workId);
       const sessions = data
         .all("session")
-        .filter(({ readingId }) => readingId !== null && readingId === reading?.id);
+        .filter(
+          ({ readingId }) => readingId !== null && readingId === reading?.id,
+        );
       const notes = data.all("note").filter((note) => note.workId === workId);
       const entry = data
         .all("wanted")
@@ -132,7 +146,8 @@ class Server {
       const isSame =
         named?.copyRevision === book.revision &&
         named.detailsRevision === book.edition.revision &&
-        named.coverRevision === (data.get("cover", catalogEntryId)?.revision ?? 0) &&
+        named.coverRevision ===
+          (data.get("cover", catalogEntryId)?.revision ?? 0) &&
         [undefined, named.ratingRevision].includes(
           data.get("rating", workId)?.revision,
         ) &&
@@ -155,8 +170,14 @@ class Server {
       drop("cover", [data.get("cover", catalogEntryId)?.id]);
       drop("rating", [data.get("rating", workId)?.id]);
       drop("reading", [reading?.id]);
-      drop("session", sessions.map((one) => one.id));
-      drop("note", notes.map((one) => one.id));
+      drop(
+        "session",
+        sessions.map((one) => one.id),
+      );
+      drop(
+        "note",
+        notes.map((one) => one.id),
+      );
       drop("wanted", [entry?.id]);
     }
     if (kept.length === 0) {
@@ -268,7 +289,9 @@ function contentOf({ data }: LocalBackend) {
         ]),
     ),
     ratings: sorted(
-      data.all("rating").map(({ id, quarterStars }) => [titleOf(id), quarterStars]),
+      data
+        .all("rating")
+        .map(({ id, quarterStars }) => [titleOf(id), quarterStars]),
     ),
     notes: sorted(
       data
@@ -303,8 +326,9 @@ it("brings everything over and then says that the counts are equal", async () =>
   const comparison = comparisonOf(mover);
   expect(comparison.missing).toEqual([]);
   expect(comparison.theirs).toEqual([]);
-  expect(comparison.rows.every((row) => row.isRight && row.phone === row.server))
-    .toBe(true);
+  expect(
+    comparison.rows.every((row) => row.isRight && row.phone === row.server),
+  ).toBe(true);
   expect(comparison.rows.map(({ what }) => what)).toEqual([
     "libraries",
     "books",
@@ -350,9 +374,8 @@ it("goes on wherever it broke off, and adds nothing twice", async () => {
   }
   expect(rounds).toBeGreaterThan(10);
   server.left = Infinity;
-  const last = new Mover(
-    await LocalBackend.open(createMemoryStore(disk)),
-    () => Promise.resolve(access(server)),
+  const last = new Mover(await LocalBackend.open(createMemoryStore(disk)), () =>
+    Promise.resolve(access(server)),
   );
   last.goOn();
   await reached(last, "compared");
@@ -371,8 +394,9 @@ it("sends what was changed while it was stopped", async () => {
   const ask = askerOf(phone.fetch);
   const books = phone.data.all("book");
   const book = (number: number) => {
-    const found = books
-      .find(({ edition }) => edition.title.endsWith(number.toString().padStart(3, "0")));
+    const found = books.find(({ edition }) =>
+      edition.title.endsWith(number.toString().padStart(3, "0")),
+    );
     if (found === undefined) throw new Error("No such book.");
     return {
       ...found,
@@ -430,10 +454,12 @@ it("sends what was changed while it was stopped", async () => {
   mover.goOn();
   await copying;
   // Books can be looked at meanwhile, and nothing else.
-  expect((await phone.fetch("https://localhost/api/v1/libraries")).ok).toBe(true);
-  await expect(ask("POST", "/to-read/entries", { title: "No" })).rejects.toThrow(
-    "phone.held",
+  expect((await phone.fetch("https://localhost/api/v1/libraries")).ok).toBe(
+    true,
   );
+  await expect(
+    ask("POST", "/to-read/entries", { title: "No" }),
+  ).rejects.toThrow("phone.held");
   await mover.settled();
   expect(comparisonOf(mover).missing).toEqual([]);
   expect(contentOf(server.backend)).toEqual(contentOf(phone));

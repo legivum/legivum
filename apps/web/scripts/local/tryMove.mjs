@@ -67,7 +67,12 @@ const toServer = async (input, init = {}) => {
     },
   });
   if (!response.ok && response.status !== 404)
-    console.log(init.method, input, response.status, await response.clone().text());
+    console.log(
+      init.method,
+      input,
+      response.status,
+      await response.clone().text(),
+    );
   losesAfter -= 1;
   if (losesAfter !== 0) return response;
   await response.arrayBuffer();
@@ -89,9 +94,18 @@ const everything = async () => {
   const { items } = await ask("GET", "/libraries?limit=50");
   const seen = [items];
   for (const { id } of items)
-    for (const path of ["books?state=Active", "books?state=Archived", "locations"])
+    for (const path of [
+      "books?state=Active",
+      "books?state=Archived",
+      "locations",
+    ])
       seen.push(
-        (await ask("GET", `/libraries/${id}/${path}${path === "locations" ? "" : "&limit=50"}`)).items,
+        (
+          await ask(
+            "GET",
+            `/libraries/${id}/${path}${path === "locations" ? "" : "&limit=50"}`,
+          )
+        ).items,
       );
   for (const path of [
     "/readings?limit=50",
@@ -107,25 +121,39 @@ const everything = async () => {
       ),
     );
   seen.push(
-    (await ask("GET", `/reading-goals/${new Date().getFullYear()}`)).targetBooks,
+    (await ask("GET", `/reading-goals/${new Date().getFullYear()}`))
+      .targetBooks,
   );
   return JSON.stringify(seen);
 };
 
 // Somebody keeps books there already.
 const year = new Date().getFullYear();
-const library = await ask("POST", "/libraries", { name: "Zaten burada", isVisibleOnProfile: false });
+const library = await ask("POST", "/libraries", {
+  name: "Zaten burada",
+  isVisibleOnProfile: false,
+});
 for (const title of ["Eski kitap 1", "Eski kitap 2"]) {
   const book = await ask("POST", `/libraries/${library.id}/books`, {
-    title, authors: ["Eski yazar"], format: "Print", copyMedium: "Physical", hideFromPublic: false,
+    title,
+    authors: ["Eski yazar"],
+    format: "Print",
+    copyMedium: "Physical",
+    hideFromPublic: false,
   });
   await ask("POST", "/readings", {
-    targetKind: "LibraryCatalogEntry", targetId: book.catalogEntryId, status: "Completed", finishedYear: 2020,
+    targetKind: "LibraryCatalogEntry",
+    targetId: book.catalogEntryId,
+    status: "Completed",
+    finishedYear: 2020,
   });
   await ask("POST", "/to-read/entries", { title: `İstek ${title}` });
 }
 const goal = await ask("GET", `/reading-goals/${year}`);
-await ask("PUT", `/reading-goals/${year}`, { targetBooks: 12, expectedRevision: goal.revision });
+await ask("PUT", `/reading-goals/${year}`, {
+  targetBooks: 12,
+  expectedRevision: goal.revision,
+});
 const before = await everything();
 
 const disk = createMemoryDisk();
@@ -149,12 +177,24 @@ let mover = await open();
 left = Number(count) * 2;
 await mover.start(server, goals);
 await mover.settled();
-check("the line broke", mover.state.phase.kind === "waiting", JSON.stringify(mover.state.records));
+check(
+  "the line broke",
+  mover.state.phase.kind === "waiting",
+  JSON.stringify(mover.state.records),
+);
 left = Infinity;
 let plan = await mover.planTakeBack();
-console.log("     would go:", plan.libraries.map(({ outcome }) => JSON.stringify(outcome.removes)).join(" "));
+console.log(
+  "     would go:",
+  plan.libraries
+    .map(({ outcome }) => JSON.stringify(outcome.removes))
+    .join(" "),
+);
 let result = await mover.takeBack(plan);
-check("nothing of it stays", result.keptCount === 0 && result.stays.length === 0);
+check(
+  "nothing of it stays",
+  result.keptCount === 0 && result.stays.length === 0,
+);
 check("what was there is as it was", (await everything()) === before);
 
 // To the end, closed and broken off every few hundred requests.
@@ -177,24 +217,55 @@ for (;;) {
   }
 }
 const { comparison } = mover.state.phase;
-console.log(`     ${rounds} rounds, ${asked} requests, ${Math.round((performance.now() - started) / 1000)} s`);
-for (const row of comparison?.rows ?? []) console.log("    ", JSON.stringify(row));
-check("nothing is missing", comparison?.missing.length === 0, JSON.stringify(comparison?.missing.slice(0, 5)));
-check("nothing counts as changed there", comparison?.theirs.length === 0, JSON.stringify(comparison?.theirs.slice(0, 5)));
-for (const sent of mover.data?.all?.("sent") ?? []) if (sent.refused) console.log(sent);
+console.log(
+  `     ${rounds} rounds, ${asked} requests, ${Math.round((performance.now() - started) / 1000)} s`,
+);
+for (const row of comparison?.rows ?? [])
+  console.log("    ", JSON.stringify(row));
+check(
+  "nothing is missing",
+  comparison?.missing.length === 0,
+  JSON.stringify(comparison?.missing.slice(0, 5)),
+);
+check(
+  "nothing counts as changed there",
+  comparison?.theirs.length === 0,
+  JSON.stringify(comparison?.theirs.slice(0, 5)),
+);
+for (const sent of mover.data?.all?.("sent") ?? [])
+  if (sent.refused) console.log(sent);
 
 const libraries = (await ask("GET", "/libraries?limit=50")).items;
 const copied = libraries.filter(({ name }) => name !== "Zaten burada");
-check("two new libraries", copied.length === 2, copied.map(({ activeBookCount }) => activeBookCount).join("+"));
+check(
+  "two new libraries",
+  copied.length === 2,
+  copied.map(({ activeBookCount }) => activeBookCount).join("+"),
+);
 const list = (await ask("GET", "/to-read")).items.map(({ title }) => title);
-check("the list goes on behind what was there", list[0] === "İstek Eski kitap 1" && list.length === comparison.rows.find(({ what }) => what === "toRead").phone + 2, list.slice(0, 4).join(", "));
+check(
+  "the list goes on behind what was there",
+  list[0] === "İstek Eski kitap 1" &&
+    list.length ===
+      comparison.rows.find(({ what }) => what === "toRead").phone + 2,
+  list.slice(0, 4).join(", "),
+);
 
 left = Infinity;
 mover = await open();
 plan = await mover.planTakeBack();
-console.log("     would go:", plan.libraries.map(({ outcome }) => JSON.stringify(outcome.removes)).join(" "));
+console.log(
+  "     would go:",
+  plan.libraries
+    .map(({ outcome }) => JSON.stringify(outcome.removes))
+    .join(" "),
+);
 result = await mover.takeBack(plan);
-check("all of it can be taken back", result.keptCount === 0 && result.stays.length === 0, JSON.stringify(result.stays));
+check(
+  "all of it can be taken back",
+  result.keptCount === 0 && result.stays.length === 0,
+  JSON.stringify(result.stays),
+);
 check("what was there is as it was", (await everything()) === before);
 
 // Once more, and this time it stays.

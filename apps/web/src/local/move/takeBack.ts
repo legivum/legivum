@@ -68,8 +68,7 @@ function recordsOf(
     books: books.map((sent) => {
       const edition = data.get("book", sent.record)?.edition;
       const read = readings.filter(
-        ({ record: id }) =>
-          data.get("reading", id)?.workId === edition?.workId,
+        ({ record: id }) => data.get("reading", id)?.workId === edition?.workId,
       );
       const readingIds = new Set(read.map(({ serverId }) => serverId));
       const entry = wanted.find(
@@ -131,21 +130,17 @@ export const takeBack = {
           outcome: preview.outcome,
         });
     }
-    const loose = data
-      .all("sent")
-      .filter(
-        ({ kind, workId, serverId, fields, before, trashed }) =>
-          (kind === "wanted" &&
-            workId === undefined &&
-            serverId !== undefined) ||
-          (kind === "session" &&
-            fields?.readingId === null &&
-            trashed !== true) ||
-          // Only where this copying set it.
-          (kind === "goal" &&
-            fields?.target !== null &&
-            fields?.target !== before?.target),
-      );
+    const loose = data.all("sent").filter(
+      ({ kind, workId, serverId, fields, before, trashed }) =>
+        (kind === "wanted" && workId === undefined && serverId !== undefined) ||
+        (kind === "session" &&
+          fields?.readingId === null &&
+          trashed !== true) ||
+        // Only where this copying set it.
+        (kind === "goal" &&
+          fields?.target !== null &&
+          fields?.target !== before?.target),
+    );
     return { libraries, loose };
   },
 
@@ -199,7 +194,10 @@ async function looseBack(sent: StoredSent, ask: Ask): Promise<void> {
   else {
     const path = `/reading-goals/${String(sent.fields?.year)}`;
     if (sent.before == null)
-      await ask("DELETE", `${path}?expectedRevision=${String(expectedRevision)}`);
+      await ask(
+        "DELETE",
+        `${path}?expectedRevision=${String(expectedRevision)}`,
+      );
     else
       await ask("PUT", path, {
         targetBooks: sent.before.target,

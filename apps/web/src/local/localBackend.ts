@@ -127,6 +127,36 @@ export class LocalBackend {
     });
   }
 
+  /** When the app asks again whether the old copy may go. */
+  keepCopyUntil(keepUntil: string): Promise<void> {
+    return this.#inTurn(async () => {
+      const { profile } = this;
+      if (profile?.moved === undefined) return;
+      const moved = { ...profile.moved, keepUntil };
+      await this.#data.save([this.#data.put("profile", { ...profile, moved })]);
+    });
+  }
+
+  /** What was last changed here, for asking whether a backup is a new one. */
+  get changedAt(): string {
+    return (
+      [
+        "book",
+        "reading",
+        "session",
+        "rating",
+        "note",
+        "wanted",
+        "goal",
+      ] as const
+    )
+      .flatMap((collection) => this.#data.all(collection))
+      .reduce(
+        (last, { updatedAt }) => (updatedAt > last ? updatedAt : last),
+        "",
+      );
+  }
+
   /** Takes everything off this phone, pictures last. */
   forget(): Promise<void> {
     return this.#inTurn(async () => {
@@ -235,9 +265,7 @@ export class LocalBackend {
         }
       };
       if (request.method === "GET") return answer();
-      return this.#held
-        ? problem(409, "phone.held")
-        : this.#inTurn(answer);
+      return this.#held ? problem(409, "phone.held") : this.#inTurn(answer);
     }
     console.warn(`No local answer: ${request.method} ${url.pathname}`);
     return problem(501, "not_on_this_phone");

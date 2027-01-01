@@ -371,7 +371,8 @@ export async function compareWithServer(
         : {
             // Where the server's goal was chosen, that one is right.
             isRight: sent === undefined || there.targetBooks === goal.target,
-            isOurs: sent?.revision === undefined || there.revision === sent.revision,
+            isOurs:
+              sent?.revision === undefined || there.revision === sent.revision,
           },
     );
   }

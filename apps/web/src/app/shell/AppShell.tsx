@@ -17,7 +17,7 @@ import {
   useHasServer,
 } from "../../modules/identity-access";
 import { keepPicturesFor } from "../../modules/media";
-import { serverOnlyPaths } from "../../modules/phone";
+import { PhoneNotices, serverOnlyPaths } from "../../modules/phone";
 import { ServerLayerProvider } from "../../local/layer/ServerLayerProvider";
 import { useServerLayer } from "../../local/layer/serverLayerContext";
 import { OfflineDataProvider, useLocalDataStore } from "../../offline";
@@ -180,6 +180,7 @@ function AuthenticatedAppShell() {
             {signedIn ? (
               <>
                 <SessionBanner />
+                <PhoneNotices />
                 <WaitingChanges
                   offline={sessionVerification === "offline-unverified"}
                 />

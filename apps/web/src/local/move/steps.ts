@@ -519,8 +519,7 @@ export class Steps {
     const ended = status === "Completed" || status === "Abandoned";
     const path = `/reading-attempts/${attempt.id}`;
     // One without a first day was finished once and opened again.
-    const asFinished =
-      status === "Completed" || (!ended && startedOn === null);
+    const asFinished = status === "Completed" || (!ended && startedOn === null);
     if (there === undefined)
       return {
         name: "attempt",
@@ -669,7 +668,10 @@ export class Steps {
           case "copy": {
             const { copy } = this.#split(body);
             return has({
-              fields: { ...copy, binding: copy.binding === "" ? null : copy.binding },
+              fields: {
+                ...copy,
+                binding: copy.binding === "" ? null : copy.binding,
+              },
               revision,
             });
           }
@@ -726,7 +728,7 @@ export class Steps {
           ...(workId === null ? {} : { workId }),
           ...(name === "details"
             ? {}
-            : { fields: { note: (body.note) ?? null } }),
+            : { fields: { note: body.note ?? null } }),
         });
       }
       case "goal": {
@@ -738,7 +740,11 @@ export class Steps {
             ? {}
             : { revision };
         return name === "look"
-          ? has({ fields, ...kept, before: target === null ? null : { target } })
+          ? has({
+              fields,
+              ...kept,
+              before: target === null ? null : { target },
+            })
           : has({ fields, ...kept });
       }
     }
@@ -891,7 +897,9 @@ const EDITION_FIELDS = [
 ] as const;
 
 const editionOf = ({ edition }: StoredBook): Fields =>
-  Object.fromEntries(EDITION_FIELDS.map((name) => [name, edition[name] ?? null]));
+  Object.fromEntries(
+    EDITION_FIELDS.map((name) => [name, edition[name] ?? null]),
+  );
 
 /** The open attempt last: the server begins no other beside it. */
 const inOrder = ({ attempts }: StoredReading): readonly StoredAttempt[] => {

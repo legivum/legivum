@@ -420,6 +420,8 @@ const en = {
         "The backup could not be saved. Your books are unchanged; check the free space and try again.",
     },
     restore: {
+      whileMoving:
+        "A backup cannot be brought back while your books are being copied to a server. Finish the copying or take it back first.",
       heading: "Bring back a backup",
       what: "The file is checked completely first, and you see what is in it before anything changes.",
       choose: "Choose a backup file",
@@ -440,6 +442,200 @@ const en = {
         unread: "The file could not be read. Nothing was changed.",
         unchanged:
           "The books could not be brought back, perhaps for lack of space. What was on the phone is still there.",
+      },
+    },
+    move: {
+      title: "Copy your books to your server",
+      subtitle:
+        "Nothing is removed from this phone. The app keeps working with the books here until everything has arrived and the counts are equal.",
+      next: "Continue",
+      nextHint: "Sign in to your server and save a backup first.",
+      back: "Back",
+      again: "Try again",
+      goOn: "Go on",
+      stop: "Stop",
+      held: "While it copies you can look at your books but not change anything. Stop it, and you can change them again.",
+      keepOpen:
+        "Keep the app open. If the connection breaks or the app closes, it goes on where it was, and nothing is added twice.",
+      timer: "The reading timer is running. Stop it first.",
+      server: {
+        title: "Your server",
+        signIn: "Sign in",
+        connected: "Signed in to {{server}} as {{name}}.",
+        change: "Another server",
+        failed: {
+          "signed-out": "You are not signed in. Try again.",
+          unreachable:
+            "The server did not answer. Check your connection and try again.",
+          "no-server":
+            "There is no Legivum server at this address. Check the address.",
+          "too-old":
+            "This server runs an older Legivum. Update it to version 0.4 or later first.",
+        },
+      },
+      backup: {
+        title: "A backup first",
+        why: "Whatever happens, you then have a file.",
+        saved: "The backup is ready: {{date}}.",
+      },
+      what: {
+        subtitle: "This will be copied to the server:",
+        libraries_one:
+          "{{names}} becomes a new library at the server. Only you can see it.",
+        libraries_other:
+          "{{names}} become new libraries at the server. Only you can see them.",
+        untouched: "Books that are already at the server are not touched.",
+        list: "Your books to read go to the end of the list at the server.",
+        stays: "The books on this phone stay as they are.",
+        drafts_one:
+          "{{count}} book that waits for review is not copied. Add it first if you want it there.",
+        drafts_other:
+          "{{count}} books that wait for review are not copied. Add them first if you want them there.",
+        start: "Start copying",
+      },
+      kinds: {
+        libraries: "Libraries",
+        books: "Books",
+        photos: "Photos",
+        places: "Places",
+        readings: "Readings",
+        sessions: "Reading sessions",
+        ratings: "Ratings",
+        notes: "Notes",
+        toRead: "Books to read",
+        goals: "Yearly goals",
+        trash: "Deleted readings and sessions",
+      },
+      goal: {
+        title: "Goal for {{year}}",
+        text: "The server has another goal. Which one should count?",
+        server_one: "The one at the server: {{count}} book",
+        server_other: "The one at the server: {{count}} books",
+        phone_one: "The one on this phone: {{count}} book",
+        phone_other: "The one on this phone: {{count}} books",
+      },
+      bars: {
+        records: "Books and readings",
+        photos: "Cover and spine photos",
+      },
+      phases: {
+        copying: {
+          title: "Copying",
+          text: "Books and readings go first, then the photos.",
+        },
+        waiting: {
+          title: "Waiting for the connection",
+          text: "The server does not answer. It is tried again by itself soon. Meanwhile you can change your books.",
+        },
+        stopped: {
+          title: "Copying has stopped",
+          text: "What has gone is at the server. If you go on, the rest goes, and what has changed since.",
+        },
+        "signed-out": {
+          title: "Sign in again",
+          text: "Your session at the server has ended. Sign in as {{name}} and it goes on where it was.",
+        },
+        "other-account": {
+          title: "Another account",
+          text: "You began copying as {{name}}. Sign in with the same account.",
+        },
+        timer: {
+          title: "The reading timer is running",
+          text: "Stop the timer first, then go on.",
+        },
+        goals: {
+          title: "Which goal should count?",
+          text: "Copying goes on once you have chosen.",
+        },
+        failed: {
+          title: "Copying has stopped",
+          text: "Something unexpected happened. The books on this phone are as they were. You can try again.",
+        },
+        comparing: {
+          title: "Comparing",
+          text: "Everything is read back from the server and compared with this phone.",
+        },
+        equal: {
+          title: "Everything is at the server",
+          text: "The counts are equal. You can now go on with the server.",
+        },
+        unequal: {
+          title: "Something is missing",
+          text: "You stay on this phone, and nothing is lost.",
+        },
+        "taking-back": {
+          title: "Taking it back",
+          text: "What this copying added is being removed from the server.",
+        },
+        half: {
+          title: "Taking back was interrupted",
+          text: "Some of it is still at the server. Finish taking it back; then you can copy again.",
+        },
+      },
+      compared: {
+        phone: "Phone",
+        server: "Server",
+        photos:
+          "Photos are checked for being there and for their proportions. The server saves them anew, so the picture itself is not compared.",
+        theirs_one:
+          "{{count}} record was changed at the server meanwhile. The version there stays.",
+        theirs_other:
+          "{{count}} records were changed at the server meanwhile. The versions there stay.",
+        lost_one:
+          "{{count}} photo could not be read on this phone either, so it was not sent.",
+        lost_other:
+          "{{count}} photos could not be read on this phone either, so they were not sent.",
+        missing_one:
+          "{{count}} record is missing at the server or different there.",
+        missing_other:
+          "{{count}} records are missing at the server or different there.",
+        again: "Send what is missing again",
+        new: "Something has changed on this phone since it was copied. Send that first.",
+        sendNew: "Send the changes too",
+        switch: "Go on with the server",
+        old: "The old copy on this phone ({{books}}) stays for 30 days. After that the app asks whether it may go.",
+        failed: "That did not work. You stay on this phone; try again.",
+      },
+      takeBack: {
+        open: "Stop and take back",
+        looking: "Looking…",
+        title: "Take it back from the server?",
+        what: "What this copying added is removed from the server for good. The books on this phone, and what was at the server before, are not touched.",
+        loose:
+          "List entries without a book leave the list, sessions without a reading go to the trash, and the goal becomes what it was.",
+        stays_one:
+          "{{count}} book stays at the server, because it was added, changed or used since. Its library stays too.",
+        stays_other:
+          "{{count}} books and their library stay at the server, because they were used after the copying.",
+        confirm: "Take back",
+        done: "Taken back. The books on this phone are as they were.",
+        doneExcept: "Taken back. Still at the server: {{names}} ({{books}}).",
+        failed:
+          "That did not work. Check your connection and try again; it goes on where it stopped.",
+      },
+      notice: {
+        open: "Show",
+        copying:
+          "Your books are being copied to the server ({{done}} of {{all}}). You can look at them but not change them now.",
+        waiting: "Copying waits for the connection ({{done}} of {{all}}).",
+        stopped: "Copying to the server is not finished.",
+        "signed-out": "Sign in to your server again so that copying can go on.",
+        "other-account": "Copying was begun with another account.",
+        timer: "Copying waits until the reading timer is stopped.",
+        goals: "Copying waits for a choice of yours.",
+        failed: "Copying to the server has stopped.",
+        comparing: "The server is being compared with this phone.",
+        compared: "Copying is done. See how it went.",
+        "taking-back": "What was copied is being taken back from the server.",
+      },
+      old: {
+        text: "Your books have been at the server since {{date}}. Should the old copy on this phone ({{books}}) go?",
+        remove: "Delete the old copy",
+        keep: "Keep it another 30 days",
+        title: "Delete the old copy?",
+        sure: "The old books and photos on this phone are deleted for good. Those at the server are not touched.",
+        confirm: "Delete",
+        failed: "That did not work. Try again.",
       },
     },
     server: {
@@ -470,8 +666,8 @@ const en = {
       },
       move: {
         title: "Moving to a server",
-        later:
-          "Books on this phone cannot be moved to a server yet. A later version will copy them and compare every count before it changes anything.",
+        how: "Your books, readings, notes and photos are copied to your server. The app changes over only once every count is equal, and nothing is removed from this phone.",
+        start: "Copy my books",
         empty:
           "There is nothing on this phone yet, so you can still choose a server.",
         choose: "Use my own server",

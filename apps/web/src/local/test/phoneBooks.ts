@@ -17,7 +17,9 @@ export const askerOf =
     });
     const text = await response.text();
     if (!response.ok)
-      throw new Error(`${method} ${path}: ${response.status.toString()} ${text}`);
+      throw new Error(
+        `${method} ${path}: ${response.status.toString()} ${text}`,
+      );
     return text === "" ? {} : (JSON.parse(text) as Body);
   };
 
@@ -37,7 +39,11 @@ export async function fillPhone(
     readonly picture?: (
       index: number,
       side: "front" | "spine",
-    ) => { readonly blob: Blob; readonly width: number; readonly height: number };
+    ) => {
+      readonly blob: Blob;
+      readonly width: number;
+      readonly height: number;
+    };
     readonly goal?: number;
   },
 ): Promise<void> {

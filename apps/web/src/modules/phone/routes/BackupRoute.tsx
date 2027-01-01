@@ -1,13 +1,11 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
 
-import { nativeBackupFile } from "../../../local/backup/nativeBackupFile";
 import type { LocalBackend } from "../../../local/localBackend";
 import { useLocalBackend } from "../../../local/localBackendContext";
 import { PageHeader } from "../../../shared/ui/PageHeader";
-import { useToast } from "../../../shared/ui/toastContext";
 import { RestoreBackup } from "../components/RestoreBackup";
+import { useSaveBackup } from "../components/useSaveBackup";
 import { WorkProgress } from "../components/WorkProgress";
 
 export function BackupRoute() {
@@ -19,46 +17,10 @@ export function BackupRoute() {
   );
 }
 
-const fileName = (savedAt: Date) => {
-  const two = (number: number) => number.toString().padStart(2, "0");
-  return `legivum-backup-${savedAt.getFullYear().toString()}-${two(savedAt.getMonth() + 1)}-${two(savedAt.getDate())}.zip`;
-};
-
 function BackupPage({ backend }: Readonly<{ backend: LocalBackend }>) {
   const { t, i18n } = useTranslation();
-  const notify = useToast();
-  const [progress, setProgress] = useState<{
-    readonly done: number;
-    readonly all: number;
-  } | null>(null);
+  const { save, progress } = useSaveBackup(backend);
   const last = backend.profile?.backup;
-
-  const save = async () => {
-    setProgress({ done: 0, all: 1 });
-    try {
-      const saved = await backend.backUp(
-        nativeBackupFile,
-        fileName,
-        (done, all) => {
-          setProgress({ done, all });
-        },
-      );
-      if (saved !== null)
-        notify(
-          saved.lostPictures === 0
-            ? t("phone.backup.saved", {
-                books: t("phone.books", { count: saved.books }),
-              })
-            : t("phone.backup.savedWithout", { count: saved.lostPictures }),
-          undefined,
-          saved.lostPictures > 0,
-        );
-    } catch {
-      notify(t("phone.backup.failed"), undefined, true);
-    } finally {
-      setProgress(null);
-    }
-  };
 
   return (
     <section className="page page--narrow">
@@ -99,13 +61,19 @@ function BackupPage({ backend }: Readonly<{ backend: LocalBackend }>) {
           {t("phone.restore.heading")}
         </h2>
         <p className="mt-2 mb-4">{t("phone.restore.what")}</p>
-        <RestoreBackup
-          backend={backend}
-          onRestored={() => {
-            // Every screen read the old books, so the app begins anew.
-            window.location.assign("/");
-          }}
-        />
+        {backend.data.all("move").length > 0 ? (
+          <p className="notice m-0">
+            <span>{t("phone.restore.whileMoving")}</span>
+          </p>
+        ) : (
+          <RestoreBackup
+            backend={backend}
+            onRestored={() => {
+              // Every screen read the old books, so the app begins anew.
+              window.location.assign("/");
+            }}
+          />
+        )}
       </section>
     </section>
   );
