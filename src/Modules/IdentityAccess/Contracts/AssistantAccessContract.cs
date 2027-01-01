@@ -54,6 +54,25 @@ public enum AssistantCategoryChange
     PlanUndone,
 }
 
+// What an assistant changed of the account's readings, notes, goal and books.
+public enum AssistantDataChange
+{
+    ReadingStarted,
+    PastReadingAdded,
+    ReadingStatusChanged,
+    ProgressRecorded,
+    BookRated,
+    SessionStarted,
+    SessionStopped,
+    NoteAdded,
+    NoteChanged,
+    GoalSet,
+    BookCorrected,
+    CopyMoved,
+    CopyArchived,
+    CopyRestored,
+}
+
 public interface IAssistantAuditRecorder
 {
     // Adds the entry to the caller's unit of work, so it is stored together
@@ -62,6 +81,8 @@ public interface IAssistantAuditRecorder
 
     // The same for a plan that gave or took categories.
     void RecordCategoryChange(AssistantActor actor, AssistantCategoryChange change);
+
+    void RecordDataChange(AssistantActor actor, AssistantDataChange change);
 }
 
 public static class AssistantEndpoint

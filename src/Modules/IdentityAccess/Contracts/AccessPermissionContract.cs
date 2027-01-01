@@ -9,19 +9,32 @@ public static class AccessPermissions
 {
     public const string BooksRead = "books:read";
 
+    // The publication details of a book, and whether a copy is archived.
+    public const string BooksWrite = "books:write";
+
     public const string CategoriesRead = "categories:read";
     public const string CategoriesWrite = "categories:write";
 
     public const string LocationsRead = "locations:read";
 
+    // Where a copy stands; not the places themselves.
+    public const string LocationsWrite = "locations:write";
+
     // Readings with their progress, sessions and the account's own ratings.
     public const string ReadingRead = "reading:read";
+
+    // Readings, their progress and the ratings; not the timer.
+    public const string ReadingWrite = "reading:write";
+
+    // The timer alone, so that a small device can have it without the rest.
+    public const string SessionsWrite = "sessions:write";
 
     // The account's list of books to read, and nothing beside it.
     public const string ListsRead = "lists:read";
     public const string ListsWrite = "lists:write";
 
     public const string GoalsRead = "goals:read";
+    public const string GoalsWrite = "goals:write";
 
     // What the account wrote about a copy, a session or an entry of the list.
     public const string NotesRead = "notes:read";
@@ -29,18 +42,21 @@ public static class AccessPermissions
     // Quotes and thoughts kept while reading. They came later than notes:read,
     // which therefore does not open them.
     public const string ReadingNotesRead = "reading-notes:read";
+    public const string ReadingNotesWrite = "reading-notes:write";
 
     // The areas a person chooses from: off, see, or change. An area without a
-    // change permission can only be seen.
+    // change permission can only be seen, and one without a see permission is
+    // seen with the area it needs.
     public static IReadOnlyList<PermissionArea> Areas { get; } =
     [
-        new("books", [BooksRead], [], IsSensitive: false, Needs: null),
+        new("books", [BooksRead], [BooksWrite], IsSensitive: false, Needs: null),
         new("categories", [CategoriesRead], [CategoriesWrite], IsSensitive: false, Needs: "books"),
-        new("places", [LocationsRead], [], IsSensitive: true, Needs: "books"),
-        new("readings", [ReadingRead], [], IsSensitive: false, Needs: null),
+        new("places", [LocationsRead], [LocationsWrite], IsSensitive: true, Needs: "books"),
+        new("readings", [ReadingRead], [ReadingWrite], IsSensitive: false, Needs: null),
+        new("timer", [], [SessionsWrite], IsSensitive: false, Needs: "readings"),
         new("to-read", [ListsRead], [ListsWrite], IsSensitive: false, Needs: null),
-        new("goal", [GoalsRead], [], IsSensitive: false, Needs: null),
-        new("notes", [NotesRead, ReadingNotesRead], [], IsSensitive: true, Needs: null),
+        new("goal", [GoalsRead], [GoalsWrite], IsSensitive: false, Needs: null),
+        new("notes", [NotesRead, ReadingNotesRead], [ReadingNotesWrite], IsSensitive: true, Needs: null),
     ];
 
     public static IReadOnlyList<string> All { get; } =
@@ -54,6 +70,13 @@ public static class AccessPermissions
     // What cannot be used, or not be checked, without the other.
     private static readonly (string Permission, string Needs)[] Requirements =
     [
+        (BooksWrite, BooksRead),
+        (LocationsWrite, LocationsRead),
+        (LocationsWrite, BooksRead),
+        (ReadingWrite, ReadingRead),
+        (SessionsWrite, ReadingRead),
+        (GoalsWrite, GoalsRead),
+        (ReadingNotesWrite, ReadingNotesRead),
         (ListsWrite, ListsRead),
         (CategoriesRead, BooksRead),
         (CategoriesWrite, CategoriesRead),
@@ -97,7 +120,8 @@ public static class AccessPermissions
                     See = [.. area.See.Where(requested.Contains)],
                     Change = [.. area.Change.Where(requested.Contains)],
                 })
-                .Where(area => area.See.Count > 0),
+                .Where(area => area.See.Count > 0 ||
+                    (area.Change.Count > 0 && Areas.Single(known => known.Name == area.Name).See.Count == 0)),
         ];
         return [.. asked.Where(area => area.Needs is null || asked.Any(other => other.Name == area.Needs))];
     }
@@ -105,6 +129,7 @@ public static class AccessPermissions
 
 public sealed record PermissionArea(
     string Name,
+    // Empty for an area that is seen with the one it needs.
     IReadOnlyList<string> See,
     // Empty while this area can only be seen. Changing includes seeing.
     IReadOnlyList<string> Change,

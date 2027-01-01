@@ -8,6 +8,11 @@ What changed for people who use or run Legivum, newest version first.
   Philosophy. A category also shows the books of those below it. You make, move and
   rename them on the page of categories; when you remove one, its books stay and what
   lay under it moves one level up.
+- Let an assistant write down your reading: start, pause and finish a book, note the
+  page, add books you read years ago, rate, keep quotes, set the yearly goal and run
+  the timer. It can also correct a book's details, say where it stands and archive it.
+  Each is a line of its own on the permission page, and it can delete nothing.
+  [How it works](docs/assistants.md).
 - An assistant that may change categories can also make and move them, as part of the
   plan it shows you. It can be undone for 30 days like the rest.
 

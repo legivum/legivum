@@ -161,7 +161,63 @@ public sealed record ReadingSessionData(
     long? DurationSeconds,
     string? Note);
 
-public sealed record CurrentReadingData(IReadOnlyList<ReadingData> Readings);
+public sealed record CurrentReadingData(
+    IReadOnlyList<ReadingData> Readings,
+    [property: Description("The reading session whose timer runs now. Null when none does.")]
+    RunningSessionData? RunningSession);
+
+public sealed record RunningSessionData(
+    [property: Description("Null when the session is for no book.")]
+    string? BookTitle,
+    DateTimeOffset StartedAt);
+
+public sealed record ReadingChangeData(
+    bool Changed,
+    [property: Description("The latest reading of the book as it is now. Null when it was only rated.")]
+    ReadingData? Reading,
+    [property: Description("The user's own rating now. Null when not rated.")]
+    decimal? Stars,
+    [property: Description("The rating before, when this call changed it.")]
+    decimal? PreviousStars);
+
+public sealed record SessionChangeData(
+    string? BookTitle,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    long? DurationSeconds);
+
+public sealed record GoalChangeData(
+    bool Changed,
+    int Year,
+    int? TargetBooks,
+    [property: Description("The goal before. Null when there was none.")]
+    int? PreviousTargetBooks,
+    int FinishedBooks);
+
+public sealed record NoteChangeData(
+    bool Changed,
+    NoteWordsData Note,
+    [property: Description("The note before this change, so that it can be given back.")]
+    NoteWordsData? Previous);
+
+public sealed record NoteWordsData(Guid NoteId, string? Quote, string? Text, int? Page);
+
+public sealed record BookChangeData(
+    bool Changed,
+    Guid BookId,
+    [property: Description("Only the details that changed.")]
+    IReadOnlyList<ChangedDetailData> Details);
+
+public sealed record ChangedDetailData(
+    string Detail,
+    string? Before,
+    string? After);
+
+public sealed record PlaceData(
+    Guid PlaceId,
+    string Name,
+    [property: Description("The place it is in, such as the room of a shelf. Null at the top.")]
+    Guid? ParentPlaceId);
 
 public sealed record ReadingHistoryData(
     IReadOnlyList<ReadingData> Readings,
@@ -183,7 +239,9 @@ public sealed record LibraryData(
     [property: Description("Whether the user may edit the books of this library, and so their categories.")]
     bool? MayEditBooks,
     [property: Description("The library's categories by name. All its members see and share them.")]
-    IReadOnlyList<CategoryData>? Categories);
+    IReadOnlyList<CategoryData>? Categories,
+    [property: Description("The places of the library, for move_book. Null when this access may not change places.")]
+    IReadOnlyList<PlaceData>? Places);
 
 public sealed record CategoryData(
     string Name,
@@ -210,6 +268,8 @@ public sealed record ReadingNoteListData(
     string? NextCursor);
 
 public sealed record ReadingNoteData(
+    [property: Description("Use with change_reading_note.")]
+    Guid NoteId,
     string BookTitle,
     [property: Description("Use with get_book. Null when the book is no longer in a library.")]
     Guid? BookId,

@@ -21,7 +21,13 @@ public sealed class AssistantCategoryIntegrationTests(AssistantTestInstance inst
     private static readonly Dictionary<string, string[]> Tools = new()
     {
         ["add_book_to_read"] = ["lists:write"],
+        ["add_past_reading"] = ["reading:write", "reading:read"],
+        ["add_reading_note"] = ["reading-notes:write", "reading-notes:read"],
+        ["archive_book"] = ["books:write", "books:read"],
+        ["change_reading_note"] = ["reading-notes:write", "reading-notes:read"],
+        ["change_reading_status"] = ["reading:write", "reading:read"],
         [Commit] = ChangeCategories,
+        ["edit_book"] = ["books:write", "books:read"],
         ["edit_book_to_read"] = ["lists:write"],
         ["get_book"] = ["books:read"],
         ["get_library_overview"] = ["books:read"],
@@ -30,11 +36,18 @@ public sealed class AssistantCategoryIntegrationTests(AssistantTestInstance inst
         ["list_current_reading"] = ["reading:read"],
         ["list_reading_history"] = ["reading:read"],
         ["list_reading_notes"] = ["reading-notes:read"],
+        ["move_book"] = ["locations:write", "locations:read", "books:read"],
         ["move_book_to_read"] = ["lists:write"],
         [Prepare] = ChangeCategories,
         ["put_back_book_to_read"] = ["lists:write"],
+        ["rate_book"] = ["reading:write", "reading:read"],
+        ["record_reading_progress"] = ["reading:write", "reading:read"],
         ["remove_book_to_read"] = ["lists:write"],
         ["search_books"] = ["books:read"],
+        ["set_reading_goal"] = ["goals:write", "goals:read"],
+        ["start_reading"] = ["reading:write", "reading:read"],
+        ["start_reading_session"] = ["sessions:write", "reading:read"],
+        ["stop_reading_session"] = ["sessions:write", "reading:read"],
         [Undo] = ChangeCategories,
     };
 

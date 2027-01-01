@@ -13,23 +13,29 @@ public sealed class AccessPermissionTests
         Assert.Equal(
             [
                 "books:read",
+                "books:write",
                 "categories:read",
                 "categories:write",
                 "locations:read",
+                "locations:write",
                 "reading:read",
+                "reading:write",
+                "sessions:write",
                 "lists:read",
                 "lists:write",
                 "goals:read",
+                "goals:write",
                 "notes:read",
                 "reading-notes:read",
+                "reading-notes:write",
             ],
             AccessPermissions.All);
         Assert.Equal(
             ["places", "notes"],
             AccessPermissions.Areas.Where(area => area.IsSensitive).Select(area => area.Name));
         Assert.Equal(
-            ["categories", "to-read"],
-            AccessPermissions.Areas.Where(area => area.Change.Count > 0).Select(area => area.Name));
+            ["timer"],
+            AccessPermissions.Areas.Where(area => area.See.Count == 0).Select(area => area.Name));
     }
 
     [Theory]
@@ -42,6 +48,15 @@ public sealed class AccessPermissionTests
     // Every choice that an older app could offer still works.
     [InlineData(true, "books:read reading:read lists:read locations:read notes:read lists:write")]
     [InlineData(true, "reading:read locations:read")]
+    [InlineData(true, "books:read books:write")]
+    [InlineData(true, "books:read locations:read locations:write")]
+    // What a bookmark needs.
+    [InlineData(true, "reading:read sessions:write")]
+    [InlineData(true, "goals:read goals:write")]
+    [InlineData(false, "sessions:write")]
+    [InlineData(false, "reading:write books:read")]
+    [InlineData(false, "locations:read locations:write")]
+    [InlineData(false, "notes:read reading-notes:write")]
     [InlineData(false, "")]
     [InlineData(false, "notes:read")]
     [InlineData(false, "locations:read")]
@@ -70,6 +85,11 @@ public sealed class AccessPermissionTests
         Assert.Equal(["books", "categories", "notes"], offered.Select(area => area.Name));
         Assert.Empty(offered[1].Change);
         Assert.Equal(["notes:read"], offered[2].See);
+        // The timer has nothing of its own to see; it comes with the readings.
+        Assert.Equal(
+            ["readings", "timer"],
+            AccessPermissions.Offer(["reading:read", "sessions:write"]).Select(area => area.Name));
+        Assert.Empty(AccessPermissions.Offer(["sessions:write"]));
         Assert.Equal(["goal"], AccessPermissions.Offer(["categories:read", "goals:read"]).Select(area => area.Name));
     }
 }

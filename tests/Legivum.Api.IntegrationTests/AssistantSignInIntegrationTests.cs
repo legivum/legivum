@@ -207,7 +207,7 @@ public sealed class AssistantSignInIntegrationTests(AssistantTestInstance instan
             (Authorize(challenge, resource: "https://other.example/mcp"), "invalid_target"),
             (Authorize(challenge, scope: "books:read legivum.api"), "invalid_request"),
             (Authorize(challenge, scope: "books:read openid"), "invalid_scope"),
-            (Authorize(challenge, scope: "books:write"), "invalid_scope"),
+            (Authorize(challenge, scope: "books:delete"), "invalid_scope"),
             (Authorize(challenge, extra: "&prompt=none"), "consent_required"),
         })
         {
