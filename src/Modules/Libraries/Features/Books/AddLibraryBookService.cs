@@ -76,7 +76,7 @@ internal sealed class AddLibraryBookService(
             requestId,
             draft.Fingerprint,
             draft.Medium,
-            timeProvider.GetUtcNow(),
+            OriginalTime.Of(draft.AddedAt, timeProvider.GetUtcNow()),
             draft.HideFromPublic,
             draft.LocationId,
             draft.Details);

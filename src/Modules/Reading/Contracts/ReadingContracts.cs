@@ -36,6 +36,12 @@ public sealed record AppendReadingProgressRequest(
     decimal Value,
     DateTimeOffset? OccurredAt = null);
 
+// The times of a reading that was recorded elsewhere first, sent after all of its
+// parts. A time in the future counts as now.
+public sealed record SetReadingTimesRequest(
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
 public sealed record ReadingProgressResponse(
     Guid Id,
     long Ordinal,

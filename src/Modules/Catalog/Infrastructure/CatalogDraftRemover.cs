@@ -26,9 +26,8 @@ internal sealed class CatalogDraftRemover(LegivumDbContext database) : ICatalogD
                 binding.Id,
                 binding.EditionId,
                 edition.WorkId,
-                // Every edit of a book advances its entry, also one of its authors.
-                IsEdited = binding.Revision != 1 ||
-                    edition.UpdatedAt != edition.CreatedAt ||
+                binding.Revision,
+                HasLaterTimes = edition.UpdatedAt != edition.CreatedAt ||
                     work.UpdatedAt != work.CreatedAt,
             })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
@@ -52,7 +51,9 @@ internal sealed class CatalogDraftRemover(LegivumDbContext database) : ICatalogD
                 : row.EditionId != draft.EditionId || row.WorkId != draft.WorkId ||
                     usedWorks.Contains(draft.WorkId) || usedEditions.Contains(draft.EditionId)
                     ? CatalogDraftUse.InUse
-                    : row.IsEdited ? CatalogDraftUse.Edited : CatalogDraftUse.Unchanged);
+                    // Every edit of a book advances its entry, also one of its authors.
+                    : row.Revision != draft.Revision || draft.Revision == 1 && row.HasLaterTimes
+                        ? CatalogDraftUse.Edited : CatalogDraftUse.Unchanged);
     }
 
     public async Task<bool> RemoveAsync(
@@ -65,9 +66,11 @@ internal sealed class CatalogDraftRemover(LegivumDbContext database) : ICatalogD
         {
             throw new InvalidOperationException("Books must be removed in a transaction.");
         }
-        Guid[] entryIds = [.. drafts.Select(draft => draft.CatalogEntryId)];
         Guid[] editionIds = [.. drafts.Select(draft => draft.EditionId)];
         Guid[] workIds = [.. drafts.Select(draft => draft.WorkId)];
+        Guid[] editedEditionIds =
+            [.. drafts.Where(draft => draft.Revision > 1).Select(draft => draft.EditionId)];
+        Guid[] editedWorkIds = [.. drafts.Where(draft => draft.Revision > 1).Select(draft => draft.WorkId)];
         // Every book has records of its own for its authors and translators.
         Guid[] contributorIds = await database.Set<WorkContribution>()
             .Where(author => workIds.Contains(author.WorkId) && author.ScopeKey == libraryId)
@@ -79,21 +82,22 @@ internal sealed class CatalogDraftRemover(LegivumDbContext database) : ICatalogD
 
         // The conditions are checked again by the statement that removes: an
         // edit that was faster keeps its book and stops everything.
-        int entries = await database.Set<LibraryEditionBinding>()
-            .Where(binding =>
+        RecordRevision[] entries =
+            [.. drafts.Select(draft => new RecordRevision(draft.CatalogEntryId, draft.Revision))];
+        if (!await entries.DeleteAsync(
+            (revision, ids) => database.Set<LibraryEditionBinding>().Where(binding =>
                 binding.LibraryId == libraryId &&
                 binding.EditionScopeKey == libraryId &&
-                binding.Revision == 1 &&
-                entryIds.Contains(binding.Id))
-            .ExecuteDeleteAsync(cancellationToken);
-        if (entries != entryIds.Length)
+                binding.Revision == revision &&
+                ids.Contains(binding.Id)),
+            cancellationToken))
         {
             return false;
         }
         int editions = await database.Set<Edition>()
             .Where(edition =>
                 edition.ScopeKey == libraryId &&
-                edition.UpdatedAt == edition.CreatedAt &&
+                (edition.UpdatedAt == edition.CreatedAt || editedEditionIds.Contains(edition.Id)) &&
                 editionIds.Contains(edition.Id))
             .ExecuteDeleteAsync(cancellationToken);
         if (editions != editionIds.Length)
@@ -103,20 +107,25 @@ internal sealed class CatalogDraftRemover(LegivumDbContext database) : ICatalogD
         int works = await database.Set<Work>()
             .Where(work =>
                 work.ScopeKey == libraryId &&
-                work.UpdatedAt == work.CreatedAt &&
+                (work.UpdatedAt == work.CreatedAt || editedWorkIds.Contains(work.Id)) &&
                 workIds.Contains(work.Id))
             .ExecuteDeleteAsync(cancellationToken);
         if (works != workIds.Length)
         {
             return false;
         }
-        await database.Set<Contributor>()
-            .Where(contributor =>
-                contributor.ScopeKey == libraryId &&
-                contributorIds.Contains(contributor.Id) &&
-                !database.Set<WorkContribution>().Any(author => author.ContributorId == contributor.Id) &&
-                !database.Set<EditionContribution>().Any(other => other.ContributorId == contributor.Id))
+        await UnusedNames(libraryId)
+            .Where(contributor => contributorIds.Contains(contributor.Id))
             .ExecuteDeleteAsync(cancellationToken);
         return true;
     }
+
+    public Task RemoveUnusedNamesAsync(Guid libraryId, CancellationToken cancellationToken) =>
+        UnusedNames(libraryId).ExecuteDeleteAsync(cancellationToken);
+
+    private IQueryable<Contributor> UnusedNames(Guid libraryId) =>
+        database.Set<Contributor>().Where(contributor =>
+            contributor.ScopeKey == libraryId &&
+            !database.Set<WorkContribution>().Any(author => author.ContributorId == contributor.Id) &&
+            !database.Set<EditionContribution>().Any(other => other.ContributorId == contributor.Id));
 }

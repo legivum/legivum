@@ -31,7 +31,10 @@ public sealed record SetReadingNoteRequest(
     string? Quote = null,
     string? Text = null,
     int? Page = null,
-    long? ExpectedRevision = null);
+    long? ExpectedRevision = null,
+    // When a new note was written elsewhere, for one copied from a phone. A time
+    // in the future counts as now.
+    DateTimeOffset? WrittenAt = null);
 
 // Reads one account's reading notes for another module.
 public interface IAccountReadingNoteReader

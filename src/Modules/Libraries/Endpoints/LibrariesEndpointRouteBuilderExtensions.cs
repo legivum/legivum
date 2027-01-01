@@ -1840,6 +1840,7 @@ public static class LibrariesEndpointRouteBuilderExtensions
             request.Name,
             request.Description,
             request.IsVisibleOnProfile,
+            request.PhoneCopyId,
             cancellationToken);
         return result.Status switch
         {

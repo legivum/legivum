@@ -9,6 +9,7 @@ using Legivum.Modules.Libraries.Features.Invitations;
 using Legivum.Modules.Libraries.Features.Listing;
 using Legivum.Modules.Libraries.Features.Locations;
 using Legivum.Modules.Libraries.Features.Members;
+using Legivum.Modules.Libraries.Features.PhoneCopies;
 using Legivum.Modules.Libraries.Features.Search;
 using Legivum.Modules.Libraries.Features.Sync;
 using Legivum.Modules.Libraries.Infrastructure;
@@ -53,12 +54,14 @@ public static class ModuleRegistration
         services.AddScoped<IAssistantCategoryPlanner, AssistantCategoryPlanner>();
         services.AddScoped<ILibraryBookImporter, LibraryBookImporter>();
         services.AddScoped<ILibraryBookImportUndo, LibraryBookImportUndo>();
+        services.AddScoped<ICopiedLibraryRemover, CopiedLibraryRemover>();
         services.AddScoped<ILibraryReadingAccessReader, LibraryReadingAccessReader>();
         services.AddScoped<ILibraryReadingBookLocator, LibraryReadingBookLocator>();
         services.AddScoped<ILibraryTitleMatchReader, LibraryTitleMatchReader>();
         // Media replaces these when it is registered.
         services.TryAddScoped<ILibraryBookLookReader, NoLibraryBookLooks>();
         services.TryAddScoped<ILibraryBookCoverUse, NoLibraryBookCovers>();
+        services.TryAddScoped<ILibraryBookCoverRemover, NoLibraryBookCoverRemover>();
         services.AddScoped<ILibraryBookAccessReader, LibraryBookAccessReader>();
         services.AddScoped<ListLibrariesService>();
         services.AddScoped<LibraryInvitationManagementService>();
