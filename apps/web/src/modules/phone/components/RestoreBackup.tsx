@@ -82,6 +82,12 @@ export function RestoreBackup({
 
   return (
     <>
+      {/* Above the button: below it, the tab bar can hide the message. */}
+      {state.kind === "failed" ? (
+        <p role="alert" className="notice notice--error mb-3">
+          <span>{t(`phone.restore.failed.${state.reason}`)}</span>
+        </p>
+      ) : null}
       <button
         type="button"
         className="btn btn--secondary btn--block"
@@ -96,11 +102,6 @@ export function RestoreBackup({
           done={state.done}
           all={state.all}
         />
-      ) : null}
-      {state.kind === "failed" ? (
-        <p role="alert" className="notice notice--error mt-3">
-          <span>{t(`phone.restore.failed.${state.reason}`)}</span>
-        </p>
       ) : null}
       {state.kind === "checked" ? (
         <Dialog title={t("phone.restore.title")} onClose={cancel}>

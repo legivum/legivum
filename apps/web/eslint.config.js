@@ -68,6 +68,11 @@ export default typescriptEslint.config(
           property: "clipboard",
           message: "Use copyText from shared/platform/copyText.",
         },
+        {
+          object: "AbortSignal",
+          property: "any",
+          message: "Use anySignal from shared/platform/anySignal.",
+        },
       ],
     },
   },

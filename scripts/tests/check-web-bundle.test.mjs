@@ -6,6 +6,7 @@ import {
   OCR_ENGINE_CHUNK_PATTERN,
   NATIVE_AUTH_CHUNK_PATTERN,
   NATIVE_AUTH_GZIP_BUDGET_KIB,
+  PHONE_ONLY_GZIP_BUDGET_KIB,
   NATIVE_BARCODE_CHUNK_PATTERN,
   NATIVE_BARCODE_GZIP_BUDGET_KIB,
   OCR_RAW_TOTAL_BUDGET_MIB,
@@ -79,6 +80,11 @@ function validProductionAssets(overrides = []) {
       relativePath: "assets/native-barcode-Ef56Gh78.js",
       rawBytes: 14000,
       gzipBytes: gzip(6),
+    },
+    {
+      relativePath: "assets/PhoneAuthProvider-Ij90Kl12.js",
+      rawBytes: 60000,
+      gzipBytes: gzip(16),
     },
     { relativePath: "ocr/worker.min.js", rawBytes: 111307, gzipBytes: 40000 },
     {
@@ -169,6 +175,31 @@ test("native auth stays lazy and within its isolated budget", () => {
   expectFailure(
     validProductionAssets(),
     new Set([...validEntry, "assets/native-auth-Ab12Cd34.js"]),
+    /must not be eagerly loaded/iu,
+  );
+});
+
+test("what only a phone needs stays lazy and within its isolated budget", () => {
+  for (const name of ["PhoneAuthProvider", "RestoreBackup", "nativeLocalStore"])
+    assert.equal(classifyAsset(`assets/${name}-Zz99.js`), "phone-only");
+  const chunk = "assets/PhoneAuthProvider-Ij90Kl12.js";
+  const oversized = validProductionAssets([
+    { remove: chunk },
+    {
+      relativePath: "assets/PhoneAuthProvider-Zz99.js",
+      rawBytes: raw(0.2),
+      gzipBytes: gzip(PHONE_ONLY_GZIP_BUDGET_KIB + 1),
+    },
+  ]);
+  expectFailure(oversized, validEntry, /phone-only assets exceed/iu);
+  expectFailure(
+    validProductionAssets([{ remove: chunk }]),
+    validEntry,
+    /phone-only chunks are missing/iu,
+  );
+  expectFailure(
+    validProductionAssets(),
+    new Set([...validEntry, chunk]),
     /must not be eagerly loaded/iu,
   );
 });
@@ -320,7 +351,7 @@ test("the startup largest-asset budget is enforced independently of the total", 
 
 test("budget constants match the documented performance envelope", () => {
   assert.equal(CSS_TOTAL_BUDGET_KIB, 30);
-  assert.equal(STARTUP_JS_TOTAL_BUDGET_KIB, 366);
+  assert.equal(STARTUP_JS_TOTAL_BUDGET_KIB, 372);
   assert.equal(STARTUP_JS_LARGEST_BUDGET_KIB, 170);
   assert.equal(OCR_RAW_TOTAL_BUDGET_MIB, 45);
 });

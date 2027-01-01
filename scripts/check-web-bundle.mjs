@@ -28,12 +28,18 @@ export const CSS_TOTAL_BUDGET_KIB = 30;
 // release 0.3.0 (import, export, assistants, goals, notes) fits below 358 KiB.
 // Sharing a quote as a picture measures 363.9 KiB; 6.5 KiB of that is a chunk
 // which is fetched only when somebody shares, but it is counted here like every
-// lazy chunk. Allow a bounded 8 KiB increase in total while preserving the
+// lazy chunk. Assistants' permissions brought it to 365.3 KiB. The app on a phone
+// without a server has a budget of its own; what everybody gets of it (its texts
+// in two languages, the reminder, menus for web views without popovers) measures
+// 371.1 KiB. Allow a bounded 8 KiB increase in total while preserving the
 // per-asset and native-only gates below.
-export const STARTUP_JS_TOTAL_BUDGET_KIB = 366;
+export const STARTUP_JS_TOTAL_BUDGET_KIB = 372;
 export const STARTUP_JS_LARGEST_BUDGET_KIB = 170;
 export const NATIVE_AUTH_GZIP_BUDGET_KIB = 16;
 export const NATIVE_BARCODE_GZIP_BUDGET_KIB = 16;
+// Signing in from the Android app, and the books it keeps without a server: the
+// answers of the API on the phone, the backup file and its pages.
+export const PHONE_ONLY_GZIP_BUDGET_KIB = 30;
 
 // The Tesseract runtime is downloaded on demand and self-hosted from the same
 // origin. Its combined raw footprint (lazy engine chunk plus the copied worker,
@@ -46,9 +52,14 @@ export const OCR_RAW_TOTAL_BUDGET_MIB = 45;
 export const OCR_ENGINE_CHUNK_PATTERN =
   /^assets\/ocr-engine-[A-Za-z0-9_-]+\.js$/u;
 export const NATIVE_AUTH_CHUNK_PATTERN =
-  /^assets\/(?:native-auth|NativeAuthProvider)-[A-Za-z0-9_-]+\.js$/u;
+  /^assets\/native-auth-[A-Za-z0-9_-]+\.js$/u;
 export const NATIVE_BARCODE_CHUNK_PATTERN =
   /^assets\/native-barcode-[A-Za-z0-9_-]+\.js$/u;
+
+// The lazy chunks that only the Android app asks for. They hold what nothing else
+// uses; a manual chunk would take shared code with it.
+export const PHONE_ONLY_CHUNK_PATTERN =
+  /^assets\/(?:PhoneAuthProvider|RestoreBackup|phoneRoutes|nativeLocalStore)-[A-Za-z0-9_-]+\.js$/u;
 
 // The same-origin OCR runtime the worker requires at recognition time. Missing
 // any of these means the production image cannot run OCR without a third party.
@@ -74,6 +85,9 @@ export function classifyAsset(relativePath) {
   }
   if (NATIVE_BARCODE_CHUNK_PATTERN.test(normalized)) {
     return "native-barcode";
+  }
+  if (PHONE_ONLY_CHUNK_PATTERN.test(normalized)) {
+    return "phone-only";
   }
   const extension = path.extname(normalized);
   if (extension === ".js") {
@@ -111,6 +125,7 @@ export function evaluateBundle(assets, initialEntryFiles) {
     "ocr-engine": [],
     "native-auth": [],
     "native-barcode": [],
+    "phone-only": [],
     "ocr-runtime": [],
     other: [],
   };
@@ -224,6 +239,27 @@ export function evaluateBundle(assets, initialEntryFiles) {
   if (eagerNativeBarcodeChunks.length > 0) {
     failures.push(
       "The native barcode chunk must not be eagerly loaded by the web entry.",
+    );
+  }
+
+  const phoneOnlyChunks = groups["phone-only"];
+  if (phoneOnlyChunks.length === 0) {
+    failures.push("The phone-only chunks are missing.");
+  } else {
+    const phoneOnlyKib =
+      sumBytes(phoneOnlyChunks, (asset) => asset.gzipBytes) / KIBIBYTE;
+    report.push(
+      `Phone-only gzip total: ${phoneOnlyKib.toFixed(1)} KiB / ${PHONE_ONLY_GZIP_BUDGET_KIB} KiB`,
+    );
+    if (phoneOnlyKib > PHONE_ONLY_GZIP_BUDGET_KIB) {
+      failures.push(
+        `Phone-only assets exceed the gzip budget by ${(phoneOnlyKib - PHONE_ONLY_GZIP_BUDGET_KIB).toFixed(1)} KiB.`,
+      );
+    }
+  }
+  if (phoneOnlyChunks.some((asset) => entrySet.has(asset.relativePath))) {
+    failures.push(
+      "The phone-only chunk must not be eagerly loaded by the web entry.",
     );
   }
 

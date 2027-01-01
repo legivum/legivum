@@ -2,6 +2,19 @@
 
 What changed for people who use or run Legivum, newest version first.
 
+## Not released yet
+
+- Use the Android app without a server: at the first start choose **On this phone**. Add
+  books with photos, places, readings, stars and the list of books to read, without an
+  account or the internet. Save everything into one backup file and bring it back on
+  another phone. [How it works](docs/phone-only.md).
+
+Fixed:
+
+- On Android phones with an older web view (before version 116) reading progress was
+  saved on the phone but never reached the server, and menus stayed open. A web view too
+  old for the app now says what to update.
+
 ## 0.3.0
 
 - Import the list of books you keep on Goodreads, with your dates, stars, notes and

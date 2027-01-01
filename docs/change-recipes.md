@@ -152,6 +152,8 @@ You can send a part first as a draft and ask about texts whose use is not clear.
 - Anything that pushes the to-read list down on the Reading page can put its handles
   under the tab bar, and dragging fails at phone size. The `to-read-flows` journey
   notices.
+- On a phone without a server the page must work too, or not be shown; see
+  [phone-only.md](phone-only.md).
 - Something that needs the server must have an answer for being offline. The error
   for that is a `TypeError`; see [offline.md](offline.md).
 - The link in an `.item-row__title` covers its whole row. Use the class only inside
@@ -194,5 +196,11 @@ corepack pnpm run android:build:debug
 A plugin that opens another screen must take large values out of its call first
 (`FileSavePlugin` does): Capacitor stores the call with the app's state, and Android
 ends an app whose state is too large. Try it with a file of a few hundred kilobytes.
+
+The app runs from web view 111 on (`minWebViewVersion` in `capacitor.config.ts`), and
+phones without updates keep an old one. What came later needs another way: popovers came
+with 114, `AbortSignal.any` with 116. An emulator with Android 14 as it was delivered has
+version 113. Look at the pictures: a part that fails quietly still looks finished to a
+script.
 
 An XML comment with two dashes in it is enough to break the build.

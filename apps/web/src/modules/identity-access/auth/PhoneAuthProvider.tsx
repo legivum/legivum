@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -9,11 +11,15 @@ import {
 import { LocalBackend } from "../../../local/localBackend";
 import { LocalBackendContext } from "../../../local/localBackendContext";
 import { nativeLocalStore } from "../../../local/nativeLocalStore";
-import { RestoreBackup } from "../../phone";
+import { loadRestoreBackup } from "../../phone";
 import { createLegivumApiClient } from "../../../shared/api/apiClient";
 import { AuthPending } from "../components/AuthPending";
 import { AuthContext, type AuthContextValue } from "./authContext";
 import { NativeAuthProvider } from "./NativeAuthProvider";
+
+const RestoreBackup = lazy(async () => ({
+  default: (await loadRestoreBackup()).RestoreBackup,
+}));
 
 /** Chooses between the books on this phone and those of a server. */
 export function PhoneAuthProvider({ children }: { children: ReactNode }) {
@@ -55,12 +61,14 @@ export function PhoneAuthProvider({ children }: { children: ReactNode }) {
         : {
             startOnPhone: start,
             restoreOnPhone: (
-              <RestoreBackup
-                backend={backend}
-                onRestored={() => {
-                  setStarted(true);
-                }}
-              />
+              <Suspense>
+                <RestoreBackup
+                  backend={backend}
+                  onRestored={() => {
+                    setStarted(true);
+                  }}
+                />
+              </Suspense>
             ),
           })}
     >
