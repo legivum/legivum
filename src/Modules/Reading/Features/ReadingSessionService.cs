@@ -20,7 +20,7 @@ internal sealed class ReadingSessionService(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.ReadingId == Guid.Empty)
+        if (request.ReadingId == Guid.Empty || request.SessionId == Guid.Empty)
         {
             return ReadingSessionResult.Invalid;
         }
@@ -32,6 +32,12 @@ internal sealed class ReadingSessionService(
             return ReadingSessionResult.NotFound;
         }
 
+        // The same start once more, perhaps after the session has ended.
+        if (request.SessionId is Guid known &&
+            await ReadByIdAsync(accountId, known, cancellationToken) is ReadingSessionResponse repeated)
+        {
+            return ReadingSessionResult.Existing(repeated);
+        }
         ReadingSessionResponse? active = await ReadActiveAsync(accountId, cancellationToken);
         if (active is not null)
         {
@@ -41,13 +47,16 @@ internal sealed class ReadingSessionService(
         ReadingSession session;
         try
         {
+            DateTimeOffset now = timeProvider.GetUtcNow();
             session = ReadingSession.Start(
                 accountId,
                 request.ReadingId,
-                timeProvider.GetUtcNow(),
+                request.StartedAt?.ToUniversalTime() ?? now,
                 request.TimeZoneId,
                 request.UtcOffsetMinutes,
-                request.Note);
+                request.Note,
+                now,
+                request.SessionId);
             database.Add(session);
             await database.SaveChangesAsync(cancellationToken);
         }
@@ -63,6 +72,18 @@ internal sealed class ReadingSessionService(
             return concurrent is null
                 ? ReadingSessionResult.Conflict
                 : ReadingSessionResult.Existing(concurrent);
+        }
+        catch (DbUpdateException exception) when (IsPrimaryKeyViolation(exception))
+        {
+            database.ChangeTracker.Clear();
+            // A concurrent repeat of the same start, unless the ID is not ours.
+            ReadingSessionResponse? same = await ReadByIdAsync(
+                accountId,
+                request.SessionId ?? Guid.Empty,
+                cancellationToken);
+            return same is null
+                ? ReadingSessionResult.Conflict
+                : ReadingSessionResult.Existing(same);
         }
 
         ReadingSessionResponse created = await ReadByIdAsync(accountId, session.Id, cancellationToken)
@@ -131,15 +152,18 @@ internal sealed class ReadingSessionService(
         Guid accountId,
         Guid sessionId,
         StopReadingSessionRequest request,
-        CancellationToken cancellationToken,
-        DateTimeOffset? endedAt = null)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return ChangeAsync(
             accountId,
             sessionId,
             request.ExpectedRevision,
-            session => session.Stop(endedAt ?? timeProvider.GetUtcNow(), request.Note),
+            session =>
+            {
+                DateTimeOffset now = timeProvider.GetUtcNow();
+                session.Stop(request.EndedAt?.ToUniversalTime() ?? now, request.Note, now);
+            },
             cancellationToken);
     }
 

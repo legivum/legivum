@@ -12,8 +12,9 @@ namespace Legivum.Modules.IdentityAccess.Endpoints;
 
 // A protected API request is authorized by exactly one of three credentials: the
 // same-origin browser session cookie, an OpenIddict bearer access token from
-// the native client, or an access key on an endpoint that is open to keys. A bearer credential is preferred when present so that a
-// stray cookie can never silently upgrade a native request (D-057).
+// the native client, or an access key on an endpoint that is open to keys. A
+// bearer credential is preferred when present so that a stray cookie can never
+// silently upgrade a native request (D-057).
 internal sealed class HttpContextAuthenticatedRequestActorAccessor(
     IHttpContextAccessor httpContextAccessor,
     SessionService sessionService,

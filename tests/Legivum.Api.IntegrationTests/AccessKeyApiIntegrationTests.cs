@@ -225,10 +225,12 @@ public sealed partial class AccessKeyApiIntegrationTests(AssistantTestInstance i
     {
         using HttpClient client = instance.CreateClient();
         TestKey bookmark = await instance.MintKeyAsync(instance.Owner, BookmarkWithPage);
+        // Refused changes use up the room of a key as well, so they have their own.
+        TestKey refused = await instance.MintKeyAsync(instance.Owner, Bookmark);
         Guid bookId = instance.PrivateBook.CopyId;
         await AssertProblemAsync(
             client,
-            WithKey(bookmark, HttpMethod.Post, Root + "/session/start", new { bookId }),
+            WithKey(refused, HttpMethod.Post, Root + "/session/start", new { bookId }),
             HttpStatusCode.Conflict,
             "legivum.programs.not_reading");
         await AsOwnerAsync(client, "/api/v1/readings", new
@@ -305,6 +307,32 @@ public sealed partial class AccessKeyApiIntegrationTests(AssistantTestInstance i
         using JsonDocument idle = await GetAsync(client, bookmark, Root + "/session");
         Assert.Equal(JsonValueKind.Null, idle.RootElement.GetProperty("session").ValueKind);
 
+        // Begun while the device was offline, and sent twice.
+        var begun = new { bookId, sessionId = Guid.NewGuid(), startedAt = DateTimeOffset.UtcNow.AddMinutes(-20) };
+        using JsonDocument late = await PostAsync(client, bookmark, Root + "/session/start", begun);
+        Assert.True(late.RootElement.GetProperty("changed").GetBoolean());
+        Assert.Equal(begun.sessionId, late.RootElement.GetProperty("session").GetProperty("sessionId").GetGuid());
+        using JsonDocument ended = await PostAsync(client, bookmark, Root + "/session/stop", new
+        {
+            begun.sessionId,
+            endedAt = begun.startedAt.AddMinutes(15),
+        });
+        Assert.Equal(900, ended.RootElement.GetProperty("session").GetProperty("durationSeconds").GetInt64());
+        using JsonDocument lateAgain = await PostAsync(client, bookmark, Root + "/session/start", begun);
+        Assert.False(lateAgain.RootElement.GetProperty("changed").GetBoolean());
+        foreach (double hours in new[] { -25, 1 })
+        {
+            await AssertProblemAsync(
+                client,
+                WithKey(refused, HttpMethod.Post, Root + "/session/start", new
+                {
+                    sessionId = Guid.NewGuid(),
+                    startedAt = DateTimeOffset.UtcNow.AddHours(hours),
+                }),
+                HttpStatusCode.BadRequest,
+                "legivum.programs.invalid");
+        }
+
         // Timed while the device was offline, and handed in twice.
         var offline = new
         {
@@ -321,7 +349,7 @@ public sealed partial class AccessKeyApiIntegrationTests(AssistantTestInstance i
         Assert.False(twice.RootElement.GetProperty("changed").GetBoolean());
         await AssertProblemAsync(
             client,
-            WithKey(bookmark, HttpMethod.Post, Root + "/sessions", offline with
+            WithKey(refused, HttpMethod.Post, Root + "/sessions", offline with
             {
                 sessionId = Guid.NewGuid(),
                 startedAt = DateTimeOffset.UtcNow.AddHours(-26),
@@ -331,13 +359,112 @@ public sealed partial class AccessKeyApiIntegrationTests(AssistantTestInstance i
 
         // One entry for each change that happened, none for the others.
         Assert.Equal(
-            "ProgressRecorded,SessionStopped,SessionRecorded",
+            "ProgressRecorded,SessionStopped,SessionStarted,SessionStopped,SessionRecorded",
             await instance.ScalarAsync<string>(
                 """
                 SELECT string_agg(reason, ',' ORDER BY occurred_at, id) FROM identity.security_audit_events
                 WHERE resource_id = @id AND event = 'AssistantDataChanged' AND resource_type = 'AccessKey'
                 """,
                 ("id", bookmark.Id)));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ClosedEndpoint_StaysClosed_HoweverTheRequestIsWritten()
+    {
+        using HttpClient client = instance.CreateClient();
+        TestKey key = await instance.MintKeyAsync(instance.Owner, AccessPermissions.All);
+        foreach (string path in new[]
+        {
+            "/API/v1/readings", "/api/V1/readings/", "/api/v1/%72eadings", "/api/v1/./readings", "/api/v1/nothing", "/api",
+        })
+        {
+            await AssertProblemAsync(
+                client, WithKey(key, HttpMethod.Get, path), HttpStatusCode.Forbidden, "legivum.programs.closed_to_keys");
+        }
+        // Another method at an open address.
+        await AssertProblemAsync(
+            client,
+            WithKey(key, HttpMethod.Post, "/api/v1/libraries", new { name = "Mine" }),
+            HttpStatusCode.Forbidden,
+            "legivum.programs.closed_to_keys");
+
+        foreach (string scheme in new[] { "bearer", "BEARER" })
+        {
+            HttpRequestMessage request = new(HttpMethod.Get, "/api/v1/readings");
+            request.Headers.TryAddWithoutValidation("Authorization", $"{scheme}   {key.Token}");
+            await AssertProblemAsync(client, request, HttpStatusCode.Forbidden, "legivum.programs.closed_to_keys");
+        }
+        foreach (string value in new[] { $"Basic {key.Token}", key.Token, $"Bearer {key.Token.ToUpperInvariant()}", $"Bearer x {key.Token}" })
+        {
+            HttpRequestMessage request = new(HttpMethod.Get, Root + "/books");
+            request.Headers.TryAddWithoutValidation("Authorization", value);
+            await AssertProblemAsync(client, request, HttpStatusCode.Unauthorized, "legivum.programs.key_required");
+            using HttpRequestMessage ordinary = new(HttpMethod.Get, "/api/v1/readings");
+            ordinary.Headers.TryAddWithoutValidation("Authorization", value);
+            using HttpResponseMessage response = await client.SendAsync(ordinary, Cancellation);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ViewersKey_ReachesNothingOfOtherLibrariesOrAccounts()
+    {
+        using HttpClient client = instance.CreateClient();
+        TestKey owner = await instance.MintKeyAsync(instance.Owner, AccessPermissions.All);
+        TestKey guest = await instance.MintKeyAsync(instance.Guest, AccessPermissions.All);
+        using JsonDocument libraries = await GetAsync(client, guest, "/api/v1/libraries");
+        JsonElement only = Assert.Single(libraries.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal("Viewer", only.GetProperty("role").GetString());
+        using JsonDocument elsewhere = await GetAsync(
+            client, guest, $"{Root}/books?libraryId={instance.PrivateLibraryId:D}");
+        Assert.Empty(elsewhere.RootElement.GetProperty("items").EnumerateArray());
+
+        Guid privateBook = instance.PrivateBook.CopyId;
+        foreach ((string path, object body) in new (string, object)[]
+        {
+            (Root + "/session/start", new { bookId = privateBook }),
+            ($"{Root}/books/{privateBook:D}/progress", new { page = 5 }),
+            (Root + "/sessions", new
+            {
+                sessionId = Guid.NewGuid(),
+                bookId = privateBook,
+                startedAt = DateTimeOffset.UtcNow.AddHours(-2),
+                endedAt = DateTimeOffset.UtcNow.AddHours(-1),
+            }),
+        })
+        {
+            await AssertProblemAsync(
+                client,
+                WithKey(guest, HttpMethod.Post, path, body),
+                HttpStatusCode.NotFound,
+                "legivum.programs.book_not_found");
+        }
+
+        // A session of the owner, named by somebody else.
+        var session = new
+        {
+            sessionId = Guid.NewGuid(),
+            startedAt = DateTimeOffset.UtcNow.AddHours(-2),
+            endedAt = DateTimeOffset.UtcNow.AddHours(-1),
+        };
+        using (await PostAsync(client, owner, Root + "/sessions", session))
+        {
+        }
+        foreach ((string path, string code) in new[]
+        {
+            (Root + "/session/stop", "legivum.programs.no_session"),
+            (Root + "/session/start", "legivum.programs.changed_meanwhile"),
+            (Root + "/sessions", "legivum.programs.changed_meanwhile"),
+        })
+        {
+            await AssertProblemAsync(
+                client,
+                WithKey(guest, HttpMethod.Post, path, session),
+                HttpStatusCode.Conflict,
+                code);
+        }
     }
 
     [Fact]

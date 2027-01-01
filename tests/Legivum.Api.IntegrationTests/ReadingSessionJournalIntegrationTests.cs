@@ -70,6 +70,51 @@ public sealed class ReadingSessionJournalIntegrationTests(
         await UnknownTimesCarryOnlyTheDurationAsync();
         await OtherAccountsAreNotFoundAsync();
         await PagesKeepEverySessionReachableAsync();
+        await TimerStartedWithoutAConnectionIsTakenOnceAsync();
+    }
+
+    private async Task TimerStartedWithoutAConnectionIsTakenOnceAsync()
+    {
+        var id = Guid.CreateVersion7();
+        DateTimeOffset start = DateTimeOffset.UtcNow.AddMinutes(-50);
+        object Starting(Guid sessionId, DateTimeOffset startedAt) => new
+        {
+            readingId,
+            timeZoneId = "UTC",
+            utcOffsetMinutes = 0,
+            sessionId,
+            startedAt,
+        };
+        await ExpectProblemAsync(
+            HttpStatusCode.BadRequest, "legivum.reading.invalid_request",
+            HttpMethod.Post, Sessions, Starting(id, DateTimeOffset.UtcNow.AddMinutes(5)));
+        await ExpectProblemAsync(
+            HttpStatusCode.Conflict, "legivum.reading.session_conflict",
+            HttpMethod.Post, Sessions, Starting(foreignSessionId, start));
+        using JsonDocument started = await ExpectAsync(
+            HttpStatusCode.Created, HttpMethod.Post, Sessions, Starting(id, start));
+        Assert.Equal(id, started.RootElement.GetProperty("id").GetGuid());
+        Assert.Equal("Web", started.RootElement.GetProperty("source").GetString());
+        using JsonDocument again = await ExpectAsync(
+            HttpStatusCode.OK, HttpMethod.Post, Sessions, Starting(id, start));
+        Assert.Equal(id, again.RootElement.GetProperty("id").GetGuid());
+
+        // One timer at a time: another start hears of the one that runs.
+        using JsonDocument other = await ExpectAsync(
+            HttpStatusCode.OK, HttpMethod.Post, Sessions, Starting(Guid.CreateVersion7(), start));
+        Assert.Equal(id, other.RootElement.GetProperty("id").GetGuid());
+
+        await ExpectProblemAsync(
+            HttpStatusCode.BadRequest, "legivum.reading.invalid_request",
+            HttpMethod.Post, $"{Sessions}/{id:D}/stop",
+            new { expectedRevision = 1, endedAt = DateTimeOffset.UtcNow.AddMinutes(5) });
+        using JsonDocument stopped = await ExpectAsync(
+            HttpStatusCode.OK, HttpMethod.Post, $"{Sessions}/{id:D}/stop",
+            new { expectedRevision = 1, endedAt = start.AddMinutes(20), note = "In the metro" });
+        Assert.Equal(1_200, stopped.RootElement.GetProperty("durationSeconds").GetInt64());
+        using JsonDocument late = await ExpectAsync(
+            HttpStatusCode.OK, HttpMethod.Post, Sessions, Starting(id, start));
+        Assert.Equal(2, late.RootElement.GetProperty("revision").GetInt64());
     }
 
     private async Task RecordIsRepeatableAndValidatedAsync()

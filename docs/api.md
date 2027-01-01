@@ -124,13 +124,16 @@ curl --fail-with-body "$LEGIVUM/api/v1/programs/session/stop" \
   --json "{\"sessionId\": \"$SESSION\"}"
 ```
 
+If the timer began without a connection, send `start` later with a UUID of your own as
+`sessionId` and with `startedAt`, at most 24 hours ago. It is then safe to repeat.
+
 `stop` without a `sessionId` stops whichever runs. With one it is safe to repeat,
 and a late request cannot stop a session you began since. If your program could not
 send the stop in time, add `endedAt`, the moment you stopped reading.
 
-A session that took place without a connection is handed in afterwards. Make a UUID
-for it and keep it until Legivum has answered: sending the same one again records
-nothing new.
+A session that began and ended without a connection is handed in afterwards, also
+while another one runs. Make a UUID for it and keep it until Legivum has answered:
+sending the same one again records nothing new.
 
 ```bash
 curl --fail-with-body "$LEGIVUM/api/v1/programs/sessions" \
@@ -143,7 +146,9 @@ curl --fail-with-body "$LEGIVUM/api/v1/programs/sessions" \
   }"
 ```
 
-A session ends after it starts, lasts at most 24 hours and is not in the future.
+A session ends after it starts, and no time lies in the future: a device needs the
+right time from the internet before it sends one. A session handed in lasts at most 24
+hours.
 
 ## The page
 

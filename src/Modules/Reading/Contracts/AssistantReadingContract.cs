@@ -78,10 +78,13 @@ public interface IAssistantReadings
         Guid accountId,
         CancellationToken cancellationToken);
 
-    // For the open reading of the book, or for none.
+    // For the open reading of the book, or for none. A device that began without
+    // a connection names the session itself and says when it began.
     Task<AssistantSessionAnswer> StartSessionAsync(
         AssistantActor actor,
         AssistantBook? book,
+        Guid? sessionId,
+        DateTimeOffset? startedAt,
         CancellationToken cancellationToken);
 
     // Without an ID the one that runs. With one, only that session: a late

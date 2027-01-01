@@ -1775,7 +1775,7 @@ export interface paths {
     put?: never;
     /**
      * Start the timer
-     * @description Starts a session for a book being read, or for none. One runs at a time: if one runs already, nothing starts and the answer shows that one. Access key permissions: sessions:write, reading:read.
+     * @description Starts a session for a book being read, or for none. One runs at a time: if one runs already, nothing starts and the answer shows that one. With a sessionId of the program's own it can be repeated; startedAt tells when the reader began if the request comes late. Access key permissions: sessions:write, reading:read.
      */
     post: operations["startProgramSession"];
     delete?: never;
@@ -1814,8 +1814,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Hand in a session timed while offline
-     * @description Records a session of at most 24 hours that has ended. The program makes the ID, so sending it again records nothing new. Access key permissions: sessions:write, reading:read.
+     * Hand in a session that has ended
+     * @description Records a session of at most 24 hours that took place without a connection. The program makes the ID, so sending it again records nothing new. Access key permissions: sessions:write, reading:read.
      */
     post: operations["recordProgramSession"];
     delete?: never;
@@ -3234,6 +3234,10 @@ export interface components {
     StartProgramSessionRequest: {
       /** Format: uuid */
       bookId?: null | string;
+      /** Format: uuid */
+      sessionId?: null | string;
+      /** Format: date-time */
+      startedAt?: null | string;
     };
     StartReadingRequest: {
       /** @enum {string} */
@@ -3250,6 +3254,10 @@ export interface components {
       finishedOn?: null | string;
       /** Format: int32 */
       finishedYear?: null | number | string;
+      /** Format: uuid */
+      readingId?: null | string;
+      /** Format: uuid */
+      attemptId?: null | string;
     };
     StartReadingSessionRequest: {
       /** Format: uuid */
@@ -3258,6 +3266,10 @@ export interface components {
       /** Format: int16 */
       utcOffsetMinutes: number | string;
       note?: null | string;
+      /** Format: uuid */
+      sessionId?: null | string;
+      /** Format: date-time */
+      startedAt?: null | string;
     };
     StopProgramSessionRequest: {
       /** Format: uuid */
@@ -3269,6 +3281,8 @@ export interface components {
       /** Format: int64 */
       expectedRevision: number | string;
       note?: null | string;
+      /** Format: date-time */
+      endedAt?: null | string;
     };
     SyncProblemDetails: {
       type?: null | string;
@@ -7872,6 +7886,15 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadingDetailResponse"];
+        };
+      };
       /** @description Created */
       201: {
         headers: {

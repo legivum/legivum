@@ -61,7 +61,8 @@ public static class ProgramEndpoints
             "startProgramSession",
             "Start the timer",
             "Starts a session for a book being read, or for none. One runs at a time: if one runs already, " +
-            "nothing starts and the answer shows that one.",
+            "nothing starts and the answer shows that one. With a sessionId of the program's own it can be " +
+            "repeated; startedAt tells when the reader began if the request comes late.",
             AccessPermissions.SessionsWrite,
             AccessPermissions.ReadingRead);
         DescribeChange<ProgramSessionChangeResponse>(
@@ -75,8 +76,8 @@ public static class ProgramEndpoints
         DescribeChange<ProgramSessionChangeResponse>(
             endpoints.MapPost(Root + "/sessions", RecordSessionAsync),
             "recordProgramSession",
-            "Hand in a session timed while offline",
-            "Records a session of at most 24 hours that has ended. The program makes the ID, so sending it " +
+            "Hand in a session that has ended",
+            "Records a session of at most 24 hours that took place without a connection. The program makes the ID, so sending it " +
             "again records nothing new.",
             AccessPermissions.SessionsWrite,
             AccessPermissions.ReadingRead);
@@ -250,7 +251,12 @@ public static class ProgramEndpoints
         }
         return TakeRoom(context, caller, allowance, ChangeKind.Timer) ??
             await AnswerAsync(
-                await changes.StartSessionAsync(caller.Actor, book, cancellationToken),
+                await changes.StartSessionAsync(
+                    caller.Actor,
+                    book,
+                    request.SessionId,
+                    request.StartedAt,
+                    cancellationToken),
                 caller,
                 readings,
                 cancellationToken);

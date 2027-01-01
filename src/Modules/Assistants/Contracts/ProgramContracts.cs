@@ -93,7 +93,11 @@ public sealed record ProgramSessionChangeResponse(
 
 public sealed record StartProgramSessionRequest(
     // A book being read now. Without one the session is for no book.
-    Guid? BookId = null);
+    Guid? BookId = null,
+    // The next two are for a timer that began without a connection: a UUID the
+    // program makes, and when it began, at most 24 hours ago.
+    Guid? SessionId = null,
+    DateTimeOffset? StartedAt = null);
 
 public sealed record StopProgramSessionRequest(
     // Stop this session only. Without it, whichever runs.

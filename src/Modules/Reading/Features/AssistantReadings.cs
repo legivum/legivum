@@ -21,7 +21,6 @@ internal sealed class AssistantReadings(
 
     // Longer than anybody reads: a book left open, or a wrong clock.
     private static readonly TimeSpan LongestTimedSession = TimeSpan.FromHours(24);
-    private static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(2);
 
     public async Task<AssistantReadingOutcome> StartAsync(
         AssistantActor actor,
@@ -161,9 +160,22 @@ internal sealed class AssistantReadings(
     public async Task<AssistantSessionAnswer> StartSessionAsync(
         AssistantActor actor,
         AssistantBook? book,
+        Guid? sessionId,
+        DateTimeOffset? startedAt,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
+        // The same start once more, also when the book was finished since.
+        if (sessionId is Guid known &&
+            await sessions.ReadByIdAsync(actor.AccountId, known, cancellationToken) is { } repeated)
+        {
+            return new(AssistantReadingOutcome.AlreadyOpen, repeated);
+        }
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        if (now - startedAt > LongestTimedSession)
+        {
+            return new(AssistantReadingOutcome.Invalid);
+        }
         Guid? readingId = null;
         if (book is not null)
         {
@@ -177,13 +189,19 @@ internal sealed class AssistantReadings(
         ReadingSessionResult result = await RecordedAsync(actor, AssistantDataChange.SessionStarted, () =>
             sessions.StartAsync(
                 actor.AccountId,
-                new StartReadingSessionRequest(readingId, timeZoneId, OffsetAt(timeZoneId, timeProvider.GetUtcNow())),
+                new StartReadingSessionRequest(
+                    readingId,
+                    timeZoneId,
+                    OffsetAt(timeZoneId, startedAt ?? now),
+                    SessionId: sessionId,
+                    StartedAt: startedAt),
                 cancellationToken));
         return result.Status switch
         {
             ReadingSessionResultStatus.Created => new(AssistantReadingOutcome.Done, result.Session),
             ReadingSessionResultStatus.Existing => new(AssistantReadingOutcome.AlreadyOpen, result.Session),
             ReadingSessionResultStatus.NotFound => new(AssistantReadingOutcome.NotFound),
+            ReadingSessionResultStatus.Invalid => new(AssistantReadingOutcome.Invalid),
             _ => new(AssistantReadingOutcome.Outdated),
         };
     }
@@ -203,20 +221,18 @@ internal sealed class AssistantReadings(
                     ? new(AssistantReadingOutcome.Unchanged, stopped)
                     : new(AssistantReadingOutcome.NotOpen);
         }
-        if (!TryReadPast(endedAt ?? timeProvider.GetUtcNow(), out DateTimeOffset end) || end < running.StartedAt)
-        {
-            return new(AssistantReadingOutcome.Invalid);
-        }
         ReadingSessionResult result = await RecordedAsync(actor, AssistantDataChange.SessionStopped, () =>
             sessions.StopAsync(
                 actor.AccountId,
                 running.Id,
-                new StopReadingSessionRequest(running.Revision, running.Note),
-                cancellationToken,
-                end));
-        return result.Status == ReadingSessionResultStatus.Updated
-            ? new(AssistantReadingOutcome.Done, result.Session)
-            : new(AssistantReadingOutcome.Outdated);
+                new StopReadingSessionRequest(running.Revision, running.Note, endedAt),
+                cancellationToken));
+        return result.Status switch
+        {
+            ReadingSessionResultStatus.Updated => new(AssistantReadingOutcome.Done, result.Session),
+            ReadingSessionResultStatus.Invalid => new(AssistantReadingOutcome.Invalid),
+            _ => new(AssistantReadingOutcome.Outdated),
+        };
     }
 
     public async Task<AssistantSessionAnswer> RecordSessionAsync(
@@ -228,8 +244,7 @@ internal sealed class AssistantReadings(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        DateTimeOffset start = startedAt.ToUniversalTime();
-        if (!TryReadPast(endedAt, out DateTimeOffset end) || start > end || end - start > LongestTimedSession)
+        if (endedAt - startedAt > LongestTimedSession)
         {
             return new(AssistantReadingOutcome.Invalid);
         }
@@ -250,10 +265,10 @@ internal sealed class AssistantReadings(
                 new RecordReadingSessionRequest(
                     sessionId,
                     readingId,
-                    start,
-                    end,
+                    startedAt,
+                    endedAt,
                     timeZoneId,
-                    OffsetAt(timeZoneId, start)),
+                    OffsetAt(timeZoneId, startedAt)),
                 cancellationToken));
         return result.Status switch
         {
@@ -397,14 +412,6 @@ internal sealed class AssistantReadings(
             .OrderByDescending(session => session.CreatedAt)
             .Select(session => session.TimeZoneId)
             .FirstOrDefaultAsync(cancellationToken) ?? UnknownTimeZone;
-
-    // A device's clock may run a little ahead; its "now" is then the server's.
-    private bool TryReadPast(DateTimeOffset moment, out DateTimeOffset past)
-    {
-        DateTimeOffset now = timeProvider.GetUtcNow();
-        past = moment > now ? now : moment.ToUniversalTime();
-        return moment <= now + ClockTolerance;
-    }
 
     private static short OffsetAt(string timeZoneId, DateTimeOffset moment) =>
         TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out TimeZoneInfo? zone)
